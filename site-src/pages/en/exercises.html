@@ -1,0 +1,100 @@
+<header class="chapter-head">
+<span class="kicker">Chapter 6</span>
+<h1>Exercises</h1>
+<p class="lede">Decode a hardware exception, fix the bugs, predict a program nobody ran, and check a result the way the
+tutorial checks its own. Everything here works from the recorded runs, in your browser.</p>
+</header>
+
+<h2 id="ex1">Exercise 1: from fault line to instruction</h2>
+<p>For each program that Capstone stopped or refused, use the decoder and answer before you click:</p>
+<ol>
+<li>Which check failed: bounds (cause 28), lifetime (cause 25) or "not a capability" (cause 24)?</li>
+<li>Where is the refused instruction in the program image? Work it out from the line yourself: <code>pc</code> minus the
+start of the code (the first number after <code>code=</code>), plus the link address <code>0x10000</code>. Then click
+<code>pc</code> to check your arithmetic, see the function, and see the instruction itself.</li>
+<li>Was the refused instruction in the program's own code or in the C library? What does that tell you about where the
+check happens?</li>
+<li>Is it a load or a store? Which register held the capability?</li>
+</ol>
+<!--@widget decoder-->
+<details><summary>Answer key</summary>
+<p>01: cause <!--@val qemu.programs.01-heap-overflow.faults.0.cause-->, bounds, in
+<code><!--@val sites.01-heap-overflow.symbol--></code>: the store <code>buf[i] = 'A'</code> at i = 16.
+02: cause <!--@val qemu.programs.02-use-after-free.faults.0.cause-->, lifetime, in
+<code><!--@val sites.02-use-after-free.symbol--></code>: <code>alias->balance = 1000000</code>.
+03: cause <!--@val qemu.programs.03-double-free.faults.0.cause-->, lifetime, in the C library's
+<code><!--@val sites.03-double-free.symbol--></code>: the one-byte load at its start (a load, not a store).
+04: cause <!--@val qemu.programs.04-stack-overflow.faults.0.cause-->, bounds, in the C library's
+<code><!--@val sites.04-stack-overflow.symbol--></code> (called by <code>strcpy</code>): the 17th byte.
+05: cause <!--@val qemu.programs.05-overflow-into-neighbour.faults.0.cause-->, bounds, in
+<code><!--@val sites.05-overflow-into-neighbour.symbol--></code>: <code>a[distance] = 'X'</code>.
+06: cause <!--@val qemu.programs.06-off-by-one.faults.0.cause-->, bounds, in the C library's
+<code><!--@val sites.06-off-by-one.symbol--></code>: the terminating NUL, at the same instruction as 04.
+08: cause <!--@val qemu.programs.08-forged-pointer.faults.0.cause-->, not a capability, in
+<code><!--@val sites.08-forged-pointer.symbol--></code>: the store through the pointer rebuilt from an integer.
+The point of question 3: the check happens wherever a capability is used, so library code that knows nothing about
+Capstone is protected the same way.</p></details>
+
+<h2 id="ex2">Exercise 2: fix the bugs</h2>
+<p>Write your own fixed version of each bug program (05 has none: it exists only to compare with ASan), without looking
+at the provided ones. A fixed program must keep its purpose (the heap program still fills its buffer, the stack
+program still greets), print <code>EDU_OK:&lt;name&gt;-fixed</code> and exit with status 0. Then compare.</p>
+<details><summary>The provided fixes (spoilers)</summary>
+<!--@src 01-heap-overflow-fixed-->
+<!--@src 02-use-after-free-fixed-->
+<!--@src 03-double-free-fixed-->
+<!--@src 04-stack-overflow-fixed-->
+<!--@src 06-off-by-one-fixed-->
+<!--@src 07-intra-object-fixed-->
+<!--@src 08-forged-pointer-fixed-->
+<!--@src 09-use-after-return-fixed-->
+</details>
+<div class="box check"><span class="label">Checkpoint</span>
+<p>Is there more than one correct fix for 03? For 07?</p>
+<details><summary>Answer</summary><p>For 03: free once and set every other owner to <code>NULL</code> (freeing
+<code>NULL</code> is allowed), or give the object exactly one owner. For 07: bound the copy (as the provided fix
+does), reject names that do not fit, or keep the flag somewhere a name cannot reach. Only the last one also protects
+against the next bug of the same kind.</p></details></div>
+<p>Running your fixes needs the Capstone toolchain and QEMU; see <a href="instructors.html">For instructors</a>. Without
+them, check your fix on x86-64 with <code>clang -fsanitize=address</code>: it will catch most of what you missed.</p>
+
+<h2 id="ex3">Exercise 3: a program nobody ran on Capstone</h2>
+<p>This program reads one byte past the end of a buffer instead of writing it. It was <b>not</b> run on Capstone.
+Predict what each machine does, name the rule you used, and say what you would need to see in a recorded run to be
+sure.</p>
+<!--@excerpt runs/2026-12-10/x86-overread/overread-volatile.c 6-15 hl=12-->
+<details><summary>A reasoned answer for Capstone, and the x86-64 records</summary>
+<p>Capstone (reasoned, not recorded): a load is checked against the bounds just like a store (the fault in 03 is a
+load), and p's capability ends at byte 16, so the load should be refused with cause 28. To be sure you would need the
+run's <code>EDU_READY</code> line, no <code>EDU_SURVIVED</code> line, exit status 139, one fault line with cause 28 at
+an address equal to p's end, and <code>main</code>'s calls listed to show the compiler kept the read.</p>
+<p>x86-64 (recorded): the plain build read a byte past the end and went on (<code>c=0</code>, exit 0); the ASan build
+reported a heap-buffer-overflow READ of size 1.</p>
+<!--@excerpt runs/2026-12-10/x86-overread/volatile.plain.txt 1-3-->
+<!--@excerpt runs/2026-12-10/x86-overread/volatile.asan.txt 3-4-->
+<p>Why the <code>volatile</code>? Built without it at <code>-O2</code>, the plain program's <code>main</code> no longer
+calls <code>malloc</code> at all: the compiler deleted the buffer, the <code>memset</code> and the read, and the
+program still printed <code>EDU_SURVIVED</code>. Printing <code>c</code> was not enough to keep the bug.</p>
+<!--@excerpt runs/2026-12-10/x86-overread/plain.plain.calls.txt 1-1-->
+<!--@excerpt runs/2026-12-10/x86-overread/volatile.plain.calls.txt 1-1-->
+</details>
+
+<h2 id="ex4">Exercise 4: break the detector</h2>
+<p>Write a program with a real memory error that Capstone does not stop, and explain from the mechanism why. You wrote
+a first guess at the end of Chapter 3; compare it with Chapter 4. Then go one step further: find a different one.</p>
+<p>A good answer names the check that should have fired (bounds or lifetime), explains why it did not, says what the
+program needs so the compiler cannot delete the bug (see "Is the bug really in the program?" in Chapter 1), and says
+what a run would have to show to confirm it.</p>
+
+<h2 id="ex5">Exercise 5: is the result real?</h2>
+<p>The grader below runs the same rules as <code>grader/grade.py</code>. Pick each control log. Each one is the
+recorded QEMU run with one thing broken. Before you press Grade, predict the verdict and say which rule decides it.</p>
+<!--@widget grader-->
+<details><summary>Answer</summary><p>Log A: the bug was never reached (<code>EDU_READY</code> missing), so the program
+FAILs: a crash before the bug could have any cause. Log B: the fault's cause differs from the one the expected table
+names, so it FAILs: the run did not show the check the table predicts. Log C: the control program did not return 7, so
+the whole run is VOID, not FAIL: if a known-good program did not behave, nothing else in that boot can be trusted, in
+either direction. In the recorded runs, 07 and 09 PASS because they ran to the end exactly as predicted for a
+documented limitation; PASS means "as predicted", not "protected".</p></details>
+<p>From the command line, the same check on the recorded run:</p>
+<pre>python3 grader/grade.py runs/2026-12-10/qemu.result-lines.txt runs/2026-12-10/expected.tsv</pre>

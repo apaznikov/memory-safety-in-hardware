@@ -16,8 +16,8 @@ int main(void) {
     if (!b) return 1;
     strcpy(b->owner, "bob");
     b->balance = 0;
-    printf("EDU_READY:02-use-after-free new object at the %s address; writing through the stale pointer\n",
-           (void *)b == (void *)alias ? "same" : "a different");
+    printf("EDU_READY:02-use-after-free new object at %s address; writing through the stale pointer\n",
+           (void *)b == (void *)alias ? "the same" : "a different");
     fflush(stdout);
     alias->balance = 1000000;            /* use after free */
     printf("EDU_SURVIVED:02-use-after-free %s's balance=%ld\n", b->owner, b->balance);

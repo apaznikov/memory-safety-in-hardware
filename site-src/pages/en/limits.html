@@ -1,0 +1,87 @@
+<header class="chapter-head">
+<span class="kicker">Chapter 4</span>
+<h1>The edges</h1>
+<p class="lede">Capabilities follow pointers, not bytes, and a capability covers a whole object. That decides what
+they catch, what they miss, and what they refuse that ordinary C code relies on. Every case on this page was run.</p>
+</header>
+
+<h2 id="exact">How exact are the bounds?</h2>
+<p>Program 06 allocates <code>strlen("capability")</code> bytes: 10, not a multiple of 8 or 16. If the allocator
+rounded it up to 16, the terminating NUL would land inside the bounds and nobody would notice. QEMU's diagnostic
+shows the capability ran from <code>0x<!--@val qemu.programs.06-off-by-one.diag.0.bounds.0--></code> to
+<code>0x<!--@val qemu.programs.06-off-by-one.diag.0.bounds.1--></code>: exactly 10 bytes. The 11th byte was refused
+with cause <!--@val qemu.programs.06-off-by-one.faults.0.cause-->, inside the C library's copy routine.</p>
+<!--@widget replay 06-off-by-one-->
+<p>Exact for the sizes run here. For very large objects the bounds can be slightly larger than requested, because they
+are stored in a compact form; the tutorial does not measure that case.</p>
+
+<h2 id="inside">An overflow inside one object <span class="tag missed">not stopped</span></h2>
+<p>Program 07 overflows the 8-byte <code>name</code> field into the <code>is_admin</code> flag of the same struct.
+Every byte it writes is inside the struct, and the struct is one object with one capability. Capstone let it through,
+exactly as x86-64 and ASan did:</p>
+<!--@widget replay 07-intra-object-->
+<!--@quiz q-lim-07
+Q: Could the compiler have given u->name its own, narrower capability before passing it to strcpy?
+- No: a capability cannot be narrower than an allocation.
+- No: a field's address is not a pointer, so it has no bounds.
+* Yes, with shrink, but here it passed the whole struct's.
+A: Narrowing is a compiler decision, the same instruction (<code>shrink</code>) it uses for stack buffers, and it narrows to any range, so a field could have its own bounds. At this call it did not: <code>is_admin=33</code> on Capstone too. Narrowing every field would also break code that legitimately walks from one field to the next.
+<!--@end-->
+<p>The compiled call shows it. <code>u</code> is loaded into <code>a0</code>, the first argument, and passed to
+<code>strcpy</code> as it is; <code>name</code> is at offset 0, so the pointer to the field is the pointer to the
+struct, with the struct's bounds:</p>
+<!--@excerpt runs/2026-12-10/disasm/07-main.capstone.txt 79-85 hl=79,85-->
+
+<h2 id="return">A pointer to a finished function <span class="tag missed">not stopped</span></h2>
+<p>Program 09 keeps a pointer to a local buffer after its function has returned. The compiler narrowed its capability
+to the buffer's 16 bytes, so it cannot reach anything else:</p>
+<!--@excerpt runs/2026-12-10/disasm/09-remember.capstone.txt 11-15 hl=14,15-->
+<p>But nothing ends its lifetime when the function returns. In this toolchain lifetimes end in <code>free</code>, and a
+returning function frees nothing; revoking stack frames on return would be a choice for the compiler and runtime, which
+this tutorial does not test. The stale write lands in stack memory that later calls reuse.</p>
+<!--@widget replay 09-use-after-return-->
+<p>ASan does catch this one (<span class="tag caught solid">reported: <!--@val asan.09-use-after-return.asan--></span>):
+it can keep such buffers in a separate area and mark them inaccessible when the function returns (Chapter 5 explains
+how ASan marks memory). Neither tool covers everything.</p>
+
+<h2 id="forged">Legal C that Capstone refuses <span class="tag legal">compatibility</span></h2>
+<p>Program 08 is not a memory error on x86-64: there, converting a pointer to <code>uintptr_t</code> and back is valid
+C and gives the same pointer again. On this Capstone toolchain <code>uintptr_t</code> holds only the address (the
+compiler says "cast to smaller integer type"), so the round trip keeps the address and loses everything else: no
+bounds, and no valid tag. The processor refused to use the result as a pointer, with a cause this tutorial has not
+shown before:</p>
+<!--@widget replay 08-forged-pointer-->
+<p>Cause <!--@val qemu.programs.08-forged-pointer.faults.0.cause-->: the value is not a capability. The compiler saw it
+coming and said so:</p>
+<!--@excerpt runs/2026-12-10/compile-warnings.txt 3-3-->
+<p>This is the price of the rule that stops forged pointers: a value that is only a number cannot become a pointer
+again. Code that keeps pointers in integers (hash tables
+keyed by address, tagged pointers, some allocators) must be changed to keep the pointer as a pointer, or to use a
+type that carries the capability. The fixed version of 08 does exactly that.</p>
+
+<h2 id="crash">Stopped is not the same as safe</h2>
+<p>Every bug that Capstone stopped ended the program with a signal. For security that is the point: an attacker who
+cannot corrupt memory cannot steer the program. It is still a crash. An attacker who can trigger the bug can still
+take the service down, and a program that must keep running has to be written to recover.</p>
+
+<h2 id="cost">What it costs</h2>
+<p>This tutorial measures only correctness, so it shows no performance numbers for Capstone. The costs are visible in
+the records all the same: every data pointer is 16 bytes instead of 8 (the compiled code saves and restores them 16
+bytes at a time), the compiler adds <code>shrink</code> instructions for stack objects and global addresses, and
+<code>free</code> revokes. ASan's cost, which we did measure on our x86-64 host, is in
+<a href="asan.html#cost">Chapter 5</a>.</p>
+
+<h2 id="trust">What you are trusting</h2>
+<p>The hardware enforces whatever bounds and lifetimes it is given. Those come from software: the allocator sets heap
+bounds and revokes on <code>free</code>; the compiler narrows stack objects and global addresses; the kernel and loader
+hand the program its first capabilities, from which all others are derived (globals come from the global pointer,
+<code>gp</code>). A bug in any of them would hand out wrong bounds or forget to revoke, and the processor, or the
+emulator standing in for it, would enforce the wrong thing faithfully. So the processor's own implementation is on the
+list too.</p>
+
+<div class="box check"><span class="label">Checkpoint</span>
+<p>For each of 06, 07, 08 and 09, name the property of capabilities that decided the outcome.</p>
+<details><summary>Answer</summary><p>06: bounds are exact to the byte for this size, so the 11th byte is outside.
+07: the capability passed to <code>strcpy</code> covered the whole struct, so a write between its fields is inside.
+08: only a valid capability can be used as a pointer, so a number is refused. 09: lifetimes end in <code>free</code>,
+so a returned stack frame's buffer stays reachable through its narrowed capability.</p></details></div>

@@ -1,0 +1,19 @@
+<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 250" role="img" aria-labelledby="tc-t"><title id="tc-t">The same C source is compiled three ways: for Capstone, run in QEMU and on the FPGA board; and for x86-64, plain and with AddressSanitizer.</title>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="f-muted"/></marker></defs>
+<g class="s-muted" stroke-width="1.5" fill="none" marker-end="url(#arr)">
+<path d="M150 70H215"/><path d="M405 70H455"/><path d="M645 70H695"/><path d="M885 55L935 35"/><path d="M885 85L935 105"/>
+<path d="M90 100V180H215"/><path d="M405 180H455"/><path d="M405 200L455 220"/>
+</g>
+<g>
+<rect class="f-panel2 s-line" x="20" y="40" width="130" height="60" rx="10"/><text class="t-h" x="85" y="68" text-anchor="middle">C source</text><text class="t-m" x="85" y="88" text-anchor="middle">programs/*.c</text>
+<rect class="f-cap-soft s-cap" x="215" y="40" width="190" height="60" rx="10" stroke-width="2"/><text class="t-h" x="310" y="66" text-anchor="middle">Capstone clang</text><text class="t t-cap" x="310" y="86" text-anchor="middle">pointers become capabilities</text>
+<rect class="f-cap-soft s-cap" x="455" y="40" width="190" height="60" rx="10" stroke-width="2"/><text class="t-h" x="550" y="66" text-anchor="middle">C library + linker</text><text class="t t-cap" x="550" y="86" text-anchor="middle">built for Capstone too</text>
+<rect class="f-cap-soft s-cap" x="695" y="40" width="190" height="60" rx="10" stroke-width="2"/><text class="t-h" x="790" y="66" text-anchor="middle">program image</text><text class="t-m t-cap" x="790" y="86" text-anchor="middle">same bytes on both</text>
+<rect class="f-panel s-cap" x="935" y="12" width="130" height="46" rx="10" stroke-width="2"/><text class="t-h" x="1000" y="41" text-anchor="middle">QEMU</text>
+<rect class="f-panel s-cap" x="935" y="84" width="130" height="46" rx="10" stroke-width="2"/><text class="t-h" x="1000" y="113" text-anchor="middle">FPGA board</text>
+<rect class="f-panel2 s-line" x="215" y="155" width="190" height="50" rx="10"/><text class="t-h" x="310" y="185" text-anchor="middle">clang 18, x86-64</text>
+<rect class="f-panel s-line" x="455" y="158" width="190" height="40" rx="10"/><text class="t" x="550" y="183" text-anchor="middle">plain -O2</text>
+<rect class="f-panel" style="stroke:var(--sw)" x="455" y="206" width="190" height="40" rx="10"/><text class="t" x="550" y="231" text-anchor="middle">-O2 -fsanitize=address</text>
+</g></svg></div>
+<figcaption>Four machines, one source. The Capstone image that ran in QEMU is the same file, byte for byte, as the one
+that ran on the board; the repository lists its checksum.</figcaption></figure>

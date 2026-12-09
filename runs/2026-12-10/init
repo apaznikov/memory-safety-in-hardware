@@ -1,0 +1,20 @@
+#!/bin/sh
+# Memory-safety tutorial boot, run 2: the smoke.dom control, the eight fixed programs, then the nine bug programs.
+# 08 (an untagged dereference, a fault class not yet seen on this kernel on silicon) runs last.
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev 2>/dev/null
+echo "EDU: up, kernel $(uname -r)"
+mkdir -p /tmp/run && cd /tmp/run && cp /*.dom .
+./smoke.dom; echo "EDU_EXIT:control-smoke:$?"
+for p in 01-heap-overflow-fixed 02-use-after-free-fixed 03-double-free-fixed 04-stack-overflow-fixed \
+         06-off-by-one-fixed 07-intra-object-fixed 08-forged-pointer-fixed 09-use-after-return-fixed \
+         01-heap-overflow 02-use-after-free 03-double-free 04-stack-overflow 05-overflow-into-neighbour \
+         06-off-by-one 07-intra-object 09-use-after-return 08-forged-pointer; do
+  echo "EDU_BEGIN:$p"
+  ./$p.dom; rc=$?
+  echo "EDU_EXIT:$p:$rc"
+  busybox dmesg -c | busybox grep -E "sublet: (fault|call)" | sed "s/^/EDU_FAULT:$p: /"
+done
+echo "EDU_DONE"
+busybox poweroff -f; echo "EDU: poweroff failed"; sleep 999999

@@ -1,0 +1,5 @@
+using session token
+EDU_READY:03-double-free freeing the same pointer again
+free(): double free detected in tcache 2
+Aborted (core dumped)
+EXIT_STATUS:134

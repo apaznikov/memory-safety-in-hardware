@@ -1,39 +1,64 @@
 # Memory safety in hardware
 
-A short tutorial for students: four classic C memory errors (a heap overflow, a use after free, a double free and a
-stack overflow), each with a fixed version, run on **Capstone**, a RISC-V extension that checks every memory access
-in hardware. Each bug ends in a hardware exception that names the reason. The tutorial compares this with
-AddressSanitizer and ends with exercises and an auto-grader.
+An interactive tutorial for students. Nine short C programs, each with one classic memory error (heap and stack
+overflows, an off-by-one, an overflow into a neighbouring object, use after free, double free, use after return, an
+overflow inside a struct, a forged pointer), run on **Capstone**, a RISC-V extension in which every pointer carries
+its own bounds and lifetime and the processor checks every access. The same programs run on an ordinary x86-64 machine,
+with and without AddressSanitizer, so each bug can be compared across four machines. Exercises come with an auto-grader
+that also runs in the browser.
 
-**Read it at <https://apaznikov.github.io/memory-safety-in-hardware/>.**
+**Read it at <https://apaznikov.github.io/memory-safety-in-hardware/>.** The first version is kept at
+[/v1/](https://apaznikov.github.io/memory-safety-in-hardware/v1/) and as the git tag `v1`.
 
-Every output on the pages is copied from a recorded run: in QEMU (the Capstone emulator) and on a Capstone processor
-built on an FPGA board, on 9 December 2026.
+Every output on the pages is copied from a recorded run, never typed: in QEMU (the Capstone emulator), on a Capstone
+processor built on an FPGA board, and on x86-64.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `programs/` | The four buggy programs, their fixed versions, the ASan example `05-overflow-into-neighbour.c`, and the expected results (`expected.tsv`, `expected-qemu-only.tsv`). |
-| `grader/grade.py` | The auto-grader (Python 3, no dependencies). |
-| `runs/2026-12-09/` | The recorded runs (QEMU, the FPGA board, ASan), the boot script, the pre-registration, checksums of every image, and the compiler's IR and assembly for programs 01 and 04. |
-| `site-src/` | The page sources and the generator. |
-| `docs/` | The generated site, served by GitHub Pages. |
+| `programs/` | The bug programs and their fixed versions; `catalog.tsv` names and classifies them (08 is legal C, not a memory error). `expected.tsv` is run 1's table (kept for its records). |
+| `grader/grade.py` | The auto-grader (Python 3, no dependencies). `test_parity.py` checks that the browser grader prints exactly the same. |
+| `runs/2026-12-10/` | Run 2, which the site shows: the QEMU and FPGA result lines, the boot script, the pre-registration, image checksums, the functions each `main` calls, the x86-64 and ASan records, the ASan cost measurement, and the disassembly the pages quote. Its own `expected.tsv`. |
+| `runs/2026-12-09/` | Run 1 (programs 01-05), the record behind version 1. |
+| `bench/` | The ASan cost benchmark and its runner. |
+| `site-src/` | The generator (`build.py`, `data.py`, `scenarios.py`), page sources (`pages/en/`), widgets (`js/`), styles, fonts (SIL OFL, licences included), diagrams and interface strings (`i18n/en.json`). |
+| `docs/` | The generated site, served by GitHub Pages. `docs/v1/` is version 1, unchanged. |
+| `audit/` | The audit reports of each version. |
 
 ## Use
 
 Grade a recorded run (Python 3 only):
 
 ```sh
-python3 grader/grade.py runs/2026-12-09/qemu-twin.result-lines.txt programs/expected.tsv
-python3 grader/grade.py runs/2026-12-09/board.result-lines.txt  programs/expected.tsv
+python3 grader/grade.py runs/2026-12-10/qemu.result-lines.txt  runs/2026-12-10/expected.tsv
+python3 grader/grade.py runs/2026-12-10/board.result-lines.txt runs/2026-12-10/expected.tsv
+python3 grader/grade.py runs/2026-12-09/qemu-twin.result-lines.txt programs/expected.tsv     # run 1
 ```
 
-Regenerate the site after editing `site-src/` or adding a run:
+Regenerate the site (Python 3, no dependencies):
 
 ```sh
 python3 site-src/build.py
 ```
+
+The build refuses to publish if a record is missing, a directive does not resolve, the board and QEMU records disagree,
+or the output contains a local path. Every number the pages show is read from `runs/`; the widgets get the same data
+in `docs/data.js`.
+
+Tests (they need Playwright with Chromium):
+
+```sh
+python3 -m http.server -d docs 8765 &
+python3 site-src/test_widgets.py      # drives every widget and compares it with the records
+python3 grader/test_parity.py         # the browser grader must print exactly what grade.py prints
+```
+
+The site works offline and from `file://` except for its fonts, which browsers only load over http. To serve it
+locally: `python3 -m http.server -d docs`.
+
+Adding a language: copy `site-src/pages/en/` and `site-src/i18n/en.json` to a new language code, translate them, and
+run `build.py --lang <code>`; the pages go to `docs/<code>/`.
 
 Running the programs themselves needs the Capstone toolchain
 ([llvm-capstone](https://github.com/project-starch/llvm-capstone), public) and the Capstone QEMU model, which is not
@@ -52,8 +77,13 @@ trees and messages; the commits map as follows (earlier hash → hash here):
 | `e38a902fcecf` | `1bbdb7abde68` | program 02 rebuilt, audit corrections |
 | `5cd0acefbdd0` | `33560fbc8180` | the FPGA board run and the splice-tolerant grader |
 
-Paths recorded inside the runs (ASan traces, the IR's module ids) still read `capstone/edu/memsafety/…`, the
-directory the programs were compiled from.
+Paths recorded inside run 1 (ASan traces, the IR's module ids) still read `capstone/edu/memsafety/…`, the directory
+the programs were compiled from.
+
+## Licence
+
+Code under the MIT License, text, diagrams and recorded runs under CC BY 4.0, fonts under the SIL Open Font License;
+see [LICENSE](LICENSE).
 
 ---
 

@@ -1,0 +1,195 @@
+0000000000104730 <main>:
+  104730:	push   r14
+  104732:	push   rbx
+  104733:	push   rax
+  104734:	mov    ebx,0x11
+  104739:	cmp    edi,0x2
+  10473c:	jl     104768 <main+0x38>
+  10473e:	add    rsi,0x8
+  104742:	mov    rax,rsi
+  104745:	shr    rax,0x3
+  104749:	cmp    BYTE PTR [rax+0x7fff8000],0x0
+  104750:	jne    104a09 <main+0x2d9>
+  104756:	mov    rdi,QWORD PTR [rsi]
+  104759:	xor    esi,esi
+  10475b:	mov    edx,0xa
+  104760:	call   4290a <__interceptor_trampoline_strtol>
+  104765:	movsxd rbx,eax
+  104768:	mov    edi,0x10
+  10476d:	call   c5da2 <__interceptor_trampoline_malloc>
+  104772:	test   rax,rax
+  104775:	je     10481c <main+0xec>
+  10477b:	mov    r14,rax
+  10477e:	lea    rdi,[rip+0x1343b]        # 117bc0 <.str>
+  104785:	mov    rsi,rbx
+  104788:	xor    eax,eax
+  10478a:	call   4216c <__interceptor_trampoline_printf>
+  10478f:	mov    rax,QWORD PTR [rip+0x3883a]        # 13cfd0 <stdout@GLIBC_2.2.5>
+  104796:	mov    rcx,rax
+  104799:	shr    rcx,0x3
+  10479d:	cmp    BYTE PTR [rcx+0x7fff8000],0x0
+  1047a4:	jne    1049fd <main+0x2cd>
+  1047aa:	mov    rdi,QWORD PTR [rax]
+  1047ad:	call   4269e <__interceptor_trampoline_fflush>
+  1047b2:	test   rbx,rbx
+  1047b5:	je     104804 <main+0xd4>
+  1047b7:	cmp    rbx,0x8
+  1047bb:	jae    104829 <main+0xf9>
+  1047bd:	xor    eax,eax
+  1047bf:	and    ebx,0x7
+  1047c2:	je     104804 <main+0xd4>
+  1047c4:	add    rax,r14
+  1047c7:	xor    ecx,ecx
+  1047c9:	nop    DWORD PTR [rax+0x0]
+  1047d0:	lea    rdi,[rax+rcx*1]
+  1047d4:	mov    rdx,rdi
+  1047d7:	shr    rdx,0x3
+  1047db:	movzx  edx,BYTE PTR [rdx+0x7fff8000]
+  1047e2:	test   dl,dl
+  1047e4:	jne    1047f4 <main+0xc4>
+  1047e6:	mov    BYTE PTR [rax+rcx*1],0x41
+  1047ea:	inc    rcx
+  1047ed:	cmp    rbx,rcx
+  1047f0:	jne    1047d0 <main+0xa0>
+  1047f2:	jmp    104804 <main+0xd4>
+  1047f4:	mov    esi,edi
+  1047f6:	and    sil,0x7
+  1047fa:	cmp    sil,dl
+  1047fd:	jl     1047e6 <main+0xb6>
+  1047ff:	call   cef20 <__asan_report_store1>
+  104804:	lea    rdi,[rip+0x13435]        # 117c40 <.str.1>
+  10480b:	call   4209a <__interceptor_trampoline_puts>
+  104810:	mov    rdi,r14
+  104813:	call   c5d98 <__interceptor_trampoline_free>
+  104818:	xor    eax,eax
+  10481a:	jmp    104821 <main+0xf1>
+  10481c:	mov    eax,0x1
+  104821:	add    rsp,0x8
+  104825:	pop    rbx
+  104826:	pop    r14
+  104828:	ret
+  104829:	mov    rcx,rbx
+  10482c:	and    rcx,0xfffffffffffffff8
+  104830:	xor    eax,eax
+  104832:	data16 data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0]
+  104840:	lea    rdi,[r14+rax*1]
+  104844:	mov    rdx,rdi
+  104847:	shr    rdx,0x3
+  10484b:	movzx  edx,BYTE PTR [rdx+0x7fff8000]
+  104852:	test   dl,dl
+  104854:	jne    10496c <main+0x23c>
+  10485a:	mov    BYTE PTR [r14+rax*1],0x41
+  10485f:	lea    rdi,[r14+rax*1]
+  104863:	inc    rdi
+  104866:	mov    rdx,rdi
+  104869:	shr    rdx,0x3
+  10486d:	movzx  edx,BYTE PTR [rdx+0x7fff8000]
+  104874:	test   dl,dl
+  104876:	jne    104980 <main+0x250>
+  10487c:	mov    BYTE PTR [r14+rax*1+0x1],0x41
+  104882:	lea    rdi,[r14+rax*1]
+  104886:	add    rdi,0x2
+  10488a:	mov    rdx,rdi
+  10488d:	shr    rdx,0x3
+  104891:	movzx  edx,BYTE PTR [rdx+0x7fff8000]
+  104898:	test   dl,dl
+  10489a:	jne    104994 <main+0x264>
+  1048a0:	mov    BYTE PTR [r14+rax*1+0x2],0x41
+  1048a6:	lea    rdi,[r14+rax*1]
+  1048aa:	add    rdi,0x3
+  1048ae:	mov    rdx,rdi
+  1048b1:	shr    rdx,0x3
+  1048b5:	movzx  edx,BYTE PTR [rdx+0x7fff8000]
+  1048bc:	test   dl,dl
+  1048be:	jne    1049a5 <main+0x275>
+  1048c4:	mov    BYTE PTR [r14+rax*1+0x3],0x41
+  1048ca:	lea    rdi,[r14+rax*1]
+  1048ce:	add    rdi,0x4
+  1048d2:	mov    rdx,rdi
+  1048d5:	shr    rdx,0x3
+  1048d9:	movzx  edx,BYTE PTR [rdx+0x7fff8000]
+  1048e0:	test   dl,dl
+  1048e2:	jne    1049b6 <main+0x286>
+  1048e8:	mov    BYTE PTR [r14+rax*1+0x4],0x41
+  1048ee:	lea    rdi,[r14+rax*1]
+  1048f2:	add    rdi,0x5
+  1048f6:	mov    rdx,rdi
+  1048f9:	shr    rdx,0x3
+  1048fd:	movzx  edx,BYTE PTR [rdx+0x7fff8000]
+  104904:	test   dl,dl
+  104906:	jne    1049c7 <main+0x297>
+  10490c:	mov    BYTE PTR [r14+rax*1+0x5],0x41
+  104912:	lea    rdi,[r14+rax*1]
+  104916:	add    rdi,0x6
+  10491a:	mov    rdx,rdi
+  10491d:	shr    rdx,0x3
+  104921:	movzx  edx,BYTE PTR [rdx+0x7fff8000]
+  104928:	test   dl,dl
+  10492a:	jne    1049d8 <main+0x2a8>
+  104930:	mov    BYTE PTR [r14+rax*1+0x6],0x41
+  104936:	lea    rdi,[r14+rax*1]
+  10493a:	add    rdi,0x7
+  10493e:	mov    rdx,rdi
+  104941:	shr    rdx,0x3
+  104945:	movzx  edx,BYTE PTR [rdx+0x7fff8000]
+  10494c:	test   dl,dl
+  10494e:	jne    1049e9 <main+0x2b9>
+  104954:	mov    BYTE PTR [r14+rax*1+0x7],0x41
+  10495a:	add    rax,0x8
+  10495e:	cmp    rcx,rax
+  104961:	jne    104840 <main+0x110>
+  104967:	jmp    1047bf <main+0x8f>
+  10496c:	mov    esi,edi
+  10496e:	and    sil,0x7
+  104972:	cmp    sil,dl
+  104975:	jl     10485a <main+0x12a>
+  10497b:	jmp    104a11 <main+0x2e1>
+  104980:	mov    esi,edi
+  104982:	and    sil,0x7
+  104986:	cmp    sil,dl
+  104989:	jl     10487c <main+0x14c>
+  10498f:	jmp    104a16 <main+0x2e6>
+  104994:	mov    esi,edi
+  104996:	and    sil,0x7
+  10499a:	cmp    sil,dl
+  10499d:	jl     1048a0 <main+0x170>
+  1049a3:	jmp    104a1b <main+0x2eb>
+  1049a5:	mov    esi,edi
+  1049a7:	and    sil,0x7
+  1049ab:	cmp    sil,dl
+  1049ae:	jl     1048c4 <main+0x194>
+  1049b4:	jmp    104a20 <main+0x2f0>
+  1049b6:	mov    esi,edi
+  1049b8:	and    sil,0x7
+  1049bc:	cmp    sil,dl
+  1049bf:	jl     1048e8 <main+0x1b8>
+  1049c5:	jmp    104a25 <main+0x2f5>
+  1049c7:	mov    esi,edi
+  1049c9:	and    sil,0x7
+  1049cd:	cmp    sil,dl
+  1049d0:	jl     10490c <main+0x1dc>
+  1049d6:	jmp    104a2a <main+0x2fa>
+  1049d8:	mov    esi,edi
+  1049da:	and    sil,0x7
+  1049de:	cmp    sil,dl
+  1049e1:	jl     104930 <main+0x200>
+  1049e7:	jmp    104a2f <main+0x2ff>
+  1049e9:	mov    esi,edi
+  1049eb:	and    sil,0x7
+  1049ef:	cmp    sil,dl
+  1049f2:	jl     104954 <main+0x224>
+  1049f8:	call   cef20 <__asan_report_store1>
+  1049fd:	mov    rdi,QWORD PTR [rip+0x385cc]        # 13cfd0 <stdout@GLIBC_2.2.5>
+  104a04:	call   ceda0 <__asan_report_load8>
+  104a09:	mov    rdi,rsi
+  104a0c:	call   ceda0 <__asan_report_load8>
+  104a11:	call   cef20 <__asan_report_store1>
+  104a16:	call   cef20 <__asan_report_store1>
+  104a1b:	call   cef20 <__asan_report_store1>
+  104a20:	call   cef20 <__asan_report_store1>
+  104a25:	call   cef20 <__asan_report_store1>
+  104a2a:	call   cef20 <__asan_report_store1>
+  104a2f:	call   cef20 <__asan_report_store1>
+  104a34:	cs nop WORD PTR [rax+rax*1+0x0]
+  104a3e:	xchg   ax,ax
+

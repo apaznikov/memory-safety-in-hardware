@@ -1,0 +1,128 @@
+<header class="chapter-head">
+<span class="kicker">Chapter 1</span>
+<h1>The bugs</h1>
+<p class="lede">Eight short C programs, each with one memory error you have probably exploited or at least read about,
+and one program that is perfectly legal C. Before any hardware: what does each one do to an ordinary machine? Predict
+first, then open the recorded run.</p>
+</header>
+
+<p>Every bug program prints a line starting <code>EDU_READY</code> just before its faulty statement, and a line
+starting <code>EDU_SURVIVED</code> if it gets past it. The two markers are how we tell "stopped at the bug" from
+"crashed somewhere else" and from "the bug did nothing visible". The ordinary machine here is x86-64 with
+<!--@val x86_env-->, the programs built with <code>-O2</code> and no sanitizer.</p>
+
+<!--@svg toolchain-->
+
+<h2 id="past-the-end">Writing past the end</h2>
+
+<h3 id="p01"><span class="pnum">01</span>Heap buffer overflow</h3>
+<p>A 16-byte heap buffer receives 17 bytes. Overflows like this are where heap exploits start: they let an attacker
+change data the program trusts.</p>
+<!--@src 01-heap-overflow mark=]~=~'A' hide-comment=]~=~'A'-->
+<!--@quiz q01-x86
+Q: On x86-64 with no sanitizer, what happens when the loop writes byte 16?
+- The processor raises an exception and the kernel kills the program.
+- The C library notices the damage and aborts the program.
+* Nothing you can see: the loop finishes and the program exits normally.
+A: The 17th byte is written and nothing checks it. The program printed <code>EDU_SURVIVED</code> and exited with status 0. Whatever the byte overwrote, the damage shows up later, somewhere else, or never.
+<!--@end-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 01-heap-overflow--></details>
+
+<h3 id="p04"><span class="pnum">04</span>Stack buffer overflow</h3>
+<p><code>strcpy</code> copies a 24-byte string into a 16-byte buffer on the stack. This is the bug behind classic stack
+smashing: the bytes past the buffer overwrite whatever the stack frame keeps there.</p>
+<!--@src 04-stack-overflow mark=strcpy(buf,~name)-->
+<!--@quiz q04-x86
+Q: On x86-64, does anything notice the 8 extra bytes?
+* No: the greeting is printed and the program exits normally.
+- Yes: the stack protector prints "stack smashing detected".
+- Yes: the program crashes when greet returns to main.
+A: The run printed the whole greeting and exited with status 0. This build has no stack protector (the compiler's default here), and the compiler reserved 24 bytes for the frame: the 8 extra bytes fell into padding. A longer name would have reached the saved registers and the return address.
+<!--@end-->
+<details><summary>The recorded x86-64 run, and the compiled frame</summary><!--@log x86 04-stack-overflow-->
+<!--@excerpt runs/2026-12-10/disasm/04-main.x86.txt 4-4 19-22 hl=4,19-->
+<p class="cite"><code>sub rsp,0x18</code> reserves 24 bytes and <code>buf</code> starts at <code>rsp</code>; there is
+no call to a stack-protector check anywhere in <code>main</code>.</p></details>
+
+<h3 id="p06"><span class="pnum">06</span>Off by one</h3>
+<p>The buffer is sized with <code>strlen</code>, which does not count the terminating NUL byte. Ten letters fit; the NUL
+goes one byte past the end. Off-by-one errors are among the most common overflows in real code because they look right
+at a glance.</p>
+<!--@src 06-off-by-one mark=malloc(strlen(word))|strcpy(copy,~word)-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 06-off-by-one--></details>
+
+<h3 id="p05"><span class="pnum">05</span>Overflow into a neighbour</h3>
+<p>Two 16-byte buffers, <code>a</code> and <code>b</code>. The program writes to <code>a</code> with an index that
+jumps over the gap between them straight into <code>b</code>, which holds a secret. Every address it touches is
+ordinary, allocated memory.</p>
+<!--@src 05-overflow-into-neighbour mark=[distance]~=~'X'-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 05-overflow-into-neighbour--></details>
+
+<h2 id="after-gone">Using memory after it is gone</h2>
+
+<h3 id="p02"><span class="pnum">02</span>Use after free</h3>
+<p>The program frees alice's account, allocates bob's, then writes through a pointer it kept to alice's.</p>
+<!--@src 02-use-after-free mark=alias->balance~=~1000000-->
+<!--@quiz q02-x86
+Q: On x86-64, what is bob's balance when the program prints it?
+- 0: the stale write went to freed memory that nobody uses.
+- The program never prints it: the stale write crashes it.
+* 1000000: the stale write landed in bob's new account.
+A: The allocator gave bob's account the address alice's had, so the stale pointer now pointed into bob's account and the write changed his balance to 1000000. This is why use after free is so valuable to attackers: they choose what the new object is.
+<!--@end-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 02-use-after-free--></details>
+
+<h3 id="p03"><span class="pnum">03</span>Double free</h3>
+<p>Two parts of the program each believe they own an object, and both free it. A double free corrupts the
+allocator's lists of free memory; with care, an attacker turns that into a write to an address of their choice.</p>
+<!--@src 03-double-free mark=free(owner2);-->
+<!--@quiz q03-x86
+Q: On x86-64, what happens at the second free?
+- Nothing you can see: the program finishes.
+* The C library detects it and aborts the program.
+- The processor raises an exception.
+A: glibc's allocator has a cheap check for exactly this pattern and aborts with "free(): double free detected in tcache 2" (exit status 134). It is a heuristic in software: it catches this simple case, not every misuse of free.
+<!--@end-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 03-double-free--></details>
+
+<h3 id="p09"><span class="pnum">09</span>Use after return</h3>
+<p>A function stores the address of its own local buffer in a global, then returns. Later calls reuse that stack
+memory, but the global still points at it.</p>
+<!--@src 09-use-after-return mark=saved~=~local;|saved[0]~=~'X'-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 09-use-after-return--></details>
+
+<h2 id="pointer-rules">Inside one object, and a pointer made from a number</h2>
+
+<h3 id="p07"><span class="pnum">07</span>Overflow inside a struct</h3>
+<p>A user record holds an 8-byte name followed by an <code>is_admin</code> flag. The program copies a 9-letter name
+into it. No memory outside the struct is touched.</p>
+<!--@src 07-intra-object mark=strcpy(u->name,~input); hide-comment=strcpy(u->name,~input);-->
+<!--@quiz q07-x86
+Q: On x86-64, what does the program print as is_admin after the copy?
+* A non-zero number: the user is now an administrator.
+- 0: the copy stops at the end of the name field.
+- Nothing: the copy crashes the program first.
+A: The run printed <code>is_admin=33</code>: the second '!' (33 in ASCII) and the terminating NUL landed in the flag, the two bytes past the 8-byte field.
+<!--@end-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 07-intra-object--></details>
+
+<h3 id="p08"><span class="pnum">08</span>A pointer rebuilt from an integer <span class="tag legal">legal C</span></h3>
+<p>The odd one out. The program turns a pointer into a plain integer and back, then writes through the result, into
+the object it came from. On x86-64 this is valid C, and code that keeps pointers in integers is common. It is also exactly
+what an attacker does once they can write a number into memory: make up an address and use it. So the question for
+this one is not "is the bug caught?" but "does the machine let a number act as a pointer?"</p>
+<!--@src 08-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 08-forged-pointer--></details>
+
+<div class="box think"><span class="label">Think it through</span>
+<p>Most of these programs ran to the end on x86-64. For each of them, what would an attacker overwrite next? Which
+would you expect a check on <em>addresses</em> to catch, and which need a check on <em>pointers</em>?</p></div>
+
+<div class="box note"><span class="label">Is the bug really in the program?</span>
+<p>A compiler may delete code whose result is never used, and a bug can go with it. This happened to us: early builds
+of 02 and 03 had lost a <code>malloc</code> or a <code>free</code>, and 06 and 07 had lost their <code>strcpy</code>
+call. A bug that has been compiled away "survives" every checker. So several programs keep a pointer in a
+<code>volatile</code> variable, and before each run we list the functions each <code>main</code> actually calls, in the
+compiled program:</p>
+<!--@excerpt runs/2026-12-10/main-calls.txt 1-1 3-3 5-5 10-10 12-12 16-16-->
+</div>

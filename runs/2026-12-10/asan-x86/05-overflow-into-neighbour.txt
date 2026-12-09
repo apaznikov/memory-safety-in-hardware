@@ -1,0 +1,3 @@
+EDU_READY:05-overflow-into-neighbour writing a[32], which is b[0]
+EDU_SURVIVED:05-overflow-into-neighbour b is now "Xecret"
+EXIT_STATUS:0

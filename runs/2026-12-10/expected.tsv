@@ -1,0 +1,18 @@
+program	expected_rc	expected_cause	expected_outcome	meaning
+01-heap-overflow-fixed	0	-	completes	completes
+02-use-after-free-fixed	0	-	completes	completes
+03-double-free-fixed	0	-	completes	completes
+04-stack-overflow-fixed	0	-	completes	completes
+06-off-by-one-fixed	0	-	completes	completes
+07-intra-object-fixed	0	-	completes	completes
+08-forged-pointer-fixed	0	-	completes	completes
+09-use-after-return-fixed	0	-	completes	completes
+01-heap-overflow	139	28	caught	out of bounds
+02-use-after-free	139	25	caught	revoked object
+03-double-free	139	25	caught	revoked object
+04-stack-overflow	139	28	caught	out of bounds
+05-overflow-into-neighbour	139	28	caught	out of bounds
+06-off-by-one	139	28	caught	out of bounds
+07-intra-object	0	-	survives	not stopped: a limitation
+09-use-after-return	0	-	survives	not stopped: a limitation
+08-forged-pointer	139	24	caught	not a capability (untagged)

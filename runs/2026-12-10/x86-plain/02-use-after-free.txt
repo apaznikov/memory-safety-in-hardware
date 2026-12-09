@@ -1,0 +1,3 @@
+EDU_READY:02-use-after-free new object at the same address; writing through the stale pointer
+EDU_SURVIVED:02-use-after-free bob's balance=1000000
+EXIT_STATUS:0

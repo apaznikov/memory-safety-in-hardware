@@ -1,0 +1,36 @@
+0000000000001180 <main>:
+    1180:	push   r14
+    1182:	push   rbx
+    1183:	sub    rsp,0x18
+    1187:	cmp    edi,0x2
+    118a:	jl     1192 <main+0x12>
+    118c:	mov    rbx,QWORD PTR [rsi+0x8]
+    1190:	jmp    1199 <main+0x19>
+    1192:	lea    rbx,[rip+0xe6b]        # 2004 <_IO_stdin_used+0x4>
+    1199:	mov    rdi,rbx
+    119c:	call   1050 <strlen@plt>
+    11a1:	lea    rsi,[rax+0x1]
+    11a5:	lea    rdi,[rip+0xe70]        # 201c <_IO_stdin_used+0x1c>
+    11ac:	xor    eax,eax
+    11ae:	call   1060 <printf@plt>
+    11b3:	mov    rax,QWORD PTR [rip+0x2e0e]        # 3fc8 <stdout@GLIBC_2.2.5>
+    11ba:	mov    rdi,QWORD PTR [rax]
+    11bd:	call   1070 <fflush@plt>
+    11c2:	mov    r14,rsp
+    11c5:	mov    rdi,r14
+    11c8:	mov    rsi,rbx
+    11cb:	call   1030 <strcpy@plt>
+    11d0:	lea    rdi,[rip+0xea9]        # 2080 <_IO_stdin_used+0x80>
+    11d7:	mov    rsi,r14
+    11da:	xor    eax,eax
+    11dc:	call   1060 <printf@plt>
+    11e1:	lea    rdi,[rip+0xe79]        # 2061 <_IO_stdin_used+0x61>
+    11e8:	call   1040 <puts@plt>
+    11ed:	xor    eax,eax
+    11ef:	add    rsp,0x18
+    11f3:	pop    rbx
+    11f4:	pop    r14
+    11f6:	ret
+
+Disassembly of section .fini:
+

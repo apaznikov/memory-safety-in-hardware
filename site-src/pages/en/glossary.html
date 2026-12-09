@@ -1,0 +1,44 @@
+<header class="chapter-head">
+<span class="kicker">Reference</span>
+<h1>Glossary</h1>
+<p class="lede">Every term the tutorial uses, in one place.</p>
+</header>
+
+<dl class="glossary">
+<dt id="addrspace">address space 200</dt><dd>In the compiler's intermediate representation, the address space of
+capability pointers. Every data pointer in a Capstone program lives there.</dd>
+<dt id="asan">AddressSanitizer (ASan)</dt><dd>A compiler plus run-time library that checks memory accesses in software,
+using shadow memory, redzones and a quarantine for freed memory.</dd>
+<dt id="bounds">bounds</dt><dd>The range of addresses a capability may reach, written [base, end): base is the first
+byte it may reach, end the first byte it may not.</dd>
+<dt id="capability">capability</dt><dd>A pointer that carries its own bounds, permissions and a link to its object's
+lifetime, plus a tag that marks it as genuine. On Capstone every data pointer is one.</dd>
+<dt id="cause">cause</dt><dd>The number in a fault line that says which check failed. In this tutorial: 28, out of
+bounds; 25, revoked; 24, not a capability (the value used as a pointer has no valid tag).</dd>
+<dt id="control">control program</dt><dd>A known-good program run first in every boot. If it does not return its
+expected value (7), the whole run is void.</dd>
+<dt id="cursor">cursor</dt><dd>The address a capability currently points at. Arithmetic moves it; the bounds stay.</dd>
+<dt id="edu">EDU_READY, EDU_SURVIVED, EDU_OK</dt><dd>Markers the programs print: just before the bug, after getting past
+it, and at the end of a fixed program.</dd>
+<dt id="exit">exit status 139</dt><dd>The shell's report for a program killed by signal 11, SIGSEGV: 128 + 11.</dd>
+<dt id="fpga">FPGA board</dt><dd>A chip whose logic can be reprogrammed; here it holds a Capstone processor, so the
+programs run on real hardware.</dd>
+<dt id="lifetime">lifetime</dt><dd>For a heap object, the period from its allocation to its <code>free</code>. A
+capability for a heap object is usable only during it. Stack buffers have no lifetime that ends on return (program
+09).</dd>
+<dt id="movc">movc, cincoffset, shrink, sb</dt><dd>Capstone instructions in the listings: copy a capability; move its
+cursor; narrow its bounds; store one byte through it (checked).</dd>
+<dt id="pc">pc</dt><dd>Program counter: the address of the instruction being executed. In a fault line, the refused
+instruction.</dd>
+<dt id="qemu">QEMU</dt><dd>An emulator: a program that behaves like the Capstone processor, used here alongside the
+FPGA board.</dd>
+<dt id="quarantine">quarantine</dt><dd>ASan holds freed memory back for a while before reusing it, so stale pointers
+hit poisoned memory.</dd>
+<dt id="redzone">redzone</dt><dd>Bytes ASan places around objects and marks as inaccessible.</dd>
+<dt id="revoke">revoke</dt><dd>End an object's lifetime, so every capability for it is refused from then on. On
+Capstone <code>free</code> does it.</dd>
+<dt id="shadow">shadow memory</dt><dd>ASan's map of which bytes of memory may be accessed: one shadow byte for every 8
+bytes.</dd>
+<dt id="tag">tag</dt><dd>A bit kept beside every capability, marking it as genuine. Ordinary data has no valid tag, so
+it cannot be used as a pointer (program 08: cause 24).</dd>
+</dl>

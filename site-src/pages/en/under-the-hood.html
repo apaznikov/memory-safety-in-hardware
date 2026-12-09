@@ -1,0 +1,103 @@
+<header class="chapter-head">
+<span class="kicker">Chapter 2</span>
+<h1>Under the hood</h1>
+<p class="lede">Nothing in the C source mentions bounds or lifetimes. This chapter shows where they come from: the
+compiler and the allocator decide them, and the processor enforces them on every load and store.</p>
+</header>
+
+<h2 id="capability">A pointer is a capability</h2>
+<!--@quiz q-uth-check
+Q: Program 01 writes buf[16]. Where in the compiled program is the bounds check for that store?
+- A compare-and-branch the compiler inserts before the store.
+* No separate instruction: the store itself is checked.
+- A call to a checking function before the store.
+A: The compiled loop below has three instructions: a byte store, a cursor increment and the loop branch. The check is part of <code>sb</code>, against the bounds that <code>malloc</code> put in the capability.
+<!--@end-->
+<p>On Capstone a pointer is a <dfn>capability</dfn>. Besides the address it points at (the <em>cursor</em>), it
+carries the range of memory it may reach, what it may do there, and a link to the lifetime of the object it belongs to.
+Pointer arithmetic moves the cursor but never widens the range. The processor checks every access made through a
+capability against all of this, as part of the load or store instruction itself: reads as much as writes (the fault
+in program 03 is a load).</p>
+<!--@svg capability-anatomy-->
+
+
+
+<h3 id="loop">The loop of program 01, three ways</h3>
+<p>Here is the loop that writes the bytes, as each compiler emitted it. On x86-64 nothing checks the store. With
+AddressSanitizer the compiler adds a check before every store. On Capstone there is no check instruction at all.</p>
+<!--@widget strips-->
+<p>The counts are instructions, not time. The x86-64 compilers unrolled this loop eight times, the Capstone compiler did
+not, so Capstone spends more instructions per byte here than plain x86-64. What matters is what is <em>missing</em>:
+no compare against 16, no call to a checker.</p>
+
+<details><summary>The same loop in LLVM IR (optional)</summary>
+<p>In the compiler's intermediate representation every pointer lives in address space 200, the capability address
+space. <code>malloc</code> returns a capability, and the store goes through one. Again: no comparison against 16.</p>
+<!--@excerpt runs/2026-12-09/compiler-view/01-heap-overflow.ll 25-25 43-44 hl=44-->
+<p class="cite">This IR was produced with the toolchain's clang directly, without the SDK's code-generation options;
+the lines quoted do not depend on them (see the README next to the file).</p>
+</details>
+
+<h2 id="bounds">Where the bounds come from</h2>
+<!--@svg bounds-sources-->
+<h3 id="heap-bounds">Heap: malloc</h3>
+<p>Program 01's capability came out of <code>malloc(16)</code>. QEMU's diagnostic line in the recorded run shows its
+bounds: from <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.0--></code> up to, but not including,
+<code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.1--></code>. That is 16 bytes, and the refused store's
+address was exactly the end.</p>
+<!--@excerpt runs/2026-12-09/compiler-view/01-heap-overflow.s 31-36 68-72 hl=70-->
+
+<h3 id="stack-bounds">Stack: shrink</h3>
+<p>A stack buffer is carved out of the stack pointer, whose capability reaches the whole stack. Before
+<code>buf</code>'s address is handed to <code>strcpy</code>, the compiler narrows it to the buffer's 16 bytes with
+<code>shrink</code> (program 04, where <code>greet</code> is inlined into <code>main</code>):</p>
+<!--@excerpt runs/2026-12-09/compiler-view/04-stack-overflow.s 64-73 hl=69-->
+<p><code>s2</code> starts as an address 112 bytes below the frame pointer, still with the stack's bounds. <code>add</code>
+computes <code>buf + 16</code> and <code>shrink</code> makes <code>s2</code> a capability for exactly that range;
+<code>movc a0, s2</code> passes it to <code>strcpy</code> as its first argument. <code>strcpy</code> needs no
+knowledge of any of this: it just cannot write the 17th byte, because the only pointer it was given does not reach
+it. The compiler narrows other addresses the same way; here is one in program 01, taking the address of a string
+constant (an <code>scc</code> from the global pointer, then a <code>shrink</code>):</p>
+<!--@excerpt runs/2026-12-09/compiler-view/01-heap-overflow.s 44-45 hl=45-->
+
+<div class="box think"><span class="label">Think it through</span>
+<p>The stack buffer is narrowed where its address leaves the function. Is that enough? What would code inside
+<code>greet</code> have to do to write <code>buf[16]</code> without going through the narrowed capability?</p></div>
+
+<h2 id="lifetimes">Lifetimes: what free does</h2>
+<!--@quiz q-uth-stale
+Q: In program 02, the stale write goes to address 0x<!--@val qemu.programs.02-use-after-free.diag.0.cursor--> + 16. Is that address inside the stale pointer's bounds?
+- No: the pointer's bounds were cleared by free.
+* Yes: a bounds check alone would allow it.
+- No: the new object is at a different address.
+A: The recorded bounds are [0x<!--@val qemu.programs.02-use-after-free.diag.0.bounds.0-->, 0x<!--@val qemu.programs.02-use-after-free.diag.0.bounds.1-->): 24 bytes, and the write is at offset 16, the balance field. It is refused with cause 25 because the lifetime ended, not because of the bounds.
+<!--@end-->
+<p>Bounds cannot stop a use after free: a stale pointer still has exactly the right bounds for the old object. So each
+heap object also has a lifetime, and every capability for it is linked to that lifetime. <code>free</code>, which is
+ordinary software in the C library, <em>revokes</em> the object: it ends the lifetime. From then on the processor
+refuses every access through any capability for that object, wherever copies of it are kept, with cause 25. Nothing
+has to find the copies: each capability carries a link to the object's lifetime record, the check on every access
+consults that record, and <code>free</code> marks the record ended (this is Capstone's design; the records show only
+its effect, the refusal). If the allocator hands out the same memory again,
+the new object has a new lifetime and new capabilities.</p>
+<!--@widget timeline-->
+
+
+
+<h3 id="double-free">Why a double free is caught too</h3>
+<p>In program 03's image, <code>free</code> is a four-instruction jump to <code>__libc_free</code>, which starts like
+this:</p>
+<!--@excerpt runs/2026-12-10/disasm/03-free.capstone.txt 1-5-->
+<!--@excerpt runs/2026-12-10/disasm/03-libc_free-start.capstone.txt 1-4 hl=4-->
+<p>It copies its argument, branches away when it is <code>NULL</code>, and then loads one byte through the pointer into
+<code>zero</code>, a register that discards whatever is written to it. The load exists only to be checked. On a second
+<code>free</code> the pointer belongs to an ended lifetime, so that load, the third instruction, is refused before
+<code>free</code> has updated anything (the recorded fault is at exactly this instruction). The double free is caught
+because this allocator chose to touch the object first: the hardware supplies the check, the allocator supplies the
+access.</p>
+
+<div class="box check"><span class="label">Checkpoint</span>
+<p>Who decides a heap object's bounds, who decides a stack buffer's bounds, who ends an object's lifetime, and who
+checks all three?</p>
+<details><summary>Answer</summary><p>The allocator (<code>malloc</code>); the compiler (<code>shrink</code>); the
+allocator again (<code>free</code>); and the processor, on every load and store. Only the last one is hardware.</p></details></div>

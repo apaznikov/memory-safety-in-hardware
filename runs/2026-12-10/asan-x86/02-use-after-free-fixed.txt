@@ -1,0 +1,2 @@
+EDU_OK:02-use-after-free-fixed bob's balance=0
+EXIT_STATUS:0

@@ -1,0 +1,71 @@
+0000000000001190 <main>:
+    1190:	push   r15
+    1192:	push   r14
+    1194:	push   rbx
+    1195:	mov    r15d,0x11
+    119b:	cmp    edi,0x2
+    119e:	jl     11b3 <main+0x23>
+    11a0:	mov    rdi,QWORD PTR [rsi+0x8]
+    11a4:	xor    esi,esi
+    11a6:	mov    edx,0xa
+    11ab:	call   1060 <strtol@plt>
+    11b0:	movsxd r15,eax
+    11b3:	mov    edi,0x10
+    11b8:	call   1070 <malloc@plt>
+    11bd:	test   rax,rax
+    11c0:	je     1200 <main+0x70>
+    11c2:	mov    r14,rax
+    11c5:	lea    rdi,[rip+0xe38]        # 2004 <_IO_stdin_used+0x4>
+    11cc:	xor    ebx,ebx
+    11ce:	mov    rsi,r15
+    11d1:	xor    eax,eax
+    11d3:	call   1050 <printf@plt>
+    11d8:	mov    rax,QWORD PTR [rip+0x2de9]        # 3fc8 <stdout@GLIBC_2.2.5>
+    11df:	mov    rdi,QWORD PTR [rax]
+    11e2:	call   1080 <fflush@plt>
+    11e7:	test   r15,r15
+    11ea:	je     126c <main+0xdc>
+    11f0:	mov    eax,r15d
+    11f3:	and    eax,0x7
+    11f6:	cmp    r15,0x8
+    11fa:	jae    1207 <main+0x77>
+    11fc:	xor    ecx,ecx
+    11fe:	jmp    1248 <main+0xb8>
+    1200:	mov    ebx,0x1
+    1205:	jmp    1280 <main+0xf0>
+    1207:	and    r15,0xfffffffffffffff8
+    120b:	xor    ecx,ecx
+    120d:	nop    DWORD PTR [rax]
+    1210:	mov    BYTE PTR [r14+rcx*1],0x41
+    1215:	mov    BYTE PTR [r14+rcx*1+0x1],0x41
+    121b:	mov    BYTE PTR [r14+rcx*1+0x2],0x41
+    1221:	mov    BYTE PTR [r14+rcx*1+0x3],0x41
+    1227:	mov    BYTE PTR [r14+rcx*1+0x4],0x41
+    122d:	mov    BYTE PTR [r14+rcx*1+0x5],0x41
+    1233:	mov    BYTE PTR [r14+rcx*1+0x6],0x41
+    1239:	mov    BYTE PTR [r14+rcx*1+0x7],0x41
+    123f:	add    rcx,0x8
+    1243:	cmp    r15,rcx
+    1246:	jne    1210 <main+0x80>
+    1248:	test   rax,rax
+    124b:	je     126c <main+0xdc>
+    124d:	mov    rdx,r14
+    1250:	add    rdx,rcx
+    1253:	xor    ecx,ecx
+    1255:	data16 cs nop WORD PTR [rax+rax*1+0x0]
+    1260:	mov    BYTE PTR [rdx+rcx*1],0x41
+    1264:	inc    rcx
+    1267:	cmp    rax,rcx
+    126a:	jne    1260 <main+0xd0>
+    126c:	lea    rdi,[rip+0xdd5]        # 2048 <_IO_stdin_used+0x48>
+    1273:	call   1040 <puts@plt>
+    1278:	mov    rdi,r14
+    127b:	call   1030 <free@plt>
+    1280:	mov    eax,ebx
+    1282:	pop    rbx
+    1283:	pop    r14
+    1285:	pop    r15
+    1287:	ret
+
+Disassembly of section .fini:
+

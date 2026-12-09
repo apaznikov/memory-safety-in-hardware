@@ -1,0 +1,4 @@
+08-forged-pointer.c:12:31: warning: cast to smaller integer type 'uintptr_t' (aka 'unsigned long') from 'char *' [-Wpointer-to-int-cast]
+08-forged-pointer.c:13:20: warning: cast to 'char *' from smaller integer type 'uintptr_t' (aka 'unsigned long') [-Wint-to-pointer-cast]
+08-forged-pointer.c:13:20: warning: casting a value of type 'uintptr_t' (aka 'unsigned long') to 'char *' does not restore capability provenance on Capstone: the result is untagged and faults when dereferenced [-Wcapstone-pointer-roundtrip]
+3 warnings generated.

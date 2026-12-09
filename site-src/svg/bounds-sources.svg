@@ -1,0 +1,19 @@
+<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 170" role="img" aria-labelledby="bs-t"><title id="bs-t">Where bounds come from: on the heap, malloc returns a capability for exactly the object; on the stack, the compiler narrows the stack pointer's capability to the buffer with shrink before its address is handed on.</title>
+<text class="t-h" x="20" y="30">Heap: the allocator sets the bounds</text>
+<rect class="f-panel2 s-line" x="20" y="48" width="150" height="50" rx="10"/><text class="t-m" x="95" y="78" text-anchor="middle">malloc(16)</text>
+<path class="s-muted" d="M170 73H210" stroke-width="1.5"/>
+<rect class="f-panel s-line" x="210" y="54" width="300" height="38" rx="6" stroke-dasharray="3 3"/>
+<rect class="f-cap-soft s-cap" x="260" y="54" width="160" height="38" rx="6" stroke-width="2"/>
+<path class="s-cap" d="M260 48V40H420V48" fill="none" stroke-width="2.5"/><text class="t-m t-cap" x="340" y="34" text-anchor="middle">exactly 16 bytes</text>
+<text class="t" x="20" y="130">The capability malloc returns reaches the object and nothing else, so an overflow</text>
+<text class="t" x="20" y="148">fails at the first byte past it, wherever the store happens: your code or the C library.</text>
+<text class="t-h" x="560" y="30">Stack: the compiler narrows with shrink</text>
+<rect class="f-panel2 s-line" x="560" y="48" width="160" height="50" rx="10"/><text class="t-m" x="640" y="70" text-anchor="middle">sp: the whole</text><text class="t-m" x="640" y="88" text-anchor="middle">stack</text>
+<path class="s-muted" d="M720 73H760" stroke-width="1.5"/>
+<rect class="f-cap-soft s-cap" x="760" y="48" width="130" height="50" rx="10" stroke-width="2"/><text class="t-m t-cap" x="825" y="78" text-anchor="middle">shrink</text>
+<path class="s-muted" d="M890 73H930" stroke-width="1.5"/>
+<rect class="f-cap-soft s-cap" x="930" y="54" width="130" height="38" rx="6" stroke-width="2"/><text class="t-m t-cap" x="995" y="78" text-anchor="middle">buf[16]</text>
+<text class="t" x="560" y="130">Before buf's address leaves the function (here, into strcpy), the compiler</text>
+<text class="t" x="560" y="148">emits shrink: a new capability for exactly buf's 16 bytes.</text>
+</svg></div>
+<figcaption>Both are software decisions: the allocator and the compiler choose the bounds. The hardware only enforces them, on every load and store.</figcaption></figure>

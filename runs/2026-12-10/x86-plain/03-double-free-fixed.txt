@@ -1,0 +1,3 @@
+using session token
+EDU_OK:03-double-free-fixed
+EXIT_STATUS:0
