@@ -7,7 +7,7 @@
 
   W.register('splice', function (root) {
     var raw = W.EDU.board_raw;
-    if (!raw) throw new Error('no board record');
+    if (!raw) { root.appendChild(W.el('p', { class: 'noscript-note', text: W.t('sp_pending') })); return; }
     var progs = [], re = /EDU_BEGIN:(\S+)/g, m;
     while ((m = re.exec(raw))) progs.push(m[1]);
     var withSplice = progs.filter(function (p) { return /EDU_READY:[^\n]*\[\s*\d+\.\d+\]/.test(segment(p)); });

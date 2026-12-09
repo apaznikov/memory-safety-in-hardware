@@ -89,22 +89,23 @@ exit status 139
 <p>Every bug that was stopped left one line in the kernel log. Take it apart: click a field. Switch on the comparison
 to put the FPGA board's line under QEMU's; identical fields are underlined in green.</p>
 <div class="w wide" data-widget="decoder" data-arg=""><div class="fallback"><p class="noscript-note">The fault-line decoder needs JavaScript. The recorded fault lines are on this page.</p></div></div>
-<p>On the FPGA board, [DEV: no board_summary.same] of [DEV: no board_summary.total] programs ended exactly as in
-QEMU: the same exit status and, for every fault, the same cause, instruction offset and address (the process ids
-differ, as they do between any two boots). The build refuses to publish this page if any program differs.</p>
+
+<p class="box note"><span class="label">FPGA run pending</span> This version's programs are pre-registered for a run
+on the FPGA board; until it lands, the comparison shows QEMU only. In this tutorial's first version, every program that
+ran on both machines ended exactly as in QEMU (<a href="v1/hardware.html">version 1</a>).</p>
 
 <div class="box note"><span class="label">Reading the board's console</span>
 <p>On the FPGA board the kernel writes to the same serial line as the programs, so its lines can land in the middle of
 a program's line. The program had printed its whole line; the two streams are interleaved on the wire. The grader
 untangles them with one rule: kernel text that starts in the middle of a line is dropped, and faults are read from the
 script's own <code>EDU_FAULT</code> lines.</p>
-<div class="w wide" data-widget="splice" data-arg=""><div class="fallback"><p class="noscript-note">No board record yet.</p></div></div>
+<p class="noscript-note">The board's console for this version will
+appear here when the FPGA run lands.</p>
 </div>
 
 <h2 id="fixed">The fixed programs</h2>
 <p>Protection that also broke correct programs would be useless. Of the 8 fixed versions,
-8 ran to completion with no fault in QEMU and none (no board record yet) on the
-board; the grader checks both.</p>
+8 ran to completion with no fault in QEMU; the FPGA run is pending.</p>
 
 <h2 id="what-ran">What exactly ran</h2>
 <ul>

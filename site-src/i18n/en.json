@@ -237,5 +237,7 @@
   "st_show": "Show the instructions and what they do",
   "dec_ra_main": "ra holds the last return address written. main has made calls, so ra is where its most recent call returned to, a few instructions before the fault: it does not point at the bug's caller.",
   "dec_ra_leaf": "ra holds the last return address written. This routine has not called anything, so ra still points into its caller: the code that handed it the bad pointer.",
-  "l_rec_by_16": "recorded by program 01 (a lone 16-byte buffer, same layout up to byte 16)"
+  "l_rec_by_16": "recorded by program 01 (a lone 16-byte buffer, same layout up to byte 16)",
+  "pending": "pending",
+  "sp_pending": "The FPGA run of this version is pending."
 }

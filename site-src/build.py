@@ -213,7 +213,7 @@ def matrix(data):
 
 def tag_html(c):
     if c is None:
-        return '<span class="tag plain">not run</span>'
+        return '<span class="tag plain">pending</span>'
     return f'<span class="tag {esc(c["cls"])}">{esc(c["text"])}</span>'
 
 
@@ -251,7 +251,7 @@ STATIC_FALLBACK = {
     'matrix': fb_matrix,
     'decoder': lambda d, a: fb_text('The fault-line decoder needs JavaScript. The recorded fault lines are on this page.'),
     'splice': lambda d, a: (f'<pre class="log">{esc(d["board_raw"][:1600])}</pre>' if d['board_raw']
-                            else fb_text('No board record yet.')),
+                            else fb_text('The FPGA run of this version is pending.')),
     'grader': lambda d, a: fb_text('The in-browser grader needs JavaScript. <code>python3 grader/grade.py</code> does the same.'),
     'lab': lambda d, a: fb_text('The bounds lab needs JavaScript.'),
     'timeline': lambda d, a: fb_text('The lifetime timeline needs JavaScript.'),
@@ -327,6 +327,9 @@ def val(data, path):
 
 
 def render_body(text, data, sc):
+    has_board = bool(data['board'])
+    text = re.sub(r'<!--@ifboard-->(.*?)(?:<!--@else-->(.*?))?<!--@endif-->',
+                  lambda m: m[1] if has_board else (m[2] or ''), text, flags=re.S)
     text = re.sub(r'<!--@quiz ([\w-]+)(?:-->)?\s*\n(.*?)<!--@end-->', lambda m: quiz(m[1], m[2]), text, flags=re.S)
 
     def one(m):
@@ -486,12 +489,12 @@ Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 
 '''
 
 
-def build(lang, run, dev):
+def build(lang, run, dev, pending=False):
     global DEV
     DEV = dev
     data = D.load(run)
-    if not data['board'] and not dev:
-        raise BuildError(f'{run}: no board record (use --dev for a preview without it)')
+    if not data['board'] and not (dev or pending):
+        raise BuildError(f'{run}: no board record (use --pending to publish with the FPGA run marked pending)')
     sc = scenarios.build(data)
     strings = json.loads((HERE / 'i18n' / f'{lang}.json').read_text(encoding='utf-8'))
     out = OUT if lang == 'en' else OUT / lang
@@ -522,7 +525,7 @@ def build(lang, run, dev):
         (out / page[0]).write_text(page_html(i, page, body, lang, strings), encoding='utf-8')
     audit_output(out)
     print(f'built {len(PAGES)} pages from {run} into {out.relative_to(ROOT)}'
-          + ('' if data['board'] else ' (DEV PREVIEW: no board record)'))
+          + ('' if data['board'] else (' (FPGA run pending)' if pending else ' (DEV PREVIEW: no board record)')))
 
 
 def audit_output(out):
@@ -543,9 +546,10 @@ def main():
     ap.add_argument('--lang', default='en')
     ap.add_argument('--run', default='runs/2026-12-10')
     ap.add_argument('--dev', action='store_true')
+    ap.add_argument('--pending', action='store_true', help='publish before the board record exists: FPGA marked pending')
     a = ap.parse_args()
     try:
-        build(a.lang, a.run, a.dev)
+        build(a.lang, a.run, a.dev, a.pending)
     except (BuildError, D.RecordError, scenarios.ScenarioError, OSError, KeyError) as e:
         print(f'build failed: {type(e).__name__}: {e}', file=sys.stderr)
         return 1

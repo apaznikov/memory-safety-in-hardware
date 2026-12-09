@@ -61,8 +61,8 @@ and why it does not.</li>
 <h2 id="expected">What students will see</h2>
 <!--@widget matrix-->
 <p>Fixed programs that completed with no fault, of <!--@val fixed_summary.total-->: x86-64
-<!--@val fixed_summary.x86_ok-->, ASan <!--@val fixed_summary.asan_ok-->, QEMU <!--@val fixed_summary.qemu_ok-->, FPGA
-<!--@val fixed_summary.board_ok-->.</p>
+<!--@val fixed_summary.x86_ok-->, ASan <!--@val fixed_summary.asan_ok-->, QEMU <!--@val fixed_summary.qemu_ok--><!--@ifboard-->, FPGA
+<!--@val fixed_summary.board_ok--><!--@else--> (FPGA run pending)<!--@endif-->.</p>
 
 <h2 id="pitfalls">Common pitfalls</h2>
 <ul>

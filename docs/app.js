@@ -923,7 +923,7 @@
 
   W.register('splice', function (root) {
     var raw = W.EDU.board_raw;
-    if (!raw) throw new Error('no board record');
+    if (!raw) { root.appendChild(W.el('p', { class: 'noscript-note', text: W.t('sp_pending') })); return; }
     var progs = [], re = /EDU_BEGIN:(\S+)/g, m;
     while ((m = re.exec(raw))) progs.push(m[1]);
     var withSplice = progs.filter(function (p) { return /EDU_READY:[^\n]*\[\s*\d+\.\d+\]/.test(segment(p)); });
@@ -1199,7 +1199,7 @@
       head.appendChild(W.el('th', { scope: 'col', class: j >= 2 ? 'cap-col' : '' }, [
         W.el('span', { class: 'big', text: played.length ? caught + '/' + played.length : '\u2013' }),
         W.el('span', { class: 'colname', text: W.t(c) }),
-        W.el('span', { class: 'sub', text: played.length ? W.t('stopped_word') : W.t('not_run') })]));
+        W.el('span', { class: 'sub', text: played.length ? W.t('stopped_word') : (j === 3 && !W.EDU.board ? W.t('pending') : W.t('not_run')) })]));
     });
     tb.appendChild(head);
     var groupShown = false;
@@ -1212,7 +1212,7 @@
       tr.appendChild(W.el('td', { class: 'prog' }, [W.el('a', { href: W.replayHref(r.prog), text: r.prog }), W.el('span', { class: 'sub', text: r.title })]));
       r.cells.forEach(function (c, j) {
         var td = W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(COLS[j]) });
-        if (!c) td.appendChild(W.el('span', { class: 'tag plain', text: W.t('not_run') }));
+        if (!c) td.appendChild(W.el('span', { class: 'tag plain', text: j === 3 && !W.EDU.board ? W.t('pending') : W.t('not_run') }));
         else {
           var tag = W.el('span', { class: 'tag ' + c.cls + (c.kind === 'caught' ? ' solid' : ''), title: c.text, html: (ICON[c.kind] || '') + '<span></span>' });
           tag.lastChild.textContent = shortText(c);
