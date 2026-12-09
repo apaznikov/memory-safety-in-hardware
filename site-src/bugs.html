@@ -14,8 +14,8 @@ buffer in the heap, often the allocator's metadata or another object.</p>
 
 <h2>02 · Use after free</h2>
 <p>The program frees an object, allocates a new one (which may reuse the same memory), and then writes through a
-pointer it kept from before. On a conventional machine that write modifies the <em>new</em> object: here, another
-account's balance.</p>
+pointer it kept from before. If the memory was reused, on a conventional machine that write modifies the <em>new</em>
+object: here, another account's balance. The program prints whether the new object got the same address.</p>
 {{src:02-use-after-free.c}}
 <details><summary>Fixed version</summary>{{src:02-use-after-free-fixed.c}}</details>
 

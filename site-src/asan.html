@@ -4,8 +4,9 @@ are most likely to use in practice. How does it compare?</p>
 
 <h2>How ASan works</h2>
 <ul>
-<li>The compiler inserts a check before every load and store. The check looks the address up in <em>shadow
-memory</em>, which records which bytes of the program's memory may be accessed.</li>
+<li>The compiler inserts a check before every load and store, and ASan wraps library functions such as
+<code>strcpy</code> with checking versions. The check looks the address up in <em>shadow memory</em>, which records
+which bytes of the program's memory may be accessed.</li>
 <li>The allocator surrounds each heap object with <em>redzones</em>, unaddressable bytes, and the compiler does the
 same for stack buffers. An overflow that runs into a redzone is reported.</li>
 <li>Freed memory is put in <em>quarantine</em> and marked unaddressable for a while before it is reused. A use
@@ -22,7 +23,9 @@ report:</p>
 <h3>03 · Double free</h3>{{asan:03-double-free}}
 <h3>04 · Stack buffer overflow</h3>{{asan:04-stack-overflow}}
 <p>ASan reports all four, with more detail than the hardware gives: it names the kind of bug and prints stack traces.
-That is what makes it a good debugging tool.</p>
+That is what makes it a good debugging tool. Note the first line of 02: ASan gave the new object a
+<em>different</em> address, because the freed memory is still in quarantine. The Capstone allocator reused the same
+address, and the stale pointer was still refused.</p>
 
 <h2>A bug ASan cannot see</h2>
 <p>Here the faulty index jumps from buffer <code>a</code> straight into buffer <code>b</code>, over the redzone between

@@ -1,6 +1,6 @@
 <h1>2 · Under the hood</h1>
 <p class="lede">Nothing in the C source mentions bounds or lifetimes. This page shows where they come from: the
-compiler makes every pointer a capability and narrows it to the object, and the allocator does the same for heap
+compiler makes every data pointer a capability and narrows it to the object, and the allocator does the same for heap
 objects and takes the capability back on <code>free</code>.</p>
 
 <h2>A pointer is a capability</h2>
@@ -39,7 +39,7 @@ loop you would get on any machine. The check happens in hardware, on the store.<
 object, so the store at offset 16 falls outside it.</p>
 
 <h3>In assembly: the stack buffer</h3>
-<p>A stack buffer is carved out of the stack pointer, which can reach the whole stack. Before <code>buf</code> escapes
+<p>A stack buffer is carved out of the stack pointer, whose capability reaches far more than the buffer. Before <code>buf</code> escapes
 to <code>strcpy</code>, the compiler narrows the capability to the buffer's 16 bytes with <code>shrink</code>
 (program 04, <code>greet</code> inlined into <code>main</code>):</p>
 <pre>	li	s4, 16
@@ -52,7 +52,7 @@ to <code>strcpy</code>, the compiler narrows the capability to the buffer's 16 b
 	movc	a0, s2                    <span class="c"># first argument of strcpy: the narrowed capability</span>
 	movc	a1, s1
 	jalr	a2                        <span class="c"># call strcpy</span></pre>
-<p><code>strcpy</code> itself is unchanged C library code. It simply cannot write the 17th byte, because the only
+<p><code>strcpy</code> contains no Capstone-specific check. It simply cannot write the 17th byte, because the only
 pointer it was given does not reach it.</p>
 
 <h2>Lifetimes: revocation on <code>free</code></h2>
@@ -61,8 +61,10 @@ Capstone every heap object also gets its own lifetime record, and each capabilit
 <code>free</code> <em>revokes</em> the object: it ends that lifetime in hardware. From then on every capability for
 the object, wherever copies of it are stored, is refused on use with cause 25. If the memory is handed out again,
 the new object gets a new lifetime and new capabilities, so the old ones cannot reach it.</p>
-<p>This also catches a double free: the second <code>free</code> receives a revoked capability, and the allocator's
-first access through it is refused.</p>
+<p>This also catches a double free. Capstone's <code>free</code> deliberately touches the object through the pointer
+it was given before doing anything else (<code>lbu zero, 0(a1)</code>, a one-byte load whose result is discarded). The
+second <code>free</code> receives a revoked capability, so that first access is refused, before the allocator's lists
+are changed.</p>
 
 <div class="box check"><span class="label">Checkpoint</span>
 <p>Where is the "bounds check" for <code>buf[16] = 'A'</code> in program 01, and who computed the bounds it uses?</p>

@@ -65,8 +65,8 @@ int main(void) {
 
 <h2>02 · Use after free</h2>
 <p>The program frees an object, allocates a new one (which may reuse the same memory), and then writes through a
-pointer it kept from before. On a conventional machine that write modifies the <em>new</em> object: here, another
-account's balance.</p>
+pointer it kept from before. If the memory was reused, on a conventional machine that write modifies the <em>new</em>
+object: here, another account's balance. The program prints whether the new object got the same address.</p>
 <pre><span class="c">/* 02: use after free. A pointer kept after free() is used again. */</span>
 #include &lt;stdio.h&gt;
 #include &lt;stdlib.h&gt;
@@ -79,20 +79,22 @@ int main(void) {
     if (!a) return 1;
     strcpy(a-&gt;owner, &quot;alice&quot;);
     a-&gt;balance = 100;
-    struct account *alias = a;           <span class="c">/* a second pointer to the same object */</span>
+    struct account *volatile alias = a;  <span class="c">/* a second pointer to the same object (volatile: keep the heap calls) */</span>
     free(a);                             <span class="c">/* the object&#x27;s lifetime ends here */</span>
-    struct account *b = malloc(sizeof *b);   <span class="c">/* the allocator may hand the same memory out again */</span>
+    struct account *volatile b = malloc(sizeof *b);   <span class="c">/* the allocator may hand the same memory out again */</span>
     if (!b) return 1;
+    strcpy(b-&gt;owner, &quot;bob&quot;);
     b-&gt;balance = 0;
-    puts(&quot;EDU_READY:02-use-after-free writing through the stale pointer&quot;);
+    printf(&quot;EDU_READY:02-use-after-free new object at the %s address; writing through the stale pointer\n&quot;,
+           (void *)b == (void *)alias ? &quot;same&quot; : &quot;a different&quot;);
     fflush(stdout);
-    ((volatile struct account *)alias)-&gt;balance = 1000000;   <span class="c">/* use after free */</span>
-    printf(&quot;EDU_SURVIVED:02-use-after-free new object&#x27;s balance=%ld\n&quot;, b-&gt;balance);
+    alias-&gt;balance = 1000000;            <span class="c">/* use after free */</span>
+    printf(&quot;EDU_SURVIVED:02-use-after-free %s&#x27;s balance=%ld\n&quot;, b-&gt;owner, b-&gt;balance);
     free(b);
     return 0;
 }
 </pre><p class="small"><a href="https://github.com/project-starch/llvm-capstone/blob/edu/memsafety-site/capstone/edu/memsafety/programs/02-use-after-free.c">02-use-after-free.c</a></p>
-<details><summary>Fixed version</summary><pre><span class="c">/* 02, fixed: finish using the object before freeing it, and drop the pointer. */</span>
+<details><summary>Fixed version</summary><pre><span class="c">/* 02, fixed: finish using the object before freeing it, and drop every copy of the pointer. */</span>
 #include &lt;stdio.h&gt;
 #include &lt;stdlib.h&gt;
 #include &lt;string.h&gt;
@@ -100,17 +102,18 @@ int main(void) {
 struct account { char owner[16]; long balance; };
 
 int main(void) {
-    struct account *a = malloc(sizeof *a);
+    struct account *volatile a = malloc(sizeof *a);
     if (!a) return 1;
     strcpy(a-&gt;owner, &quot;alice&quot;);
     a-&gt;balance = 100;
-    a-&gt;balance += 50;
+    a-&gt;balance += 50;                    <span class="c">/* all uses happen before free */</span>
     free(a);
     a = NULL;
-    struct account *b = malloc(sizeof *b);
+    struct account *volatile b = malloc(sizeof *b);
     if (!b) return 1;
+    strcpy(b-&gt;owner, &quot;bob&quot;);
     b-&gt;balance = 0;
-    printf(&quot;EDU_OK:02-use-after-free-fixed balance=%ld\n&quot;, b-&gt;balance);
+    printf(&quot;EDU_OK:02-use-after-free-fixed %s&#x27;s balance=%ld\n&quot;, b-&gt;owner, b-&gt;balance);
     free(b);
     return 0;
 }
@@ -216,8 +219,8 @@ int main(int argc, char **argv) {
 <footer><div class="wrap">
 <p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
 <p>Source of every program, the grader and the recorded runs:
-<a href="https://github.com/project-starch/llvm-capstone/blob/edu/memsafety-site/capstone/edu/memsafety">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed; only the kernel's log prefix is shown as
-<code>capstone:</code>.</p>
+<a href="https://github.com/project-starch/llvm-capstone/tree/edu/memsafety-site/capstone/edu/memsafety">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
+<code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
 </div></footer>
 </body>
 </html>

@@ -10,15 +10,17 @@ int main(void) {
     if (!a) return 1;
     strcpy(a->owner, "alice");
     a->balance = 100;
-    struct account *alias = a;           /* a second pointer to the same object */
+    struct account *volatile alias = a;  /* a second pointer to the same object (volatile: keep the heap calls) */
     free(a);                             /* the object's lifetime ends here */
-    struct account *b = malloc(sizeof *b);   /* the allocator may hand the same memory out again */
+    struct account *volatile b = malloc(sizeof *b);   /* the allocator may hand the same memory out again */
     if (!b) return 1;
+    strcpy(b->owner, "bob");
     b->balance = 0;
-    puts("EDU_READY:02-use-after-free writing through the stale pointer");
+    printf("EDU_READY:02-use-after-free new object at the %s address; writing through the stale pointer\n",
+           (void *)b == (void *)alias ? "same" : "a different");
     fflush(stdout);
-    ((volatile struct account *)alias)->balance = 1000000;   /* use after free */
-    printf("EDU_SURVIVED:02-use-after-free new object's balance=%ld\n", b->balance);
+    alias->balance = 1000000;            /* use after free */
+    printf("EDU_SURVIVED:02-use-after-free %s's balance=%ld\n", b->owner, b->balance);
     free(b);
     return 0;
 }

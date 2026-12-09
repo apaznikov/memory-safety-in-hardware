@@ -30,9 +30,9 @@ object it belongs to. The hardware checks that link on every load and store. Whe
 a buffer, or uses an object after freeing it, the access is refused and the program stops with an exception that
 names the reason.</p>
 
-<p>Every program here was compiled with the Capstone LLVM toolchain and run twice: in QEMU, an emulator of the
-Capstone processor, and on a Capstone processor built on an FPGA board. The outputs on these pages are copied from
-those runs.</p>
+<p>The four bug programs and their fixed versions were compiled with the Capstone LLVM toolchain and run in QEMU,
+an emulator of the Capstone processor, and on a Capstone processor built on an FPGA board. Every output on these
+pages is copied from a recorded run; a box marked <em>pending</em> is a run not yet recorded.</p>
 
 <h2>What you will do</h2>
 <div class="cards">
@@ -49,15 +49,16 @@ those runs.</p>
   <li>You should be comfortable reading C and know what <code>malloc</code> and <code>free</code> do.</li>
   <li>It helps to have met these bugs from the attacker's side: an overflow that overwrites a neighbouring object or a
     return address, and a dangling pointer that ends up pointing at a new object.</li>
-  <li>To run the programs yourself you need the course's Docker image (see <a href="instructors.html">For
-    instructors</a>). Without it you can still follow every step: each page shows the recorded output.</li>
+  <li>Running the programs yourself needs the Capstone toolchain and emulator (see <a href="instructors.html">For
+    instructors</a>). Without them you can still follow every step: each page shows the recorded output, and the
+    grader runs on the recorded logs.</li>
 </ul>
 
 <div class="box think"><span class="label">How to read the boxes</span>
 <p><b>Try it</b> boxes are commands to run. <b>Checkpoint</b> boxes ask a question; the answer is folded underneath.
 <b>Think it through</b> boxes go one step further.</p></div>
 
-<h2>The four causes you will meet</h2>
+<h2>The two causes you will meet</h2>
 <div class="table-scroll"><table>
 <tr><th>Cause</th><th>Meaning</th><th>Raised by</th></tr>
 <tr><td><code>28</code></td><td>Out of bounds: the address is outside the range the capability may reach.</td><td>heap overflow, stack overflow</td></tr>
@@ -71,8 +72,8 @@ status 139.</p>
 <footer><div class="wrap">
 <p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
 <p>Source of every program, the grader and the recorded runs:
-<a href="https://github.com/project-starch/llvm-capstone/blob/edu/memsafety-site/capstone/edu/memsafety">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed; only the kernel's log prefix is shown as
-<code>capstone:</code>.</p>
+<a href="https://github.com/project-starch/llvm-capstone/tree/edu/memsafety-site/capstone/edu/memsafety">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
+<code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
 </div></footer>
 </body>
 </html>

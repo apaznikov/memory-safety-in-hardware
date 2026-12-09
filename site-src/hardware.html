@@ -9,7 +9,9 @@ prints the kernel's record of the fault:</p>
 EDU_EXIT:&lt;program&gt;:&lt;exit status&gt;          <span class="c"># 0 = completed, 139 = killed by SIGSEGV</span>
 EDU_FAULT:&lt;program&gt;: ... fault cause=C pc=... address=...</pre>
 <p>In the fault line, <code>cause</code> is the reason, <code>pc</code> the instruction that was refused, and
-<code>address</code> the memory it tried to reach. Before the programs the script runs a known-good control program;
+<code>address</code> the memory it tried to reach. QEMU also prints a diagnostic line starting
+<code>[CAPSTONE]</code> with the capability's bounds: <code>bounds = (lowest, end)</code>, where <code>end</code> is
+the first address the capability may <em>not</em> reach. Before the programs the script runs a known-good control program;
 if the control fails, the whole run is void.</p>
 
 <div class="box try"><span class="label">Try it</span>
@@ -21,15 +23,16 @@ if the control fails, the whole run is void.</p>
 <h2>01 · Heap buffer overflow: cause 28</h2>
 <p>{{status:01-heap-overflow}}</p>
 <div class="pair"><div><h4>QEMU</h4>{{qemu:01-heap-overflow}}</div><div><h4>FPGA board</h4>{{board:01-heap-overflow}}</div></div>
-<p>The refused instruction is the <code>sb</code> store in <code>main</code>. The buffer starts at the address
-<code>address&nbsp;−&nbsp;16</code>, so the store is the 17th byte.</p>
+<p>The refused instruction is the <code>sb</code> store in <code>main</code>. QEMU's line shows the capability's
+bounds: 16 bytes, ending exactly at the address of the store, so the refused store is the 17th byte.</p>
 
 <h2>02 · Use after free: cause 25</h2>
 <p>{{status:02-use-after-free}}</p>
 <div class="pair"><div><h4>QEMU</h4>{{qemu:02-use-after-free}}</div><div><h4>FPGA board</h4>{{board:02-use-after-free}}</div></div>
-<p>The write through the stale pointer in <code>main</code> is refused: its object was revoked by
-<code>free</code>. The new object, which may occupy the same memory, is never touched. The program never reaches the
-line that prints its balance.</p>
+<p>The allocator handed out the <em>same address</em> for the new object, so on a conventional machine the stale
+write would change bob's balance. Here the write through the stale pointer in <code>main</code> is refused: the old
+object was revoked by <code>free</code>, and the new object has new capabilities. The program never reaches the line
+that prints the balance.</p>
 
 <h2>03 · Double free: cause 25</h2>
 <p>{{status:03-double-free}}</p>
@@ -67,8 +70,8 @@ stack, your code or the C library) does not matter.</p></details></div>
 <ul>
 <li>Programs: compiled with the Capstone LLVM toolchain and its C library (musl), <code>-O2</code>.</li>
 <li>QEMU: the Capstone QEMU model, booting the same Linux kernel image as the board.</li>
-<li>FPGA: a Capstone processor (a modified CVA6 RISC-V core) on an FPGA board, running the same Linux image and the
-same program files, byte for byte.</li>
+<li>FPGA: a Capstone processor (a modified CVA6 RISC-V core) on an FPGA board, booting the same Linux image with the
+same program files, byte for byte. Program 05 (on the <a href="asan.html">ASan page</a>) ran in QEMU only.</li>
 <li>The recorded outputs, the image checksums and the boot script are in the repository under
 <code>runs/2026-12-09/</code>.</li>
 </ul>

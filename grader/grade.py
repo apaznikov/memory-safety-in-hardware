@@ -7,7 +7,9 @@ A bug program PASSES only if all of these hold:
   - it ended with exit status 139 (SIGSEGV);
   - exactly one kernel line "sublet: fault cause=C" was logged for it, with the expected cause.
 A fixed program PASSES if it ended with status 0, printed EDU_OK:<name>, and logged no fault.
-The run is VOID unless the control (smoke.dom) read 7 and the log ends with EDU_DONE.
+The run is VOID unless the control (smoke.dom) read 7 and the log contains EDU_DONE.
+The grader checks the cause, not the pc: it proves which KIND of check fired (bounds or lifetime), not where.
+Give it ONE boot's segment: two concatenated boots give duplicate causes and fail.
 Exit status: 0 all pass, 1 any fail, 2 VOID or bad input. No data is an error, never a pass.
 """
 import csv, re, sys

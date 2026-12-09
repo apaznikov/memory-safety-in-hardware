@@ -146,8 +146,8 @@ def main():
 <footer><div class="wrap">
 <p>{ACK}</p>
 <p>Source of every program, the grader and the recorded runs:
-<a href="{REPO}">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed; only the kernel's log prefix is shown as
-<code>capstone:</code>.</p>
+<a href="{REPO.replace('/blob/', '/tree/')}">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
+<code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
 </div></footer>
 </body>
 </html>

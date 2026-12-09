@@ -1,0 +1,3 @@
+# QEMU only, not in fw_payload.bin: program 05 and its boot script
+eec6b42b48783eef6d4ef5f6ed419835a5a5ca80d64a87bacd7a88cb1f934e28  05-overflow-into-neighbour.dom
+0fdd314efd275247d0dbe4adae2b48a0dc9a04295e6f4a6fe05b5304bc7f1946  init-qemu-05

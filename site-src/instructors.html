@@ -16,10 +16,10 @@ recorded runs.</td></tr>
 <h2>Running the programs</h2>
 <p>Running the programs needs the Capstone toolchain and the Capstone QEMU model. The toolchain
 (<a href="https://github.com/project-starch/llvm-capstone">llvm-capstone</a>) is public. The QEMU model is not yet
-public, so the ready-to-run Docker image (toolchain, QEMU, Linux image and programs, one command) is available to
-instructors on request. Every step of the tutorial can be followed without it, because each page shows the recorded
-output, and the grader runs on the recorded logs.</p>
-<p>With the image, a run is one Linux boot in QEMU that executes all programs in a few seconds after the boot.</p>
+public; instructors who want students to run the programs themselves can ask the authors for a ready-to-run
+environment (toolchain, QEMU, Linux image and programs). Every step of the tutorial can be followed without it,
+because each page shows the recorded output, and the grader runs on the recorded logs.</p>
+<p>A run is one Linux boot in QEMU; after the boot, all programs finish within a few seconds.</p>
 
 <h2>Suggested timing</h2>
 <div class="table-scroll"><table>
@@ -36,8 +36,8 @@ output, and the grader runs on the recorded logs.</p>
 <tr><th>Program</th><th>Capstone</th><th>ASan (x86-64)</th></tr>
 <tr><td>01 heap overflow</td><td>stopped, cause 28</td><td>reported</td></tr>
 <tr><td>02 use after free</td><td>stopped, cause 25</td><td>reported</td></tr>
-<tr><td>03 double free</td><td>stopped, cause 25 (inside <code>free</code>)</td><td>reported</td></tr>
-<tr><td>04 stack overflow</td><td>stopped, cause 28 (inside <code>strcpy</code>)</td><td>reported</td></tr>
+<tr><td>03 double free</td><td>stopped, cause 25 (inside <code>free</code>, before the allocator changes anything)</td><td>reported</td></tr>
+<tr><td>04 stack overflow</td><td>stopped, cause 28 (inside <code>stpcpy</code>, called by <code>strcpy</code>)</td><td>reported</td></tr>
 <tr><td>05 overflow into neighbour</td><td>stopped, cause 28 (QEMU)</td><td><b>not</b> reported</td></tr>
 <tr><td>all fixed versions</td><td>exit 0</td><td>exit 0</td></tr>
 </table></div>

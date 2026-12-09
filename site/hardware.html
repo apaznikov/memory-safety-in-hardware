@@ -30,7 +30,9 @@ prints the kernel's record of the fault:</p>
 EDU_EXIT:&lt;program&gt;:&lt;exit status&gt;          <span class="c"># 0 = completed, 139 = killed by SIGSEGV</span>
 EDU_FAULT:&lt;program&gt;: ... fault cause=C pc=... address=...</pre>
 <p>In the fault line, <code>cause</code> is the reason, <code>pc</code> the instruction that was refused, and
-<code>address</code> the memory it tried to reach. Before the programs the script runs a known-good control program;
+<code>address</code> the memory it tried to reach. QEMU also prints a diagnostic line starting
+<code>[CAPSTONE]</code> with the capability's bounds: <code>bounds = (lowest, end)</code>, where <code>end</code> is
+the first address the capability may <em>not</em> reach. Before the programs the script runs a known-good control program;
 if the control fails, the whole run is void.</p>
 
 <div class="box try"><span class="label">Try it</span>
@@ -42,25 +44,29 @@ if the control fails, the whole run is void.</p>
 <h2>01 · Heap buffer overflow: cause 28</h2>
 <p><span class="tag pending">board: pending</span></p>
 <div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer
+[CAPSTONE] Cap mem access OOB: insn = 00b60023, pc = 3ff7fe1a44, rs1 = x12, cursor = 3ff7fdb050, imm = 0, addr = 3ff7fdb050, size = 1, bounds = (3ff7fdb040, 3ff7fdb050)
 <span class="hl">EDU_EXIT:01-heap-overflow:139</span>
-<span class="hl">[    1.715477] capstone: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=44 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
-<p>The refused instruction is the <code>sb</code> store in <code>main</code>. The buffer starts at the address
-<code>address&nbsp;−&nbsp;16</code>, so the store is the 17th byte.</p>
+<span class="hl">[    1.772609] capstone: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=44 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
+<p>The refused instruction is the <code>sb</code> store in <code>main</code>. QEMU's line shows the capability's
+bounds: 16 bytes, ending exactly at the address of the store, so the refused store is the 17th byte.</p>
 
 <h2>02 · Use after free: cause 25</h2>
 <p><span class="tag pending">board: pending</span></p>
-<div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:02-use-after-free writing through the stale pointer
+<div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:02-use-after-free new object at the same address; writing through the stale pointer
+[CAPSTONE] Cap mem access on revoked capability: pc = 3ff7fe1acc, rs1 = x10, imm = 16, cursor = 3ff7fdb040, bounds = (3ff7fdb040, 3ff7fdb058)
 <span class="hl">EDU_EXIT:02-use-after-free:139</span>
-<span class="hl">[    1.775425] capstone: fault cause=25 pc=0x3ff7fe1a18 address=0x3ff7fdb050 pid=48 comm=02-use-after-fr ra=0x3ff7fe1a0c fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
-<p>The write through the stale pointer in <code>main</code> is refused: its object was revoked by
-<code>free</code>. The new object, which may occupy the same memory, is never touched. The program never reaches the
-line that prints its balance.</p>
+<span class="hl">[    1.833505] capstone: fault cause=25 pc=0x3ff7fe1acc address=0x3ff7fdb050 pid=48 comm=02-use-after-fr ra=0x3ff7fe1ac0 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
+<p>The allocator handed out the <em>same address</em> for the new object, so on a conventional machine the stale
+write would change bob's balance. Here the write through the stale pointer in <code>main</code> is refused: the old
+object was revoked by <code>free</code>, and the new object has new capabilities. The program never reaches the line
+that prints the balance.</p>
 
 <h2>03 · Double free: cause 25</h2>
 <p><span class="tag pending">board: pending</span></p>
 <div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:03-double-free freeing the same pointer again
+[CAPSTONE] Cap mem access on revoked capability: pc = 3ff7fe2418, rs1 = x11, imm = 0, cursor = 3ff7fdb040, bounds = (3ff7fdb040, 3ff7fdb060)
 <span class="hl">EDU_EXIT:03-double-free:139</span>
-<span class="hl">[    1.829830] capstone: fault cause=25 pc=0x3ff7fe2418 address=0x3ff7fdb040 pid=52 comm=03-double-free. ra=0x3ff7fe1ac4 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
+<span class="hl">[    1.893187] capstone: fault cause=25 pc=0x3ff7fe2418 address=0x3ff7fdb040 pid=52 comm=03-double-free. ra=0x3ff7fe1ac4 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
 <p>This time the refused instruction is inside the C library's <code>free</code> (<code>__libc_free</code>): the
 second call receives a capability whose object is already revoked, and its first access through it fails. The
 allocator's lists are never corrupted.</p>
@@ -68,8 +74,9 @@ allocator's lists are never corrupted.</p>
 <h2>04 · Stack buffer overflow: cause 28</h2>
 <p><span class="tag pending">board: pending</span></p>
 <div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:04-stack-overflow copying 24 bytes into a 16-byte buffer
+[CAPSTONE] Cap mem access OOB: insn = 00d500a3, pc = 3ff7fe0c64, rs1 = x10, cursor = 3ff7effcdf, imm = 1, addr = 3ff7effce0, size = 1, bounds = (3ff7effcd0, 3ff7effce0)
 <span class="hl">EDU_EXIT:04-stack-overflow:139</span>
-<span class="hl">[    1.885180] capstone: fault cause=28 pc=0x3ff7fe0c64 address=0x3ff7effce0 pid=56 comm=04-stack-overfl ra=0x3ff7fe9548 fp=0x3ff7effcd0 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
+<span class="hl">[    1.947015] capstone: fault cause=28 pc=0x3ff7fe0c64 address=0x3ff7effce0 pid=56 comm=04-stack-overfl ra=0x3ff7fe9548 fp=0x3ff7effcd0 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
 <p>The refused instruction is inside <code>stpcpy</code>, which <code>strcpy</code> calls: the first store past the
 end of <code>buf</code> is refused, because the capability it was given covers exactly <code>buf</code>. Nothing past
 the buffer is written, so the return address saved further up the frame stays intact. <code>Hello, ...</code> is never
@@ -96,8 +103,8 @@ stack, your code or the C library) does not matter.</p></details></div>
 <ul>
 <li>Programs: compiled with the Capstone LLVM toolchain and its C library (musl), <code>-O2</code>.</li>
 <li>QEMU: the Capstone QEMU model, booting the same Linux kernel image as the board.</li>
-<li>FPGA: a Capstone processor (a modified CVA6 RISC-V core) on an FPGA board, running the same Linux image and the
-same program files, byte for byte.</li>
+<li>FPGA: a Capstone processor (a modified CVA6 RISC-V core) on an FPGA board, booting the same Linux image with the
+same program files, byte for byte. Program 05 (on the <a href="asan.html">ASan page</a>) ran in QEMU only.</li>
 <li>The recorded outputs, the image checksums and the boot script are in the repository under
 <code>runs/2026-12-09/</code>.</li>
 </ul>
@@ -107,8 +114,8 @@ same program files, byte for byte.</li>
 <footer><div class="wrap">
 <p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
 <p>Source of every program, the grader and the recorded runs:
-<a href="https://github.com/project-starch/llvm-capstone/blob/edu/memsafety-site/capstone/edu/memsafety">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed; only the kernel's log prefix is shown as
-<code>capstone:</code>.</p>
+<a href="https://github.com/project-starch/llvm-capstone/tree/edu/memsafety-site/capstone/edu/memsafety">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
+<code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
 </div></footer>
 </body>
 </html>

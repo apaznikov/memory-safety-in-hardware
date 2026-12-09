@@ -5,9 +5,9 @@
 <p>For each buggy program, take its fault line from <a href="hardware.html">Hardware enforcement</a> and answer:</p>
 <ol>
 <li>Is it a spatial error (out of bounds) or a temporal one (lifetime)? Use the cause.</li>
-<li>Which statement in the C source is the refused access? Use the <code>pc</code>: subtract the code base
-(<code>code=</code>) and look the offset up in the program's disassembly
-(<code>llvm-objdump -d</code>).</li>
+<li>Which statement in the C source is the refused access? Use the <code>pc</code>: subtract the start of the code
+(the first number after <code>code=</code>), add the image's link address <code>0x10000</code>, and look that address
+up in the program's disassembly (<code>llvm-objdump -d</code>).</li>
 <li>Was the refused instruction in your code or in the C library? What does that tell you about where checks
 happen?</li>
 </ol>
@@ -48,4 +48,5 @@ graded.</p>
 139"?</p>
 <details><summary>Answer</summary><p>A program can crash for an unrelated reason before it reaches the bug, for example
 a mistake in the setup code. Exit status 139 alone would count that as "the hardware caught the bug". The marker
-proves the program got to the faulty statement, and the cause proves which check stopped it.</p></details></div>
+proves the program got to the faulty statement, and the cause shows which kind of check (bounds or lifetime) stopped
+it. The grader does not check the <code>pc</code>; that is Exercise 1.</p></details></div>

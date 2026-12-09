@@ -1,0 +1,16 @@
+#!/bin/sh
+# Memory-safety tutorial boot: the smoke.dom control, the four fixed programs, then the four bugs.
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev 2>/dev/null
+echo "EDU: up, kernel $(uname -r)"
+mkdir -p /tmp/run && cd /tmp/run && cp /*.dom .
+./smoke.dom; echo "EDU_EXIT:control-smoke:$?"
+for p in 05-overflow-into-neighbour; do
+  echo "EDU_BEGIN:$p"
+  ./$p.dom; rc=$?
+  echo "EDU_EXIT:$p:$rc"
+  busybox dmesg -c | busybox grep -E "sublet: (fault|call)" | sed "s/^/EDU_FAULT:$p: /"
+done
+echo "EDU_DONE"
+busybox poweroff -f; echo "EDU: poweroff failed"; sleep 999999
