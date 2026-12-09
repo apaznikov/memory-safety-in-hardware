@@ -23,39 +23,38 @@
 <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme" title="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 </div></div><div class="progress-line" aria-hidden="true"></div></header>
 <main id="main"><div class="page">
-<section class="hero wide" style="max-width:1120px">
-<div>
+<section class="hero-v2 wide" style="max-width:1120px">
 <span class="kicker">An interactive tutorial</span>
 <h1>Memory safety <span class="glow">in&nbsp;hardware</span></h1>
 <p class="lede">You have seen how a missing bounds check or a dangling pointer turns into an exploit. Here the same bugs
 run on a processor where every pointer carries its own bounds and lifetime, and the hardware refuses any access that
-breaks them.</p>
-<p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:1.4em"><a class="btn primary" href="bugs.html">Start with the bugs →</a>
-<a class="btn" href="hardware.html">Watch the hardware refuse them</a></p>
-</div>
-<div><div class="w" data-widget="hero" data-arg=""><div class="fallback"></div></div></div>
+breaks them. Below: one pointer, four accesses, as they ran.</p>
+<div class="w wide" data-widget="hero" data-arg=""><div class="fallback"><div class="table-scroll"><table><tr><th>Access through p</th><th>On Capstone</th><th>Recorded by</th></tr><tr><td><code>p[15] = &#x27;A&#x27;</code></td><td>allowed</td><td>01-heap-overflow</td></tr><tr><td><code>p[16] = &#x27;A&#x27;</code></td><td>refused, cause 28</td><td>01-heap-overflow</td></tr><tr><td><code>free(p); p[0] = &#x27;A&#x27;</code></td><td>refused, cause 25</td><td>02-use-after-free</td></tr><tr><td><code>p = (char *)addr; p[0] = &#x27;A&#x27;</code></td><td>refused, cause 24</td><td>08-forged-pointer</td></tr></table></div></div></div>
+<p class="actions"><a class="btn primary" href="bugs.html">Start with the bugs →</a>
+<a class="btn" href="hardware.html">Watch the hardware refuse them</a>
+<a class="btn" href="glossary.html">Words used here</a></p>
 </section>
 
 <h2 id="question">The question this tutorial answers</h2>
 <p>The processor is <b>Capstone</b>, an extension of the RISC-V instruction set. On Capstone a pointer is not a bare
 number. It is a <em>capability</em>: an address together with the range of memory it may reach and a link to the
-lifetime of the object it points into. Nine short C programs, each with one memory error, were compiled for it and run
-in QEMU, an emulator of the processor, and on a Capstone processor built on an FPGA board. The same programs were run on
-an ordinary x86-64 machine, with and without AddressSanitizer.</p>
+lifetime of the object it points into. Eight short C programs with one memory error each, and one legal C program, were
+compiled for it and run in QEMU, an emulator of the processor, and on a Capstone processor built on an FPGA board. The
+same programs ran on an ordinary x86-64 machine, with and without AddressSanitizer.</p>
 <p>So the question is not "does the hardware catch bugs?" but, for each program: <b>which machine stops it, which check
-stops it, and why do the others miss it?</b> The answer is not the same for every program, and two of them are not
-stopped at all.</p>
+stops it, and why do the others miss it?</b> The answer differs from program to program, and not every bug is stopped.
+Before reading on, make your own predictions; Chapter 5 scores them against the recorded runs.</p>
 
-<div class="w wide" data-widget="matrix" data-arg=""><div class="fallback"><div class="table-scroll"><table class="matrix"><tr><th>Program</th><th>x86-64</th><th>ASan</th><th>Capstone QEMU</th><th>Capstone FPGA</th></tr><tr><td class="prog">01-heap-overflow</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">02-use-after-free</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: heap-use-after-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">03-double-free</td><td><span class="tag caught">aborted by libc</span></td><td><span class="tag caught">reported: attempting double-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">04-stack-overflow</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: stack-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">05-overflow-into-neighbour</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag missed">not reported</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">06-off-by-one</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">07-intra-object</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag missed">not reported</span></td><td><span class="tag limit">not stopped</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">08-forged-pointer</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag missed">not reported</span></td><td><span class="tag caught">stopped: cause 24</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">09-use-after-return</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: stack-use-after-return</span></td><td><span class="tag limit">not stopped</span></td><td><span class="tag plain">not run</span></td></tr></table></div></div></div>
+<div class="w wide" data-widget="predict" data-arg=""><div class="fallback"><p class="noscript-note">The prediction grid needs JavaScript. The recorded results are in Chapter 5.</p></div></div>
 
 <section class="objectives">
-<h2>By the end you can</h2>
+<h2 id="by-the-end-you-can">By the end you can</h2>
 <ul>
 <li>read a capability: its address, its bounds, and whether its lifetime has ended;</li>
 <li>say where a pointer's bounds come from: the allocator for heap objects, the compiler for stack buffers;</li>
-<li>turn a hardware fault line into the instruction and the source line that caused it;</li>
-<li>predict, for a small program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the check
-that decides each;</li>
+<li>turn a hardware fault line into the instruction and the function that caused it;</li>
+<li>predict, for a small new program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the
+check that decides each;</li>
 <li>write a memory error that capabilities do not catch, and explain why;</li>
 <li>check that a "caught" or "not caught" result is real: the bug was reached, the compiler kept it, the control
 passed.</li>
@@ -70,19 +69,20 @@ passed.</li>
 <span><i class="sw acc"></i> an access, or bytes written</span>
 <span><i class="sw rev"></i> revoked: the lifetime has ended</span>
 <span><i class="sw ref"></i> refused by the hardware</span>
+<span><i class="sw chk"></i> a check done in software (AddressSanitizer)</span>
 </div>
 <p>Values tagged <span class="prov rec">recorded</span> are copied from a run: an address, a capability's bounds, a
-cause. Steps tagged <span class="prov model">model</span> follow from the C source and are drawn to explain it. Nothing
-in between is invented: when a record does not show something, the pages say so.</p>
+cause. Steps tagged <span class="prov model">model</span> follow from the C source, or from a recorded run of a
+similar access, and are drawn to explain it. When a record does not show something, the pages say so.</p>
 
-<h2 id="chapters">The chapters</h2>
+<h2 id="chapter-list">The chapters</h2>
 <div class="cards">
-<a class="card" href="bugs.html" data-page="bugs.html"><span class="n">01</span><b>The bugs</b><span>Nine programs, each with one memory error, and what each one does to an ordinary machine.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="bugs.html" data-page="bugs.html"><span class="n">01</span><b>The bugs</b><span>Nine programs and what each one does to an ordinary machine.</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">02</span><b>Under the hood</b><span>What a capability is, where its bounds come from, and what <code>free</code> does to it.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="hardware.html" data-page="hardware.html"><span class="n">03</span><b>Hardware enforcement</b><span>Step through every bug on Capstone and decode the exception it raises.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="limits.html" data-page="limits.html"><span class="n">04</span><b>Where the line is</b><span>What capabilities do not catch, what they refuse, and what they cost.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="asan.html" data-page="asan.html"><span class="n">05</span><b>Software checks</b><span>AddressSanitizer on the same programs: a different question, different blind spots.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="exercises.html" data-page="exercises.html"><span class="n">06</span><b>Exercises</b><span>Decode a fault, fix the bugs, break the detector, grade a run in your browser.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="hardware.html" data-page="hardware.html"><span class="n">03</span><b>Hardware</b><span>Step through every bug on Capstone and decode the exception it raises.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="limits.html" data-page="limits.html"><span class="n">04</span><b>The edges</b><span>What capabilities do not catch, what they refuse, and what they cost.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="asan.html" data-page="asan.html"><span class="n">05</span><b>Software checks</b><span>AddressSanitizer on the same programs, and your predictions scored.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="exercises.html" data-page="exercises.html"><span class="n">06</span><b>Exercises</b><span>Decode a fault, fix the bugs, predict a new program, check a result.</span><span class="check" aria-hidden="true">✓</span></a>
 </div>
 <p>Teaching with it? <a href="instructors.html">For instructors</a> has objectives, two lesson plans, an answer key and
 a printable handout. Unfamiliar word? See the <a href="glossary.html">glossary</a>.</p>

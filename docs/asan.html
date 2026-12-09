@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A software comparison: AddressSanitizer · Memory safety in hardware</title>
+<title>Software checks: AddressSanitizer · Memory safety in hardware</title>
 <meta name="description" content="The same programs under AddressSanitizer: what it catches, what it misses, and what it costs.">
-<meta property="og:title" content="A software comparison: AddressSanitizer · Memory safety in hardware">
+<meta property="og:title" content="Software checks: AddressSanitizer · Memory safety in hardware">
 <meta property="og:description" content="The same programs under AddressSanitizer: what it catches, what it misses, and what it costs.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('edu-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
@@ -23,16 +23,16 @@
 <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme" title="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 </div></div><div class="progress-line" aria-hidden="true"></div></header>
 <main id="main"><div class="page">
-<header class="chapter-head">
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol><li class="l2"><a href="#how">How ASan works</a></li><li class="l2"><a href="#matrix">The nine programs, four machines</a></li><li class="l3"><a href="#neighbour">Program 05: an index that jumps</a></li><li class="l3"><a href="#uaf">Program 02: a different address</a></li><li class="l2"><a href="#cost">What the checks cost</a></li><li class="l2"><a href="#side-by-side">Side by side</a></li></ol></details></nav><header class="chapter-head">
 <span class="kicker">Chapter 5</span>
-<h1>A software comparison: AddressSanitizer</h1>
+<h1>Software checks: AddressSanitizer</h1>
 <p class="lede">AddressSanitizer (ASan) finds memory errors in software, on an ordinary x86-64 machine. It is the tool
 you are most likely to use. It asks a different question from Capstone, so it has different blind spots.</p>
 </header>
 
 <h2 id="how">How ASan works</h2>
 <ul>
-<li>The compiler inserts a check before every load and store, and ASan replaces library functions such as
+<li>The compiler inserts a check before every load and store it cannot prove safe, and ASan replaces library functions such as
 <code>strcpy</code> with checking versions. The check looks the address up in <em>shadow memory</em>: one shadow byte
 records which of 8 bytes of memory may be accessed.</li>
 <li>The allocator surrounds each heap object with <em>redzones</em>, bytes marked as not accessible; the compiler does
@@ -40,11 +40,11 @@ the same for stack buffers. An overflow that runs into a redzone is reported.</l
 <li>Freed memory is marked inaccessible and held back for a while (the <em>quarantine</em>) before it is reused. A use
 after free is reported while the memory is still held back.</li>
 </ul>
-<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 280" role="img" aria-labelledby="tq-t"><title id="tq-t">Two different questions. AddressSanitizer marks memory: each byte is addressable or poisoned, whatever pointer is used. Capstone marks pointers: each capability carries the range it may reach.</title>
+<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 170" role="img" aria-labelledby="tq-t"><title id="tq-t">Two different questions. AddressSanitizer marks memory: each byte is addressable or poisoned, whatever pointer is used. Capstone marks pointers: each capability carries the range it may reach.</title>
 <text class="t-h" x="20" y="30">ASan asks: is this byte allowed at all?</text>
 <g transform="translate(20,52)">
 <rect class="f-panel s-line" x="0" y="0" width="160" height="40" rx="6"/><text class="t-m" x="80" y="25" text-anchor="middle">a (addressable)</text>
-<rect x="160" y="0" width="160" height="40" rx="6" fill="var(--refuse-soft)" stroke="var(--refuse)" stroke-dasharray="4 3"/><text class="t-m t-ref" x="240" y="25" text-anchor="middle">redzone (poisoned)</text>
+<rect x="160" y="0" width="160" height="40" rx="6" fill="var(--sw-soft)" stroke="var(--sw)" stroke-dasharray="4 3"/><text class="t-m" style="fill:var(--sw)" x="240" y="25" text-anchor="middle">redzone (poisoned)</text>
 <rect class="f-panel s-line" x="320" y="0" width="160" height="40" rx="6"/><text class="t-m" x="400" y="25" text-anchor="middle">b (addressable)</text>
 <text class="t" x="0" y="66">The mark belongs to the memory. Any pointer may touch any addressable byte:</text>
 <text class="t" x="0" y="84">a store through a that lands in b is allowed.</text>
@@ -53,27 +53,27 @@ after free is reported while the memory is still held back.</li>
 <g transform="translate(560,52)">
 <rect class="f-panel s-line" x="0" y="0" width="480" height="40" rx="6" stroke-dasharray="3 3"/>
 <rect class="f-cap-soft s-cap" x="0" y="0" width="160" height="40" rx="6" stroke-width="2"/><text class="t-m t-cap" x="80" y="25" text-anchor="middle">a's capability</text>
-<rect x="320" y="0" width="160" height="40" rx="6" fill="none" stroke="var(--cap)" stroke-width="2" stroke-dasharray="6 4"/><text class="t-m t-cap" x="400" y="25" text-anchor="middle">b's capability</text>
+<rect x="320" y="0" width="160" height="40" rx="6" fill="none" stroke="var(--cap)" stroke-width="2"/><text class="t-m t-cap" x="400" y="25" text-anchor="middle">b's capability</text>
 <text class="t" x="0" y="66">The mark belongs to the pointer. A store through a is refused the moment</text>
 <text class="t" x="0" y="84">it leaves a's range, wherever it lands, even in valid memory.</text>
 </g>
-<text class="t" x="20" y="200" style="fill:var(--muted)">Neither question covers everything. ASan also tracks freed memory and stack frames that have returned;</text>
-<text class="t" x="20" y="220" style="fill:var(--muted)">capabilities follow the pointer but cover a whole object, so an overflow inside one object stays inside the bounds.</text>
-</svg></div></figure>
+</svg></div>
+<figcaption>Neither question covers everything. ASan also tracks freed memory and stack frames that have returned; a capability follows the pointer but covers a whole object, so an overflow inside one object stays inside the bounds.</figcaption></figure>
 
 
 <h2 id="matrix">The nine programs, four machines</h2>
-<div class="w wide" data-widget="matrix" data-arg=""><div class="fallback"><div class="table-scroll"><table class="matrix"><tr><th>Program</th><th>x86-64</th><th>ASan</th><th>Capstone QEMU</th><th>Capstone FPGA</th></tr><tr><td class="prog">01-heap-overflow</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">02-use-after-free</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: heap-use-after-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">03-double-free</td><td><span class="tag caught">aborted by libc</span></td><td><span class="tag caught">reported: attempting double-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">04-stack-overflow</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: stack-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">05-overflow-into-neighbour</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag missed">not reported</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">06-off-by-one</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">07-intra-object</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag missed">not reported</span></td><td><span class="tag limit">not stopped</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">08-forged-pointer</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag missed">not reported</span></td><td><span class="tag caught">stopped: cause 24</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">09-use-after-return</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: stack-use-after-return</span></td><td><span class="tag limit">not stopped</span></td><td><span class="tag plain">not run</span></td></tr></table></div></div></div>
+<p>Here are the recorded results. If you made predictions on the start page, they are scored below each cell.</p>
+<div class="w wide" data-widget="matrix" data-arg=""><div class="fallback"><div class="table-scroll"><table class="matrix"><tr><th>Program</th><th>x86-64</th><th>ASan</th><th>Capstone QEMU</th><th>Capstone FPGA</th></tr><tr><td class="prog">01-heap-overflow</td><td><span class="tag missed">not stopped</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">04-stack-overflow</td><td><span class="tag missed">not stopped</span></td><td><span class="tag caught">reported: stack-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">06-off-by-one</td><td><span class="tag missed">not stopped: copy=capability</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">05-overflow-into-neighbour</td><td><span class="tag missed">not stopped: b is now &quot;Xecret&quot;</span></td><td><span class="tag missed">not stopped: b is now &quot;Xecret&quot;</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">02-use-after-free</td><td><span class="tag missed">not stopped: bob&#x27;s balance=1000000</span></td><td><span class="tag caught">reported: heap-use-after-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">03-double-free</td><td><span class="tag caught">aborted by libc</span></td><td><span class="tag caught">reported: attempting double-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">09-use-after-return</td><td><span class="tag missed">not stopped</span></td><td><span class="tag caught">reported: stack-use-after-return</span></td><td><span class="tag missed">not stopped</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">07-intra-object</td><td><span class="tag missed">not stopped: is_admin=33</span></td><td><span class="tag missed">not stopped: is_admin=33</span></td><td><span class="tag missed">not stopped: is_admin=33</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">08-forged-pointer</td><td><span class="tag plain">runs, as C allows</span></td><td><span class="tag plain">runs, as C allows</span></td><td><span class="tag legal">refused: cause 24</span></td><td><span class="tag plain">not run</span></td></tr></table></div></div></div>
 <p>ASan reports more of these bugs than glibc's own checks, and it reports them with a name, the faulting line and a
 stack trace: that is what makes it the right tool while you develop. Look at the rows where it says
 <span class="tag missed">not reported</span>, and at why.</p>
 
-<h3 id="neighbour">Program 05: the bug ASan cannot see</h3>
-<p>The faulty index jumps from <code>a</code> over the redzone into <code>b</code>. The byte it writes belongs to
-<code>b</code>, so in shadow memory it is a perfectly valid byte. Drag the index and watch the three machines
-disagree.</p>
+<h3 id="neighbour">Program 05: an index that jumps</h3>
+<p>The faulty index jumps from <code>a</code> over the redzone into <code>b</code>.</p>
+<div class="box check quiz" data-quiz="q-asan-05"><span class="label">Predict</span><div class="q">In program 05 under ASan, the write through a lands on b[0]. What does ASan report?</div><div class="opts" role="group" aria-label="Your prediction"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>heap-buffer-overflow: the index is past the end of a.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">B</span><span>heap-buffer-overflow: the write crossed a redzone.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">C</span><span>Nothing: b[0] is a byte that may be written.</span></button></div><details class="fallback"><summary>Answer</summary><p><b>C.</b> ASan's question is "may this byte be accessed?", and b[0] may. The recorded run printed <code>b is now "Xecret"</code> and exited with status 0. On Capstone the same store goes through a's capability, which ends at a's 16th byte, and is refused.</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> ASan's question is "may this byte be accessed?", and b[0] may. The recorded run printed <code>b is now "Xecret"</code> and exited with status 0. On Capstone the same store goes through a's capability, which ends at a's 16th byte, and is refused.</p></div></div>
+<p>Now drag the index and watch the three machines disagree.</p>
 <div class="w wide" data-widget="lab" data-arg=""><div class="fallback"><p class="noscript-note">The bounds lab needs JavaScript.</p></div></div>
-<div class="box check quiz" data-quiz="q-asan-05"><span class="label">Predict</span><div class="q">In program 05 under ASan, the write lands on b[0]. What does ASan report?</div><div class="opts" role="group" aria-label="Your prediction"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>heap-buffer-overflow: the index is past the end of a.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">B</span><span>Nothing: the byte belongs to b, which may be written.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">C</span><span>use-after-free.</span></button></div><details class="fallback"><summary>Answer</summary><p><b>B.</b> ASan's question is "may this byte be accessed?", and b[0] may. The recorded run printed <code>b is now "Xecret"</code> and exited with status 0. On Capstone the same store goes through a's capability, which ends at a's 16th byte, and is refused.</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> ASan's question is "may this byte be accessed?", and b[0] may. The recorded run printed <code>b is now "Xecret"</code> and exited with status 0. On Capstone the same store goes through a's capability, which ends at a's 16th byte, and is refused.</p></div></div>
+
 <details><summary>The recorded ASan run of 05, and Capstone's</summary><div class="code-title"><span>x86-64, AddressSanitizer</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/asan-x86/05-overflow-into-neighbour.txt">record</a></div><pre class="log"><span class="k-edu">EDU_READY:05-overflow-into-neighbour writing a[32], which is b[0]</span>
 <span class="k-edu">EDU_SURVIVED:05-overflow-into-neighbour b is now &quot;Xecret&quot;</span>
 EXIT_STATUS:0
@@ -97,27 +97,28 @@ is defined.)</p></details></div>
 <p>ASan pays for its checks in software: extra instructions before each access (Chapter 2 shows them), shadow memory,
 redzones and quarantine. We measured two simple loops on this x86-64 host, each built with and without ASan:</p>
 <div class="w" data-widget="cost" data-arg=""><div class="fallback"><div class="table-scroll"><table><tr><th>Loop</th><th>plain, ns per element</th><th>ASan, ns per element</th><th>ratio</th></tr><tr><td>fill</td><td>0.146</td><td>0.228</td><td>1.57×</td></tr><tr><td>sum</td><td>0.129</td><td>0.223</td><td>1.73×</td></tr></table></div></div></div>
-<p>That is why ASan is used for testing rather than left on in production. We did not measure Capstone's costs, so
-this page shows none. They are not zero: every pointer is 16 bytes instead of 8 (the recorded assembly spills them
-16 bytes at a time), the compiler adds a <code>shrink</code> for each stack buffer whose address escapes, and
-<code>free</code> has to revoke.</p>
+<p>These are two streaming loops over 64 MiB, on one core of one host; other code will see other ratios. ASan also
+needs extra memory for shadow memory, redzones and quarantine, which we did not measure. Costs like these are why ASan
+is usually a testing tool. We did not measure Capstone's costs either, so this page shows none. They are not zero:
+every data pointer is 16 bytes instead of 8 (the recorded assembly spills them 16 bytes at a time), the compiler adds
+<code>shrink</code> instructions for stack objects and global addresses, and <code>free</code> has to revoke.</p>
 
 <h2 id="side-by-side">Side by side</h2>
 <div class="table-scroll"><table>
 <tr><th></th><th>AddressSanitizer</th><th>Capstone</th></tr>
 <tr><td>asks</td><td>may this byte of memory be accessed?</td><td>may this pointer reach this address, and is its object alive?</td></tr>
-<tr><td>stopped here</td><td>01, 02, 03, 04, 06, 09</td><td>01, 02, 03, 04, 05, 06, 08</td></tr>
-<tr><td>not stopped here</td><td>05, 07, 08</td><td>07, 09 (<a href="limits.html">Chapter 4</a>)</td></tr>
+<tr><td>stopped here</td><td>01, 04, 06, 02, 03, 09</td><td>01, 04, 06, 05, 02, 03</td></tr>
+<tr><td>not stopped here</td><td>05, 07</td><td>09, 07 (<a href="limits.html">Chapter 4</a>)</td></tr>
 <tr><td>tells you</td><td>the kind of bug, the line, a stack trace</td><td>the check that failed, the instruction, the address</td></tr>
 <tr><td>costs</td><td>measured above on this host</td><td>not measured here</td></tr>
-<tr><td>runs on</td><td>any machine, recompiled</td><td>a Capstone processor, recompiled</td></tr>
+<tr><td>runs on</td><td>supported platforms (here x86-64), recompiled</td><td>a Capstone processor, recompiled</td></tr>
 </table></div>
 
 <div class="box think"><span class="label">Think it through</span>
 <p>ASan and Capstone are not rivals. Which would you use while developing, and which while running deployed code?
 What does each tell you that the other cannot?</p></div>
 
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="limits.html"><small>Previous</small>Where the line is</a><a class="next" href="exercises.html"><small>Next</small>Exercises</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="limits.html"><small>Previous</small>The edges</a><a class="next" href="exercises.html"><small>Next</small>Exercises</a></nav>
 </div></main>
 <footer><div class="wrap">
 <p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>

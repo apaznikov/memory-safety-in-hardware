@@ -10,7 +10,12 @@
   document.addEventListener('DOMContentLoaded', function () {
     var btn = document.querySelector('.theme-btn');
     if (btn) {
-      var label = function () { btn.setAttribute('aria-pressed', effective() === 'dark' ? 'true' : 'false'); };
+      var label = function () {
+        var dark = effective() === 'dark';
+        btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+        btn.innerHTML = dark ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+      };
       label();
       btn.addEventListener('click', function () {
         var next = effective() === 'dark' ? 'light' : 'dark';
@@ -26,6 +31,31 @@
         var open = nav.classList.toggle('open');
         menu.setAttribute('aria-expanded', open ? 'true' : 'false');
       });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && nav.classList.contains('open')) { nav.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); menu.focus(); }
+      });
+    }
+    document.querySelectorAll('[data-print-handout]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.body.classList.add('print-handout');
+        window.print();
+        setTimeout(function () { document.body.classList.remove('print-handout'); }, 500);
+      });
+    });
+    var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+    if (tocLinks.length && 'IntersectionObserver' in window) {
+      var targets = tocLinks.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+      var spy = function () {
+        var cur = 0;
+        targets.forEach(function (t, k) { if (t && t.getBoundingClientRect().top < 140) cur = k; });
+        tocLinks.forEach(function (a, k) { a.classList.toggle('on', k === cur); });
+        var on = tocLinks[cur];
+        if (on && on.parentNode && on.parentNode.parentNode) {
+          var ol = on.parentNode.parentNode, r = on.getBoundingClientRect(), o = ol.getBoundingClientRect();
+          if (r.left < o.left || r.right > o.right) ol.scrollLeft += r.left - o.left - 20;
+        }
+      };
+      window.addEventListener('scroll', spy, { passive: true }); spy();
     }
     var line = document.querySelector('.progress-line');
     if (line) {

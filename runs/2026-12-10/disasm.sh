@@ -16,7 +16,12 @@ objdump -d --no-show-raw-insn -M intel "$X/04-stack-overflow.plain" > "$O/.all";
 fn "$O/.all" main > "$O/07-main.capstone.txt"
 "$L/llvm-objdump" -d --no-show-raw-insn --triple=capstone64-unknown-elf "$IMG/03-double-free.dom" > "$O/.all"
 fn "$O/.all" __libc_free | head -9 > "$O/03-libc_free-start.capstone.txt"
+fn "$O/.all" free > "$O/03-free.capstone.txt"
+"$L/llvm-objdump" -d --no-show-raw-insn --triple=capstone64-unknown-elf "$IMG/09-use-after-return.dom" > "$O/.all"
+fn "$O/.all" remember > "$O/09-remember.capstone.txt"
 rm -f "$O/.all"
+# the instructions around each recorded fault, for the decoder
+python3 runs/2026-12-10/fault-insns.py "$L" "$IMG"
 for f in "$IMG"/*.dom; do
   p=$(basename "$f" .dom)
   { "$L/llvm-readelf" -l "$f" | grep -E 'LOAD|Entry'; "$L/llvm-nm" -n "$f" | grep -E ' [Tt] '; } > "$O/$p.symbols.txt"

@@ -169,7 +169,11 @@ def sources():
 def load(run):
     """Everything the site shows, for one Capstone run directory (e.g. 'runs/2026-12-10')."""
     rd = ROOT / run
-    d = {'run': run, 'link_address': hex(LINK_ADDRESS), 'sources': sources()}
+    d = {'run': run, 'link_address': hex(LINK_ADDRESS), 'sources': sources(),
+         'catalog': list(csv.DictReader((ROOT / 'programs/catalog.tsv').open(), delimiter='\t'))}
+    missing = [p for p in d['sources'] if not p.endswith('-fixed') and p not in {r['program'] for r in d['catalog']}]
+    if missing:
+        raise RecordError(f'programs/catalog.tsv lacks {missing}')
     qf = next((f for f in ('qemu.result-lines.txt', 'qemu-twin.result-lines.txt') if (rd / f).exists()), None)
     if not qf:
         raise RecordError(f'{run}: no QEMU record')
@@ -195,6 +199,8 @@ def load(run):
     exp = rd / 'expected.tsv' if (rd / 'expected.tsv').exists() else ROOT / 'programs/expected.tsv'
     d['expected'] = list(csv.DictReader(exp.open(), delimiter='\t'))
     dis = 'runs/2026-12-10/disasm'
+    d['fault_insns'] = {f.name[:-len('.fault.txt')]: {'lines': f.read_text().splitlines(), 'src': rel(f)}
+                        for f in sorted((ROOT / dis).glob('*.fault.txt'))} if run.endswith('2026-12-10') else {}
     d['asm'] = {m: hot_loop(f'{dis}/01-main.{m}.txt') for m in ('x86', 'asan', 'capstone')}
     check(d)
     return d
@@ -214,6 +220,9 @@ def check(d):
         b = d['board']
         if b['control'] != 7 or not b['done']:
             raise RecordError(f"{b['src']}: control {b['control']}, done {b['done']}")
+        lost = sorted(set(q['programs']) - set(b['programs']))
+        if lost:
+            raise RecordError(f'the board record lacks {lost}')
         for name, p in b['programs'].items():
             qp = q['programs'].get(name)
             same = qp and qp['rc'] == p['rc'] and [(f['cause'], f['offset'], f['address']) for f in qp['faults']] == \
@@ -227,3 +236,8 @@ def check(d):
             raise RecordError('the board record differs from QEMU in some program; the hardware page says they match')
     else:
         d['board_summary'] = None
+    fixed = [n for n in q['programs'] if n.endswith('-fixed')]
+    ok = lambda run, n: run and n in run['programs'] and run['programs'][n]['rc'] == 0 and not run['programs'][n]['faults'] \
+        and run['programs'][n]['ok']
+    d['fixed_summary'] = {'total': len(fixed), 'qemu_ok': sum(bool(ok(q, n)) for n in fixed),
+                          'board_ok': sum(bool(ok(d['board'], n)) for n in fixed) if d['board'] else 'none (no board record yet)'}

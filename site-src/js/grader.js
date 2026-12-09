@@ -94,16 +94,16 @@
     ss.forEach(function (s) { sel.appendChild(W.el('option', { value: s.id, text: s.label })); });
     var ta = W.el('textarea', { spellcheck: 'false', 'aria-label': W.t('grader_log') });
     var run = W.el('button', { class: 'btn primary', type: 'button', text: W.t('grade_it') });
-    var res = W.el('div', { 'aria-live': 'polite' });
+    var res = W.el('div');
     f.body.appendChild(W.el('div', { class: 'controls', style: 'margin:0 0 10px' }, [W.el('label', { for: 'grader-pick', text: W.t('grader_pick') }), sel, run]));
     f.body.appendChild(ta);
     f.body.appendChild(res);
-    function load() { var s = ss.filter(function (x) { return x.id === sel.value; })[0]; ta.value = s.text; res.innerHTML = ''; if (s.text) go(); }
+    function load() { var s = ss.filter(function (x) { return x.id === sel.value; })[0]; ta.value = s.text; res.innerHTML = ''; }
     function go() {
       var r = grade(ta.value, W.EDU.expected);
       res.innerHTML = '';
       var head = r.status === 0 ? ['done', W.t('g_allpass')] : r.status === 1 ? ['caught', W.t('g_fail')] : ['missed', W.t('g_void')];
-      res.appendChild(W.el('div', { class: 'verdict' }, [W.el('span', { class: 'tag ' + head[0], text: head[1] }),
+      res.appendChild(W.el('div', { class: 'verdict', role: 'status' }, [W.el('span', { class: 'tag ' + head[0], text: head[1] }),
         W.el('span', { class: 'mono', style: 'font-size:.8rem;color:var(--muted)', text: W.t('g_exit', { s: r.status }) })]));
       var rows = r.lines.filter(function (l) { return l.split('\t').length === 3; });
       if (rows.length) {
@@ -111,14 +111,15 @@
         tb.appendChild(W.el('tr', null, [W.el('th', { text: W.t('g_verdict') }), W.el('th', { text: W.t('g_program') }), W.el('th', { text: W.t('g_why') })]));
         rows.forEach(function (l) {
           var p = l.split('\t');
-          tb.appendChild(W.el('tr', null, [W.el('td', null, W.el('span', { class: 'tag ' + (p[0] === 'PASS' ? 'done' : 'caught'), text: p[0] })),
+          var surv = /expected to survive/.test(p[2]);
+          tb.appendChild(W.el('tr', null, [W.el('td', null, W.el('span', { class: 'tag ' + (p[0] === 'PASS' ? (surv ? 'missed' : 'done') : 'caught solid'), title: surv ? W.t('g_surv_title') : '', text: p[0] + (surv && p[0] === 'PASS' ? ' · ' + W.t('g_surv') : '') })),
             W.el('td', { class: 'mono', style: 'font-size:.82rem', text: p[1] }), W.el('td', { class: 'mono', style: 'font-size:.76rem;color:var(--ink-2)', text: p[2] })]));
         });
         res.appendChild(W.el('div', { class: 'table-scroll' }, tb));
       }
-      res.appendChild(W.el('pre', { class: 'log', style: 'font-size:12px', text: r.lines.join('\n') }));
+      res.appendChild(W.el('details', null, [W.el('summary', { text: W.t('g_raw') }), W.el('pre', { class: 'log', style: 'font-size:12px', text: r.lines.join('\n') })]));
     }
     sel.addEventListener('change', load); run.addEventListener('click', go);
-    load();
+    load(); go();
   });
 })();

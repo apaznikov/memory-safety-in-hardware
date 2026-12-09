@@ -82,7 +82,7 @@ def build(D):
         'view': [lo, hi + 8], 'objects': [{'label': 'buf: malloc(16)', 'lo': lo, 'hi': hi, 'prov': 'rec'}],
         'steps': [
             {'line': [line_of(s, 'malloc(16)')], 'caps': [cap('buf', lo, hi, 'rec')],
-             'text': f'malloc(16) returns a capability whose bounds are exactly the 16 bytes {h(lo)}–{h(hi)}.'},
+             'text': f'malloc(16) returns a capability whose bounds are exactly the 16 bytes [{h(lo)}, {h(hi)}).'},
             {'line': [line_of(s, 'for (size_t i'), line_of(s, "= 'A'")], 'caps': [cap('buf', lo, hi, 'rec')],
              'written': [[lo, hi, 'A']], 'probe': {'addr': hi - 1, 'ok': True, 'prov': 'model'},
              'text': 'The loop stores ‘A’ into bytes 0 to 15. Every store is checked against buf’s bounds, '
@@ -115,17 +115,17 @@ def build(D):
              'written': [[lo, lo + 5, 'alice'], [lo + 16, hi, '100']], 'objstate': 'freed',
              'text': 'free(a) ends the object’s lifetime. Every capability for it, including alias, is now revoked. '
                      'Nothing about alias itself changed: its address and bounds are the same.'},
-            {'line': [line_of(s, '*volatile b = malloc')], 'caps': [cap('alias', lo, hi, 'rec', 'revoked'), cap('b', lo, hi, 'rec')],
+            {'line': [line_of(s, '*volatile b = malloc')], 'caps': [cap('alias', lo, hi, 'rec', 'revoked'), cap('b', lo, hi, 'model')],
              'written': [[lo, lo + 3, 'bob'], [lo + 16, hi, '0']],
              'text': ('The next malloc returns the same address for bob’s account (the program printed “the same '
                       'address”). b is a new capability for a new object.') if same else
                      'The next malloc returns a new object for bob.'},
-            {'line': [line_of(s, 'alias->balance = 1000000')], 'caps': [cap('alias', lo, hi, 'rec', 'revoked'), cap('b', lo, hi, 'rec')],
+            {'line': [line_of(s, 'alias->balance = 1000000')], 'caps': [cap('alias', lo, hi, 'rec', 'revoked'), cap('b', lo, hi, 'model')],
              'written': [[lo, lo + 3, 'bob'], [lo + 16, hi, '0']],
              'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
              'text': f'The write through alias goes to {f["address"]}, inside alias’s bounds, so no bounds check would '
-                     f'object. But alias belongs to a lifetime that has ended: cause {f["cause"]}, revoked. bob’s balance '
-                     'stays 0.'},
+                     f'object. But alias belongs to a lifetime that has ended: cause {f["cause"]}, revoked. The store is never '
+                     'performed.'},
         ]}
 
     # 03: double free
@@ -150,8 +150,8 @@ def build(D):
              'written': [[lo, lo + 14, 'session token␀']], 'objstate': 'freed',
              'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
              'text': f'The second free starts by reading one byte through the pointer it was given (inside {site}). '
-                     f'That load uses a revoked capability and is refused: cause {f["cause"]}. The allocator’s lists are '
-                     'not touched.'},
+                     f'That load, free’s third instruction, uses a revoked capability and is refused: cause {f["cause"]}, '
+                     'before free has updated anything.'},
         ]}
 
     # 04: stack overflow
@@ -167,9 +167,10 @@ def build(D):
                     {'label': 'next on the stack: a saved register', 'lo': hi, 'hi': hi + 16, 'prov': 'model', 'other': True}],
         'steps': [
             {'line': [line_of(s, 'char buf[16];')], 'caps': [cap('sp (stack)', None, None, 'model', 'wide')],
-             'text': 'buf lives in greet’s stack frame. The stack pointer’s capability reaches the whole stack.'},
+             'text': 'buf lives on the stack (greet is inlined into main). The stack pointer’s capability reaches the '
+                     'whole stack.'},
             {'line': [line_of(s, 'strcpy(buf, name);')], 'caps': [cap('buf', lo, hi, 'rec')],
-             'text': f'Before buf is handed to strcpy, the compiler narrows its capability to exactly buf: {h(lo)}–{h(hi)}.'},
+             'text': f'Before buf is handed to strcpy, the compiler narrows its capability to exactly buf: [{h(lo)}, {h(hi)}).'},
             {'line': [line_of(s, 'strcpy(buf, name);')], 'caps': [cap('buf', lo, hi, 'rec')], 'written': [[lo, hi, 'A']],
              'probe': {'addr': hi - 1, 'ok': True, 'prov': 'model'},
              'text': 'strcpy copies the name one byte at a time. The first 16 bytes fit.'},
@@ -202,7 +203,7 @@ def build(D):
                  'written': [[lo + dist, lo + dist + 7, 'secret␀']],
                  'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
                  'text': f'a[{dist}] is b[0]: real, allocated memory. But the store goes through a, and a reaches only '
-                         f'{h(lo)}–{h(hi)}: cause {f["cause"]}. The secret is untouched.'},
+                         f'[{h(lo)}, {h(hi)}): cause {f["cause"]}. The store is never performed.'},
             ]}
 
     for prog in ('06-off-by-one', '07-intra-object', '08-forged-pointer', '09-use-after-return'):
@@ -262,7 +263,7 @@ def generic(D, prog, p, s):
         ]
         surv = p['survived'] or ''
         steps.append({'line': [line_of(s, 'printf("EDU_SURVIVED:07')], 'caps': [cap('u', 0, 12, 'model')],
-                      'written': [[0, 10, 'mallory!!␀']], 'corrupt': [[8, 12]],
+                      'written': [[0, 10, 'mallory!!␀']], 'corrupt': [[8, 12]], 'final_ok': p['survived'] is not None,
                       'text': f'Nothing was refused. The record: {surv or "no survival line"} (rc {p["rc"]}).'})
     elif prog == '08-forged-pointer':
         objects = [{'label': 'secret: malloc(16)', 'lo': 0, 'hi': 16, 'prov': 'model'}]
@@ -294,18 +295,19 @@ def generic(D, prog, p, s):
             {'line': [line_of(s, 'char local[16];')], 'caps': [cap('local', 0, 16, 'model')],
              'text': 'remember() has a 16-byte buffer on its stack frame.'},
             {'line': [line_of(s, 'saved = local;')], 'caps': [cap('saved', 0, 16, 'model')],
-             'text': 'Its address escapes into a global, as a capability narrowed to the 16 bytes.'},
-            {'line': [line_of(s, 'reuse_stack();')], 'caps': [cap('saved', 0, 16, 'model')], 'written': [[0, 16, 'abcdefghijklmnop']],
-             'objstate': 'dead', 'text': 'remember() has returned. reuse_stack() now uses the same stack memory for its own data.'},
+             'text': 'Its address escapes into a global, as a capability the compiler narrowed to the 16 bytes '
+                     '(shrink, then a capability store, in the recorded disassembly of remember).'},
+            {'line': [line_of(s, 'reuse_stack();')], 'caps': [cap('saved', 0, 16, 'model')],
+             'objstate': 'dead', 'text': 'remember() has returned. Later calls reuse that stack memory; what it holds now '
+                                         'is not recorded.'},
         ]
-        last = {'line': [line_of(s, "saved[0] = 'X';")], 'caps': [cap('saved', 0, 16, 'model')], 'written': [[0, 16, 'abcdefghijklmnop']],
-                'objstate': 'dead'}
+        last = {'line': [line_of(s, "saved[0] = 'X';")], 'caps': [cap('saved', 0, 16, 'model')], 'objstate': 'dead'}
         if f:
             last.update(probe={'addr': 0, 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
                         text=f'The write through saved is refused: cause {f["cause"]}.')
         else:
-            last.update(probe={'addr': 0, 'ok': True, 'prov': 'rec'}, corrupt=[[0, 1]],
-                        text='The write through saved is allowed: the capability is still valid, because a stack frame '
-                             'has no lifetime record. The record shows the program survived.')
+            last.update(probe={'addr': 0, 'ok': True, 'prov': 'rec'}, corrupt=[[0, 1]], final_ok=True,
+                        text='The write through saved is allowed: nothing ended its lifetime when remember() returned, so '
+                             'the narrowed capability is still valid. The record shows the program ran to the end.')
         steps.append(last)
     return {'view': view, 'objects': objects, 'steps': steps, 'relative': prog in ('07-intra-object', '08-forged-pointer', '09-use-after-return') or not (d and 'bounds' in d)}

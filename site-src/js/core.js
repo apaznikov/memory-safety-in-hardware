@@ -78,19 +78,40 @@
     root.appendChild(s);
     return { shell: s, head: head, body: body };
   }
-  function seg(items, selected, onPick, label) {
+  var segN = 0;
+  /* a tab list: one Tab stop, arrows/Home/End move between tabs; panel (optional) is wired as the tabpanel */
+  function seg(items, selected, onPick, label, panel) {
     var box = el('div', { class: 'seg', role: 'tablist', 'aria-label': label || '' });
-    var btns = items.map(function (it) {
-      var b = el('button', { type: 'button', role: 'tab', 'aria-selected': it.id === selected ? 'true' : 'false', text: it.label });
-      b.addEventListener('click', function () {
-        btns.forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
-        onPick(it.id);
-      });
+    var id = 'seg' + (++segN);
+    if (panel) { panel.setAttribute('role', 'tabpanel'); panel.id = panel.id || id + '-panel'; }
+    var btns = items.map(function (it, i) {
+      var on = it.id === selected;
+      var b = el('button', { type: 'button', role: 'tab', id: id + '-' + i, 'aria-selected': on ? 'true' : 'false', tabindex: on ? '0' : '-1', 'aria-controls': panel ? panel.id : null, text: it.label });
+      b.addEventListener('click', function () { pick(i, false); });
       box.appendChild(b);
       return b;
     });
+    function pick(i, focus) {
+      btns.forEach(function (x, k) { x.setAttribute('aria-selected', k === i ? 'true' : 'false'); x.setAttribute('tabindex', k === i ? '0' : '-1'); });
+      if (panel) panel.setAttribute('aria-labelledby', btns[i].id);
+      if (focus) btns[i].focus();
+      onPick(items[i].id);
+    }
+    box.addEventListener('keydown', function (e) {
+      var cur = btns.indexOf(document.activeElement);
+      if (cur < 0) return;
+      var nx = e.key === 'ArrowRight' ? (cur + 1) % btns.length : e.key === 'ArrowLeft' ? (cur - 1 + btns.length) % btns.length
+        : e.key === 'Home' ? 0 : e.key === 'End' ? btns.length - 1 : -1;
+      if (nx < 0) return;
+      e.preventDefault(); e.stopPropagation(); pick(nx, true);
+    });
+    var sel = items.map(function (x) { return x.id; }).indexOf(selected);
+    if (panel && sel >= 0) panel.setAttribute('aria-labelledby', btns[sel].id);
     return box;
   }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideTip(); });
+  var uid = 0;
+  function nextId(p) { return p + '-' + (++uid); }
   function prov(kind) { return el('span', { class: 'prov ' + kind, text: kind === 'rec' ? t('recorded') : t('model') }); }
   function logPre(lines) {
     var pre = el('pre', { class: 'log' });
@@ -121,6 +142,10 @@
   }
   var widgets = {};
   function register(kind, fn) { widgets[kind] = fn; }
+  function mount(root) {
+    var kind = root.getAttribute('data-widget'), fn = widgets[kind];
+    if (fn) fn(root, root.getAttribute('data-arg') || null);
+  }
   function mountAll() {
     document.querySelectorAll('.w[data-widget]').forEach(function (root) {
       var kind = root.getAttribute('data-widget'), fn = widgets[kind];
@@ -137,6 +162,6 @@
   }
 
   window.W = { EDU: EDU, el: el, svg: svg, t: t, hex: hex, store: store, reduced: reduced, tip: tip, hideTip: hideTip,
-    shell: shell, seg: seg, focusScroll: focusScroll, replayHref: replayHref, prov: prov, logPre: logPre, stamp: stamp, causeName: causeName, register: register };
+    shell: shell, seg: seg, nextId: nextId, mount: mount, focusScroll: focusScroll, replayHref: replayHref, prov: prov, logPre: logPre, stamp: stamp, causeName: causeName, register: register };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountAll); else setTimeout(mountAll, 0);
 })();

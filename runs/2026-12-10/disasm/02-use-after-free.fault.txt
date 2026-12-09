@@ -1,0 +1,9 @@
+refused instruction at 0x11acc
+0000000000011ab4 <.Lpcrel_hi8>:
+   11abc:      	jalr	a1
+   11ac0:      	ldc	a0, 0x0(s1)
+   11ac4:      	lui	a1, 0xf4
+   11ac8:      	addi	a1, a1, 0x240
+   11acc:      	sd	a1, 0x10(a0)
+   11ad0:      	ldc	a1, 0x0(s2)
+   11ad4:      	ldc	a0, 0x0(s2)

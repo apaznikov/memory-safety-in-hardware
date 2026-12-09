@@ -1,0 +1,18 @@
+PASS	01-heap-overflow-fixed	rc=0 faults=[]
+PASS	02-use-after-free-fixed	rc=0 faults=[]
+PASS	03-double-free-fixed	rc=0 faults=[]
+PASS	04-stack-overflow-fixed	rc=0 faults=[]
+PASS	06-off-by-one-fixed	rc=0 faults=[]
+PASS	07-intra-object-fixed	rc=0 faults=[]
+PASS	08-forged-pointer-fixed	rc=0 faults=[]
+PASS	09-use-after-return-fixed	rc=0 faults=[]
+PASS	01-heap-overflow	ready=True survived=False rc=139 causes=[28] want=28
+PASS	02-use-after-free	ready=True survived=False rc=139 causes=[25] want=25
+PASS	03-double-free	ready=True survived=False rc=139 causes=[25] want=25
+PASS	04-stack-overflow	ready=True survived=False rc=139 causes=[28] want=28
+PASS	05-overflow-into-neighbour	ready=True survived=False rc=139 causes=[28] want=28
+PASS	06-off-by-one	ready=True survived=False rc=139 causes=[28] want=28
+PASS	07-intra-object	ready=True survived=True rc=0 faults=[] (expected to survive)
+PASS	09-use-after-return	ready=True survived=True rc=0 faults=[] (expected to survive)
+PASS	08-forged-pointer	ready=True survived=False rc=139 causes=[24] want=24
+ALL PASS (17 programs)

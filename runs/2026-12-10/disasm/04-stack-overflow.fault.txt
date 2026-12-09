@@ -1,0 +1,9 @@
+refused instruction at 0x10c64
+0000000000010c4c <stpcpy>:
+   10c54:      	beqz	a2, 0x10c78 <stpcpy+0x2c>
+   10c58:      	lbu	a3, 0x1(a1)
+   10c5c:      	cincoffsetimm	a2, a0, 0x1
+   10c60:      	cincoffsetimm	a1, a1, 0x1
+   10c64:      	sb	a3, 0x1(a0)
+   10c68:      	movc	a0, a2
+   10c6c:      	bnez	a3, 0x10c58 <stpcpy+0xc>

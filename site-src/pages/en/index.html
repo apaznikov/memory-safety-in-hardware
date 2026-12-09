@@ -1,36 +1,35 @@
-<section class="hero wide" style="max-width:1120px">
-<div>
+<section class="hero-v2 wide" style="max-width:1120px">
 <span class="kicker">An interactive tutorial</span>
 <h1>Memory safety <span class="glow">in&nbsp;hardware</span></h1>
 <p class="lede">You have seen how a missing bounds check or a dangling pointer turns into an exploit. Here the same bugs
 run on a processor where every pointer carries its own bounds and lifetime, and the hardware refuses any access that
-breaks them.</p>
-<p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:1.4em"><a class="btn primary" href="bugs.html">Start with the bugs →</a>
-<a class="btn" href="hardware.html">Watch the hardware refuse them</a></p>
-</div>
-<div><!--@widget hero--></div>
+breaks them. Below: one pointer, four accesses, as they ran.</p>
+<!--@widget hero-->
+<p class="actions"><a class="btn primary" href="bugs.html">Start with the bugs →</a>
+<a class="btn" href="hardware.html">Watch the hardware refuse them</a>
+<a class="btn" href="glossary.html">Words used here</a></p>
 </section>
 
 <h2 id="question">The question this tutorial answers</h2>
 <p>The processor is <b>Capstone</b>, an extension of the RISC-V instruction set. On Capstone a pointer is not a bare
 number. It is a <em>capability</em>: an address together with the range of memory it may reach and a link to the
-lifetime of the object it points into. Nine short C programs, each with one memory error, were compiled for it and run
-in QEMU, an emulator of the processor, and on a Capstone processor built on an FPGA board. The same programs were run on
-an ordinary x86-64 machine, with and without AddressSanitizer.</p>
+lifetime of the object it points into. Eight short C programs with one memory error each, and one legal C program, were
+compiled for it and run in QEMU, an emulator of the processor, and on a Capstone processor built on an FPGA board. The
+same programs ran on an ordinary x86-64 machine, with and without AddressSanitizer.</p>
 <p>So the question is not "does the hardware catch bugs?" but, for each program: <b>which machine stops it, which check
-stops it, and why do the others miss it?</b> The answer is not the same for every program, and two of them are not
-stopped at all.</p>
+stops it, and why do the others miss it?</b> The answer differs from program to program, and not every bug is stopped.
+Before reading on, make your own predictions; Chapter 5 scores them against the recorded runs.</p>
 
-<!--@widget matrix-->
+<!--@widget predict-->
 
 <section class="objectives">
 <h2>By the end you can</h2>
 <ul>
 <li>read a capability: its address, its bounds, and whether its lifetime has ended;</li>
 <li>say where a pointer's bounds come from: the allocator for heap objects, the compiler for stack buffers;</li>
-<li>turn a hardware fault line into the instruction and the source line that caused it;</li>
-<li>predict, for a small program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the check
-that decides each;</li>
+<li>turn a hardware fault line into the instruction and the function that caused it;</li>
+<li>predict, for a small new program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the
+check that decides each;</li>
 <li>write a memory error that capabilities do not catch, and explain why;</li>
 <li>check that a "caught" or "not caught" result is real: the bug was reached, the compiler kept it, the control
 passed.</li>
@@ -45,19 +44,20 @@ passed.</li>
 <span><i class="sw acc"></i> an access, or bytes written</span>
 <span><i class="sw rev"></i> revoked: the lifetime has ended</span>
 <span><i class="sw ref"></i> refused by the hardware</span>
+<span><i class="sw chk"></i> a check done in software (AddressSanitizer)</span>
 </div>
 <p>Values tagged <span class="prov rec">recorded</span> are copied from a run: an address, a capability's bounds, a
-cause. Steps tagged <span class="prov model">model</span> follow from the C source and are drawn to explain it. Nothing
-in between is invented: when a record does not show something, the pages say so.</p>
+cause. Steps tagged <span class="prov model">model</span> follow from the C source, or from a recorded run of a
+similar access, and are drawn to explain it. When a record does not show something, the pages say so.</p>
 
-<h2 id="chapters">The chapters</h2>
+<h2 id="chapter-list">The chapters</h2>
 <div class="cards">
-<a class="card" href="bugs.html" data-page="bugs.html"><span class="n">01</span><b>The bugs</b><span>Nine programs, each with one memory error, and what each one does to an ordinary machine.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="bugs.html" data-page="bugs.html"><span class="n">01</span><b>The bugs</b><span>Nine programs and what each one does to an ordinary machine.</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">02</span><b>Under the hood</b><span>What a capability is, where its bounds come from, and what <code>free</code> does to it.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="hardware.html" data-page="hardware.html"><span class="n">03</span><b>Hardware enforcement</b><span>Step through every bug on Capstone and decode the exception it raises.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="limits.html" data-page="limits.html"><span class="n">04</span><b>Where the line is</b><span>What capabilities do not catch, what they refuse, and what they cost.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="asan.html" data-page="asan.html"><span class="n">05</span><b>Software checks</b><span>AddressSanitizer on the same programs: a different question, different blind spots.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="exercises.html" data-page="exercises.html"><span class="n">06</span><b>Exercises</b><span>Decode a fault, fix the bugs, break the detector, grade a run in your browser.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="hardware.html" data-page="hardware.html"><span class="n">03</span><b>Hardware</b><span>Step through every bug on Capstone and decode the exception it raises.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="limits.html" data-page="limits.html"><span class="n">04</span><b>The edges</b><span>What capabilities do not catch, what they refuse, and what they cost.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="asan.html" data-page="asan.html"><span class="n">05</span><b>Software checks</b><span>AddressSanitizer on the same programs, and your predictions scored.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="exercises.html" data-page="exercises.html"><span class="n">06</span><b>Exercises</b><span>Decode a fault, fix the bugs, predict a new program, check a result.</span><span class="check" aria-hidden="true">✓</span></a>
 </div>
 <p>Teaching with it? <a href="instructors.html">For instructors</a> has objectives, two lesson plans, an answer key and
 a printable handout. Unfamiliar word? See the <a href="glossary.html">glossary</a>.</p>

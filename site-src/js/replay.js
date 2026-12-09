@@ -27,23 +27,24 @@
     var cards = W.el('div');
     var narr = W.el('div', { class: 'narr', 'aria-live': 'polite' });
     var verdict = W.el('div', { class: 'verdict' });
-    right.appendChild(narr); right.appendChild(verdict); right.appendChild(cards);
+    f.body.appendChild(W.el('div', { class: 'replay-mem' }, mem));
     grid.appendChild(pre); grid.appendChild(right);
     f.body.appendChild(grid);
-    f.body.appendChild(W.el('div', { class: 'replay-mem' }, mem));
 
     var prev = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('prev_step'), text: '← ' + W.t('back') });
     var play = W.el('button', { class: 'btn primary', type: 'button', text: '▶ ' + W.t('play') });
     var next = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('next_step'), text: W.t('step') + ' →' });
     var range = W.el('input', { type: 'range', min: 0, max: steps.length - 1, value: 0, 'aria-label': W.t('scrub') });
     var count = W.el('span', { class: 'mono', style: 'font-size:.8rem;color:var(--muted)' });
-    f.body.appendChild(W.el('div', { class: 'controls' }, [prev, play, next, range, count]));
+    right.appendChild(narr);
+    right.appendChild(W.el('div', { class: 'controls' }, [prev, play, next, range, count]));
+    right.appendChild(verdict); right.appendChild(cards);
 
     var out = W.el('div', { class: 'outcome' });
     var outBody = W.el('div');
     var avail = MACHINES.filter(function (m) { return sc.outcomes[m[0]]; });
-    out.appendChild(W.el('h4', { text: W.t('outcomes'), style: 'margin:.2em 0 .6em' }));
-    out.appendChild(W.seg(avail.map(function (m) { return { id: m[0], label: W.t(m[1]) }; }), avail.length > 2 ? 'qemu' : avail[0][0], showOutcome, W.t('outcomes')));
+    out.appendChild(W.el('p', { class: 'outcome-title', text: W.t('outcomes') }));
+    out.appendChild(W.seg(avail.map(function (m) { return { id: m[0], label: W.t(m[1]) }; }), avail.length > 2 ? 'qemu' : avail[0][0], showOutcome, W.t('outcomes'), outBody));
     out.appendChild(outBody);
     f.body.appendChild(out);
 
@@ -57,26 +58,25 @@
 
     function render(anim) {
       var st = steps[i];
-      mem.innerHTML = ''; mem.appendChild(M.draw(sc, st)); W.focusScroll(mem);
+      mem.innerHTML = ''; mem.appendChild(M.draw(sc, st, { anim: anim })); W.focusScroll(mem);
       cards.innerHTML = ''; cards.appendChild(M.capCards(sc, st));
       narr.innerHTML = '';
       narr.appendChild(W.el('span', { class: 'stepno', text: W.t('step_n', { n: i + 1, of: steps.length }) }));
       narr.appendChild(document.createTextNode(st.text + ' '));
       if (st.probe) narr.appendChild(W.prov(st.probe.prov));
       verdict.innerHTML = '';
-      if (st.probe && !st.probe.ok) {
-        verdict.appendChild(W.stamp(st.probe.cause, anim));
-        verdict.appendChild(W.el('span', { text: W.causeName(st.probe.cause) }));
-      }
+      if (st.probe && !st.probe.ok) verdict.appendChild(W.el('span', { text: W.causeName(st.probe.cause) }));
+      else if (st.final_ok) verdict.appendChild(W.el('span', { class: 'tag limit', text: W.t('not_stopped') }));
       pre.querySelectorAll('.ln').forEach(function (l) { l.classList.remove('hl', 'hl-bad'); });
       (st.line || []).forEach(function (n) {
         var l = pre.querySelector('.ln[data-ln="' + n + '"]');
         if (!l) return;
         l.classList.add(st.probe && !st.probe.ok ? 'hl-bad' : 'hl');
-        var top = l.offsetTop - pre.clientHeight / 2;
-        pre.scrollTop = Math.max(0, top);
+        var lh = l.offsetHeight || 20, top = l.offsetTop - pre.clientHeight / 2;
+        pre.scrollTop = Math.max(0, Math.round(top / lh) * lh);
       });
       range.value = i; count.textContent = (i + 1) + ' / ' + steps.length;
+      range.setAttribute('aria-valuetext', W.t('step_n', { n: i + 1, of: steps.length }));
       prev.disabled = i === 0; next.disabled = i === steps.length - 1;
     }
     function go(n, anim) { i = Math.max(0, Math.min(steps.length - 1, n)); render(anim); }
@@ -91,10 +91,11 @@
       timer = setInterval(function () { if (i >= steps.length - 1) { stop(); return; } go(i + 1, true); }, W.reduced ? 2600 : 2200);
     });
     f.shell.addEventListener('keydown', function (e) {
-      if (e.target.tagName === 'INPUT') return;
+      if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.target.getAttribute('role') === 'tab') return;
       if (e.key === 'ArrowRight') { stop(); go(i + 1, true); e.preventDefault(); }
       if (e.key === 'ArrowLeft') { stop(); go(i - 1); e.preventDefault(); }
     });
+    if (root.getAttribute('data-start') === 'last') i = steps.length - 1;
     render(false);
   });
 })();

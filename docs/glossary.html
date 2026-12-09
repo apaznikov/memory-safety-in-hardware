@@ -40,16 +40,17 @@ byte it may reach, end the first byte it may not.</dd>
 lifetime, plus a tag that marks it as genuine. On Capstone every data pointer is one.</dd>
 <dt id="cause">cause</dt><dd>The number in a fault line that says which check failed. In this tutorial: 28, out of
 bounds; 25, revoked; 24, not a capability (the value used as a pointer has no valid tag).</dd>
-<dt id="cursor">cursor</dt><dd>The address a capability currently points at. Arithmetic moves it; the bounds stay.</dd>
 <dt id="control">control program</dt><dd>A known-good program run first in every boot. If it does not return its
 expected value (7), the whole run is void.</dd>
+<dt id="cursor">cursor</dt><dd>The address a capability currently points at. Arithmetic moves it; the bounds stay.</dd>
 <dt id="edu">EDU_READY, EDU_SURVIVED, EDU_OK</dt><dd>Markers the programs print: just before the bug, after getting past
 it, and at the end of a fixed program.</dd>
 <dt id="exit">exit status 139</dt><dd>The shell's report for a program killed by signal 11, SIGSEGV: 128 + 11.</dd>
 <dt id="fpga">FPGA board</dt><dd>A chip whose logic can be reprogrammed; here it holds a Capstone processor, so the
 programs run on real hardware.</dd>
-<dt id="lifetime">lifetime</dt><dd>The period from an object's allocation to its <code>free</code>. A capability for
-the object is usable only during it.</dd>
+<dt id="lifetime">lifetime</dt><dd>For a heap object, the period from its allocation to its <code>free</code>. A
+capability for a heap object is usable only during it. Stack buffers have no lifetime that ends on return (program
+09).</dd>
 <dt id="movc">movc, cincoffset, shrink, sb</dt><dd>Capstone instructions in the listings: copy a capability; move its
 cursor; narrow its bounds; store one byte through it (checked).</dd>
 <dt id="pc">pc</dt><dd>Program counter: the address of the instruction being executed. In a fault line, the refused
@@ -63,8 +64,8 @@ hit poisoned memory.</dd>
 Capstone <code>free</code> does it.</dd>
 <dt id="shadow">shadow memory</dt><dd>ASan's map of which bytes of memory may be accessed: one shadow byte for every 8
 bytes.</dd>
-<dt id="tag">tag</dt><dd>A bit the hardware keeps beside every capability, marking it as genuine. Ordinary data has no
-valid tag, so it cannot be used as a pointer.</dd>
+<dt id="tag">tag</dt><dd>A bit kept beside every capability, marking it as genuine. Ordinary data has no valid tag, so
+it cannot be used as a pointer (program 08: cause 24).</dd>
 </dl>
 
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="instructors.html"><small>Previous</small>For instructors</a></nav>

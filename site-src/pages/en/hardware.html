@@ -1,6 +1,6 @@
 <header class="chapter-head">
 <span class="kicker">Chapter 3</span>
-<h1>Hardware enforcement</h1>
+<h1>Hardware</h1>
 <p class="lede">The same programs on Capstone: in QEMU, and on a Capstone processor built on an FPGA board. Step
 through each bug, watch the access that is refused, and read the exception the processor raised.</p>
 </header>
@@ -16,37 +16,37 @@ first one outside it.</p>
 
 <h2 id="stack">04 · Stack overflow: inside strcpy</h2>
 <p>The refused store is not in the program's own code at all. It is inside the C library, in the function
-<code>strcpy</code> calls to do the copying. The library has no Capstone-specific check: it was simply handed a
-capability that ends where <code>buf</code> ends.</p>
-<!--@widget replay 04-stack-overflow-->
+<code>strcpy</code> calls to do the copying: ordinary library code, compiled for Capstone, that was handed a capability
+ending where <code>buf</code> ends. The replay opens on the refused step; step back to see how it got there.</p>
+<!--@widget replay 04-stack-overflow last-->
 
 <h2 id="neighbour">05 · Into a neighbour: valid memory, wrong pointer</h2>
 <p>The write lands on allocated memory, inside <code>b</code>. It is refused anyway, because it goes through
 <code>a</code>, and <code>a</code>'s capability does not reach <code>b</code>.</p>
-<!--@widget replay 05-overflow-into-neighbour-->
+<!--@widget replay 05-overflow-into-neighbour last-->
 
 <h2 id="uaf">02 · Use after free: right bounds, ended lifetime</h2>
 <p>The stale pointer's bounds are fine. Its lifetime is not.</p>
-<!--@widget replay 02-use-after-free-->
+<!--@widget replay 02-use-after-free last-->
 
 <h2 id="dfree">03 · Double free: caught inside free</h2>
-<!--@widget replay 03-double-free-->
+<!--@widget replay 03-double-free last-->
 
 <!--@quiz q-hw-cause
-Q: Programs 01, 04 and 05 end with cause 28; programs 02 and 03 with cause 25. What decides the cause?
+Q: Programs 01, 04, 05 and 06 end with cause 28, programs 02 and 03 with cause 25, and program 08 (Chapter 4) with cause 24. What decides the cause?
+* Which check failed: bounds, lifetime, or whether the value is a capability at all.
 - Whether the bug is on the heap or on the stack.
-- Whether the faulting instruction is in your code or in the C library.
-* Which check failed: the address was outside the capability's bounds, or the capability's lifetime had ended.
-A: 04 is on the stack and faults in the C library; 01 is on the heap and faults in <code>main</code>: both are 28. The cause names the check, not the bug. A double free gives 25 only because <code>free</code> touches the object first (Chapter 2).
+- Whether the refused instruction is in the program or in the C library.
+A: 04 is on the stack and faults in the C library; 01 is on the heap and faults in <code>main</code>: both are 28. The cause names the check, not the kind of bug. A double free gives 25 only because <code>free</code> touches the object first (Chapter 2).
 <!--@end-->
 
 <h2 id="decode">Reading a fault line</h2>
 <p>Every bug that was stopped left one line in the kernel log. Take it apart: click a field. Switch on the comparison
 to put the FPGA board's line under QEMU's; identical fields are underlined in green.</p>
 <!--@widget decoder-->
-<p>On the FPGA board, every bug program raised the same cause, at the same instruction offset and the same address, as
-in QEMU: <!--@val board_summary.same--> of <!--@val board_summary.total--> programs match field for field (the process
-ids differ, as they do between any two boots).</p>
+<p>On the FPGA board, <!--@val board_summary.same--> of <!--@val board_summary.total--> programs ended exactly as in
+QEMU: the same exit status and, for every fault, the same cause, instruction offset and address (the process ids
+differ, as they do between any two boots). The build refuses to publish this page if any program differs.</p>
 
 <div class="box note"><span class="label">Reading the board's console</span>
 <p>On the FPGA board the kernel writes to the same serial line as the programs, so its lines can land in the middle of
@@ -57,8 +57,9 @@ script's own <code>EDU_FAULT</code> lines.</p>
 </div>
 
 <h2 id="fixed">The fixed programs</h2>
-<p>Protection that also broke correct programs would be useless. Every fixed version ran to completion, with no fault,
-in QEMU and on the board; the grader checks both.</p>
+<p>Protection that also broke correct programs would be useless. Of the <!--@val fixed_summary.total--> fixed versions,
+<!--@val fixed_summary.qemu_ok--> ran to completion with no fault in QEMU and <!--@val fixed_summary.board_ok--> on the
+board; the grader checks both.</p>
 
 <h2 id="what-ran">What exactly ran</h2>
 <ul>
@@ -69,3 +70,8 @@ byte. The checksums of every image are in the repository.</li>
 <li>The records: <a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs">runs/</a> holds each
 run's result lines, its boot script, its pre-registration and the grader's output.</li>
 </ul>
+
+<div class="box try" id="break-it"><span class="label">Before Chapter 4: break the detector</span>
+<p>You have now seen every check fire. Before turning the page, write down a memory error that you think Capstone
+would <em>not</em> stop, and the reason: which check should fire, and why would it not? Chapter 4 shows the ones we
+found; Exercise 4 asks you to compare.</p></div>

@@ -1,0 +1,10 @@
+program	kind	title	group
+01-heap-overflow	memory-error	Heap buffer overflow	past-the-end
+04-stack-overflow	memory-error	Stack buffer overflow	past-the-end
+06-off-by-one	memory-error	Off by one	past-the-end
+05-overflow-into-neighbour	memory-error	Overflow into a neighbour	past-the-end
+02-use-after-free	memory-error	Use after free	after-gone
+03-double-free	memory-error	Double free	after-gone
+09-use-after-return	memory-error	Use after return	after-gone
+07-intra-object	memory-error	Overflow inside a struct	pointer-rules
+08-forged-pointer	legal-c	A pointer rebuilt from an integer (legal C)	pointer-rules

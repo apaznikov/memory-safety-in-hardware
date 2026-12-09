@@ -1,8 +1,8 @@
-<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 280" role="img" aria-labelledby="tq-t"><title id="tq-t">Two different questions. AddressSanitizer marks memory: each byte is addressable or poisoned, whatever pointer is used. Capstone marks pointers: each capability carries the range it may reach.</title>
+<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 170" role="img" aria-labelledby="tq-t"><title id="tq-t">Two different questions. AddressSanitizer marks memory: each byte is addressable or poisoned, whatever pointer is used. Capstone marks pointers: each capability carries the range it may reach.</title>
 <text class="t-h" x="20" y="30">ASan asks: is this byte allowed at all?</text>
 <g transform="translate(20,52)">
 <rect class="f-panel s-line" x="0" y="0" width="160" height="40" rx="6"/><text class="t-m" x="80" y="25" text-anchor="middle">a (addressable)</text>
-<rect x="160" y="0" width="160" height="40" rx="6" fill="var(--refuse-soft)" stroke="var(--refuse)" stroke-dasharray="4 3"/><text class="t-m t-ref" x="240" y="25" text-anchor="middle">redzone (poisoned)</text>
+<rect x="160" y="0" width="160" height="40" rx="6" fill="var(--sw-soft)" stroke="var(--sw)" stroke-dasharray="4 3"/><text class="t-m" style="fill:var(--sw)" x="240" y="25" text-anchor="middle">redzone (poisoned)</text>
 <rect class="f-panel s-line" x="320" y="0" width="160" height="40" rx="6"/><text class="t-m" x="400" y="25" text-anchor="middle">b (addressable)</text>
 <text class="t" x="0" y="66">The mark belongs to the memory. Any pointer may touch any addressable byte:</text>
 <text class="t" x="0" y="84">a store through a that lands in b is allowed.</text>
@@ -11,10 +11,9 @@
 <g transform="translate(560,52)">
 <rect class="f-panel s-line" x="0" y="0" width="480" height="40" rx="6" stroke-dasharray="3 3"/>
 <rect class="f-cap-soft s-cap" x="0" y="0" width="160" height="40" rx="6" stroke-width="2"/><text class="t-m t-cap" x="80" y="25" text-anchor="middle">a's capability</text>
-<rect x="320" y="0" width="160" height="40" rx="6" fill="none" stroke="var(--cap)" stroke-width="2" stroke-dasharray="6 4"/><text class="t-m t-cap" x="400" y="25" text-anchor="middle">b's capability</text>
+<rect x="320" y="0" width="160" height="40" rx="6" fill="none" stroke="var(--cap)" stroke-width="2"/><text class="t-m t-cap" x="400" y="25" text-anchor="middle">b's capability</text>
 <text class="t" x="0" y="66">The mark belongs to the pointer. A store through a is refused the moment</text>
 <text class="t" x="0" y="84">it leaves a's range, wherever it lands, even in valid memory.</text>
 </g>
-<text class="t" x="20" y="200" style="fill:var(--muted)">Neither question covers everything. ASan also tracks freed memory and stack frames that have returned;</text>
-<text class="t" x="20" y="220" style="fill:var(--muted)">capabilities follow the pointer but cover a whole object, so an overflow inside one object stays inside the bounds.</text>
-</svg></div></figure>
+</svg></div>
+<figcaption>Neither question covers everything. ASan also tracks freed memory and stack frames that have returned; a capability follows the pointer but covers a whole object, so an overflow inside one object stays inside the bounds.</figcaption></figure>

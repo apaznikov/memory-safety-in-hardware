@@ -23,7 +23,7 @@ name the mechanism that decides each.</li>
 </section>
 
 <h2 id="plans">Lesson plans</h2>
-<div class="table-scroll"><table>
+<div class="table-scroll"><table class="plan">
 <tr><th>Plan</th><th>Segment</th><th>Time</th><th>Objectives</th></tr>
 <tr><td rowspan="4">One 50-minute class</td><td>Start page and Chapter 1: predict each bug on x86-64</td><td>12 min</td><td>4</td></tr>
 <tr><td>Chapter 3: replays of 01, 02, 05; decode one fault line</td><td>18 min</td><td>1, 3</td></tr>
@@ -38,15 +38,35 @@ name the mechanism that decides each.</li>
 pointers, <code>malloc</code> and <code>free</code>, stack frames, reading a few lines of RISC-V assembly, hexadecimal
 arithmetic, and the convention that exit status 139 means "killed by signal 11, SIGSEGV".</p>
 
+<h2 id="answers">Answer key</h2>
+<p>Every quiz explains its answer when it is answered, and every checkpoint has a folded answer. The open questions:</p>
+<ul>
+<li><b>Chapter 1, "which need a check on pointers?"</b> An address check (is this byte allowed?) can catch 01, 04, 06
+and the stale accesses while the memory is still marked; only a pointer check separates 05 (valid memory, wrong
+pointer) and 08 (a number used as a pointer).</li>
+<li><b>Chapter 2, "is narrowing on escape enough?"</b> Inside <code>greet</code> the code could index from the stack
+pointer's own capability, which reaches the whole stack; narrowing protects the buffer from code it is handed to, not
+from the function that owns it.</li>
+<li><b>Chapter 5, "which would you use when?"</b> ASan while developing: it names the bug and the line, and runs on
+ordinary machines. Capability hardware in deployment: it enforces bounds and lifetimes on every access of the
+recompiled program, and also refuses forged pointers. Each misses cases the other catches (05; 09).</li>
+<li><b>Exercise 3 (prediction).</b> The reasoned answer is under the exercise; it was not run. A good student answer
+names the rule for each machine and what a run would have to show.</li>
+<li><b>Exercise 4.</b> Accept any error inside one object (as 07), any stale pointer to a stack frame (as 09), or an
+argued case such as bounds rounded up for a very large allocation, provided the student says which check should fire
+and why it does not.</li>
+</ul>
+
 <h2 id="expected">What students will see</h2>
 <!--@widget matrix-->
 <p>Every fixed program completes, with no fault, on every machine.</p>
 
 <h2 id="pitfalls">Common pitfalls</h2>
 <ul>
-<li><b>The optimiser deletes the bug.</b> An object that is allocated and freed but never really used can be removed
-at <code>-O2</code>, with the bug. Before trusting a "survived", list the functions <code>main</code> calls in the
-compiled program: resolve each call's target, do not just count call instructions. It happened to us twice.</li>
+<li><b>The optimiser deletes the bug.</b> Code whose result is never used can be removed at <code>-O2</code>, with
+the bug. Before trusting a "survived", list the functions <code>main</code> calls in the compiled program: resolve each
+call's target, do not just count call instructions. It happened to us four times: 02 and 03 lost a
+<code>malloc</code> or a <code>free</code> in the first run, 06 and 07 lost their <code>strcpy</code> in the second.</li>
 <li><b>"Caught" is not "all memory errors".</b> Chapter 4 is not optional: it is where students learn what the model
 is.</li>
 <li><b>The cause names the check, not the bug.</b> Students often map 28 to "heap overflow". Program 04 is a stack
@@ -62,10 +82,12 @@ trigger the bug can still stop the service.</p></details>
 <details><summary>What does it cost?</summary><p>The tutorial measures only ASan's cost on one host. Capstone has
 real costs that are not measured here: 16-byte pointers, extra instructions where the compiler narrows bounds, and the
 work <code>free</code> does to revoke.</p></details>
-<details><summary>Does existing C code run unchanged?</summary><p>Mostly it needs a recompile, not a rewrite. Code
-that hides pointers in integers (program 08) breaks, and the compiler warns about it.</p></details>
+<details><summary>Does existing C code run unchanged?</summary><p>This tutorial cannot answer that: nine small
+programs are not evidence about real code bases. What it shows is one pattern that does break, keeping pointers in
+integers (program 08), and that the compiler warns about that one.</p></details>
 <details><summary>Can an attacker forge a capability?</summary><p>Not from data: program 08 shows that a number
-with the right address is refused. A capability can only be derived from another, never with wider bounds.</p></details>
+with the right address is refused. In the architecture's design, user code can only derive a capability from another
+one it already holds, never with wider bounds; the tutorial's records show the refusal, not the design.</p></details>
 
 <h2 id="environment">Running the programs yourself</h2>
 <p>The toolchain (<a href="https://github.com/project-starch/llvm-capstone">llvm-capstone</a>) is public. The QEMU model
@@ -75,14 +97,15 @@ seconds.</p>
 
 <h2 id="handout">One-page handout</h2>
 <p class="noprint">Print this page to get the handout; the browser's print view keeps the sections below.</p>
-<div class="box note"><span class="label">Handout: reading a Capstone fault</span>
+<p class="noprint"><button class="btn" type="button" data-print-handout>Print only the handout</button></p>
+<div class="box note" id="handout-box"><span class="label">Handout: reading a Capstone fault</span>
 <ul>
-<li><b>Capability</b> = address + bounds [base, end) + permissions + lifetime link, with a tag only the hardware sets.</li>
+<li><b>Capability</b> = address + bounds [base, end) + permissions + lifetime link, plus a tag that marks it as a real capability.</li>
 <li><b>Bounds</b>: set by <code>malloc</code> (heap) or by the compiler's <code>shrink</code> (stack). Arithmetic never
 widens them.</li>
 <li><b>Lifetime</b>: ended by <code>free</code>; every copy is refused afterwards.</li>
-<li><b>Fault line</b>: <code>cause</code> = which check failed (28 out of bounds, 25 revoked); (24 not a capability); <code>pc</code> = the
-refused instruction; <code>address</code> = what it tried to reach; <code>code=start-end</code> = where the program
+<li><b>Fault line</b>: <code>cause</code> = which check failed (28 out of bounds, 25 revoked, 24 not a capability); <code>pc</code> = the refused
+instruction; <code>address</code> = what it tried to reach; <code>code=start-end</code> = where the program
 was loaded.</li>
 <li><b>pc to function</b>: pc − code start + 0x10000, then look it up in the program's symbol table.</li>
 <li><b>Exit status 139</b> = killed by SIGSEGV (128 + 11).</li>

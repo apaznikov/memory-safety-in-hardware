@@ -43,11 +43,11 @@ PAGES = [  # file, nav label, chapter, title, description
      'Nine short C programs with classic memory errors, and what they do on an ordinary machine.'),
     ('under-the-hood.html', 'Under the hood', '2', 'Under the hood',
      'What a capability is, where its bounds come from, and how freeing an object revokes it.'),
-    ('hardware.html', 'Hardware', '3', 'Hardware enforcement',
+    ('hardware.html', 'Hardware', '3', 'Hardware',
      'Step through each bug on Capstone, in QEMU and on an FPGA board, and decode the exception it raises.'),
-    ('limits.html', 'The edges', '4', 'Where the line is',
+    ('limits.html', 'The edges', '4', 'The edges',
      'What capabilities do not catch, what they refuse that ordinary code relies on, and what they cost.'),
-    ('asan.html', 'Software checks', '5', 'A software comparison: AddressSanitizer',
+    ('asan.html', 'Software checks', '5', 'Software checks: AddressSanitizer',
      'The same programs under AddressSanitizer: what it catches, what it misses, and what it costs.'),
     ('exercises.html', 'Exercises', '6', 'Exercises',
      'Decode a fault, fix the bugs, break the detector, and grade a run in your browser.'),
@@ -84,10 +84,16 @@ def c_line(line):
     return ''.join(out)
 
 
-def src_block(name, data, hl=()):
+def src_block(name, data, hl=(), strip=()):
+    """A program's source, numbered. hl: line numbers to highlight. strip: lines whose trailing comment is hidden
+    behind a marker (so a comment does not give a question's answer away); the full file is one click away."""
     if name not in data['sources']:
         raise BuildError(f'no source programs/{name}.c')
     lines = data['sources'][name].rstrip('\n').split('\n')
+    for n in strip:
+        if not re.search(r'/\*.*\*/\s*$', lines[n - 1]):
+            raise BuildError(f'{name}: line {n} has no trailing comment to hide')
+        lines[n - 1] = re.sub(r'\s*/\*.*\*/\s*$', '   /* … */', lines[n - 1])
     body = ''.join(f'<span class="ln{" hl" if i + 1 in hl else ""}" data-ln="{i + 1}">{c_line(l) or " "}</span>'
                    for i, l in enumerate(lines))
     return (f'<div class="code-title"><span>programs/{esc(name)}.c</span>'
@@ -153,33 +159,41 @@ def quiz(qid, text):
 
 
 # ---------- the detection matrix (also a static fallback) ----------
-def classify_x86(m, r):
+# One vocabulary for every machine: 'caught' (stopped or reported) or 'missed' (not stopped). A program whose code is
+# legal C (08) is not a memory error: what each machine does with it is shown, but it is not counted as caught or missed.
+def classify_x86(m, r, legal):
     if m == 'asan' and r['asan']:
         return {'cls': 'caught', 'text': 'reported: ' + r['asan'], 'kind': 'caught'}
     if r['libc']:
         return {'cls': 'caught', 'text': 'aborted by libc', 'kind': 'caught'}
+    if legal:
+        return {'cls': 'plain', 'text': 'runs, as C allows', 'kind': 'legal'}
     if r['survived']:
-        return {'cls': 'missed', 'text': 'runs on, memory changed' if m == 'x86' else 'not reported', 'kind': 'missed'}
+        return {'cls': 'missed', 'text': 'not stopped: ' + r['survived'].split(' ', 1)[-1] if ' ' in r['survived'] else 'not stopped', 'kind': 'missed'}
     return {'cls': 'plain', 'text': f'exit {r["status"]}', 'kind': 'other'}
 
 
-def classify_cap(r):
+def classify_cap(r, legal):
     if r['faults']:
-        return {'cls': 'caught', 'text': f'stopped: cause {r["faults"][0]["cause"]}', 'kind': 'caught'}
+        c = r['faults'][0]['cause']
+        if legal:
+            return {'cls': 'legal', 'text': f'refused: cause {c}', 'kind': 'legal'}
+        return {'cls': 'caught', 'text': f'stopped: cause {c}', 'kind': 'caught'}
     if r['survived']:
-        return {'cls': 'limit', 'text': 'not stopped', 'kind': 'missed'}
+        return {'cls': 'missed', 'text': 'not stopped: ' + r['survived'].split(' ', 1)[-1] if ' ' in r['survived'] else 'not stopped', 'kind': 'missed'}
     return {'cls': 'plain', 'text': f'exit {r["rc"]}', 'kind': 'other'}
 
 
 def matrix(data):
     rows = []
-    for p in [p for p in data['sources'] if not p.endswith('-fixed')]:
-        cells = [None if data[m].get(p) is None else classify_x86(m, data[m][p]) for m in ('x86', 'asan')]
+    for row in data['catalog']:
+        p, legal = row['program'], row['kind'] == 'legal-c'
+        cells = [None if data[m].get(p) is None else classify_x86(m, data[m][p], legal) for m in ('x86', 'asan')]
         for m in ('qemu', 'board'):
             run = data.get(m)
             r = run['programs'].get(p) if run else None
-            cells.append(None if r is None else classify_cap(r))
-        rows.append({'prog': p, 'cells': cells})
+            cells.append(None if r is None else classify_cap(r, legal))
+        rows.append({'prog': p, 'title': row['title'], 'kind': row['kind'], 'cells': cells})
     return rows
 
 
@@ -203,6 +217,18 @@ def fb_cost(d):
             f'<th>ratio</th></tr>{rows}</table></div>')
 
 
+def fb_hero(d):
+    p = d['qemu']['programs']
+    rows = [('p[15] = \'A\'', 'allowed', '01-heap-overflow')]
+    for prog, code in (('01-heap-overflow', "p[16] = 'A'"), ('02-use-after-free', "free(p); p[0] = 'A'"),
+                       ('08-forged-pointer', "p = (char *)addr; p[0] = 'A'")):
+        if prog in p and p[prog]['faults']:
+            rows.append((code, f'refused, cause {p[prog]["faults"][0]["cause"]}', prog))
+    body = ''.join(f'<tr><td><code>{esc(c)}</code></td><td>{esc(r)}</td><td>{esc(g)}</td></tr>' for c, r, g in rows)
+    return ('<div class="table-scroll"><table><tr><th>Access through p</th><th>On Capstone</th><th>Recorded by</th></tr>'
+            f'{body}</table></div>')
+
+
 def fb_text(msg):
     return f'<p class="noscript-note">{msg}</p>'
 
@@ -216,13 +242,14 @@ STATIC_FALLBACK = {
     'lab': lambda d, a: fb_text('The bounds lab needs JavaScript.'),
     'timeline': lambda d, a: fb_text('The lifetime timeline needs JavaScript.'),
     'asmx': lambda d, a: fb_text('The assembly explorer needs JavaScript; the listings are in the repository under runs/.'),
-    'hero': lambda d, a: '',
+    'hero': lambda d, a: fb_hero(d),
+    'predict': lambda d, a: fb_text('The prediction grid needs JavaScript. The recorded results are in Chapter 5.'),
     'cost': lambda d, a: fb_cost(d),
     'strips': lambda d, a: fb_text('The instruction strips need JavaScript.'),
 }
 
 
-def widget(kind, arg, data, sc):
+def widget(kind, arg, data, sc, opt=None):
     if kind == 'replay':
         if arg not in sc:
             if DEV:
@@ -234,9 +261,10 @@ def widget(kind, arg, data, sc):
         fb = STATIC_FALLBACK[kind](data, arg)
     else:
         raise BuildError(f'unknown widget {kind}')
-    wide = ' wide' if kind in ('replay', 'lab', 'timeline', 'matrix', 'decoder', 'splice', 'asmx', 'grader', 'strips') else ''
+    wide = ' wide' if kind in ('replay', 'lab', 'timeline', 'matrix', 'predict', 'decoder', 'splice', 'asmx', 'grader', 'strips', 'hero') else ''
     anchor = f' id="replay-{esc(arg)}"' if kind == 'replay' else ''
-    return (f'<div class="w{wide}"{anchor} data-widget="{esc(kind)}" data-arg="{esc(arg or "")}">'
+    start = ' data-start="last"' if opt == 'last' else ''
+    return (f'<div class="w{wide}"{anchor}{start} data-widget="{esc(kind)}" data-arg="{esc(arg or "")}">'
             f'<div class="fallback">{fb}</div></div>')
 
 
@@ -290,15 +318,23 @@ def render_body(text, data, sc):
     def one(m):
         kind, args = m[1], m[2].split()
         if kind == 'src':
-            hl = []
+            hl, strip = [], []
+            lines = data['sources'].get(args[0], '').split('\n')
             for a in args[1:]:
-                if a.startswith('hl='):
-                    hl = [int(x) for x in a[3:].split(',')]
-            return src_block(args[0], data, hl)
+                key, _, val_ = a.partition('=')
+                for needle in val_.split('|'):
+                    needle = needle.replace('~', ' ')
+                    hits = [i + 1 for i, l in enumerate(lines) if needle in l]
+                    if len(hits) != 1:
+                        raise BuildError(f'@src {args[0]} {key}={needle!r} matches {len(hits)} lines')
+                    (hl if key == 'mark' else strip).append(hits[0])
+                if key not in ('mark', 'hide-comment'):
+                    raise BuildError(f'@src: unknown option {key}')
+            return src_block(args[0], data, hl, strip)
         if kind == 'log':
             return log_block(args[0], args[1], data)
         if kind == 'widget':
-            return widget(args[0], args[1] if len(args) > 1 else None, data, sc)
+            return widget(args[0], args[1] if len(args) > 1 else None, data, sc, args[2] if len(args) > 2 else None)
         if kind == 'svg':
             p = HERE / 'svg' / f'{args[0]}.svg'
             if not p.exists():
@@ -315,14 +351,47 @@ def render_body(text, data, sc):
             return excerpt(args)
         if kind == 'set':
             col = {'x86': 0, 'asan': 1, 'qemu': 2, 'board': 3}[args[0]]
+            if args[1] not in ('caught', 'missed', 'legal'):
+                raise BuildError(f'@set: unknown kind {args[1]}')
             hits = [r['prog'][:2] for r in matrix(data) if r['cells'][col] and r['cells'][col]['kind'] == args[1]]
             return esc(', '.join(hits) if hits else 'none')
         raise BuildError(f'unknown directive @{kind}')
 
-    text = re.sub(r'<!--@(\w+) ?([^>]*?)-->', one, text)
+    text = re.sub(r'<!--@(\w+) ?(.*?)-->', one, text)
     if '<!--@' in text:
         raise BuildError('unresolved directive: ' + text[text.index('<!--@'):][:80])
     return text
+
+
+def slug(text):
+    return re.sub(r'[^a-z0-9]+', '-', re.sub(r'<[^>]+>', '', text).lower()).strip('-')[:40]
+
+
+def add_toc(body, fname):
+    """Give every h2/h3 an id, and add an 'On this page' list (sticky in the left margin on wide screens)."""
+    seen, items = set(), []
+
+    def fix(m):
+        level, attrs, inner = m[1], m[2] or '', m[3]
+        idm = re.search(r'id="([^"]+)"', attrs)
+        hid = idm[1] if idm else slug(inner)
+        while hid in seen:
+            hid += '-x'
+        seen.add(hid)
+        if not idm:
+            attrs = f' id="{hid}"' + attrs
+        label = re.sub(r'<span class="tag[^"]*">.*?</span>', '', inner)
+        label = re.sub(r'<span class="pnum">(.*?)</span>', r'\1 · ', label)
+        items.append((level, hid, re.sub(r'<[^>]+>', '', label).strip()))
+        return f'<h{level}{attrs}>{inner}</h{level}>'
+
+    body = re.sub(r'<h([23])((?:\s[^>]*)?)>(.*?)</h\1>', fix, body, flags=re.S)
+    if fname in ('index.html', 'glossary.html') or len(items) < 4:
+        return body
+    lis = ''.join(f'<li class="l{lv}"><a href="#{h}">{esc(t)}</a></li>' for lv, h, t in items)
+    toc = (f'<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol>{lis}</ol>'
+           f'</details></nav>')
+    return toc + body
 
 
 ICONS = {
@@ -422,8 +491,8 @@ def build(lang, run, dev):
             raise BuildError(f'missing js/{n}.js')
         js.append(f'/* ---- {n}.js ---- */\n' + p.read_text(encoding='utf-8'))
     (out / 'app.js').write_text('\n'.join(js), encoding='utf-8')
-    public = {k: data[k] for k in ('run', 'link_address', 'sources', 'qemu', 'qemu_raw', 'board', 'board_raw', 'x86', 'asan',
-                                   'cost', 'cost_env', 'x86_env', 'sites', 'expected', 'asm', 'board_summary')}
+    public = {k: data[k] for k in ('run', 'link_address', 'sources', 'catalog', 'qemu', 'qemu_raw', 'board', 'board_raw', 'x86', 'asan',
+                                   'cost', 'cost_env', 'x86_env', 'sites', 'expected', 'asm', 'board_summary', 'fault_insns', 'fixed_summary')}
     public['scenarios'] = sc
     public['matrix'] = matrix(data)
     public['i18n'] = strings
@@ -433,7 +502,7 @@ def build(lang, run, dev):
         src = HERE / 'pages' / lang / page[0]
         if not src.exists():
             raise BuildError(f'missing pages/{lang}/{page[0]}')
-        body = render_body(src.read_text(encoding='utf-8'), data, sc)
+        body = add_toc(render_body(src.read_text(encoding='utf-8'), data, sc), page[0])
         (out / page[0]).write_text(page_html(i, page, body, lang, strings), encoding='utf-8')
     audit_output(out)
     print(f'built {len(PAGES)} pages from {run} into {out.relative_to(ROOT)}'

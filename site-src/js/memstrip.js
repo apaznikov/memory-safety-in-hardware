@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var W = window.W;
-  var CW = 30, BLOCK = 96, PADX = 56, CELLH = 38, ROWH = 30, PROBE = 30;
+  var CW = 30, BLOCK = 96, PADX = 56, CELLH = 38, ROWH = 36, PROBE = 30;
 
   function columns(view, objects) {
     var cols = [], a = view[0];
@@ -31,14 +31,15 @@
     return W.hex(addr);
   }
 
-  function draw(sc, st) {
+  function draw(sc, st, opts) {
     var caps = (st.caps || []).filter(function (c) { return c.lo !== null && c.lo !== undefined; });
     var lay = columns(sc.view, sc.objects);
     var top = 14 + caps.length * ROWH, cy = top + 8 + (st.probe ? PROBE : 0);
     var H = cy + CELLH + 64;
-    var s = W.svg('svg', { class: 'mem-svg', viewBox: '0 0 ' + lay.width + ' ' + H, role: 'img',
+    var s = W.svg('svg', { class: 'mem-svg', viewBox: '0 0 ' + lay.width + ' ' + H, width: lay.width, height: H, role: 'img',
       'aria-label': describe(sc, st) });
-    s.appendChild(W.svg('defs', null, [W.svg('pattern', { id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
+    var hid = W.nextId('hatch');
+    s.appendChild(W.svg('defs', null, [W.svg('pattern', { id: hid, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
       [W.svg('rect', { width: 3, height: 7, fill: 'var(--hatch)' })])]));
     var written = {};
     (st.written || []).forEach(function (w) {
@@ -62,7 +63,7 @@
       if (a in written) cls += ' written';
       if (corrupt[a]) cls += ' corrupt';
       s.appendChild(W.svg('rect', { class: cls, x: c.x + 1.5, y: cy, width: c.w - 3, height: CELLH, rx: 4 }));
-      if (freed && inObj(a)) s.appendChild(W.svg('rect', { class: 'hatch', x: c.x + 1.5, y: cy, width: c.w - 3, height: CELLH, rx: 4, opacity: 0.8 }));
+      if (freed && inObj(a)) s.appendChild(W.svg('rect', { fill: 'url(#' + hid + ')', x: c.x + 1.5, y: cy, width: c.w - 3, height: CELLH, rx: 4, opacity: 0.8 }));
       if (written[a]) s.appendChild(W.svg('text', { class: 'cell-txt', x: c.x + c.w / 2, y: cy + CELLH / 2, text: written[a] === '␀' ? '∅' : written[a] }));
     });
     Object.keys(written).filter(function (k) { return k.indexOf('label') === 0; }).forEach(function (k) {
@@ -99,7 +100,7 @@
     /* capability brackets, one row each */
     caps.forEach(function (c, i) {
       var y = 14 + i * ROWH, x0 = xOf(lay, c.lo) + 1, x1 = xOf(lay, c.hi) - 1, rev = c.state === 'revoked';
-      s.appendChild(W.svg('rect', { class: 'bracket-fill', x: x0, y: y + 8, width: Math.max(0, x1 - x0), height: ROWH - 8 + (cy - y - ROWH), opacity: i === caps.length - 1 ? 0.55 : 0.25 }));
+      s.appendChild(W.svg('rect', { class: 'bracket-fill', x: x0, y: y + 8, width: Math.max(0, x1 - x0), height: ROWH - 8 + (cy - y - ROWH), opacity: i === caps.length - 1 ? 0.22 : 0.12 }));
       s.appendChild(W.svg('path', { class: 'bracket' + (rev ? ' revoked' : ''), d: 'M' + x0 + ' ' + (cy - 2) + 'V' + (y + 8) + 'H' + x1 + 'V' + (cy - 2) }));
       s.appendChild(W.svg('text', { class: 'cap-lbl' + (rev ? ' revoked' : ''), x: x0 + 6, y: y + 4,
         text: c.name + '  [' + label(sc, c.lo) + ', ' + label(sc, c.hi) + ')' + (rev ? '  revoked' : '') }));
@@ -113,8 +114,14 @@
       s.appendChild(W.svg('line', { class: 'probe-line' + cls, x1: px, x2: px, y1: cy - PROBE + 2, y2: cy - 12 }));
       s.appendChild(W.svg('path', { class: 'probe' + cls, d: 'M' + (px - 7) + ' ' + (cy - 13) + 'L' + px + ' ' + (cy - 3) + 'L' + (px + 7) + ' ' + (cy - 13) + 'Z' }));
       if (bad) {
-        s.appendChild(W.svg('rect', { x: px - CW / 2 + 1, y: cy - 1, width: CW - 2, height: CELLH + 2, rx: 5, fill: 'none', stroke: 'var(--refuse)', 'stroke-width': 2.5 }));
+        s.appendChild(W.svg('rect', { x: px - CW / 2 + 1, y: cy - 1, width: CW - 2, height: CELLH + 2, rx: 5, fill: 'var(--refuse-soft)', stroke: 'var(--refuse)', 'stroke-width': 2.5 }));
         s.appendChild(W.svg('path', { d: 'M' + (px - 7) + ' ' + (cy + CELLH / 2 - 7) + 'l14 14m0 -14l-14 14', stroke: 'var(--refuse)', 'stroke-width': 2.5 }));
+        var sw = 74, sh = 44, left = px + CW / 2 + sw + 8 > lay.width, sx = left ? px - CW / 2 - sw - 6 : px + CW / 2 + 6;
+        var g = W.svg('g', { class: 'svg-stamp' + (opts && opts.anim && !W.reduced ? ' anim' : ''), transform: 'translate(' + sx + ' ' + (cy - 3) + ') rotate(-5 ' + (sw / 2) + ' ' + (sh / 2) + ')' });
+        g.appendChild(W.svg('rect', { width: sw, height: sh, rx: 7, class: 'st-box' }));
+        g.appendChild(W.svg('text', { x: sw / 2, y: 16, class: 'st-word', text: W.t('refused').toUpperCase() }));
+        g.appendChild(W.svg('text', { x: sw / 2, y: 36, class: 'st-num', text: String(st.probe.cause) }));
+        s.appendChild(g);
       }
     }
     return s;

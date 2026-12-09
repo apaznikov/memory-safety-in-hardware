@@ -50,13 +50,13 @@ def main():
                 for _ in range(n):
                     w.locator('.controls .btn').nth(2).click(force=True)
                 f = E['qemu']['programs'][arg]['faults']
-                stamp = w.locator('.verdict .stamp b')
+                stamp = w.locator('.svg-stamp .st-num')
                 if f:
-                    check(stamp.count() == 1 and stamp.inner_text() == str(f[0]['cause']), f'{name}: replay {arg} ends refused, cause {f[0]["cause"]}')
+                    check(stamp.count() == 1 and stamp.text_content() == str(f[0]['cause']), f'{name}: replay {arg} ends refused, cause {f[0]["cause"]}')
                 else:
                     check(stamp.count() == 0, f'{name}: replay {arg} ends with no refusal (recorded: survived)')
                 w.locator('.controls .btn').nth(0).click()
-                check(w.locator('.narr').inner_text().startswith(f'STEP {n - 1} OF {n}') or f'Step {n - 1} of {n}' in w.locator('.narr').inner_text(), f'{name}: replay {arg} steps back')
+                check(f'{n - 1} OF {n}' in w.locator('.narr').inner_text().upper(), f'{name}: replay {arg} steps back')
             # quizzes: answering reveals the explanation
             qs = pg.locator('.quiz[data-quiz]')
             for i in range(qs.count()):
@@ -70,6 +70,7 @@ def main():
                     if opt == 'board' and not board:
                         continue
                     sel.select_option(opt)
+                    pg.locator('[data-widget=grader] .btn.primary').click()
                     pg.wait_for_timeout(100)
                     got = pg.locator('[data-widget=grader] .verdict .tag').first.inner_text()
                     check(got == verdict, f'grader on "{opt}" reads {verdict} (got {got})')
@@ -89,9 +90,18 @@ def main():
                     lab.locator('input[type=range]').fill(str(idx))
                     tags = lab.locator('.capcard .tag').all_inner_texts()
                     check(('refused' in tags[2]) == cap_refused, f'lab a[{idx}]: Capstone {"refuses" if cap_refused else "allows"}')
+            if name == 'index.html':
+                cells = pg.locator('[data-widget=predict] .pcell')
+                check(cells.count() == 24, f'prediction grid has 24 cells (got {cells.count()})')
+                cells.first.click()
+                check(pg.evaluate("JSON.parse(localStorage.getItem('edu-predictions'))") is not None, 'a prediction is saved')
+                btns = pg.locator('.access-btn')
+                for k in range(btns.count()):
+                    btns.nth(k).click()
+                check(pg.locator('.sheet .svg-stamp .st-num').count() == 1, 'hero ends on a refusal stamp')
             if name == 'under-the-hood.html':
                 tl = pg.locator('[data-widget=timeline]')
-                for label, needle in [('Capstone · QEMU', 'refused'), ('x86-64', 'balance=1000000'), ('x86-64 + ASan', 'heap-use-after-free')]:
+                for label, needle in [('Capstone · QEMU', 'revoked'), ('x86-64', 'balance=1000000'), ('x86-64 + ASan', 'heap-use-after-free')]:
                     tl.get_by_role('tab', name=label, exact=True).click()
                     check(needle in tl.locator('.narr').inner_text(), f'timeline on {label}: {needle}')
             pg.locator('.theme-btn').click()

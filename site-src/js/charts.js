@@ -9,52 +9,126 @@
   };
   var COLS = ['m_x86', 'm_asan', 'm_qemu', 'm_board'];
 
-  W.register('matrix', function (root) {
-    var rows = W.EDU.matrix;
-    var f = W.shell(root, W.t('matrix_title'), W.t('matrix_foot'));
-    var counts = COLS.map(function (_, j) {
-      return rows.filter(function (r) { return r.cells[j] && r.cells[j].kind === 'caught'; }).length;
-    });
+  /* the detection matrix. Memory errors are counted; legal C (program 08) is shown apart and not counted. With
+     opts.predictions it also shows the reader's own predictions next to the records and scores them. */
+  function matrixTable(rows, opts) {
+    var errs = rows.filter(function (r) { return r.kind === 'memory-error'; });
     var tb = W.el('table', { class: 'matrix' });
     var head = W.el('tr', null, [W.el('th', { scope: 'col', text: W.t('g_program') })]);
     COLS.forEach(function (c, j) {
-      head.appendChild(W.el('th', { scope: 'col' }, [W.t(c), W.el('span', { class: 'sub', text: W.t('stopped_n', { n: counts[j], of: rows.length }) })]));
+      var played = errs.filter(function (r) { return r.cells[j]; });
+      var caught = played.filter(function (r) { return r.cells[j].kind === 'caught'; }).length;
+      head.appendChild(W.el('th', { scope: 'col', class: j >= 2 ? 'cap-col' : '' }, [
+        W.el('span', { class: 'big', text: played.length ? caught + '/' + played.length : '\u2013' }),
+        W.el('span', { class: 'colname', text: W.t(c) }),
+        W.el('span', { class: 'sub', text: played.length ? W.t('stopped_word') : W.t('not_run') })]));
     });
     tb.appendChild(head);
+    var groupShown = false;
     rows.forEach(function (r) {
+      if (r.kind !== 'memory-error' && !groupShown) {
+        groupShown = true;
+        tb.appendChild(W.el('tr', { class: 'group' }, W.el('td', { colspan: 5, text: W.t('legal_group') })));
+      }
       var tr = W.el('tr');
-      var link = W.replayHref(r.prog);
-      tr.appendChild(W.el('td', { class: 'prog' }, [W.el('a', { href: link, text: r.prog }), W.el('span', { class: 'sub', text: W.t('what_' + r.prog.slice(0, 2)) })]));
-      r.cells.forEach(function (c) {
-        var td = W.el('td');
+      tr.appendChild(W.el('td', { class: 'prog' }, [W.el('a', { href: W.replayHref(r.prog), text: r.prog }), W.el('span', { class: 'sub', text: r.title })]));
+      r.cells.forEach(function (c, j) {
+        var td = W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(COLS[j]) });
         if (!c) td.appendChild(W.el('span', { class: 'tag plain', text: W.t('not_run') }));
-        else td.appendChild(W.el('span', { class: 'tag ' + c.cls, html: (ICON[c.kind] || '') + '<span></span>' })).lastChild.textContent = c.text;
+        else {
+          var tag = W.el('span', { class: 'tag ' + c.cls + (c.kind === 'caught' ? ' solid' : ''), title: c.text, html: (ICON[c.kind] || '') + '<span></span>' });
+          tag.lastChild.textContent = shortText(c);
+          td.appendChild(tag);
+        }
+        if (opts && opts.predictions && r.kind === 'memory-error' && c && (c.kind === 'caught' || c.kind === 'missed')) {
+          var guess = opts.predictions[r.prog + ':' + j];
+          if (guess) {
+            var hit = guess === c.kind;
+            td.appendChild(W.el('span', { class: 'guess ' + (hit ? 'hit' : 'miss'), title: W.t('your_guess'), text: (hit ? '\u2713 ' : '\u2715 ') + W.t('you_' + guess) }));
+          }
+        }
         tr.appendChild(td);
       });
       tb.appendChild(tr);
     });
-    f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, tb));
+    return tb;
+  }
+  W.matrixTable = matrixTable;
+
+  W.register('matrix', function (root) {
+    var rows = W.EDU.matrix;
+    var preds = W.store.get('predictions', null);
+    var f = W.shell(root, W.t('matrix_title'), W.t('matrix_foot'));
+    var mine = preds && Object.keys(preds).length ? preds : null;
+    if (mine) {
+      var hits = 0, tot = 0;
+      rows.forEach(function (r) {
+        if (r.kind !== 'memory-error') return;
+        r.cells.forEach(function (c, j) {
+          var g = mine[r.prog + ':' + j];
+          if (g && c && (c.kind === 'caught' || c.kind === 'missed')) { tot++; if (g === c.kind) hits++; }
+        });
+      });
+      f.body.appendChild(W.el('p', { class: 'score', html: W.t('score_line', { h: hits, t: tot }) }));
+    }
+    f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, matrixTable(rows, { predictions: mine })));
     f.body.appendChild(W.el('div', { class: 'legend', style: 'margin:12px 0 0' }, [
-      W.el('span', { html: '<span class="tag caught">' + ICON.caught + W.t('lg_stopped') + '</span>' }),
+      W.el('span', { html: '<span class="tag caught solid">' + ICON.caught + W.t('lg_stopped') + '</span>' }),
       W.el('span', { html: '<span class="tag missed">' + ICON.missed + W.t('lg_missed') + '</span>' }),
-      W.el('span', { html: '<span class="tag limit">' + ICON.missed + W.t('lg_limit') + '</span>' })]));
+      W.el('span', { html: '<span class="tag legal">' + W.t('lg_legal') + '</span>' })]));
+  });
+
+  /* the start page: predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. */
+  W.register('predict', function (root) {
+    var rows = W.EDU.matrix.filter(function (r) { return r.kind === 'memory-error'; });
+    var preds = W.store.get('predictions', {}) || {};
+    var f = W.shell(root, W.t('pred_title'), W.t('pred_foot'));
+    var tb = W.el('table', { class: 'matrix predict' });
+    tb.appendChild(W.el('tr', null, [W.el('th', { text: W.t('g_program') })].concat(COLS.slice(0, 3).map(function (c, j) { return W.el('th', { class: j >= 2 ? 'cap-col' : '', text: W.t(j === 2 ? 'm_cap' : c) }); }))));
+    var count = W.el('span', { class: 'mono', style: 'font-size:.85rem;color:var(--muted)' });
+    function label(v) { return v === 'caught' ? '\u2715 ' + W.t('you_caught') : v === 'missed' ? '\u2192 ' + W.t('you_missed') : '?'; }
+    function upd() { count.textContent = W.t('pred_count', { n: Object.keys(preds).length, of: rows.length * 3 }); }
+    rows.forEach(function (r) {
+      var tr = W.el('tr', null, W.el('td', { class: 'prog' }, [W.el('span', { text: r.prog.slice(0, 2) + ' \u00b7 ' + r.title })]));
+      [0, 1, 2].forEach(function (j) {
+        var key = r.prog + ':' + j, b = W.el('button', { type: 'button', class: 'pcell ' + (preds[key] || 'none'), 'aria-label': r.title + ', ' + W.t(j === 2 ? 'm_cap' : COLS[j]) + ': ' + label(preds[key]), text: label(preds[key]) });
+        b.addEventListener('click', function () {
+          var v = preds[key] === undefined ? 'caught' : preds[key] === 'caught' ? 'missed' : undefined;
+          if (v) preds[key] = v; else delete preds[key];
+          W.store.set('predictions', preds);
+          b.className = 'pcell ' + (v || 'none'); b.textContent = label(v);
+          b.setAttribute('aria-label', r.title + ', ' + W.t(j === 2 ? 'm_cap' : COLS[j]) + ': ' + label(v));
+          upd();
+        });
+        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '' }, b));
+      });
+      tb.appendChild(tr);
+    });
+    f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, tb));
+    var reset = W.el('button', { class: 'btn', type: 'button', text: W.t('pred_reset') });
+    reset.addEventListener('click', function () { preds = {}; W.store.set('predictions', preds); root.innerHTML = ''; W.mount(root); });
+    f.body.appendChild(W.el('div', { class: 'controls' }, [count, reset, W.el('a', { class: 'btn primary', href: 'asan.html#matrix', text: W.t('pred_check') })]));
+    upd();
   });
 
   /* dot-and-range chart: one row per loop and build, a bar from 0 to the median, whiskers for min..max */
   W.register('cost', function (root) {
     var C = W.EDU.cost, loops = Object.keys(C);
     var f = W.shell(root, W.t('cost_title'), W.t('cost_foot', { env: W.EDU.cost_env.replace(/\n/g, ' · ') }));
+    f.body.appendChild(W.el('div', { class: 'big-ratios' }, loops.map(function (l) {
+      return W.el('div', { class: 'ratio' }, [W.el('b', { text: '\u00d7' + (C[l].asan.median / C[l].plain.median).toFixed(2) }), W.el('span', { text: W.t('ratio_of', { l: W.t('loop_' + l) }) })]);
+    })));
     var rows = [];
     loops.forEach(function (l) { ['plain', 'asan'].forEach(function (b) { rows.push({ loop: l, build: b, v: C[l][b] }); }); });
     var max = Math.max.apply(null, rows.map(function (r) { return r.v.max; })) * 1.12;
     var Wd = 720, L = 150, R = 70, rowH = 34, gap = 18, top = 10;
-    var H = top + rows.length * rowH + (loops.length - 1) * gap + 34;
-    var s = W.svg('svg', { viewBox: '0 0 ' + Wd + ' ' + H, role: 'img', 'aria-label': W.t('cost_aria') });
+    var H = top + rows.length * rowH + (loops.length - 1) * gap + 50;
+    var s = W.svg('svg', { viewBox: '0 0 ' + Wd + ' ' + H, role: 'group', 'aria-label': W.t('cost_aria') });
     var x = function (v) { return L + (Wd - L - R) * v / max; };
     var ticks = 5, step = niceStep(max / ticks);
     for (var tv = 0; tv <= max; tv += step) {
-      s.appendChild(W.svg('line', { class: 'gridl', x1: x(tv), x2: x(tv), y1: top - 4, y2: H - 26 }));
-      s.appendChild(W.svg('text', { class: 'axis', x: x(tv), y: H - 10, 'text-anchor': 'middle' }, [W.svg('tspan', { style: 'font:400 11px JetBrains Mono, monospace;fill:var(--muted)', text: (+tv.toFixed(3)).toString() })]));
+      s.appendChild(W.svg('line', { class: 'gridl', x1: x(tv), x2: x(tv), y1: top - 4, y2: H - 40 }));
+      s.appendChild(W.svg('text', { class: 'axis', x: x(tv), y: H - 26, 'text-anchor': 'middle' }, [W.svg('tspan', { style: 'font:400 11px JetBrains Mono, monospace;fill:var(--muted)', text: (+tv.toFixed(3)).toString() })]));
     }
     var y = top;
     rows.forEach(function (r, i) {
@@ -65,7 +139,8 @@
       s.appendChild(bar);
       s.appendChild(W.svg('line', { x1: x(r.v.min), x2: x(r.v.max), y1: cy, y2: cy, stroke: 'var(--ink)', 'stroke-width': 1.5 }));
       s.appendChild(W.svg('text', { class: 'val', x: x(r.v.max) + 8, y: cy + 4, text: r.v.median.toFixed(3) }));
-      var hit = W.svg('rect', { x: L, y: y, width: Wd - L, height: rowH, fill: 'transparent', tabindex: 0 });
+      var hit = W.svg('rect', { x: L, y: y, width: Wd - L, height: rowH, fill: 'transparent', tabindex: 0, role: 'img',
+        'aria-label': W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + ': ' + W.t('median') + ' ' + r.v.median.toFixed(4) + ' ns' });
       W.tip(hit, function () {
         return '<b>' + W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + '</b><br>' + W.t('median') + ' ' + r.v.median.toFixed(4) + ' ns<br>'
           + W.t('range') + ' ' + r.v.min.toFixed(4) + '–' + r.v.max.toFixed(4) + ' ns<br>' + r.v.n + ' ' + W.t('runs');
@@ -73,10 +148,8 @@
       s.appendChild(hit);
       y += rowH;
     });
-    s.appendChild(W.svg('text', { class: 'lbl', x: Wd - R, y: H - 10, 'text-anchor': 'end', style: 'font-size:11px', text: W.t('ns_axis') }));
+    s.appendChild(W.svg('text', { class: 'lbl', x: L + (Wd - L - R) / 2, y: H - 6, 'text-anchor': 'middle', style: 'font-size:11.5px', text: W.t('ns_axis') }));
     f.body.appendChild(W.el('div', { class: 'chart' }, s));
-    var ratios = loops.map(function (l) { return W.t('loop_' + l) + ': ×' + (C[l].asan.median / C[l].plain.median).toFixed(2); }).join(' · ');
-    f.body.appendChild(W.el('p', { style: 'margin:10px 0 0;font-size:.92rem;color:var(--ink-2)', text: W.t('cost_ratio') + ' ' + ratios }));
     var det = W.el('details', { style: 'margin-top:10px' }, [W.el('summary', { text: W.t('table_view') })]);
     var tb = W.el('table');
     tb.appendChild(W.el('tr', null, ['loop', 'build', 'median', 'min', 'max', 'runs'].map(function (h) { return W.el('th', { text: W.t('th_' + h) }); })));
@@ -86,6 +159,15 @@
     det.appendChild(W.el('div', { class: 'table-scroll' }, tb));
     f.body.appendChild(det);
   });
+  function shortText(c) {
+    if (c.kind === 'legal') return /cause/.test(c.text) ? W.t('short_refused', { c: /cause (\d+)/.exec(c.text)[1] }) : W.t('short_legal');
+    var m = /cause (\d+)/.exec(c.text);
+    if (m) return W.t('short_cause', { c: m[1] });
+    if (/^reported: /.test(c.text)) return c.text.replace(/^reported: /, '');
+    if (/aborted by libc/.test(c.text)) return W.t('short_libc');
+    if (c.kind === 'missed') return W.t('short_missed');
+    return c.text;
+  }
   function niceStep(v) {
     var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
     return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p;

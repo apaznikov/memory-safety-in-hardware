@@ -40,7 +40,7 @@
         if (!m || FIELDS.indexOf(m[1]) < 0) { box.appendChild(document.createTextNode(p)); return; }
         var b = W.el('button', { type: 'button', class: 'k-' + m[1], 'aria-pressed': m[1] === current ? 'true' : 'false', text: p });
         if (okv && okv[m[1]] === m[2] && m[1] !== 'pid') b.classList.add('same');
-        b.addEventListener('click', function () { current = m[1]; render(); });
+        b.addEventListener('click', function () { current = m[1]; render(); var again = lineBox.querySelector('button.k-' + m[1]); if (again) again.focus(); });
         box.appendChild(b);
       });
       return box;
@@ -73,6 +73,16 @@
       }
       if (current === 'ra') math.textContent = W.t('dec_ra');
       explain.appendChild(math);
+      var fi = E.fault_insns && E.fault_insns[it.prog];
+      if (fi && (current === 'pc' || current === 'code')) {
+        var pre = W.el('pre', { class: 'log', style: 'margin:10px 0 0;font-size:12px' });
+        fi.lines.forEach(function (l, k) {
+          var hit = k > 0 && l.indexOf(q.objdump.replace(/^0x/, '') + ':') >= 0;
+          pre.appendChild(W.el('span', { class: hit ? 'k-fault' : (k === 0 ? 'k-dim' : ''), text: l + '\n' }));
+        });
+        explain.appendChild(W.el('div', { class: 'cite', style: 'margin:8px 0 0' }, [W.t('dec_insn') + ' ', W.el('a', { href: 'https://github.com/apaznikov/memory-safety-in-hardware/blob/main/' + fi.src, text: fi.src })]));
+        explain.appendChild(pre);
+      }
     }
     sel.addEventListener('change', render);
     cmp.addEventListener('click', function () { comparing = !comparing; cmp.setAttribute('aria-pressed', comparing ? 'true' : 'false'); cmp.classList.toggle('primary', comparing); render(); });
