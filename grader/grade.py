@@ -5,7 +5,7 @@ A bug program PASSES only if all of these hold:
   - it printed EDU_READY:<name> (it reached the dangerous line: a crash earlier is not "caught");
   - it did not print EDU_SURVIVED:<name>;
   - it ended with exit status 139 (SIGSEGV);
-  - exactly one kernel line "sublet: fault cause=C" was logged for it, with the expected cause.
+  - exactly one kernel line "<prefix>: fault cause=C" was logged (the site shows the prefix as capstone:) for it, with the expected cause.
 A fixed program PASSES if it ended with status 0, printed EDU_OK:<name>, and logged no fault.
 The run is VOID unless the control (smoke.dom) read 7 and the log contains EDU_DONE.
 The grader checks the cause, not the pc: it proves which KIND of check fired (bounds or lifetime), not where.
@@ -65,7 +65,7 @@ def main():
         if s is None:
             verdict, why = 'FAIL', 'did not run (no EDU_BEGIN/EDU_EXIT pair)'
         else:
-            causes = [int(c) for c in re.findall(r'sublet: fault cause=(\d+)', s['faults'])]
+            causes = [int(c) for c in re.findall(r'(?:sublet|capstone): fault cause=(\d+)', s['faults'])]
             if want_rc == 0:
                 ok = s['rc'] == 0 and f'EDU_OK:{p}' in s['body'] and not causes
                 why = f'rc={s["rc"]} faults={causes}'

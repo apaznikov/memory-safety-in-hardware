@@ -1,6 +1,6 @@
 program	pc offset in code	symbol (llvm-nm, first LOAD vaddr + offset)
 03-double-free	0x2418	__libc_free
 01-heap-overflow	0x1a44	main
-02-use-after-free	0x1a18	main
+02-use-after-free	0x1acc	main
 04-stack-overflow	0xc64	stpcpy (called by strcpy)
 05-overflow-into-neighbour	0x1a48	main

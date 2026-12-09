@@ -104,7 +104,7 @@ Segmentation fault
 <span class="hl">EDU_EXIT:04-stack-overflow:139</span></pre></div></div>
 <p>The refused instruction is inside <code>stpcpy</code>, which <code>strcpy</code> calls: the first store past the
 end of <code>buf</code> is refused, because the capability it was given covers exactly <code>buf</code>. Nothing past
-the buffer is written, so the return address saved further up the frame stays intact. <code>Hello, ...</code> is never
+the buffer is written. (In this program the 24-byte copy could not have reached the return address in any case: the compiler saved it 96 bytes above the start of <code>buf</code>. The first bytes past <code>buf</code> hold a saved register.) <code>Hello, ...</code> is never
 printed.</p>
 
 <h2>The fixed programs</h2>
