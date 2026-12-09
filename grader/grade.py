@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""grade.py LOG [EXPECTED.tsv]: grade one tutorial boot log (QEMU or board console).
+
+A bug program PASSES only if all of these hold:
+  - it printed EDU_READY:<name> (it reached the dangerous line: a crash earlier is not "caught");
+  - it did not print EDU_SURVIVED:<name>;
+  - it ended with exit status 139 (SIGSEGV);
+  - exactly one kernel line "sublet: fault cause=C" was logged for it, with the expected cause.
+A fixed program PASSES if it ended with status 0, printed EDU_OK:<name>, and logged no fault.
+The run is VOID unless the control (smoke.dom) read 7 and the log ends with EDU_DONE.
+Exit status: 0 all pass, 1 any fail, 2 VOID or bad input. No data is an error, never a pass.
+"""
+import csv, re, sys
+from pathlib import Path
+
+
+def segments(text):
+    """Per program: the text from EDU_BEGIN:<p> to the next EDU_BEGIN (or EDU_DONE), its exit status, and the
+    EDU_FAULT:<p>: lines anywhere in the log. Markers are found anywhere, not by adjacency: a board console can put
+    blank lines or kernel output between them."""
+    out = {}
+    begins = [(m.start(), m[1]) for m in re.finditer(r'EDU_BEGIN:(\S+)', text)]
+    ends = [b for b, _ in begins[1:]] + [text.find('EDU_DONE') if 'EDU_DONE' in text else len(text)]
+    for (start, name), end in zip(begins, ends):
+        body = text[start:end]
+        rc = re.search(r'EDU_EXIT:' + re.escape(name) + r':(\d+)', body)
+        if rc:
+            faults = ''.join(m[0] for m in re.finditer(r'EDU_FAULT:' + re.escape(name) + r': [^\n]*', text))
+            out[name] = dict(body=body, rc=int(rc[1]), faults=faults)
+    return out
+
+
+def main():
+    if len(sys.argv) not in (2, 3):
+        print(__doc__); return 2
+    log = Path(sys.argv[1]).read_text(errors='replace').replace('\r', '')
+    exp_path = Path(sys.argv[2]) if len(sys.argv) == 3 else Path(__file__).resolve().parent.parent / 'programs/expected.tsv'
+    expected = list(csv.DictReader(exp_path.open(), delimiter='\t'))
+    if not expected:
+        print(f'VOID: no rows in {exp_path}'); return 2
+    control = re.search(r'EDU_EXIT:control-smoke:(\d+)', log)
+    if not control or control[1] != '7' or 'EDU_DONE' not in log:
+        print(f'VOID: control={control[1] if control else "missing"} done={"EDU_DONE" in log}'); return 2
+    segs = segments(log)
+    fails = 0
+    for row in expected:
+        p, want_rc = row['program'], int(row['expected_rc'])
+        s = segs.get(p)
+        if s is None:
+            verdict, why = 'FAIL', 'did not run (no EDU_BEGIN/EDU_EXIT pair)'
+        else:
+            causes = [int(c) for c in re.findall(r'sublet: fault cause=(\d+)', s['faults'])]
+            if want_rc == 0:
+                ok = s['rc'] == 0 and f'EDU_OK:{p}' in s['body'] and not causes
+                why = f'rc={s["rc"]} faults={causes}'
+            else:
+                want = int(row['expected_cause'])
+                ready = f'EDU_READY:{p}' in s['body']
+                survived = f'EDU_SURVIVED:{p}' in s['body']
+                ok = ready and not survived and s['rc'] == want_rc and causes == [want]
+                why = f'ready={ready} survived={survived} rc={s["rc"]} causes={causes} want={want}'
+            verdict = 'PASS' if ok else 'FAIL'
+        fails += verdict == 'FAIL'
+        print(f'{verdict}\t{p}\t{why}')
+    print(f'{"ALL PASS" if not fails else f"{fails} FAIL"} ({len(expected)} programs)')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

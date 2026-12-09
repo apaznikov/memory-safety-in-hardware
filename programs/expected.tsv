@@ -1,0 +1,9 @@
+program	expected_rc	expected_cause	meaning
+01-heap-overflow	139	28	out of bounds
+02-use-after-free	139	25	revoked object
+03-double-free	139	25	revoked object
+04-stack-overflow	139	28	out of bounds
+01-heap-overflow-fixed	0	-	completes
+02-use-after-free-fixed	0	-	completes
+03-double-free-fixed	0	-	completes
+04-stack-overflow-fixed	0	-	completes
