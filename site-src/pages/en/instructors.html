@@ -92,6 +92,18 @@ integers (program 08), and that the compiler warns about that one.</p></details>
 with the right address is refused. In the architecture's design, user code can only derive a capability from another
 one it already holds, never with wider bounds; the tutorial's records show the refusal, not the design.</p></details>
 
+<h2 id="about">About this material</h2>
+<p>This tutorial grew out of research on Capstone, a capability extension of RISC-V, its compiler and its hardware
+implementation. It is a short, self-contained teaching artefact: a web tutorial with hands-on exercises and an
+auto-grader, built on runs recorded for it on an emulator, on an FPGA board and on x86-64.</p>
+<p>It was made with AI assistance (Claude): writing and checking the programs, running and recording the experiments,
+building the site and its interactive pieces, and reviewing the result. Every number and output on the pages is read
+from a recorded run by the site generator, not typed; the review passes and what they changed are recorded in the
+repository's <code>audit/</code> folder.</p>
+<p><b>Acknowledgement.</b> This material was developed with the help of AI tools (Claude); we thank the School of
+Computing, NUS for enabling access to them.</p>
+<p>Licence: text and diagrams <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, code MIT.</p>
+
 <h2 id="environment">Running the programs yourself</h2>
 <p>The toolchain (<a href="https://github.com/project-starch/llvm-capstone">llvm-capstone</a>) is public. The QEMU model
 is not yet public; instructors who want students to build and run their own programs can ask the authors for a

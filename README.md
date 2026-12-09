@@ -80,6 +80,11 @@ trees and messages; the commits map as follows (earlier hash → hash here):
 Paths recorded inside run 1 (ASan traces, the IR's module ids) still read `capstone/edu/memsafety/…`, the directory
 the programs were compiled from.
 
+## Licence
+
+Code under the MIT License, text, diagrams and recorded runs under CC BY 4.0, fonts under the SIL Open Font License;
+see [LICENSE](LICENSE).
+
 ---
 
 This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling
