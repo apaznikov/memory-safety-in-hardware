@@ -17,7 +17,7 @@ processor built on an FPGA board, and on x86-64.
 
 | Path | Contents |
 |---|---|
-| `programs/` | The bug programs and their fixed versions. `expected.tsv` is run 1's table (kept for its records). |
+| `programs/` | The bug programs and their fixed versions; `catalog.tsv` names and classifies them (08 is legal C, not a memory error). `expected.tsv` is run 1's table (kept for its records). |
 | `grader/grade.py` | The auto-grader (Python 3, no dependencies). `test_parity.py` checks that the browser grader prints exactly the same. |
 | `runs/2026-12-10/` | Run 2, which the site shows: the QEMU and FPGA result lines, the boot script, the pre-registration, image checksums, the functions each `main` calls, the x86-64 and ASan records, the ASan cost measurement, and the disassembly the pages quote. Its own `expected.tsv`. |
 | `runs/2026-12-09/` | Run 1 (programs 01-05), the record behind version 1. |
@@ -45,6 +45,14 @@ python3 site-src/build.py
 The build refuses to publish if a record is missing, a directive does not resolve, the board and QEMU records disagree,
 or the output contains a local path. Every number the pages show is read from `runs/`; the widgets get the same data
 in `docs/data.js`.
+
+Tests (they need Playwright with Chromium):
+
+```sh
+python3 -m http.server -d docs 8765 &
+python3 site-src/test_widgets.py      # drives every widget and compares it with the records
+python3 grader/test_parity.py         # the browser grader must print exactly what grade.py prints
+```
 
 The site works offline and from `file://` except for its fonts, which browsers only load over http. To serve it
 locally: `python3 -m http.server -d docs`.

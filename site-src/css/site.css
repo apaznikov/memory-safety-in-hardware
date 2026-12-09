@@ -151,7 +151,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 3rem 0; }
 .lang-slot[hidden] { display: none; }
 .menu-btn { display: none; }
 @media (max-width: 1080px) {
-  html:not(.js) .chapters { position: static !important; display: flex !important; flex-wrap: wrap; }
+  html:not(.js) .chapters { position: static !important; display: flex !important; flex-wrap: wrap; flex-direction: row; width: 100%; order: 3; box-shadow: none; border: 0; padding: 0 0 8px; }
+  html:not(.js) .top .bar { flex-wrap: wrap; height: auto; padding-top: 10px; }
+  html:not(.js) .menu-btn { display: none; }
   .chapters { position: fixed; inset: 60px 0 auto 0; flex-direction: column; gap: 0; padding: 8px 12px 14px;
     background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); display: none; }
   .chapters.open { display: flex; }
