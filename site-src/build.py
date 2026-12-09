@@ -52,9 +52,10 @@ def lines_for(path, prog):
     return keep
 
 
-def pre(lines, highlight=r'sublet: fault|EDU_EXIT:\S+:139|EDU_SURVIVED|ERROR: AddressSanitizer'):
+def pre(lines, highlight=r'fault cause=|EDU_EXIT:\S+:139|EDU_SURVIVED|ERROR: AddressSanitizer'):
     out = []
     for line in lines:
+        line = line.replace('sublet: ', 'capstone: ')   # the kernel's log prefix, shown as capstone: (see footer)
         esc = html.escape(line)
         out.append(f'<span class="hl">{esc}</span>' if re.search(highlight, line) else esc)
     return '<pre class="log">' + '\n'.join(out) + '</pre>'
@@ -145,7 +146,8 @@ def main():
 <footer><div class="wrap">
 <p>{ACK}</p>
 <p>Source of every program, the grader and the recorded runs:
-<a href="{REPO}">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed.</p>
+<a href="{REPO}">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed; only the kernel's log prefix is shown as
+<code>capstone:</code>.</p>
 </div></footer>
 </body>
 </html>

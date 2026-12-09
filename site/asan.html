@@ -88,7 +88,7 @@ int main(void) {
 <span class="hl">EDU_SURVIVED:05-overflow-into-neighbour b is now &quot;Xecret&quot;</span></pre></div>
 <div><h4>Capstone (QEMU)</h4><pre class="log">EDU_READY:05-overflow-into-neighbour writing a[32], which is b[0]
 <span class="hl">EDU_EXIT:05-overflow-into-neighbour:139</span>
-<span class="hl">[    1.472044] sublet: fault cause=28 pc=0x3ff7fe1a48 address=0x3ff7fdb060 pid=28 comm=05-overflow-int ra=0x3ff7fe1a3c fp=0x3ff7effd30 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div>
+<span class="hl">[    1.472044] capstone: fault cause=28 pc=0x3ff7fe1a48 address=0x3ff7fdb060 pid=28 comm=05-overflow-int ra=0x3ff7fe1a3c fp=0x3ff7effd30 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div>
 </div>
 <p>Under ASan the program runs to the end and <code>b</code> has been changed: the secret now reads
 <code>Xecret</code>. On Capstone the store is refused with cause 28: the address is valid memory, but not memory that
@@ -117,7 +117,8 @@ What does each tell you that the other does not?</p></div>
 <footer><div class="wrap">
 <p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
 <p>Source of every program, the grader and the recorded runs:
-<a href="https://github.com/project-starch/llvm-capstone/blob/edu/memsafety-site/capstone/edu/memsafety">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed.</p>
+<a href="https://github.com/project-starch/llvm-capstone/blob/edu/memsafety-site/capstone/edu/memsafety">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed; only the kernel's log prefix is shown as
+<code>capstone:</code>.</p>
 </div></footer>
 </body>
 </html>
