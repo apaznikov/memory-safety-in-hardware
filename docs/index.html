@@ -28,8 +28,8 @@
 <h1>Memory safety <span class="glow">in&nbsp;hardware</span></h1>
 <p class="lede">You have seen how a missing bounds check or a dangling pointer turns into an exploit. Here the same bugs
 run on a processor where every pointer carries its own bounds and lifetime, and the hardware refuses any access that
-breaks them. Below: one pointer, four accesses, as they ran.</p>
-<div class="w wide" data-widget="hero" data-arg=""><div class="fallback"><div class="table-scroll"><table><tr><th>Access through p</th><th>On Capstone</th><th>Recorded by</th></tr><tr><td><code>p[15] = &#x27;A&#x27;</code></td><td>allowed</td><td>01-heap-overflow</td></tr><tr><td><code>p[16] = &#x27;A&#x27;</code></td><td>refused, cause 28</td><td>01-heap-overflow</td></tr><tr><td><code>free(p); p[0] = &#x27;A&#x27;</code></td><td>refused, cause 25</td><td>02-use-after-free</td></tr><tr><td><code>p = (char *)addr; p[0] = &#x27;A&#x27;</code></td><td>refused, cause 24</td><td>08-forged-pointer</td></tr></table></div></div></div>
+breaks them. Below: one pointer and four accesses through it, each tied to a recorded run.</p>
+<div class="w wide" data-widget="hero" data-arg=""><div class="fallback"><div class="table-scroll"><table><tr><th>Access through p</th><th>On Capstone</th><th>Outcome recorded by (a similar access)</th></tr><tr><td><code>p[15] = &#x27;A&#x27;</code></td><td>allowed</td><td>01-heap-overflow</td></tr><tr><td><code>p[16] = &#x27;A&#x27;</code></td><td>refused, cause 28</td><td>01-heap-overflow</td></tr><tr><td><code>free(p); p[0] = &#x27;A&#x27;</code></td><td>refused, cause 25</td><td>02-use-after-free</td></tr><tr><td><code>p = (char *)addr; p[0] = &#x27;A&#x27;</code></td><td>refused, cause 24</td><td>08-forged-pointer</td></tr></table></div></div></div>
 <p class="actions"><a class="btn primary" href="bugs.html">Start with the bugs →</a>
 <a class="btn" href="hardware.html">Watch the hardware refuse them</a>
 <a class="btn" href="glossary.html">Words used here</a></p>

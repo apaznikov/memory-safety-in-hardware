@@ -100,7 +100,7 @@
           b.setAttribute('aria-label', r.title + ', ' + W.t(j === 2 ? 'm_cap' : COLS[j]) + ': ' + label(v));
           upd();
         });
-        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '' }, b));
+        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(j === 2 ? 'm_cap' : COLS[j]) }, b));
       });
       tb.appendChild(tr);
     });

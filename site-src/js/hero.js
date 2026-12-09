@@ -41,13 +41,13 @@
         s.appendChild(W.svg('path', { class: 'sheet-mark', d: 'M' + (c[0] - 7) + ' ' + c[1] + 'h14M' + c[0] + ' ' + (c[1] - 7) + 'v14' }));
         s.appendChild(W.svg('circle', { class: 'sheet-mark', cx: c[0], cy: c[1], r: 4, fill: 'none' }));
       });
-      var tbW = 300, tbX = Wd - 34 - tbW, tbY = 22;
+      var tbW = 280, tbX = Wd - 34 - tbW, tbY = 20;
       s.appendChild(W.svg('rect', { class: 'sheet-tb', x: tbX, y: tbY, width: tbW, height: 38 }));
-      s.appendChild(W.svg('line', { class: 'sheet-tb-line', x1: tbX + 92, x2: tbX + 92, y1: tbY, y2: tbY + 38 }));
+      s.appendChild(W.svg('line', { class: 'sheet-tb-line', x1: tbX + 86, x2: tbX + 86, y1: tbY, y2: tbY + 38 }));
       s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 10, y: tbY + 16, text: 'SHEET 00' }));
       s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 10, y: tbY + 31, text: 'CAPSTONE' }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 104, y: tbY + 16, text: 'p = malloc(16)' }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 104, y: tbY + 31, text: W.t('hero_tb', { run: E.run.split('/').pop() }) }));
+      s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 96, y: tbY + 16, text: 'p = malloc(16)' }));
+      s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 96, y: tbY + 31, text: W.t('hero_tb', { run: E.run.split('/').pop() }) }));
       // cells
       for (var k = 0; k < total; k++) {
         var inside = k < n, cls = 'cell' + (inside ? '' : ' outside');

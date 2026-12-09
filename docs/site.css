@@ -509,7 +509,7 @@ select { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); b
 .pcell:hover { border-color: var(--ui); color: var(--ink); }
 .pcell.caught { border-style: solid; border-color: var(--refuse); background: var(--refuse-soft); color: var(--refuse); }
 .pcell.missed { border-style: solid; border-color: var(--access); background: var(--access-soft); color: var(--access); }
-@media (max-width: 640px) { .matrix.predict td { display: flex; } .matrix.predict tr:first-child { display: none; } .pcell { width: auto; } }
+@media (max-width: 640px) { .matrix.predict td { display: flex; } .matrix.predict tr:first-child { display: none; } .pcell { width: auto; min-width: 10em; } }
 
 /* ---------- program headings ---------- */
 h3 .pnum { display: inline-block; min-width: 2.2em; margin-right: .5em; padding: .15em .45em; border-radius: var(--r-s); font: 700 .8em/1.2 "JetBrains Mono", monospace; color: var(--cap); background: var(--cap-soft); text-align: center; vertical-align: .1em; }
@@ -559,7 +559,6 @@ h3 .tag { vertical-align: .2em; margin-left: .4em; }
 /* figures pan sideways on phones instead of shrinking their text */
 @media (max-width: 700px) { .fig { overflow-x: auto; padding: 12px; } .fig svg { min-width: 760px; } }
 
-html:not(.js) .quiz .opts { display: none; }
 .quiz .opt[aria-disabled="true"] { cursor: default; }
 .quiz .reveal:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media print {
@@ -597,3 +596,7 @@ html { scroll-padding-top: 118px; }
 .strip .tiles { margin-top: 8px; }
 .opdefs { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 10px 0 0; font-size: .84rem; }
 .opdefs dt { font-family: "JetBrains Mono", monospace; color: var(--ink); } .opdefs dd { margin: 0; color: var(--ink-2); }
+
+.mem-svg .cell.stale { fill: transparent; stroke-dasharray: 2 3; }
+
+.toc ol { -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); mask-image: linear-gradient(90deg, #000 92%, transparent); padding-right: 28px; }

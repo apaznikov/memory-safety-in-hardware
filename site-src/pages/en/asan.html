@@ -17,14 +17,7 @@ after free is reported while the memory is still held back.</li>
 </ul>
 <!--@svg two-questions-->
 
-<h2 id="matrix">The nine programs, four machines</h2>
-<p>Here are the recorded results. If you made predictions on the start page, they are scored below each cell.</p>
-<!--@widget matrix-->
-<p>ASan reports more of these bugs than glibc's own checks, and it reports them with a name, the faulting line and a
-stack trace: that is what makes it the right tool while you develop. Look at the rows where it says
-<span class="tag missed">not reported</span>, and at why.</p>
-
-<h3 id="neighbour">Program 05: an index that jumps</h3>
+<h2 id="neighbour">Program 05: an index that jumps</h2>
 <p>The faulty index jumps from <code>a</code> over the redzone into <code>b</code>.</p>
 <!--@quiz q-asan-05
 Q: In program 05 under ASan, the write through a lands on b[0]. What does ASan report?
@@ -38,7 +31,7 @@ A: ASan's question is "may this byte be accessed?", and b[0] may. The recorded r
 
 <details><summary>The recorded ASan run of 05, and Capstone's</summary><!--@log asan 05-overflow-into-neighbour--><!--@log qemu 05-overflow-into-neighbour--></details>
 
-<h3 id="uaf">Program 02: a different address</h3>
+<h2 id="uaf">Program 02: a different address</h2>
 <p>Under ASan, program 02 printed that bob's account is at <em>a different</em> address from alice's: the freed
 memory was still held back. ASan reported the stale write as heap-use-after-free. On Capstone the allocator reused the
 address at once, and the stale capability was refused all the same, because the lifetime it belongs to has ended.</p>
@@ -48,6 +41,13 @@ address at once, and the stale capability was refused all the same, because the 
 pointer then points into valid, newly allocated memory, and the check has nothing to object to. A capability's
 lifetime does not come back when the memory does. (The tutorial did not run this case; it follows from how each check
 is defined.)</p></details></div>
+
+<h2 id="matrix">The nine programs, four machines</h2>
+<p>Here are the recorded results. If you made predictions on the start page, they are scored below each cell.</p>
+<!--@widget matrix-->
+<p>ASan reports more of these bugs than glibc's own checks, and it reports them with a name, the faulting line and a
+stack trace: that is what makes it the right tool while you develop. Look at the rows where it says
+<span class="tag missed">not stopped</span>, and at why.</p>
 
 <h2 id="cost">What the checks cost</h2>
 <p>ASan pays for its checks in software: extra instructions before each access (Chapter 2 shows them), shadow memory,

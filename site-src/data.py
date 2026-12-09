@@ -239,5 +239,7 @@ def check(d):
     fixed = [n for n in q['programs'] if n.endswith('-fixed')]
     ok = lambda run, n: run and n in run['programs'] and run['programs'][n]['rc'] == 0 and not run['programs'][n]['faults'] \
         and run['programs'][n]['ok']
+    x_ok = lambda m, n: n in d[m] and d[m][n]['status'] == 0 and d[m][n]['ok'] and not d[m][n]['asan']
     d['fixed_summary'] = {'total': len(fixed), 'qemu_ok': sum(bool(ok(q, n)) for n in fixed),
+                          'x86_ok': sum(bool(x_ok('x86', n)) for n in fixed), 'asan_ok': sum(bool(x_ok('asan', n)) for n in fixed),
                           'board_ok': sum(bool(ok(d['board'], n)) for n in fixed) if d['board'] else 'none (no board record yet)'}

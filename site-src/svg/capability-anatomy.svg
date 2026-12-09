@@ -26,5 +26,4 @@
 <figcaption>An access is allowed only if the value is a real capability (its tag is valid), the address is inside
 [base, end), the permissions allow it, and the object's lifetime has not ended. Arithmetic moves the address; nothing
 can widen the bounds. Plain data, such as an integer, has no valid tag, so it cannot be used as a pointer. The fields
-are drawn in a row for clarity; the hardware stores them in its own compact format. 128 bits is
-what the compiler uses for a pointer here: every pointer spill in the recorded assembly is 16 bytes.</figcaption></figure>
+are drawn in a row for clarity; the hardware stores them in its own compact format. 128 bits is what the compiler uses for a data pointer here: the compiled code saves capability registers 16 bytes at a time (<code>stc</code>) and reads <code>argv</code>'s entries at a 16-byte stride.</figcaption></figure>

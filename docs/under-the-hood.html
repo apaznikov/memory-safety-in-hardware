@@ -65,8 +65,7 @@ in program 03 is a load).</p>
 <figcaption>An access is allowed only if the value is a real capability (its tag is valid), the address is inside
 [base, end), the permissions allow it, and the object's lifetime has not ended. Arithmetic moves the address; nothing
 can widen the bounds. Plain data, such as an integer, has no valid tag, so it cannot be used as a pointer. The fields
-are drawn in a row for clarity; the hardware stores them in its own compact format. 128 bits is
-what the compiler uses for a pointer here: every pointer spill in the recorded assembly is 16 bytes.</figcaption></figure>
+are drawn in a row for clarity; the hardware stores them in its own compact format. 128 bits is what the compiler uses for a data pointer here: the compiled code saves capability registers 16 bytes at a time (<code>stc</code>) and reads <code>argv</code>'s entries at a 16-byte stride.</figcaption></figure>
 
 
 
@@ -124,8 +123,9 @@ address was exactly the end.</p>
 computes <code>buf + 16</code> and <code>shrink</code> makes <code>s2</code> a capability for exactly that range;
 <code>movc a0, s2</code> passes it to <code>strcpy</code> as its first argument. <code>strcpy</code> needs no
 knowledge of any of this: it just cannot write the 17th byte, because the only pointer it was given does not reach
-it. (The compiler emits the same <code>scc</code>/<code>shrink</code> pair for every global and string literal whose
-address it takes, too: the first excerpt above has one.)</p>
+it. The compiler narrows other addresses the same way; here is one in program 01, taking the address of a string
+constant (an <code>scc</code> from the global pointer, then a <code>shrink</code>):</p>
+<div class="code-title"><span>runs/2026-12-09/compiler-view/01-heap-overflow.s</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-09/compiler-view/01-heap-overflow.s#L44">record</a></div><pre class="src excerpt"><code><span class="ln num" data-n="44">        scc     a0, gp, a1</span><span class="ln num hl" data-n="45">        shrink  a0, a1, a2</span></code></pre>
 
 <div class="box think"><span class="label">Think it through</span>
 <p>The stack buffer is narrowed where its address leaves the function. Is that enough? What would code inside
@@ -138,7 +138,8 @@ heap object also has a lifetime, and every capability for it is linked to that l
 ordinary software in the C library, <em>revokes</em> the object: it ends the lifetime. From then on the processor
 refuses every access through any capability for that object, wherever copies of it are kept, with cause 25. Nothing
 has to find the copies: each capability carries a link to the object's lifetime record, the check on every access
-consults that record, and <code>free</code> marks the record ended. If the allocator hands out the same memory again,
+consults that record, and <code>free</code> marks the record ended (this is Capstone's design; the records show only
+its effect, the refusal). If the allocator hands out the same memory again,
 the new object has a new lifetime and new capabilities.</p>
 <div class="w wide" data-widget="timeline" data-arg=""><div class="fallback"><p class="noscript-note">The lifetime timeline needs JavaScript.</p></div></div>
 

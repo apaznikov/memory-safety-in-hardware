@@ -50,7 +50,7 @@
     var corrupt = {};
     (st.corrupt || []).forEach(function (r) { for (var a = r[0]; a < r[1]; a++) corrupt[a] = true; });
     var inObj = function (a) { return sc.objects.some(function (o) { return !o.other && a >= o.lo && a < o.hi; }); };
-    var freed = st.objstate === 'freed' || st.objstate === 'dead';
+    var freed = st.objstate === 'freed', dead = st.objstate === 'dead';
 
     lay.cols.forEach(function (c) {
       if (c.kind === 'block') {
@@ -60,6 +60,7 @@
       }
       var a = c.lo, cls = 'cell';
       if (!inObj(a)) cls += ' outside';
+      if (dead && inObj(a)) cls += ' stale';
       if (a in written) cls += ' written';
       if (corrupt[a]) cls += ' corrupt';
       s.appendChild(W.svg('rect', { class: cls, x: c.x + 1.5, y: cy, width: c.w - 3, height: CELLH, rx: 4 }));

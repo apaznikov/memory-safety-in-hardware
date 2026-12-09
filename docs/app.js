@@ -308,7 +308,7 @@
     var corrupt = {};
     (st.corrupt || []).forEach(function (r) { for (var a = r[0]; a < r[1]; a++) corrupt[a] = true; });
     var inObj = function (a) { return sc.objects.some(function (o) { return !o.other && a >= o.lo && a < o.hi; }); };
-    var freed = st.objstate === 'freed' || st.objstate === 'dead';
+    var freed = st.objstate === 'freed', dead = st.objstate === 'dead';
 
     lay.cols.forEach(function (c) {
       if (c.kind === 'block') {
@@ -318,6 +318,7 @@
       }
       var a = c.lo, cls = 'cell';
       if (!inObj(a)) cls += ' outside';
+      if (dead && inObj(a)) cls += ' stale';
       if (a in written) cls += ' written';
       if (corrupt[a]) cls += ' corrupt';
       s.appendChild(W.svg('rect', { class: cls, x: c.x + 1.5, y: cy, width: c.w - 3, height: CELLH, rx: 4 }));
@@ -558,13 +559,13 @@
         s.appendChild(W.svg('path', { class: 'sheet-mark', d: 'M' + (c[0] - 7) + ' ' + c[1] + 'h14M' + c[0] + ' ' + (c[1] - 7) + 'v14' }));
         s.appendChild(W.svg('circle', { class: 'sheet-mark', cx: c[0], cy: c[1], r: 4, fill: 'none' }));
       });
-      var tbW = 300, tbX = Wd - 34 - tbW, tbY = 22;
+      var tbW = 280, tbX = Wd - 34 - tbW, tbY = 20;
       s.appendChild(W.svg('rect', { class: 'sheet-tb', x: tbX, y: tbY, width: tbW, height: 38 }));
-      s.appendChild(W.svg('line', { class: 'sheet-tb-line', x1: tbX + 92, x2: tbX + 92, y1: tbY, y2: tbY + 38 }));
+      s.appendChild(W.svg('line', { class: 'sheet-tb-line', x1: tbX + 86, x2: tbX + 86, y1: tbY, y2: tbY + 38 }));
       s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 10, y: tbY + 16, text: 'SHEET 00' }));
       s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 10, y: tbY + 31, text: 'CAPSTONE' }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 104, y: tbY + 16, text: 'p = malloc(16)' }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 104, y: tbY + 31, text: W.t('hero_tb', { run: E.run.split('/').pop() }) }));
+      s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 96, y: tbY + 16, text: 'p = malloc(16)' }));
+      s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 96, y: tbY + 31, text: W.t('hero_tb', { run: E.run.split('/').pop() }) }));
       // cells
       for (var k = 0; k < total; k++) {
         var inside = k < n, cls = 'cell' + (inside ? '' : ' outside');
@@ -712,7 +713,7 @@
         lanes.appendChild(W.el('div', { class: 'capcard', style: 'border-color:var(--line);background:var(--panel)' }, [
           W.el('div', { class: 'nm', style: 'color:var(--ink)' }, [W.t('lane_' + k) + ' ', W.prov(p ? 'rec' : 'model')]),
           W.el('div', { style: 'margin:6px 0' }, W.el('span', { class: 'tag ' + t[0], text: t[1] })),
-          W.el('div', { style: 'color:var(--muted)', text: p ? W.t('l_rec_by', { p: p }) : W.t('l_rule_' + k) })]));
+          W.el('div', { style: 'color:var(--muted)', text: p ? (i === size ? W.t('l_rec_by_16') : W.t('l_rec_by', { p: p })) : W.t('l_rule_' + k) })]));
       });
     }
     range.addEventListener('input', render);
@@ -893,7 +894,7 @@
         var inside = a >= hexn(lo) && a < hexn(hi);
         math.textContent = W.t('dec_bounds', { lo: '0x' + lo, hi: '0x' + hi, a: q.address, v: inside ? W.t('inside') : W.t('outside') });
       }
-      if (current === 'ra') math.textContent = W.t('dec_ra');
+      if (current === 'ra') math.textContent = W.t((E.sites[it.prog] || {}).symbol === 'main' ? 'dec_ra_main' : 'dec_ra_leaf');
       explain.appendChild(math);
       var fi = E.fault_insns && E.fault_insns[it.prog];
       if (fi && (current === 'pc' || current === 'code')) {
@@ -1277,7 +1278,7 @@
           b.setAttribute('aria-label', r.title + ', ' + W.t(j === 2 ? 'm_cap' : COLS[j]) + ': ' + label(v));
           upd();
         });
-        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '' }, b));
+        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(j === 2 ? 'm_cap' : COLS[j]) }, b));
       });
       tb.appendChild(tr);
     });

@@ -34,8 +34,8 @@ ending where <code>buf</code> ends. The replay opens on the refused step; step b
 
 <!--@quiz q-hw-cause
 Q: Programs 01, 04, 05 and 06 end with cause 28, programs 02 and 03 with cause 25, and program 08 (Chapter 4) with cause 24. What decides the cause?
-* Which check failed: bounds, lifetime, or whether the value is a capability at all.
-- Whether the bug is on the heap or on the stack.
+* Which of the processor's checks failed on that access.
+- Whether the bug is on the heap or on the stack, as a rule.
 - Whether the refused instruction is in the program or in the C library.
 A: 04 is on the stack and faults in the C library; 01 is on the heap and faults in <code>main</code>: both are 28. The cause names the check, not the kind of bug. A double free gives 25 only because <code>free</code> touches the object first (Chapter 2).
 <!--@end-->

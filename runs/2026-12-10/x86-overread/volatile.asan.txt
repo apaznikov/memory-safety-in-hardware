@@ -1,0 +1,8 @@
+EDU_READY:10-over-read reading p[16]
+=================================================================
+==PID==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000000020 at pc 0x63fbcf5ab7e0 bp 0x7ffcb0f19a80 sp 0x7ffcb0f19a78
+READ of size 1 at 0x502000000020 thread T0
+    #0 0x63fbcf5ab7df in main runs/2026-12-10/x86-overread/overread-volatile.c:12:14
+    #1 0x7f9d5882a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #2 0x7f9d5882a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x63fbcf4d2344 in _start (volatile.asan+0x2b344) (BuildId: cced17ba89684dadbb97e9137cbf0f4bde3820e5)

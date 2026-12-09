@@ -81,7 +81,7 @@
         lanes.appendChild(W.el('div', { class: 'capcard', style: 'border-color:var(--line);background:var(--panel)' }, [
           W.el('div', { class: 'nm', style: 'color:var(--ink)' }, [W.t('lane_' + k) + ' ', W.prov(p ? 'rec' : 'model')]),
           W.el('div', { style: 'margin:6px 0' }, W.el('span', { class: 'tag ' + t[0], text: t[1] })),
-          W.el('div', { style: 'color:var(--muted)', text: p ? W.t('l_rec_by', { p: p }) : W.t('l_rule_' + k) })]));
+          W.el('div', { style: 'color:var(--muted)', text: p ? (i === size ? W.t('l_rec_by_16') : W.t('l_rec_by', { p: p })) : W.t('l_rule_' + k) })]));
       });
     }
     range.addEventListener('input', render);

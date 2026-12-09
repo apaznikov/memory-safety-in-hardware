@@ -108,7 +108,7 @@ A: The run printed <code>is_admin=33</code>: the second '!' (33 in ASCII) and th
 
 <h3 id="p08"><span class="pnum">08</span>A pointer rebuilt from an integer <span class="tag legal">legal C</span></h3>
 <p>The odd one out. The program turns a pointer into a plain integer and back, then writes through the result, into
-the object it came from. In C this is allowed, and code that keeps pointers in integers is common. It is also exactly
+the object it came from. On x86-64 this is valid C, and code that keeps pointers in integers is common. It is also exactly
 what an attacker does once they can write a number into memory: make up an address and use it. So the question for
 this one is not "is the bug caught?" but "does the machine let a number act as a pointer?"</p>
 <!--@src 08-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->

@@ -71,7 +71,7 @@
         var inside = a >= hexn(lo) && a < hexn(hi);
         math.textContent = W.t('dec_bounds', { lo: '0x' + lo, hi: '0x' + hi, a: q.address, v: inside ? W.t('inside') : W.t('outside') });
       }
-      if (current === 'ra') math.textContent = W.t('dec_ra');
+      if (current === 'ra') math.textContent = W.t((E.sites[it.prog] || {}).symbol === 'main' ? 'dec_ra_main' : 'dec_ra_leaf');
       explain.appendChild(math);
       var fi = E.fault_insns && E.fault_insns[it.prog];
       if (fi && (current === 'pc' || current === 'code')) {

@@ -46,7 +46,7 @@ def outcome_lines(D, prog):
                       + [f"exit status {x['status']}"], 'src': x['src'], 'status': x['status']}
     a = D['asan'].get(prog)
     if a:
-        keep = [l for l in a['head'] if l.strip()][:7]
+        keep = [l for l in a['head'] if l.strip() and not l.startswith('EXIT_STATUS')][:7]
         out['asan'] = {'lines': keep + ([f"exit status {a['status']}"] if a['status'] == 0 else []),
                        'src': a['src'], 'status': a['status']}
     for m in ('qemu', 'board'):

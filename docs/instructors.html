@@ -57,7 +57,7 @@ name the mechanism that decides each.</li>
 <tr><td rowspan="4">Two 50-minute classes</td><td>Class 1: Chapters 1 and 2 (bounds, shrink, revocation)</td><td>50 min</td><td>1, 2</td></tr>
 <tr><td>Class 2: Chapter 3 and the decoder</td><td>20 min</td><td>1, 3</td></tr>
 <tr><td>Class 2: Chapters 4 and 5</td><td>20 min</td><td>4, 5</td></tr>
-<tr><td>Class 2: Exercise 4 in pairs; Exercise 3 as homework</td><td>10 min</td><td>5, 6</td></tr>
+<tr><td>Class 2: Exercise 5 in pairs; Exercises 3 and 4 as homework</td><td>10 min</td><td>4, 5, 6</td></tr>
 </table></div>
 <p>Students need nothing installed: every output is recorded and every widget runs in the browser. Prerequisites: C
 pointers, <code>malloc</code> and <code>free</code>, stack frames, reading a few lines of RISC-V assembly, hexadecimal
@@ -67,16 +67,17 @@ arithmetic, and the convention that exit status 139 means "killed by signal 11, 
 <p>Every quiz explains its answer when it is answered, and every checkpoint has a folded answer. The open questions:</p>
 <ul>
 <li><b>Chapter 1, "which need a check on pointers?"</b> An address check (is this byte allowed?) can catch 01, 04, 06
-and the stale accesses while the memory is still marked; only a pointer check separates 05 (valid memory, wrong
-pointer) and 08 (a number used as a pointer).</li>
+and the stale accesses while the memory is still marked; only a pointer check catches 05 (valid memory, wrong pointer).
+08 is not a bug on x86-64, but only a pointer check can tell a number from a pointer, which is why Capstone refuses
+it.</li>
 <li><b>Chapter 2, "is narrowing on escape enough?"</b> Inside <code>greet</code> the code could index from the stack
 pointer's own capability, which reaches the whole stack; narrowing protects the buffer from code it is handed to, not
 from the function that owns it.</li>
 <li><b>Chapter 5, "which would you use when?"</b> ASan while developing: it names the bug and the line, and runs on
 ordinary machines. Capability hardware in deployment: it enforces bounds and lifetimes on every access of the
 recompiled program, and also refuses forged pointers. Each misses cases the other catches (05; 09).</li>
-<li><b>Exercise 3 (prediction).</b> The reasoned answer is under the exercise; it was not run. A good student answer
-names the rule for each machine and what a run would have to show.</li>
+<li><b>Exercise 3 (prediction).</b> The Capstone answer under the exercise is reasoned, not recorded; the x86-64 runs are
+recorded. A good student answer names the rule for each machine and what a run would have to show.</li>
 <li><b>Exercise 4.</b> Accept any error inside one object (as 07), any stale pointer to a stack frame (as 09), or an
 argued case such as bounds rounded up for a very large allocation, provided the student says which check should fire
 and why it does not.</li>
@@ -84,7 +85,9 @@ and why it does not.</li>
 
 <h2 id="expected">What students will see</h2>
 <div class="w wide" data-widget="matrix" data-arg=""><div class="fallback"><div class="table-scroll"><table class="matrix"><tr><th>Program</th><th>x86-64</th><th>ASan</th><th>Capstone QEMU</th><th>Capstone FPGA</th></tr><tr><td class="prog">01-heap-overflow</td><td><span class="tag missed">not stopped</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">04-stack-overflow</td><td><span class="tag missed">not stopped</span></td><td><span class="tag caught">reported: stack-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">06-off-by-one</td><td><span class="tag missed">not stopped: copy=capability</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">05-overflow-into-neighbour</td><td><span class="tag missed">not stopped: b is now &quot;Xecret&quot;</span></td><td><span class="tag missed">not stopped: b is now &quot;Xecret&quot;</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">02-use-after-free</td><td><span class="tag missed">not stopped: bob&#x27;s balance=1000000</span></td><td><span class="tag caught">reported: heap-use-after-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">03-double-free</td><td><span class="tag caught">aborted by libc</span></td><td><span class="tag caught">reported: attempting double-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">09-use-after-return</td><td><span class="tag missed">not stopped</span></td><td><span class="tag caught">reported: stack-use-after-return</span></td><td><span class="tag missed">not stopped</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">07-intra-object</td><td><span class="tag missed">not stopped: is_admin=33</span></td><td><span class="tag missed">not stopped: is_admin=33</span></td><td><span class="tag missed">not stopped: is_admin=33</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">08-forged-pointer</td><td><span class="tag plain">runs, as C allows</span></td><td><span class="tag plain">runs, as C allows</span></td><td><span class="tag legal">refused: cause 24</span></td><td><span class="tag plain">not run</span></td></tr></table></div></div></div>
-<p>Every fixed program completes, with no fault, on every machine.</p>
+<p>Fixed programs that completed with no fault, of 8: x86-64
+8, ASan 8, QEMU 8, FPGA
+none (no board record yet).</p>
 
 <h2 id="pitfalls">Common pitfalls</h2>
 <ul>

@@ -94,8 +94,22 @@ def src_block(name, data, hl=(), strip=()):
         if not re.search(r'/\*.*\*/\s*$', lines[n - 1]):
             raise BuildError(f'{name}: line {n} has no trailing comment to hide')
         lines[n - 1] = re.sub(r'\s*/\*.*\*/\s*$', '   /* … */', lines[n - 1])
-    body = ''.join(f'<span class="ln{" hl" if i + 1 in hl else ""}" data-ln="{i + 1}">{c_line(l) or " "}</span>'
-                   for i, l in enumerate(lines))
+    out, in_comment = [], False
+    for i, l in enumerate(lines):
+        if in_comment:
+            end = l.find('*/')
+            head, rest = (l, '') if end < 0 else (l[:end + 2], l[end + 2:])
+            html_ = f'<span class="tok-c">{esc(head)}</span>' + c_line(rest)
+            in_comment = end < 0
+        else:
+            html_ = c_line(l)
+            opened = re.search(r'/\*(?!.*\*/)', re.sub(r'"(?:\\.|[^"\\])*"', '""', l))
+            if opened:
+                k = l.rfind('/*')
+                html_ = c_line(l[:k]) + f'<span class="tok-c">{esc(l[k:])}</span>'
+                in_comment = True
+        out.append(f'<span class="ln{" hl" if i + 1 in hl else ""}" data-ln="{i + 1}">{html_ or " "}</span>')
+    body = ''.join(out)
     return (f'<div class="code-title"><span>programs/{esc(name)}.c</span>'
             f'<a href="{REPO}/blob/main/programs/{esc(name)}.c">source</a></div>'
             f'<pre class="src" data-src="{esc(name)}"><code>{body}</code></pre>')
@@ -225,7 +239,7 @@ def fb_hero(d):
         if prog in p and p[prog]['faults']:
             rows.append((code, f'refused, cause {p[prog]["faults"][0]["cause"]}', prog))
     body = ''.join(f'<tr><td><code>{esc(c)}</code></td><td>{esc(r)}</td><td>{esc(g)}</td></tr>' for c, r, g in rows)
-    return ('<div class="table-scroll"><table><tr><th>Access through p</th><th>On Capstone</th><th>Recorded by</th></tr>'
+    return ('<div class="table-scroll"><table><tr><th>Access through p</th><th>On Capstone</th><th>Outcome recorded by (a similar access)</th></tr>'
             f'{body}</table></div>')
 
 
