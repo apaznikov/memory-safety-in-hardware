@@ -1,0 +1,73 @@
+<header class="chapter-head">
+<span class="kicker">Chapter 5</span>
+<h1>A software comparison: AddressSanitizer</h1>
+<p class="lede">AddressSanitizer (ASan) finds memory errors in software, on an ordinary x86-64 machine. It is the tool
+you are most likely to use. It asks a different question from Capstone, so it has different blind spots.</p>
+</header>
+
+<h2 id="how">How ASan works</h2>
+<ul>
+<li>The compiler inserts a check before every load and store, and ASan replaces library functions such as
+<code>strcpy</code> with checking versions. The check looks the address up in <em>shadow memory</em>: one shadow byte
+records which of 8 bytes of memory may be accessed.</li>
+<li>The allocator surrounds each heap object with <em>redzones</em>, bytes marked as not accessible; the compiler does
+the same for stack buffers. An overflow that runs into a redzone is reported.</li>
+<li>Freed memory is marked inaccessible and held back for a while (the <em>quarantine</em>) before it is reused. A use
+after free is reported while the memory is still held back.</li>
+</ul>
+<!--@svg two-questions-->
+
+<h2 id="matrix">The nine programs, four machines</h2>
+<!--@widget matrix-->
+<p>ASan reports more of these bugs than glibc's own checks, and it reports them with a name, the faulting line and a
+stack trace: that is what makes it the right tool while you develop. Look at the rows where it says
+<span class="tag missed">not reported</span>, and at why.</p>
+
+<h3 id="neighbour">Program 05: the bug ASan cannot see</h3>
+<p>The faulty index jumps from <code>a</code> over the redzone into <code>b</code>. The byte it writes belongs to
+<code>b</code>, so in shadow memory it is a perfectly valid byte. Drag the index and watch the three machines
+disagree.</p>
+<!--@widget lab-->
+<!--@quiz q-asan-05
+Q: In program 05 under ASan, the write lands on b[0]. What does ASan report?
+- heap-buffer-overflow: the index is past the end of a.
+* Nothing: the byte belongs to b, which may be written.
+- use-after-free.
+A: ASan's question is "may this byte be accessed?", and b[0] may. The recorded run printed <code>b is now "Xecret"</code> and exited with status 0. On Capstone the same store goes through a's capability, which ends at a's 16th byte, and is refused.
+<!--@end-->
+<details><summary>The recorded ASan run of 05, and Capstone's</summary><!--@log asan 05-overflow-into-neighbour--><!--@log qemu 05-overflow-into-neighbour--></details>
+
+<h3 id="uaf">Program 02: a different address</h3>
+<p>Under ASan, program 02 printed that bob's account is at <em>a different</em> address from alice's: the freed
+memory was still held back. ASan reported the stale write as heap-use-after-free. On Capstone the allocator reused the
+address at once, and the stale capability was refused all the same, because the lifetime it belongs to has ended.</p>
+<div class="box check"><span class="label">Checkpoint</span>
+<p>Name a way to defeat a check that only asks "is this address valid?" for a use after free.</p>
+<details><summary>Answer</summary><p>Wait until the freed memory leaves quarantine and is handed out again: the stale
+pointer then points into valid, newly allocated memory, and the check has nothing to object to. A capability's
+lifetime does not come back when the memory does. (The tutorial did not run this case; it follows from how each check
+is defined.)</p></details></div>
+
+<h2 id="cost">What the checks cost</h2>
+<p>ASan pays for its checks in software: extra instructions before each access (Chapter 2 shows them), shadow memory,
+redzones and quarantine. We measured two simple loops on this x86-64 host, each built with and without ASan:</p>
+<!--@widget cost-->
+<p>That is why ASan is used for testing rather than left on in production. We did not measure Capstone's costs, so
+this page shows none. They are not zero: every pointer is 16 bytes instead of 8 (the recorded assembly spills them
+16 bytes at a time), the compiler adds a <code>shrink</code> for each stack buffer whose address escapes, and
+<code>free</code> has to revoke.</p>
+
+<h2 id="side-by-side">Side by side</h2>
+<div class="table-scroll"><table>
+<tr><th></th><th>AddressSanitizer</th><th>Capstone</th></tr>
+<tr><td>asks</td><td>may this byte of memory be accessed?</td><td>may this pointer reach this address, and is its object alive?</td></tr>
+<tr><td>stopped here</td><td><!--@set asan caught--></td><td><!--@set qemu caught--></td></tr>
+<tr><td>not stopped here</td><td><!--@set asan missed--></td><td><!--@set qemu missed--> (<a href="limits.html">Chapter 4</a>)</td></tr>
+<tr><td>tells you</td><td>the kind of bug, the line, a stack trace</td><td>the check that failed, the instruction, the address</td></tr>
+<tr><td>costs</td><td>measured above on this host</td><td>not measured here</td></tr>
+<tr><td>runs on</td><td>any machine, recompiled</td><td>a Capstone processor, recompiled</td></tr>
+</table></div>
+
+<div class="box think"><span class="label">Think it through</span>
+<p>ASan and Capstone are not rivals. Which would you use while developing, and which while running deployed code?
+What does each tell you that the other cannot?</p></div>

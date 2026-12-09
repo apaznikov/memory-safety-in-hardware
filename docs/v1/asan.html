@@ -86,7 +86,7 @@ int main(void) {
     free(b);
     return 0;
 }
-</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/05-overflow-into-neighbour.c">05-overflow-into-neighbour.c</a></p>
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/v1/programs/05-overflow-into-neighbour.c">05-overflow-into-neighbour.c</a></p>
 <div class="pair">
 <div><h4>ASan (x86-64)</h4><pre class="log">EDU_READY:05-overflow-into-neighbour writing a[32], which is b[0]
 <span class="hl">EDU_SURVIVED:05-overflow-into-neighbour b is now &quot;Xecret&quot;</span></pre></div>
@@ -122,7 +122,7 @@ What does each tell you that the other does not?</p></div>
 <footer><div class="wrap">
 <p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
 <p>Source of every program, the grader and the recorded runs:
-<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/v1">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
 <code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
 </div></footer>
 </body>

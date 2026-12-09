@@ -1,0 +1,125 @@
+<header class="chapter-head">
+<span class="kicker">Chapter 1</span>
+<h1>The bugs</h1>
+<p class="lede">Nine short C programs, each with one memory error you have probably exploited, or at least read about.
+Before any hardware: what does each one do to an ordinary machine? Predict first, then open the recorded run.</p>
+</header>
+
+<p>Every bug program prints a line starting <code>EDU_READY</code> just before its faulty statement, and a line
+starting <code>EDU_SURVIVED</code> if it gets past it. The two markers are how we tell "stopped at the bug" from
+"crashed somewhere else" and from "the bug did nothing visible". The ordinary machine here is x86-64 with
+<!--@val x86_env-->, the programs built with <code>-O2</code> and no sanitizer.</p>
+
+<!--@svg toolchain-->
+
+<h2 id="past-the-end">Writing past the end</h2>
+
+<h3 id="p01">01 · Heap buffer overflow</h3>
+<p>A 16-byte heap buffer receives 17 bytes. The 17th byte lands in whatever the allocator placed next: its own
+bookkeeping, unused slack, or another object. Overflows like this are where heap exploits start, because they let an
+attacker change data the program trusts.</p>
+<!--@src 01-heap-overflow hl=12-->
+<!--@quiz q01-x86
+Q: On x86-64 with no sanitizer, what happens when the loop writes byte 16?
+- The processor raises an exception and the program is killed.
+* Nothing visible: the program runs to the end.
+- The C library notices and aborts the program.
+A: The 17th byte is written and nothing checks it. The program printed <code>EDU_SURVIVED</code> and exited with status 0. Any damage shows up later, somewhere else.
+<!--@end-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 01-heap-overflow--></details>
+
+<h3 id="p04">04 · Stack buffer overflow</h3>
+<p><code>strcpy</code> copies a 24-byte string into a 16-byte buffer on the stack. This is the bug behind classic stack
+smashing: the bytes past the buffer overwrite whatever the stack frame keeps there.</p>
+<!--@src 04-stack-overflow hl=7-->
+<!--@quiz q04-x86
+Q: On x86-64, does anything notice the 8 extra bytes?
+- Yes: the stack protector prints "stack smashing detected" and aborts.
+* No: the greeting is printed and the program ends normally.
+- Yes: the program crashes when greet returns.
+A: The run printed the whole greeting and exited with status 0. This build has no stack protector (the compiler's default here), and the compiler reserved 24 bytes for the frame: the 8 extra bytes fell into padding. A longer name would have reached the saved registers and the return address.
+<!--@end-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 04-stack-overflow--></details>
+
+<h3 id="p06">06 · Off by one</h3>
+<p>The buffer is sized with <code>strlen</code>, which does not count the terminating NUL byte. Ten letters fit; the NUL
+is written one byte past the end. Off-by-one errors are among the most common overflows in real code because they look
+right at a glance.</p>
+<!--@src 06-off-by-one hl=7,11-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 06-off-by-one--></details>
+
+<h3 id="p05">05 · Overflow into a neighbour</h3>
+<p>Two 16-byte buffers, <code>a</code> and <code>b</code>. The program writes to <code>a</code> with an index that
+jumps straight over the gap between them into <code>b</code>, which holds a secret. Every address it touches is
+ordinary, allocated memory.</p>
+<!--@src 05-overflow-into-neighbour hl=17-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 05-overflow-into-neighbour--></details>
+
+<h2 id="after-gone">Using memory after it is gone</h2>
+
+<h3 id="p02">02 · Use after free</h3>
+<p>The program frees alice's account, allocates bob's, then writes through a pointer it kept to alice's. If the
+allocator reused the memory, the stale pointer now points into bob's account. This is why use-after-free is so
+valuable to attackers: they choose what the new object is.</p>
+<!--@src 02-use-after-free hl=22-->
+<!--@quiz q02-x86
+Q: On x86-64, what is bob's balance at the end?
+- 0: the write goes to freed memory that nobody uses.
+* 1000000: the write lands in bob's account.
+- The program crashes on the write.
+A: The allocator gave bob's account the address alice's had, so the stale write changed bob's balance to 1000000. The program printed it and exited normally.
+<!--@end-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 02-use-after-free--></details>
+
+<h3 id="p03">03 · Double free</h3>
+<p>Two parts of the program each believe they own an object, and both free it. A double free corrupts the
+allocator's lists of free memory; with care, an attacker turns that into a write to an address of their choice.</p>
+<!--@src 03-double-free hl=15-->
+<!--@quiz q03-x86
+Q: On x86-64, what happens at the second free?
+- Nothing visible.
+* The C library detects it and aborts the program.
+- The processor raises an exception.
+A: glibc's allocator has a cheap check for exactly this pattern and aborts with "free(): double free detected in tcache 2" (exit status 134). It is a heuristic in software: it catches this simple case, not every misuse of free.
+<!--@end-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 03-double-free--></details>
+
+<h3 id="p09">09 · Use after return</h3>
+<p>A function stores the address of its own local buffer in a global, then returns. The next call reuses that stack
+memory for its own data, but the global still points at it.</p>
+<!--@src 09-use-after-return hl=12,24-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 09-use-after-return--></details>
+
+<h2 id="pointer-rules">Breaking the rules of pointers</h2>
+
+<h3 id="p07">07 · Overflow inside a struct</h3>
+<p>A user record holds an 8-byte name followed by an <code>is_admin</code> flag. Copying a 9-letter name overflows
+the name field into the flag. No memory outside the struct is touched.</p>
+<!--@src 07-intra-object hl=19-->
+<!--@quiz q07-x86
+Q: On x86-64, what is is_admin after the copy?
+- 0: the copy stops at the end of the field.
+* Not 0: the last two bytes of the name land in is_admin.
+- The program crashes.
+A: The run printed <code>is_admin=33</code>: the second '!' (33 in ASCII) and the terminating NUL landed in the flag. An ordinary user has just become an administrator.
+<!--@end-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 07-intra-object--></details>
+
+<h3 id="p08">08 · A forged pointer</h3>
+<p>The program turns a pointer into a plain integer and back, then writes through the result. On an ordinary machine
+this works, and code that hides pointers in integers is common. It is also exactly what an attacker does once they can
+write a number into memory: make up an address and use it.</p>
+<!--@src 08-forged-pointer hl=13,17-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 08-forged-pointer--></details>
+
+<div class="box think"><span class="label">Think it through</span>
+<p>Most of these programs ran to the end on x86-64. For each of them, what would an attacker overwrite next? Which
+would you expect a check on <em>addresses</em> to catch, and which need a check on <em>pointers</em>?</p></div>
+
+<div class="box note"><span class="label">Why the volatile?</span>
+<p>Several programs keep a pointer in a <code>volatile</code> variable or read a string through one. Without it, the
+optimiser can prove that an object is never really used and delete the <code>malloc</code>, the <code>free</code> or
+the copy, and the bug with them. This happened to us: early builds of 02 and 03 had lost a <code>malloc</code> or a
+<code>free</code>, and in 06 and 07 the compiler replaced <code>strcpy</code> with a few wide stores. A bug that has
+been compiled away "survives" every checker. Before trusting any result we list the functions each <code>main</code>
+actually calls, in the compiled program.</p></div>

@@ -1,0 +1,12 @@
+<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 170" role="img" aria-labelledby="rp-t"><title id="rp-t">One boot runs everything: a control program, the fixed programs, then the bug programs; after each, the kernel's fault record is printed; the grader reads the log.</title>
+<defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="f-muted"/></marker></defs>
+<g class="s-muted" stroke-width="1.5" fill="none" marker-end="url(#arr2)"><path d="M140 60H170"/><path d="M320 60H350"/><path d="M500 60H530"/><path d="M700 60H730"/><path d="M900 60H930"/></g>
+<rect class="f-panel2 s-line" x="20" y="30" width="120" height="60" rx="10"/><text class="t-h" x="80" y="58" text-anchor="middle">boot Linux</text><text class="t-m" x="80" y="78" text-anchor="middle">one boot</text>
+<rect class="f-panel s-ok" x="170" y="30" width="150" height="60" rx="10" stroke-width="2"/><text class="t-h" x="245" y="58" text-anchor="middle">control</text><text class="t-m t-ok" x="245" y="78" text-anchor="middle">must exit 7</text>
+<rect class="f-panel s-ok" x="350" y="30" width="150" height="60" rx="10" stroke-width="2"/><text class="t-h" x="425" y="58" text-anchor="middle">fixed programs</text><text class="t-m t-ok" x="425" y="78" text-anchor="middle">must exit 0</text>
+<rect class="f-panel s-ref" x="530" y="30" width="170" height="60" rx="10" stroke-width="2"/><text class="t-h" x="615" y="58" text-anchor="middle">bug programs</text><text class="t-m t-ref" x="615" y="78" text-anchor="middle">EDU_READY, then…</text>
+<rect class="f-panel2 s-line" x="730" y="30" width="170" height="60" rx="10"/><text class="t-h" x="815" y="58" text-anchor="middle">kernel record</text><text class="t-m" x="815" y="78" text-anchor="middle">fault cause=…</text>
+<rect class="f-cap-soft s-cap" x="930" y="30" width="130" height="60" rx="10" stroke-width="2"/><text class="t-h" x="995" y="58" text-anchor="middle">grader</text><text class="t-m t-cap" x="995" y="78" text-anchor="middle">PASS · FAIL · VOID</text>
+<text class="t" x="20" y="130">Each program prints EDU_BEGIN, its own output, then the script prints EDU_EXIT with the exit status (139 = 128 + signal 11,</text>
+<text class="t" x="20" y="150">SIGSEGV) and the kernel's fault line for it. A failed control makes the whole run void: nothing in it is graded.</text>
+</svg></div></figure>

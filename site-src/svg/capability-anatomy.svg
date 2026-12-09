@@ -1,0 +1,30 @@
+<figure class="half-wide"><div class="fig"><svg viewBox="0 0 860 330" role="img" aria-labelledby="cap-anat-t"><title id="cap-anat-t">A capability: a 128-bit value with an address, bounds, permissions and a lifetime link, plus a tag the hardware keeps beside it. Below, the memory it may reach.</title>
+<text class="t-h" x="20" y="28">One capability = 128 bits + a tag</text>
+<g transform="translate(20,44)">
+<rect class="f-panel2 s-cap" x="0" y="0" width="230" height="58" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="14" y="24" style="font-weight:700">address (cursor)</text><text class="t" x="14" y="44">where it points now</text>
+<rect class="f-panel2 s-cap" x="236" y="0" width="250" height="58" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="250" y="24" style="font-weight:700">bounds: base, end</text><text class="t" x="250" y="44">the only bytes it may reach</text>
+<rect class="f-panel2 s-line" x="492" y="0" width="140" height="58" rx="8" stroke-width="1.5"/>
+<text class="t-m" x="506" y="24" style="font-weight:700">permissions</text><text class="t" x="506" y="44">read, write, …</text>
+<rect class="f-panel2 s-acc" x="638" y="0" width="140" height="58" rx="8" stroke-width="2"/>
+<text class="t-m t-acc" x="652" y="24" style="font-weight:700">lifetime link</text><text class="t" x="652" y="44">to its object</text>
+<rect class="f-panel s-ok" x="790" y="8" width="30" height="42" rx="6" stroke-width="2" stroke-dasharray="3 3"/>
+<text class="t-m t-ok" x="805" y="34" text-anchor="middle" style="font-weight:700">tag</text>
+</g>
+<g transform="translate(20,150)">
+<text class="t" x="0" y="-12">memory</text>
+<g class="s-line" stroke-width="1">
+<rect class="f-panel" x="0" y="0" width="760" height="40" rx="6" stroke-dasharray="3 3"/>
+</g>
+<rect class="f-cap-soft s-cap" x="230" y="0" width="256" height="40" rx="6" stroke-width="2"/>
+<path class="s-cap" d="M230 -6V-18H486V-6" fill="none" stroke-width="2.5"/>
+<text class="t-m t-cap" x="358" y="-24" text-anchor="middle">[base, end)</text>
+<path class="s-acc" d="M330 64V44" stroke-width="2"/><path class="f-acc" d="M323 52l7-10 7 10z"/>
+<text class="t-m t-acc" x="330" y="82" text-anchor="middle">address</text>
+<text class="t" x="230" y="112">An access is allowed only if the address is inside [base, end) and the object's lifetime has not ended.</text>
+<text class="t" x="230" y="132">Arithmetic moves the address; nothing can widen the bounds. The tag marks a value as a real capability:</text>
+<text class="t" x="230" y="152">plain data, such as an integer, has no valid tag, so it cannot be used as a pointer.</text>
+</g></svg></div>
+<figcaption>The fields are drawn in a row for clarity; the hardware stores them in its own compact format. 128 bits is
+what the compiler uses for a pointer here: every pointer spill in the recorded assembly is 16 bytes.</figcaption></figure>

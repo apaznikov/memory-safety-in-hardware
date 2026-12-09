@@ -47,7 +47,7 @@ int main(int argc, char **argv) {
     free(buf);
     return 0;
 }
-</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/01-heap-overflow.c">01-heap-overflow.c</a></p>
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/v1/programs/01-heap-overflow.c">01-heap-overflow.c</a></p>
 <details><summary>Fixed version</summary><pre><span class="c">/* 01, fixed: write only what was allocated. */</span>
 #include &lt;stdio.h&gt;
 #include &lt;stdlib.h&gt;
@@ -62,7 +62,7 @@ int main(void) {
     free(buf);
     return 0;
 }
-</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/01-heap-overflow-fixed.c">01-heap-overflow-fixed.c</a></p></details>
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/v1/programs/01-heap-overflow-fixed.c">01-heap-overflow-fixed.c</a></p></details>
 
 <h2>02 · Use after free</h2>
 <p>The program frees an object, allocates a new one (which may reuse the same memory), and then writes through a
@@ -94,7 +94,7 @@ int main(void) {
     free(b);
     return 0;
 }
-</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/02-use-after-free.c">02-use-after-free.c</a></p>
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/v1/programs/02-use-after-free.c">02-use-after-free.c</a></p>
 <details><summary>Fixed version</summary><pre><span class="c">/* 02, fixed: finish using the object before freeing it, and drop every copy of the pointer. */</span>
 #include &lt;stdio.h&gt;
 #include &lt;stdlib.h&gt;
@@ -118,7 +118,7 @@ int main(void) {
     free(b);
     return 0;
 }
-</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/02-use-after-free-fixed.c">02-use-after-free-fixed.c</a></p></details>
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/v1/programs/02-use-after-free-fixed.c">02-use-after-free-fixed.c</a></p></details>
 
 <h2>03 · Double free</h2>
 <p>Two parts of a program each believe they own the object, and both free it. A double free corrupts the
@@ -141,7 +141,7 @@ int main(void) {
     puts(&quot;EDU_SURVIVED:03-double-free&quot;);
     return 0;
 }
-</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/03-double-free.c">03-double-free.c</a></p>
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/v1/programs/03-double-free.c">03-double-free.c</a></p>
 <div class="box think"><span class="label">Think it through</span>
 <p>Why is <code>owner2</code> declared <code>volatile</code>? Without it, the optimiser sees that the memory is never
 really used and removes the <code>malloc</code> and both <code>free</code> calls, so there is no double free left to
@@ -165,7 +165,7 @@ int main(void) {
     puts(&quot;EDU_OK:03-double-free-fixed&quot;);
     return 0;
 }
-</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/03-double-free-fixed.c">03-double-free-fixed.c</a></p></details>
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/v1/programs/03-double-free-fixed.c">03-double-free-fixed.c</a></p></details>
 
 <h2>04 · Stack buffer overflow</h2>
 <p><code>strcpy</code> copies a 24-byte string into a 16-byte stack buffer. This is the bug behind the classic stack
@@ -188,7 +188,7 @@ int main(int argc, char **argv) {
     puts(&quot;EDU_SURVIVED:04-stack-overflow&quot;);
     return 0;
 }
-</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/04-stack-overflow.c">04-stack-overflow.c</a></p>
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/v1/programs/04-stack-overflow.c">04-stack-overflow.c</a></p>
 <details><summary>Fixed version</summary><pre><span class="c">/* 04, fixed: copy at most what fits. */</span>
 #include &lt;stdio.h&gt;
 #include &lt;string.h&gt;
@@ -205,7 +205,7 @@ int main(int argc, char **argv) {
     puts(&quot;EDU_OK:04-stack-overflow-fixed&quot;);
     return 0;
 }
-</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/04-stack-overflow-fixed.c">04-stack-overflow-fixed.c</a></p></details>
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/v1/programs/04-stack-overflow-fixed.c">04-stack-overflow-fixed.c</a></p></details>
 
 <div class="box check"><span class="label">Checkpoint</span>
 <p>For each of the four programs, which byte or which access is the first one that is wrong?</p>
@@ -220,7 +220,7 @@ int main(int argc, char **argv) {
 <footer><div class="wrap">
 <p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
 <p>Source of every program, the grader and the recorded runs:
-<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/v1">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
 <code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
 </div></footer>
 </body>

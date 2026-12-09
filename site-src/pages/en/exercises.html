@@ -1,0 +1,72 @@
+<header class="chapter-head">
+<span class="kicker">Chapter 6</span>
+<h1>Exercises</h1>
+<p class="lede">Decode a hardware exception, fix the bugs, break the detector, and check a result the way the tutorial
+checks its own. Everything here works from the recorded runs, in your browser.</p>
+</header>
+
+<h2 id="ex1">Exercise 1: from fault line to source line</h2>
+<p>For each program that Capstone stopped, use the decoder (pick the program, click the fields) and answer:</p>
+<ol>
+<li>Spatial error (out of bounds) or temporal error (lifetime ended)? Use the cause.</li>
+<li>Which function contains the refused instruction? Click <code>pc</code>: the decoder subtracts the start of the
+code, adds the link address <code>0x10000</code>, and looks the result up in the image's recorded symbol table.</li>
+<li>Was the refused instruction in the program's own code or in the C library? What does that tell you about where
+the check happens?</li>
+<li>Which source line is it? For the functions in <code>main</code>, match the step in the replay (Chapter 3).</li>
+</ol>
+<!--@widget decoder-->
+<details><summary>Answer key</summary>
+<p>01: cause <!--@val qemu.programs.01-heap-overflow.faults.0.cause-->, spatial, in
+<code><!--@val sites.01-heap-overflow.symbol--></code>: the store <code>buf[i] = 'A'</code> at i = 16. 02: cause
+<!--@val qemu.programs.02-use-after-free.faults.0.cause-->, temporal, in
+<code><!--@val sites.02-use-after-free.symbol--></code>: <code>alias->balance = 1000000</code>. 03: cause
+<!--@val qemu.programs.03-double-free.faults.0.cause-->, temporal, in the C library's
+<code><!--@val sites.03-double-free.symbol--></code>: the one-byte probe at its start. 04: cause
+<!--@val qemu.programs.04-stack-overflow.faults.0.cause-->, spatial, in the C library's
+<code><!--@val sites.04-stack-overflow.symbol--></code> (called by <code>strcpy</code>): the 17th byte. 05: cause
+<!--@val qemu.programs.05-overflow-into-neighbour.faults.0.cause-->, spatial, in
+<code><!--@val sites.05-overflow-into-neighbour.symbol--></code>: <code>a[distance] = 'X'</code>. The point of question 3: the check happens wherever the
+capability is used, so library code that knows nothing about Capstone is protected the same way.</p></details>
+
+<h2 id="ex2">Exercise 2: fix the bugs</h2>
+<p>Write your own fixed version of each bug program, without looking at the provided ones. A fixed program must keep
+its purpose (the heap program still fills its buffer, the stack program still greets), print
+<code>EDU_OK:&lt;name&gt;-fixed</code> and exit with status 0. Then compare.</p>
+<details><summary>The provided fixes (spoilers)</summary>
+<!--@src 01-heap-overflow-fixed-->
+<!--@src 02-use-after-free-fixed-->
+<!--@src 03-double-free-fixed-->
+<!--@src 04-stack-overflow-fixed-->
+<!--@src 06-off-by-one-fixed-->
+<!--@src 07-intra-object-fixed-->
+<!--@src 08-forged-pointer-fixed-->
+<!--@src 09-use-after-return-fixed-->
+</details>
+<div class="box check"><span class="label">Checkpoint</span>
+<p>Is there more than one correct fix for 03? For 07?</p>
+<details><summary>Answer</summary><p>For 03: free once and set every other owner to <code>NULL</code> (freeing
+<code>NULL</code> is allowed), or give the object exactly one owner. For 07: bound the copy (as the provided fix
+does), reject names that do not fit, or keep the flag somewhere a name cannot reach. Only the last one also protects
+against the next bug of the same kind.</p></details></div>
+<p>Running your fixes needs the Capstone toolchain and QEMU; see <a href="instructors.html">For instructors</a>. Without
+them, check your fix on x86-64 with <code>clang -fsanitize=address</code>: it will catch most of what you missed.</p>
+
+<h2 id="ex3">Exercise 3: break the detector</h2>
+<p>Write a program with a real memory error that Capstone does <em>not</em> stop, and explain from the mechanism why.
+Do this before reading <a href="limits.html">Chapter 4</a>, which shows the ones we found.</p>
+<p>A good answer names the check that should have fired (bounds or lifetime), shows that the program reached the bug
+(its <code>EDU_READY</code> line), shows that the compiler kept the bug (list the functions <code>main</code> calls in
+the compiled program), and explains why the check did not fire.</p>
+
+<h2 id="ex4">Exercise 4: is the result real?</h2>
+<p>The grader below runs the same rules as <code>grader/grade.py</code>. Pick each of the three control logs. Each one
+is the recorded QEMU run with one thing broken. Before you grade it, predict the verdict, and say which rule catches
+it.</p>
+<!--@widget grader-->
+<details><summary>Answer</summary><p>"Never reached its bug" fails because a crash before <code>EDU_READY</code> could
+have any cause. "Stopped by the wrong check" fails because the cause must match the kind of bug. "The control program
+failed" is VOID, not FAIL: if a known-good program did not behave, nothing else in that boot can be trusted, in either
+direction.</p></details>
+<p>From the command line, the same check on the recorded run:</p>
+<pre>python3 grader/grade.py runs/2026-12-10/qemu.result-lines.txt runs/2026-12-10/expected.tsv</pre>

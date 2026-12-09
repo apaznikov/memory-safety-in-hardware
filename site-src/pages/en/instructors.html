@@ -1,0 +1,91 @@
+<header class="chapter-head">
+<span class="kicker">For instructors</span>
+<h1>Teaching with this tutorial</h1>
+<p class="lede">Objectives, two lesson plans, what students will see, the common pitfalls, and a one-page handout you
+can print from this page.</p>
+</header>
+
+<section class="objectives">
+<h2>Learning objectives</h2>
+<p>By the end, a student can:</p>
+<ol>
+<li><b>Read a capability.</b> Given a fault line and QEMU's diagnostic, say whether the refused access was outside the
+bounds or used a revoked capability, and justify it from the numbers.</li>
+<li><b>Trace a bound to its source.</b> Name the code that set a heap object's bounds (<code>malloc</code>) and a stack
+buffer's (<code>shrink</code>, emitted by the compiler), and point to it in the assembly.</li>
+<li><b>Map a fault to code.</b> Turn a fault's <code>pc</code> into a function, and say whether the check fired in the
+program or in the C library.</li>
+<li><b>Predict on three platforms.</b> For a small new program, predict what Capstone, ASan and plain x86-64 do, and
+name the mechanism that decides each.</li>
+<li><b>Construct a missed error.</b> Write an error a given mechanism does not catch, and explain why.</li>
+<li><b>Validate a result.</b> Check that the bug was reached, that the compiler kept it, and that the control passed.</li>
+</ol>
+</section>
+
+<h2 id="plans">Lesson plans</h2>
+<div class="table-scroll"><table>
+<tr><th>Plan</th><th>Segment</th><th>Time</th><th>Objectives</th></tr>
+<tr><td rowspan="4">One 50-minute class</td><td>Start page and Chapter 1: predict each bug on x86-64</td><td>12 min</td><td>4</td></tr>
+<tr><td>Chapter 3: replays of 01, 02, 05; decode one fault line</td><td>18 min</td><td>1, 3</td></tr>
+<tr><td>Chapter 5: program 05 in the bounds lab; the matrix</td><td>12 min</td><td>4</td></tr>
+<tr><td>Chapter 4: one limit, discussed</td><td>8 min</td><td>5</td></tr>
+<tr><td rowspan="4">Two 50-minute classes</td><td>Class 1: Chapters 1 and 2 (bounds, shrink, revocation)</td><td>50 min</td><td>1, 2</td></tr>
+<tr><td>Class 2: Chapter 3 and the decoder</td><td>20 min</td><td>1, 3</td></tr>
+<tr><td>Class 2: Chapters 4 and 5</td><td>20 min</td><td>4, 5</td></tr>
+<tr><td>Class 2: Exercise 4 in pairs; Exercise 3 as homework</td><td>10 min</td><td>5, 6</td></tr>
+</table></div>
+<p>Students need nothing installed: every output is recorded and every widget runs in the browser. Prerequisites: C
+pointers, <code>malloc</code> and <code>free</code>, stack frames, reading a few lines of RISC-V assembly, hexadecimal
+arithmetic, and the convention that exit status 139 means "killed by signal 11, SIGSEGV".</p>
+
+<h2 id="expected">What students will see</h2>
+<!--@widget matrix-->
+<p>Every fixed program completes, with no fault, on every machine.</p>
+
+<h2 id="pitfalls">Common pitfalls</h2>
+<ul>
+<li><b>The optimiser deletes the bug.</b> An object that is allocated and freed but never really used can be removed
+at <code>-O2</code>, with the bug. Before trusting a "survived", list the functions <code>main</code> calls in the
+compiled program: resolve each call's target, do not just count call instructions. It happened to us twice.</li>
+<li><b>"Caught" is not "all memory errors".</b> Chapter 4 is not optional: it is where students learn what the model
+is.</li>
+<li><b>The cause names the check, not the bug.</b> Students often map 28 to "heap overflow". Program 04 is a stack
+overflow and program 05 lands in valid memory; both are 28.</li>
+<li><b>Bounds are exact for these sizes.</b> Every bound in the records is exact. Very large objects can get slightly
+larger bounds, because bounds are stored compactly; the tutorial does not measure that.</li>
+</ul>
+
+<h2 id="questions">Questions students ask</h2>
+<details><summary>Is a crash really better than corruption?</summary><p>For security, yes: the attacker loses the
+write primitive, and a stopped program cannot be steered. It still costs availability: a remote attacker who can
+trigger the bug can still stop the service.</p></details>
+<details><summary>What does it cost?</summary><p>The tutorial measures only ASan's cost on one host. Capstone has
+real costs that are not measured here: 16-byte pointers, extra instructions where the compiler narrows bounds, and the
+work <code>free</code> does to revoke.</p></details>
+<details><summary>Does existing C code run unchanged?</summary><p>Mostly it needs a recompile, not a rewrite. Code
+that hides pointers in integers (program 08) breaks, and the compiler warns about it.</p></details>
+<details><summary>Can an attacker forge a capability?</summary><p>Not from data: program 08 shows that a number
+with the right address is refused. A capability can only be derived from another, never with wider bounds.</p></details>
+
+<h2 id="environment">Running the programs yourself</h2>
+<p>The toolchain (<a href="https://github.com/project-starch/llvm-capstone">llvm-capstone</a>) is public. The QEMU model
+is not yet public; instructors who want students to build and run their own programs can ask the authors for a
+ready-to-run environment (toolchain, QEMU, Linux image and the boot script). One boot runs all the programs in a few
+seconds.</p>
+
+<h2 id="handout">One-page handout</h2>
+<p class="noprint">Print this page to get the handout; the browser's print view keeps the sections below.</p>
+<div class="box note"><span class="label">Handout: reading a Capstone fault</span>
+<ul>
+<li><b>Capability</b> = address + bounds [base, end) + permissions + lifetime link, with a tag only the hardware sets.</li>
+<li><b>Bounds</b>: set by <code>malloc</code> (heap) or by the compiler's <code>shrink</code> (stack). Arithmetic never
+widens them.</li>
+<li><b>Lifetime</b>: ended by <code>free</code>; every copy is refused afterwards.</li>
+<li><b>Fault line</b>: <code>cause</code> = which check failed (28 out of bounds, 25 revoked); (24 not a capability); <code>pc</code> = the
+refused instruction; <code>address</code> = what it tried to reach; <code>code=start-end</code> = where the program
+was loaded.</li>
+<li><b>pc to function</b>: pc − code start + 0x10000, then look it up in the program's symbol table.</li>
+<li><b>Exit status 139</b> = killed by SIGSEGV (128 + 11).</li>
+<li><b>Not caught</b>: an overflow inside one object, and a pointer to a stack frame that has returned; see
+Chapter 4.</li>
+</ul></div>

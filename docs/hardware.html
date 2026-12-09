@@ -4,144 +4,130 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hardware enforcement · Memory safety in hardware</title>
-<meta name="description" content="An interactive tutorial: C memory bugs stopped by the Capstone RISC-V extension, in QEMU and on an FPGA.">
-<link rel="stylesheet" href="style.css">
+<meta name="description" content="Step through each bug on Capstone, in QEMU and on an FPGA board, and decode the exception it raises.">
+<meta property="og:title" content="Hardware enforcement · Memory safety in hardware">
+<meta property="og:description" content="Step through each bug on Capstone, in QEMU and on an FPGA board, and decode the exception it raises.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('edu-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
 </head>
-<body>
-<header class="top"><div class="wrap">
-<a class="brand" href="index.html">Memory safety in hardware</a>
-<nav><a href="index.html">Start</a>
-<a href="bugs.html">1 · The bugs</a>
-<a href="under-the-hood.html">2 · Under the hood</a>
-<a href="hardware.html" aria-current=page>3 · Hardware</a>
-<a href="asan.html">4 · ASan</a>
-<a href="exercises.html">5 · Exercises</a>
-<a href="instructors.html">Instructors</a></nav>
-</div></header>
-<main><div class="wrap">
-<h1>3 · Hardware enforcement</h1>
-<p class="lede">The same eight programs on Capstone: once in QEMU, and once on a Capstone processor on an FPGA board.
-The buggy programs stop at the bug with an exception that names its cause. The fixed programs run to the end.</p>
+<body data-page="hardware.html">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="bar">
+<a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Memory safety in hardware</span></a>
+<button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Chapters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="chapters" id="chapters" aria-label="Chapters"><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>The bugs<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Under the hood<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html" aria-current="page"><span class="n">3</span>Hardware<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>The edges<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>Software checks<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Exercises<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Instructors<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Glossary<span class="done" aria-hidden="true"></span></a></nav>
+<div class="tools">
+<div class="lang-slot" hidden></div>
+<button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme" title="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div></div><div class="progress-line" aria-hidden="true"></div></header>
+<main id="main"><div class="page">
+<header class="chapter-head">
+<span class="kicker">Chapter 3</span>
+<h1>Hardware enforcement</h1>
+<p class="lede">The same programs on Capstone: in QEMU, and on a Capstone processor built on an FPGA board. Step
+through each bug, watch the access that is refused, and read the exception the processor raised.</p>
+</header>
 
-<p>All the programs run in one boot of Linux. A small script runs each one, prints its exit status, and then
-prints the kernel's record of the fault:</p>
-<pre>EDU_BEGIN:&lt;program&gt;
-... the program's own output ...
-EDU_EXIT:&lt;program&gt;:&lt;exit status&gt;          <span class="c"># 0 = completed, 139 = killed by SIGSEGV</span>
-EDU_FAULT:&lt;program&gt;: ... fault cause=C pc=... address=...</pre>
-<p>In the fault line, <code>cause</code> is the reason, <code>pc</code> the instruction that was refused, and
-<code>address</code> the memory it tried to reach. QEMU also prints a diagnostic line starting
-<code>[CAPSTONE]</code> with the capability's bounds: <code>bounds = (lowest, end)</code>, where <code>end</code> is
-the first address the capability may <em>not</em> reach. Before the programs the script runs a known-good control program;
-if the control fails, the whole run is void.</p>
+<p>All programs ran in one boot of Linux. A small script ran a known-good control program first, then the fixed
+programs, then the bug programs, and after each one printed its exit status and the kernel's record of any fault:</p>
+<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 170" role="img" aria-labelledby="rp-t"><title id="rp-t">One boot runs everything: a control program, the fixed programs, then the bug programs; after each, the kernel's fault record is printed; the grader reads the log.</title>
+<defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="f-muted"/></marker></defs>
+<g class="s-muted" stroke-width="1.5" fill="none" marker-end="url(#arr2)"><path d="M140 60H170"/><path d="M320 60H350"/><path d="M500 60H530"/><path d="M700 60H730"/><path d="M900 60H930"/></g>
+<rect class="f-panel2 s-line" x="20" y="30" width="120" height="60" rx="10"/><text class="t-h" x="80" y="58" text-anchor="middle">boot Linux</text><text class="t-m" x="80" y="78" text-anchor="middle">one boot</text>
+<rect class="f-panel s-ok" x="170" y="30" width="150" height="60" rx="10" stroke-width="2"/><text class="t-h" x="245" y="58" text-anchor="middle">control</text><text class="t-m t-ok" x="245" y="78" text-anchor="middle">must exit 7</text>
+<rect class="f-panel s-ok" x="350" y="30" width="150" height="60" rx="10" stroke-width="2"/><text class="t-h" x="425" y="58" text-anchor="middle">fixed programs</text><text class="t-m t-ok" x="425" y="78" text-anchor="middle">must exit 0</text>
+<rect class="f-panel s-ref" x="530" y="30" width="170" height="60" rx="10" stroke-width="2"/><text class="t-h" x="615" y="58" text-anchor="middle">bug programs</text><text class="t-m t-ref" x="615" y="78" text-anchor="middle">EDU_READY, then…</text>
+<rect class="f-panel2 s-line" x="730" y="30" width="170" height="60" rx="10"/><text class="t-h" x="815" y="58" text-anchor="middle">kernel record</text><text class="t-m" x="815" y="78" text-anchor="middle">fault cause=…</text>
+<rect class="f-cap-soft s-cap" x="930" y="30" width="130" height="60" rx="10" stroke-width="2"/><text class="t-h" x="995" y="58" text-anchor="middle">grader</text><text class="t-m t-cap" x="995" y="78" text-anchor="middle">PASS · FAIL · VOID</text>
+<text class="t" x="20" y="130">Each program prints EDU_BEGIN, its own output, then the script prints EDU_EXIT with the exit status (139 = 128 + signal 11,</text>
+<text class="t" x="20" y="150">SIGSEGV) and the kernel's fault line for it. A failed control makes the whole run void: nothing in it is graded.</text>
+</svg></div></figure>
 
-<div class="box try"><span class="label">Try it</span>
-<p>Grade the recorded QEMU run yourself (Python 3 only, from the root of the repository):</p>
-<pre>python3 grader/grade.py runs/2026-12-09/qemu-twin.result-lines.txt</pre>
-<p>The board's capture grades the same way: <code>runs/2026-12-09/board.result-lines.txt</code>. With a
-ready-to-run environment, the same boot script runs your own builds of the programs (see
-<a href="instructors.html">For instructors</a>).</p></div>
 
-<div class="box think"><span class="label">Reading the board output</span>
-<p>On the FPGA board the kernel writes to the same serial console as the program, so its fault line can land in the
-middle of the program's last line: <code>EDU_READY:01-hea[ 27.200279] capstone: fault cause=28 …</code> followed by
-<code>p-overflow writing 17 bytes …</code> on the next line. The program had already printed its whole line; the two
-outputs are simply interleaved on the wire. The board also prints a line when each program starts
-(<code>… enters 0x…</code>). QEMU prints the bounds diagnostic instead.</p></div>
+<h2 id="heap">01 · Heap overflow: the 17th byte</h2>
+<p>Step through the program. The capability <code>malloc</code> returned covers 16 bytes; the loop's 17th store is the
+first one outside it.</p>
+<div class="w wide" id="replay-01-heap-overflow" data-widget="replay" data-arg="01-heap-overflow"><div class="fallback"><div class="code-title"><span>Capstone, QEMU</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/qemu.result-lines.txt">record</a></div><pre class="log"><span class="k-edu">EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer</span>
+<span class="k-diag">[CAPSTONE] Cap mem access OOB: insn = 00b60023, pc = 3ff7fe1a44, rs1 = x12, cursor = 3ff7fdb050, imm = 0, addr = 3ff7fdb050, size = 1, bounds = (3ff7fdb040, 3ff7fdb050)</span>
+exit status 139
+<span class="k-fault">[    2.020593] capstone: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=60 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div></div>
 
-<h2>01 · Heap buffer overflow: cause 28</h2>
-<p><span class="tag stop">board: stopped</span></p>
-<div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer
-[CAPSTONE] Cap mem access OOB: insn = 00b60023, pc = 3ff7fe1a44, rs1 = x12, cursor = 3ff7fdb050, imm = 0, addr = 3ff7fdb050, size = 1, bounds = (3ff7fdb040, 3ff7fdb050)
-<span class="hl">EDU_EXIT:01-heap-overflow:139</span>
-<span class="hl">[    1.772609] capstone: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=44 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><pre class="log">[   27.155543] capstone: 01-heap-overflo[44] enters 0x3ff7fe0000, table 0x81c57000
-<span class="hl">EDU_READY:01-hea[   27.200279] capstone: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=44 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span>
-p-overflow writing 17 bytes into a 16-byte buffer
-Segmentation fault
-<span class="hl">EDU_EXIT:01-heap-overflow:139</span></pre></div></div>
-<p>The refused instruction is the <code>sb</code> store in <code>main</code>. QEMU's line shows the capability's
-bounds: 16 bytes, ending exactly at the address of the store, so the refused store is the 17th byte.</p>
+<h2 id="stack">04 · Stack overflow: inside strcpy</h2>
+<p>The refused store is not in the program's own code at all. It is inside the C library, in the function
+<code>strcpy</code> calls to do the copying. The library has no Capstone-specific check: it was simply handed a
+capability that ends where <code>buf</code> ends.</p>
+<div class="w wide" id="replay-04-stack-overflow" data-widget="replay" data-arg="04-stack-overflow"><div class="fallback"><div class="code-title"><span>Capstone, QEMU</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/qemu.result-lines.txt">record</a></div><pre class="log"><span class="k-edu">EDU_READY:04-stack-overflow copying 24 bytes into a 16-byte buffer</span>
+<span class="k-diag">[CAPSTONE] Cap mem access OOB: insn = 00d500a3, pc = 3ff7fe0c64, rs1 = x10, cursor = 3ff7effcdf, imm = 1, addr = 3ff7effce0, size = 1, bounds = (3ff7effcd0, 3ff7effce0)</span>
+exit status 139
+<span class="k-fault">[    2.245768] capstone: fault cause=28 pc=0x3ff7fe0c64 address=0x3ff7effce0 pid=72 comm=04-stack-overfl ra=0x3ff7fe9548 fp=0x3ff7effcd0 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div></div>
 
-<h2>02 · Use after free: cause 25</h2>
-<p><span class="tag stop">board: stopped</span></p>
-<div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:02-use-after-free new object at the same address; writing through the stale pointer
-[CAPSTONE] Cap mem access on revoked capability: pc = 3ff7fe1acc, rs1 = x10, imm = 16, cursor = 3ff7fdb040, bounds = (3ff7fdb040, 3ff7fdb058)
-<span class="hl">EDU_EXIT:02-use-after-free:139</span>
-<span class="hl">[    1.833505] capstone: fault cause=25 pc=0x3ff7fe1acc address=0x3ff7fdb050 pid=48 comm=02-use-after-fr ra=0x3ff7fe1ac0 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><pre class="log">[   28.206684] capstone: 02-use-after-fr[48] enters 0x3ff7fe0000, table 0x81c6e000
-<span class="hl">EDU_READY:02-use[   28.256885] capstone: fault cause=25 pc=0x3ff7fe1acc address=0x3ff7fdb050 pid=48 comm=02-use-after-fr ra=0x3ff7fe1ac0 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span>
--after-free new object at the same address; writing through the stale pointer
-Segmentation fault
-<span class="hl">EDU_EXIT:02-use-after-free:139</span></pre></div></div>
-<p>The allocator handed out the <em>same address</em> for the new object, so on a conventional machine the stale
-write would change bob's balance. Here the write through the stale pointer in <code>main</code> is refused: the old
-object was revoked by <code>free</code>, and the new object has new capabilities. The program never reaches the line
-that prints the balance.</p>
+<h2 id="neighbour">05 · Into a neighbour: valid memory, wrong pointer</h2>
+<p>The write lands on allocated memory, inside <code>b</code>. It is refused anyway, because it goes through
+<code>a</code>, and <code>a</code>'s capability does not reach <code>b</code>.</p>
+<div class="w wide" id="replay-05-overflow-into-neighbour" data-widget="replay" data-arg="05-overflow-into-neighbour"><div class="fallback"><div class="code-title"><span>Capstone, QEMU</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/qemu.result-lines.txt">record</a></div><pre class="log"><span class="k-edu">EDU_READY:05-overflow-into-neighbour writing a[32], which is b[0]</span>
+<span class="k-diag">[CAPSTONE] Cap mem access OOB: insn = 00b50023, pc = 3ff7fe1a48, rs1 = x10, cursor = 3ff7fdb060, imm = 0, addr = 3ff7fdb060, size = 1, bounds = (3ff7fdb040, 3ff7fdb050)</span>
+exit status 139
+<span class="k-fault">[    2.318041] capstone: fault cause=28 pc=0x3ff7fe1a48 address=0x3ff7fdb060 pid=76 comm=05-overflow-int ra=0x3ff7fe1a3c fp=0x3ff7effd30 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div></div>
 
-<h2>03 · Double free: cause 25</h2>
-<p><span class="tag stop">board: stopped</span></p>
-<div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:03-double-free freeing the same pointer again
-[CAPSTONE] Cap mem access on revoked capability: pc = 3ff7fe2418, rs1 = x11, imm = 0, cursor = 3ff7fdb040, bounds = (3ff7fdb040, 3ff7fdb060)
-<span class="hl">EDU_EXIT:03-double-free:139</span>
-<span class="hl">[    1.893187] capstone: fault cause=25 pc=0x3ff7fe2418 address=0x3ff7fdb040 pid=52 comm=03-double-free. ra=0x3ff7fe1ac4 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><pre class="log">[   29.268640] capstone: 03-double-free.[52] enters 0x3ff7fe0000, table 0x81c57000
-using session token
-<span class="hl">EDU_READY:03-double-free freeing[   29.322146] capstone: fault cause=25 pc=0x3ff7fe2418 address=0x3ff7fdb040 pid=52 comm=03-double-free. ra=0x3ff7fe1ac4 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span>
- the same pointer again
-Segmentation fault
-<span class="hl">EDU_EXIT:03-double-free:139</span></pre></div></div>
-<p>This time the refused instruction is inside the C library's <code>free</code> (<code>__libc_free</code>): the
-second call receives a capability whose object is already revoked, and its first access through it fails. The
-allocator's lists are never corrupted.</p>
+<h2 id="uaf">02 · Use after free: right bounds, ended lifetime</h2>
+<p>The stale pointer's bounds are fine. Its lifetime is not.</p>
+<div class="w wide" id="replay-02-use-after-free" data-widget="replay" data-arg="02-use-after-free"><div class="fallback"><div class="code-title"><span>Capstone, QEMU</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/qemu.result-lines.txt">record</a></div><pre class="log"><span class="k-edu">EDU_READY:02-use-after-free new object at the same address; writing through the stale pointer</span>
+<span class="k-diag">[CAPSTONE] Cap mem access on revoked capability: pc = 3ff7fe1acc, rs1 = x10, imm = 16, cursor = 3ff7fdb040, bounds = (3ff7fdb040, 3ff7fdb058)</span>
+exit status 139
+<span class="k-fault">[    2.091013] capstone: fault cause=25 pc=0x3ff7fe1acc address=0x3ff7fdb050 pid=64 comm=02-use-after-fr ra=0x3ff7fe1ac0 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div></div>
 
-<h2>04 · Stack buffer overflow: cause 28</h2>
-<p><span class="tag stop">board: stopped</span></p>
-<div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:04-stack-overflow copying 24 bytes into a 16-byte buffer
-[CAPSTONE] Cap mem access OOB: insn = 00d500a3, pc = 3ff7fe0c64, rs1 = x10, cursor = 3ff7effcdf, imm = 1, addr = 3ff7effce0, size = 1, bounds = (3ff7effcd0, 3ff7effce0)
-<span class="hl">EDU_EXIT:04-stack-overflow:139</span>
-<span class="hl">[    1.947015] capstone: fault cause=28 pc=0x3ff7fe0c64 address=0x3ff7effce0 pid=56 comm=04-stack-overfl ra=0x3ff7fe9548 fp=0x3ff7effcd0 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><pre class="log">[   30.325008] capstone: 04-stack-overfl[56] enters 0x3ff7fe0000, table 0x81c6b000
-<span class="hl">EDU_READY:04-sta[   30.358292] capstone: fault cause=28 pc=0x3ff7fe0c64 address=0x3ff7effce0 pid=56 comm=04-stack-overfl ra=0x3ff7fe9548 fp=0x3ff7effcd0 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span>
-ck-overflow copying 24 bytes into a 16-byte buffer
-Segmentation fault
-<span class="hl">EDU_EXIT:04-stack-overflow:139</span></pre></div></div>
-<p>The refused instruction is inside <code>stpcpy</code>, which <code>strcpy</code> calls: the first store past the
-end of <code>buf</code> is refused, because the capability it was given covers exactly <code>buf</code>. Nothing past
-the buffer is written. (In this program the 24-byte copy could not have reached the return address in any case: the compiler saved it 96 bytes above the start of <code>buf</code>. The first bytes past <code>buf</code> hold a saved register.) <code>Hello, ...</code> is never
-printed.</p>
+<h2 id="dfree">03 · Double free: caught inside free</h2>
+<div class="w wide" id="replay-03-double-free" data-widget="replay" data-arg="03-double-free"><div class="fallback"><div class="code-title"><span>Capstone, QEMU</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/qemu.result-lines.txt">record</a></div><pre class="log"><span class="k-edu">EDU_READY:03-double-free freeing the same pointer again</span>
+<span class="k-diag">[CAPSTONE] Cap mem access on revoked capability: pc = 3ff7fe2418, rs1 = x11, imm = 0, cursor = 3ff7fdb040, bounds = (3ff7fdb040, 3ff7fdb060)</span>
+exit status 139
+<span class="k-fault">[    2.160787] capstone: fault cause=25 pc=0x3ff7fe2418 address=0x3ff7fdb040 pid=68 comm=03-double-free. ra=0x3ff7fe1ac4 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div></div>
 
-<h2>The fixed programs</h2>
-<div class="table-scroll"><table>
-<tr><th>Program</th><th>QEMU</th><th>FPGA board</th></tr>
-<tr><td>01-heap-overflow-fixed</td><td><span class="tag done">exit 0</span></td><td><span class="tag done">board: completed</span></td></tr>
-<tr><td>02-use-after-free-fixed</td><td><span class="tag done">exit 0</span></td><td><span class="tag done">board: completed</span></td></tr>
-<tr><td>03-double-free-fixed</td><td><span class="tag done">exit 0</span></td><td><span class="tag done">board: completed</span></td></tr>
-<tr><td>04-stack-overflow-fixed</td><td><span class="tag done">exit 0</span></td><td><span class="tag done">board: completed</span></td></tr>
-</table></div>
-<p>Protection that also broke correct programs would be useless. Each fix runs to completion with no fault.</p>
+<div class="box check quiz" data-quiz="q-hw-cause"><span class="label">Predict</span><div class="q">Programs 01, 04 and 05 end with cause 28; programs 02 and 03 with cause 25. What decides the cause?</div><div class="opts" role="group" aria-label="Your prediction"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>Whether the bug is on the heap or on the stack.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">B</span><span>Whether the faulting instruction is in your code or in the C library.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">C</span><span>Which check failed: the address was outside the capability's bounds, or the capability's lifetime had ended.</span></button></div><details class="fallback"><summary>Answer</summary><p><b>C.</b> 04 is on the stack and faults in the C library; 01 is on the heap and faults in <code>main</code>: both are 28. The cause names the check, not the bug. A double free gives 25 only because <code>free</code> touches the object first (Chapter 2).</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> 04 is on the stack and faults in the C library; 01 is on the heap and faults in <code>main</code>: both are 28. The cause names the check, not the bug. A double free gives 25 only because <code>free</code> touches the object first (Chapter 2).</p></div></div>
 
-<div class="box check"><span class="label">Checkpoint</span>
-<p>Programs 01 and 04 both end with cause 28, programs 02 and 03 with cause 25. What single property of the bug
-decides the cause?</p>
-<details><summary>Answer</summary><p>Whether the pointer is used <em>outside its object's range</em> (spatial error:
-cause 28) or <em>outside its object's lifetime</em> (temporal error: cause 25). The location of the bug (heap or
-stack, your code or the C library) does not matter.</p></details></div>
+<h2 id="decode">Reading a fault line</h2>
+<p>Every bug that was stopped left one line in the kernel log. Take it apart: click a field. Switch on the comparison
+to put the FPGA board's line under QEMU's; identical fields are underlined in green.</p>
+<div class="w wide" data-widget="decoder" data-arg=""><div class="fallback"><p class="noscript-note">The fault-line decoder needs JavaScript. The recorded fault lines are on this page.</p></div></div>
+<p>On the FPGA board, every bug program raised the same cause, at the same instruction offset and the same address, as
+in QEMU: [DEV: no board_summary.same] of [DEV: no board_summary.total] programs match field for field (the process
+ids differ, as they do between any two boots).</p>
 
-<h2>What exactly ran</h2>
+<div class="box note"><span class="label">Reading the board's console</span>
+<p>On the FPGA board the kernel writes to the same serial line as the programs, so its lines can land in the middle of
+a program's line. The program had printed its whole line; the two streams are interleaved on the wire. The grader
+untangles them with one rule: kernel text that starts in the middle of a line is dropped, and faults are read from the
+script's own <code>EDU_FAULT</code> lines.</p>
+<div class="w wide" data-widget="splice" data-arg=""><div class="fallback"><p class="noscript-note">No board record yet.</p></div></div>
+</div>
+
+<h2 id="fixed">The fixed programs</h2>
+<p>Protection that also broke correct programs would be useless. Every fixed version ran to completion, with no fault,
+in QEMU and on the board; the grader checks both.</p>
+
+<h2 id="what-ran">What exactly ran</h2>
 <ul>
-<li>Programs: compiled with the Capstone LLVM toolchain and its C library (musl), <code>-O2</code>.</li>
-<li>QEMU: the Capstone QEMU model, booting the same Linux kernel image as the board.</li>
-<li>FPGA: a Capstone processor (a modified CVA6 RISC-V core) on an FPGA board, booting the same Linux image with the
-same program files, byte for byte. Every exit status, cause, <code>pc</code> and <code>address</code> on the board
-equals QEMU's. Program 05 (on the <a href="asan.html">ASan page</a>) ran in QEMU only.</li>
-<li>The recorded outputs, the image checksums and the boot script are in the repository under
-<code>runs/2026-12-09/</code>.</li>
+<li>Programs: compiled with the Capstone LLVM toolchain and its C library (musl), at <code>-O2</code>.</li>
+<li>QEMU: the Capstone QEMU model, booting the same Linux image as the board.</li>
+<li>FPGA: a Capstone processor on an FPGA board, booting the same Linux image with the same program files, byte for
+byte. The checksums of every image are in the repository.</li>
+<li>The records: <a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs">runs/</a> holds each
+run's result lines, its boot script, its pre-registration and the grader's output.</li>
 </ul>
 
-<div class="pager"><a href="under-the-hood.html">← 2 · Under the hood</a><a href="asan.html">4 · ASan →</a></div>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="under-the-hood.html"><small>Previous</small>Under the hood</a><a class="next" href="limits.html"><small>Next</small>Where the line is</a></nav>
 </div></main>
 <footer><div class="wrap">
 <p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
-<p>Source of every program, the grader and the recorded runs:
-<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
-<code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
+<p>Every program, record and tool behind these pages is in
+<a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs are copied from recorded runs, never typed.
+On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
+<code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, and ASan reports are shortened, with
+process ids and local paths replaced. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.</p>
 </div></footer>
+<div class="tip" hidden role="tooltip"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

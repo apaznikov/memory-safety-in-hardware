@@ -3,126 +3,132 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A software comparison · Memory safety in hardware</title>
-<meta name="description" content="An interactive tutorial: C memory bugs stopped by the Capstone RISC-V extension, in QEMU and on an FPGA.">
-<link rel="stylesheet" href="style.css">
+<title>A software comparison: AddressSanitizer · Memory safety in hardware</title>
+<meta name="description" content="The same programs under AddressSanitizer: what it catches, what it misses, and what it costs.">
+<meta property="og:title" content="A software comparison: AddressSanitizer · Memory safety in hardware">
+<meta property="og:description" content="The same programs under AddressSanitizer: what it catches, what it misses, and what it costs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('edu-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
 </head>
-<body>
-<header class="top"><div class="wrap">
-<a class="brand" href="index.html">Memory safety in hardware</a>
-<nav><a href="index.html">Start</a>
-<a href="bugs.html">1 · The bugs</a>
-<a href="under-the-hood.html">2 · Under the hood</a>
-<a href="hardware.html">3 · Hardware</a>
-<a href="asan.html" aria-current=page>4 · ASan</a>
-<a href="exercises.html">5 · Exercises</a>
-<a href="instructors.html">Instructors</a></nav>
-</div></header>
-<main><div class="wrap">
-<h1>4 · A software comparison: AddressSanitizer</h1>
-<p class="lede">AddressSanitizer (ASan) finds memory errors in software, on an ordinary x86 machine. It is the tool you
-are most likely to use in practice. How does it compare?</p>
+<body data-page="asan.html">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="bar">
+<a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Memory safety in hardware</span></a>
+<button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Chapters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="chapters" id="chapters" aria-label="Chapters"><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>The bugs<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Under the hood<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Hardware<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>The edges<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html" aria-current="page"><span class="n">5</span>Software checks<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Exercises<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Instructors<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Glossary<span class="done" aria-hidden="true"></span></a></nav>
+<div class="tools">
+<div class="lang-slot" hidden></div>
+<button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme" title="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div></div><div class="progress-line" aria-hidden="true"></div></header>
+<main id="main"><div class="page">
+<header class="chapter-head">
+<span class="kicker">Chapter 5</span>
+<h1>A software comparison: AddressSanitizer</h1>
+<p class="lede">AddressSanitizer (ASan) finds memory errors in software, on an ordinary x86-64 machine. It is the tool
+you are most likely to use. It asks a different question from Capstone, so it has different blind spots.</p>
+</header>
 
-<h2>How ASan works</h2>
+<h2 id="how">How ASan works</h2>
 <ul>
-<li>The compiler inserts a check before every load and store, and ASan wraps library functions such as
-<code>strcpy</code> with checking versions. The check looks the address up in <em>shadow memory</em>, which records
-which bytes of the program's memory may be accessed.</li>
-<li>The allocator surrounds each heap object with <em>redzones</em>, unaddressable bytes, and the compiler does the
-same for stack buffers. An overflow that runs into a redzone is reported.</li>
-<li>Freed memory is put in <em>quarantine</em> and marked unaddressable for a while before it is reused. A use
-after free is reported while the memory is still in quarantine.</li>
+<li>The compiler inserts a check before every load and store, and ASan replaces library functions such as
+<code>strcpy</code> with checking versions. The check looks the address up in <em>shadow memory</em>: one shadow byte
+records which of 8 bytes of memory may be accessed.</li>
+<li>The allocator surrounds each heap object with <em>redzones</em>, bytes marked as not accessible; the compiler does
+the same for stack buffers. An overflow that runs into a redzone is reported.</li>
+<li>Freed memory is marked inaccessible and held back for a while (the <em>quarantine</em>) before it is reused. A use
+after free is reported while the memory is still held back.</li>
 </ul>
-<p>So ASan answers the question "is this <em>address</em> currently valid?". Capstone answers a different question:
-"may this <em>pointer</em> reach this address?"</p>
+<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 280" role="img" aria-labelledby="tq-t"><title id="tq-t">Two different questions. AddressSanitizer marks memory: each byte is addressable or poisoned, whatever pointer is used. Capstone marks pointers: each capability carries the range it may reach.</title>
+<text class="t-h" x="20" y="30">ASan asks: is this byte allowed at all?</text>
+<g transform="translate(20,52)">
+<rect class="f-panel s-line" x="0" y="0" width="160" height="40" rx="6"/><text class="t-m" x="80" y="25" text-anchor="middle">a (addressable)</text>
+<rect x="160" y="0" width="160" height="40" rx="6" fill="var(--refuse-soft)" stroke="var(--refuse)" stroke-dasharray="4 3"/><text class="t-m t-ref" x="240" y="25" text-anchor="middle">redzone (poisoned)</text>
+<rect class="f-panel s-line" x="320" y="0" width="160" height="40" rx="6"/><text class="t-m" x="400" y="25" text-anchor="middle">b (addressable)</text>
+<text class="t" x="0" y="66">The mark belongs to the memory. Any pointer may touch any addressable byte:</text>
+<text class="t" x="0" y="84">a store through a that lands in b is allowed.</text>
+</g>
+<text class="t-h" x="560" y="30">Capstone asks: may this pointer reach it?</text>
+<g transform="translate(560,52)">
+<rect class="f-panel s-line" x="0" y="0" width="480" height="40" rx="6" stroke-dasharray="3 3"/>
+<rect class="f-cap-soft s-cap" x="0" y="0" width="160" height="40" rx="6" stroke-width="2"/><text class="t-m t-cap" x="80" y="25" text-anchor="middle">a's capability</text>
+<rect x="320" y="0" width="160" height="40" rx="6" fill="none" stroke="var(--cap)" stroke-width="2" stroke-dasharray="6 4"/><text class="t-m t-cap" x="400" y="25" text-anchor="middle">b's capability</text>
+<text class="t" x="0" y="66">The mark belongs to the pointer. A store through a is refused the moment</text>
+<text class="t" x="0" y="84">it leaves a's range, wherever it lands, even in valid memory.</text>
+</g>
+<text class="t" x="20" y="200" style="fill:var(--muted)">Neither question covers everything. ASan also tracks freed memory and stack frames that have returned;</text>
+<text class="t" x="20" y="220" style="fill:var(--muted)">capabilities follow the pointer but cover a whole object, so an overflow inside one object stays inside the bounds.</text>
+</svg></div></figure>
 
-<h2>The four bugs under ASan</h2>
-<p>Compiled with <code>clang -O2 -g -fsanitize=address</code> on x86-64 (clang 18) and run. The first lines of each
-report:</p>
-<h3>01 · Heap buffer overflow</h3><pre class="log">EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer
-<span class="hl">==PID==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000000020 at pc 0x631b00139804 bp 0x7ffd89af38f0 sp 0x7ffd89af38e8</span>
-WRITE of size 1 at 0x502000000020 thread T0
-    #0 0x631b00139803 in main capstone/edu/memsafety/programs/01-heap-overflow.c:12:35</pre>
-<h3>02 · Use after free</h3><pre class="log">EDU_READY:02-use-after-free new object at the a different address; writing through the stale pointer
-<span class="hl">==PID==ERROR: AddressSanitizer: heap-use-after-free on address 0x503000000050 at pc 0x640180bde8c9 bp 0x7ffd572c23e0 sp 0x7ffd572c23d8</span>
-WRITE of size 8 at 0x503000000050 thread T0
-    #0 0x640180bde8c8 in main capstone/edu/memsafety/programs/02-use-after-free.c:22:20</pre>
-<h3>03 · Double free</h3><pre class="log">using session token
-EDU_READY:03-double-free freeing the same pointer again
-<span class="hl">==PID==ERROR: AddressSanitizer: attempting double-free on 0x503000000040 in thread T0:</span>
-    #0 0x644154726efa in free (./03-double-free+0xc5efa) (BuildId: 5955ed04a7f397a126e38704a99bad7969c91511)</pre>
-<h3>04 · Stack buffer overflow</h3><pre class="log">EDU_READY:04-stack-overflow copying 24 bytes into a 16-byte buffer
-<span class="hl">==PID==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x72b371700030 at pc 0x625857084d74 bp 0x7fffd269da10 sp 0x7fffd269d1c8</span>
-WRITE of size 24 at 0x72b371700030 thread T0
-    #0 0x625857084d73 in strcpy (./04-stack-overflow+0xadd73) (BuildId: b1f90b51d038f24eb222e1741c56d1dff4c0688e)</pre>
-<p>ASan reports all four, with more detail than the hardware gives: it names the kind of bug and prints stack traces.
-That is what makes it a good debugging tool. Note the first line of 02: ASan gave the new object a
-<em>different</em> address, because the freed memory is still in quarantine. The Capstone allocator reused the same
-address, and the stale pointer was still refused.</p>
 
-<h2>A bug ASan cannot see</h2>
-<p>Here the faulty index jumps from buffer <code>a</code> straight into buffer <code>b</code>, over the redzone between
-them. The address written belongs to <code>b</code>, so it is valid memory.</p>
-<pre><span class="c">/* 05: an overflow that lands inside a neighbouring object.
- * The index jumps from buffer a straight into buffer b, skipping any guard bytes between them.
- * The address written is valid memory (it belongs to b), so a checker that asks &quot;is this address
- * allocated?&quot; sees nothing wrong. A pointer that carries a&#x27;s bounds still refuses it. */</span>
-#include &lt;stdio.h&gt;
-#include &lt;stdlib.h&gt;
-#include &lt;string.h&gt;
+<h2 id="matrix">The nine programs, four machines</h2>
+<div class="w wide" data-widget="matrix" data-arg=""><div class="fallback"><div class="table-scroll"><table class="matrix"><tr><th>Program</th><th>x86-64</th><th>ASan</th><th>Capstone QEMU</th><th>Capstone FPGA</th></tr><tr><td class="prog">01-heap-overflow</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">02-use-after-free</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: heap-use-after-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">03-double-free</td><td><span class="tag caught">aborted by libc</span></td><td><span class="tag caught">reported: attempting double-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">04-stack-overflow</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: stack-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">05-overflow-into-neighbour</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag missed">not reported</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">06-off-by-one</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">07-intra-object</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag missed">not reported</span></td><td><span class="tag limit">not stopped</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">08-forged-pointer</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag missed">not reported</span></td><td><span class="tag caught">stopped: cause 24</span></td><td><span class="tag plain">not run</span></td></tr><tr><td class="prog">09-use-after-return</td><td><span class="tag missed">runs on, memory changed</span></td><td><span class="tag caught">reported: stack-use-after-return</span></td><td><span class="tag limit">not stopped</span></td><td><span class="tag plain">not run</span></td></tr></table></div></div></div>
+<p>ASan reports more of these bugs than glibc's own checks, and it reports them with a name, the faulting line and a
+stack trace: that is what makes it the right tool while you develop. Look at the rows where it says
+<span class="tag missed">not reported</span>, and at why.</p>
 
-int main(void) {
-    char *a = malloc(16);
-    char *b = malloc(16);
-    if (!a || !b) return 1;
-    strcpy(b, &quot;secret&quot;);
-    size_t distance = (size_t)(b - a);   <span class="c">/* how far b is from a */</span>
-    printf(&quot;EDU_READY:05-overflow-into-neighbour writing a[%zu], which is b[0]\n&quot;, distance);
-    fflush(stdout);
-    ((volatile char *)a)[distance] = &#x27;X&#x27;;                          <span class="c">/* out of a&#x27;s bounds, inside b */</span>
-    printf(&quot;EDU_SURVIVED:05-overflow-into-neighbour b is now \&quot;%s\&quot;\n&quot;, b);
-    free(a);
-    free(b);
-    return 0;
-}
-</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/05-overflow-into-neighbour.c">05-overflow-into-neighbour.c</a></p>
-<div class="pair">
-<div><h4>ASan (x86-64)</h4><pre class="log">EDU_READY:05-overflow-into-neighbour writing a[32], which is b[0]
-<span class="hl">EDU_SURVIVED:05-overflow-into-neighbour b is now &quot;Xecret&quot;</span></pre></div>
-<div><h4>Capstone (QEMU)</h4><pre class="log">EDU_READY:05-overflow-into-neighbour writing a[32], which is b[0]
-[CAPSTONE] Cap mem access OOB: insn = 00b50023, pc = 3ff7fe1a48, rs1 = x10, cursor = 3ff7fdb060, imm = 0, addr = 3ff7fdb060, size = 1, bounds = (3ff7fdb040, 3ff7fdb050)
-<span class="hl">EDU_EXIT:05-overflow-into-neighbour:139</span>
-<span class="hl">[    1.472044] capstone: fault cause=28 pc=0x3ff7fe1a48 address=0x3ff7fdb060 pid=28 comm=05-overflow-int ra=0x3ff7fe1a3c fp=0x3ff7effd30 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div>
-</div>
-<p>Under ASan the program runs to the end and <code>b</code> has been changed: the secret now reads
-<code>Xecret</code>. On Capstone the store is refused with cause 28: the address is valid memory, but not memory that
-the capability for <code>a</code> may reach.</p>
+<h3 id="neighbour">Program 05: the bug ASan cannot see</h3>
+<p>The faulty index jumps from <code>a</code> over the redzone into <code>b</code>. The byte it writes belongs to
+<code>b</code>, so in shadow memory it is a perfectly valid byte. Drag the index and watch the three machines
+disagree.</p>
+<div class="w wide" data-widget="lab" data-arg=""><div class="fallback"><p class="noscript-note">The bounds lab needs JavaScript.</p></div></div>
+<div class="box check quiz" data-quiz="q-asan-05"><span class="label">Predict</span><div class="q">In program 05 under ASan, the write lands on b[0]. What does ASan report?</div><div class="opts" role="group" aria-label="Your prediction"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>heap-buffer-overflow: the index is past the end of a.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">B</span><span>Nothing: the byte belongs to b, which may be written.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">C</span><span>use-after-free.</span></button></div><details class="fallback"><summary>Answer</summary><p><b>B.</b> ASan's question is "may this byte be accessed?", and b[0] may. The recorded run printed <code>b is now "Xecret"</code> and exited with status 0. On Capstone the same store goes through a's capability, which ends at a's 16th byte, and is refused.</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> ASan's question is "may this byte be accessed?", and b[0] may. The recorded run printed <code>b is now "Xecret"</code> and exited with status 0. On Capstone the same store goes through a's capability, which ends at a's 16th byte, and is refused.</p></div></div>
+<details><summary>The recorded ASan run of 05, and Capstone's</summary><div class="code-title"><span>x86-64, AddressSanitizer</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/asan-x86/05-overflow-into-neighbour.txt">record</a></div><pre class="log"><span class="k-edu">EDU_READY:05-overflow-into-neighbour writing a[32], which is b[0]</span>
+<span class="k-edu">EDU_SURVIVED:05-overflow-into-neighbour b is now &quot;Xecret&quot;</span>
+EXIT_STATUS:0
+<span class="k-ok">exit status 0</span></pre><div class="code-title"><span>Capstone, QEMU</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/qemu.result-lines.txt">record</a></div><pre class="log"><span class="k-edu">EDU_READY:05-overflow-into-neighbour writing a[32], which is b[0]</span>
+<span class="k-diag">[CAPSTONE] Cap mem access OOB: insn = 00b50023, pc = 3ff7fe1a48, rs1 = x10, cursor = 3ff7fdb060, imm = 0, addr = 3ff7fdb060, size = 1, bounds = (3ff7fdb040, 3ff7fdb050)</span>
+exit status 139
+<span class="k-fault">[    2.318041] capstone: fault cause=28 pc=0x3ff7fe1a48 address=0x3ff7fdb060 pid=76 comm=05-overflow-int ra=0x3ff7fe1a3c fp=0x3ff7effd30 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></details>
 
+<h3 id="uaf">Program 02: a different address</h3>
+<p>Under ASan, program 02 printed that bob's account is at <em>a different</em> address from alice's: the freed
+memory was still held back. ASan reported the stale write as heap-use-after-free. On Capstone the allocator reused the
+address at once, and the stale capability was refused all the same, because the lifetime it belongs to has ended.</p>
 <div class="box check"><span class="label">Checkpoint</span>
-<p>Name a second way to defeat a check that only asks "is this address valid?".</p>
-<details><summary>Answer</summary><p>A use after free after the quarantine has filled: once the freed memory is handed
-out again, the stale pointer points at valid (reallocated) memory, and the access is not reported. On Capstone the
-stale capability stays revoked whatever happens to the memory afterwards.</p></details></div>
+<p>Name a way to defeat a check that only asks "is this address valid?" for a use after free.</p>
+<details><summary>Answer</summary><p>Wait until the freed memory leaves quarantine and is handed out again: the stale
+pointer then points into valid, newly allocated memory, and the check has nothing to object to. A capability's
+lifetime does not come back when the memory does. (The tutorial did not run this case; it follows from how each check
+is defined.)</p></details></div>
 
-<h2>Cost</h2>
-<p>ASan pays for its checks in software: extra instructions before each memory access, shadow memory, redzones and
-quarantine. That is why it is used for testing rather than left on in production. Capstone's checks are part of the
-load and store instructions themselves.</p>
-<div class="box try"><span class="label">Try it</span>
-<p>Measure the cost on your own machine: write a loop that sums a large array, build it with and without
-<code>-fsanitize=address</code>, and compare the run times with <code>time</code>.</p></div>
+<h2 id="cost">What the checks cost</h2>
+<p>ASan pays for its checks in software: extra instructions before each access (Chapter 2 shows them), shadow memory,
+redzones and quarantine. We measured two simple loops on this x86-64 host, each built with and without ASan:</p>
+<div class="w" data-widget="cost" data-arg=""><div class="fallback"><div class="table-scroll"><table><tr><th>Loop</th><th>plain, ns per element</th><th>ASan, ns per element</th><th>ratio</th></tr><tr><td>fill</td><td>0.146</td><td>0.228</td><td>1.57×</td></tr><tr><td>sum</td><td>0.129</td><td>0.223</td><td>1.73×</td></tr></table></div></div></div>
+<p>That is why ASan is used for testing rather than left on in production. We did not measure Capstone's costs, so
+this page shows none. They are not zero: every pointer is 16 bytes instead of 8 (the recorded assembly spills them
+16 bytes at a time), the compiler adds a <code>shrink</code> for each stack buffer whose address escapes, and
+<code>free</code> has to revoke.</p>
+
+<h2 id="side-by-side">Side by side</h2>
+<div class="table-scroll"><table>
+<tr><th></th><th>AddressSanitizer</th><th>Capstone</th></tr>
+<tr><td>asks</td><td>may this byte of memory be accessed?</td><td>may this pointer reach this address, and is its object alive?</td></tr>
+<tr><td>stopped here</td><td>01, 02, 03, 04, 06, 09</td><td>01, 02, 03, 04, 05, 06, 08</td></tr>
+<tr><td>not stopped here</td><td>05, 07, 08</td><td>07, 09 (<a href="limits.html">Chapter 4</a>)</td></tr>
+<tr><td>tells you</td><td>the kind of bug, the line, a stack trace</td><td>the check that failed, the instruction, the address</td></tr>
+<tr><td>costs</td><td>measured above on this host</td><td>not measured here</td></tr>
+<tr><td>runs on</td><td>any machine, recompiled</td><td>a Capstone processor, recompiled</td></tr>
+</table></div>
 
 <div class="box think"><span class="label">Think it through</span>
 <p>ASan and Capstone are not rivals. Which would you use while developing, and which while running deployed code?
-What does each tell you that the other does not?</p></div>
+What does each tell you that the other cannot?</p></div>
 
-<div class="pager"><a href="hardware.html">← 3 · Hardware</a><a href="exercises.html">5 · Exercises →</a></div>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="limits.html"><small>Previous</small>Where the line is</a><a class="next" href="exercises.html"><small>Next</small>Exercises</a></nav>
 </div></main>
 <footer><div class="wrap">
 <p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
-<p>Source of every program, the grader and the recorded runs:
-<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
-<code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
+<p>Every program, record and tool behind these pages is in
+<a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs are copied from recorded runs, never typed.
+On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
+<code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, and ASan reports are shortened, with
+process ids and local paths replaced. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.</p>
 </div></footer>
+<div class="tip" hidden role="tooltip"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

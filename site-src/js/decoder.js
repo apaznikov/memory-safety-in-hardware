@@ -1,0 +1,81 @@
+/* decoder.js: take a recorded fault line apart field by field, work out where in the program it happened, and
+   compare the QEMU line with the FPGA line. */
+(function () {
+  'use strict';
+  var W = window.W;
+  var FIELDS = ['cause', 'pc', 'address', 'pid', 'comm', 'ra', 'fp', 'entry', 'code'];
+
+  W.register('decoder', function (root) {
+    var E = W.EDU, items = [];
+    Object.keys(E.qemu.programs).forEach(function (p) {
+      var q = E.qemu.programs[p];
+      if (!q.faults.length) return;
+      var b = E.board && E.board.programs[p];
+      items.push({ prog: p, qemu: q.faults[0], board: b && b.faults.length ? b.faults[0] : null, diag: q.diag[0] || null });
+    });
+    if (!items.length) throw new Error('no fault lines');
+    var f = W.shell(root, W.t('dec_title'), W.t('dec_foot'));
+    var sel = W.el('select', { id: 'dec-pick' });
+    items.forEach(function (it, i) { sel.appendChild(W.el('option', { value: i, text: it.prog })); });
+    var cmp = W.el('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', text: W.t('dec_compare') });
+    f.body.appendChild(W.el('div', { class: 'controls', style: 'margin:0 0 10px' }, [W.el('label', { for: 'dec-pick', text: W.t('dec_pick') }), sel, cmp]));
+    var lineBox = W.el('div');
+    var explain = W.el('div', { class: 'explain', 'aria-live': 'polite' });
+    f.body.appendChild(lineBox); f.body.appendChild(explain);
+    var current = 'cause', comparing = false;
+
+    function parse(line) {
+      var out = {}, re = /(\w+)=(\S+)/g, m;
+      while ((m = re.exec(line))) out[m[1]] = m[2];
+      return out;
+    }
+    function lineEl(it, which) {
+      var f2 = it[which], kv = parse(f2.line), other = comparing && it[which === 'qemu' ? 'board' : 'qemu'];
+      var okv = other ? parse(other.line) : null;
+      var box = W.el('div', { class: 'fl' });
+      box.appendChild(W.el('div', { class: 'stepno', style: 'font:700 .7rem/1.6 JetBrains Mono,monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.08em', text: W.t(which === 'qemu' ? 'm_qemu' : 'm_board') }));
+      var parts = f2.line.split(/(\w+=\S+)/);
+      parts.forEach(function (p) {
+        var m = /^(\w+)=(\S+)$/.exec(p);
+        if (!m || FIELDS.indexOf(m[1]) < 0) { box.appendChild(document.createTextNode(p)); return; }
+        var b = W.el('button', { type: 'button', class: 'k-' + m[1], 'aria-pressed': m[1] === current ? 'true' : 'false', text: p });
+        if (okv && okv[m[1]] === m[2] && m[1] !== 'pid') b.classList.add('same');
+        b.addEventListener('click', function () { current = m[1]; render(); });
+        box.appendChild(b);
+      });
+      return box;
+    }
+    function hexn(s) { return parseInt(s, 16); }
+    function render() {
+      var it = items[+sel.value];
+      lineBox.innerHTML = '';
+      lineBox.appendChild(lineEl(it, 'qemu'));
+      if (comparing && it.board) { lineBox.appendChild(W.el('div', { style: 'height:8px' })); lineBox.appendChild(lineEl(it, 'board')); }
+      if (comparing && !it.board) lineBox.appendChild(W.el('p', { class: 'noscript-note', text: W.t('dec_no_board') }));
+      var q = it.qemu, kv = parse(q.line);
+      explain.innerHTML = '';
+      explain.appendChild(W.el('b', { text: current + ' = ' + (kv[current] || '') }));
+      explain.appendChild(W.el('p', { style: 'margin:.4em 0', text: W.t('fd_' + current) }));
+      var math = W.el('div', { class: 'math' });
+      if (current === 'cause') math.textContent = W.causeName(q.cause);
+      if (current === 'pc' || current === 'code') {
+        var site = E.sites[it.prog];
+        math.innerHTML = '';
+        [['pc', q.pc], ['code start', q.code_lo], ['offset = pc − code start', q.offset], ['+ link address', E.link_address],
+          ['= address in llvm-objdump', q.objdump], ['function', site ? site.symbol : W.t('dec_nosite')]].forEach(function (r) {
+          math.appendChild(W.el('div', null, [W.el('span', { style: 'display:inline-block;min-width:16em', text: r[0] }), W.el('b', { style: 'color:var(--ink)', text: r[1] })]));
+        });
+      }
+      if (current === 'address' && it.diag && it.diag.bounds) {
+        var lo = it.diag.bounds[0], hi = it.diag.bounds[1], a = hexn(q.address.replace(/^0x/, ''));
+        var inside = a >= hexn(lo) && a < hexn(hi);
+        math.textContent = W.t('dec_bounds', { lo: '0x' + lo, hi: '0x' + hi, a: q.address, v: inside ? W.t('inside') : W.t('outside') });
+      }
+      if (current === 'ra') math.textContent = W.t('dec_ra');
+      explain.appendChild(math);
+    }
+    sel.addEventListener('change', render);
+    cmp.addEventListener('click', function () { comparing = !comparing; cmp.setAttribute('aria-pressed', comparing ? 'true' : 'false'); cmp.classList.toggle('primary', comparing); render(); });
+    render();
+  });
+})();
