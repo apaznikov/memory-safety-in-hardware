@@ -16,6 +16,19 @@ import csv, re, sys
 from pathlib import Path
 
 
+KERNEL_SPLICE = re.compile(r'(?<=[^\n])\[\s*\d+\.\d+\] [^\n]*\n')
+
+
+def unsplice(text):
+    """A board console prints kernel lines in the middle of a program's line ("EDU_READY:01-hea[ 27.2] ... fault ...\n
+    p-overflow ..."). Drop every kernel line that starts mid-line, which rejoins the program's line. The fault itself is
+    read from the EDU_FAULT lines (dmesg), so nothing graded is lost."""
+    def drop(m):
+        line_start = text.rfind('\n', 0, m.start()) + 1
+        return m[0] if text.startswith('EDU_FAULT:', line_start) else ''   # the script's own fault record stays
+    return KERNEL_SPLICE.sub(drop, text)
+
+
 def segments(text):
     """Per program: the text from EDU_BEGIN:<p> to the next EDU_BEGIN (or EDU_DONE), its exit status, and the
     EDU_FAULT:<p>: lines anywhere in the log. Markers are found anywhere, not by adjacency: a board console can put
@@ -36,6 +49,7 @@ def main():
     if len(sys.argv) not in (2, 3):
         print(__doc__); return 2
     log = Path(sys.argv[1]).read_text(errors='replace').replace('\r', '')
+    log = unsplice(log)
     exp_path = Path(sys.argv[2]) if len(sys.argv) == 3 else Path(__file__).resolve().parent.parent / 'programs/expected.tsv'
     expected = list(csv.DictReader(exp_path.open(), delimiter='\t'))
     if not expected:

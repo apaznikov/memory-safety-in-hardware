@@ -45,8 +45,15 @@ def lines_for(path, prog):
         if inside and (line.startswith('EDU_BEGIN:') or line.startswith('EDU_DONE')):
             break
         if inside:
-            # the kernel's fault record, without the boot script's EDU_FAULT:<prog>: prefix
-            keep.append(line.split(': ', 1)[1] if line.startswith(f'EDU_FAULT:{prog}:') else line)
+            # the kernel's fault record, without the boot script's EDU_FAULT:<prog>: prefix; skipped when the console
+            # already printed the same kernel line (on the board it is spliced into the program's own line)
+            if line.startswith(f'EDU_FAULT:{prog}:'):
+                rec = line.split(': ', 1)[1]
+                if any(rec[:60] in k for k in keep):
+                    continue
+                keep.append(rec)
+            else:
+                keep.append(line)
     if not keep:
         raise SystemExit(f'no lines for {prog} in {path}')
     return keep

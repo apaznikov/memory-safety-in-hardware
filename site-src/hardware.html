@@ -17,8 +17,16 @@ if the control fails, the whole run is void.</p>
 <div class="box try"><span class="label">Try it</span>
 <p>Grade the recorded QEMU run yourself (Python 3 only, from <code>capstone/edu/memsafety/</code> in the repository):</p>
 <pre>python3 grader/grade.py runs/2026-12-09/qemu-twin.result-lines.txt</pre>
-<p>With the course image, the same boot script runs your own builds of the programs (see
+<p>The board's capture grades the same way: <code>runs/2026-12-09/board.result-lines.txt</code>. With a
+ready-to-run environment, the same boot script runs your own builds of the programs (see
 <a href="instructors.html">For instructors</a>).</p></div>
+
+<div class="box think"><span class="label">Reading the board output</span>
+<p>On the FPGA board the kernel writes to the same serial console as the program, so its fault line can land in the
+middle of the program's last line: <code>EDU_READY:01-hea[ 27.200279] capstone: fault cause=28 …</code> followed by
+<code>p-overflow writing 17 bytes …</code> on the next line. The program had already printed its whole line; the two
+outputs are simply interleaved on the wire. The board also prints a line when each program starts
+(<code>… enters 0x…</code>). QEMU prints the bounds diagnostic instead.</p></div>
 
 <h2>01 · Heap buffer overflow: cause 28</h2>
 <p>{{status:01-heap-overflow}}</p>
@@ -71,7 +79,8 @@ stack, your code or the C library) does not matter.</p></details></div>
 <li>Programs: compiled with the Capstone LLVM toolchain and its C library (musl), <code>-O2</code>.</li>
 <li>QEMU: the Capstone QEMU model, booting the same Linux kernel image as the board.</li>
 <li>FPGA: a Capstone processor (a modified CVA6 RISC-V core) on an FPGA board, booting the same Linux image with the
-same program files, byte for byte. Program 05 (on the <a href="asan.html">ASan page</a>) ran in QEMU only.</li>
+same program files, byte for byte. Every exit status, cause, <code>pc</code> and <code>address</code> on the board
+equals QEMU's. Program 05 (on the <a href="asan.html">ASan page</a>) ran in QEMU only.</li>
 <li>The recorded outputs, the image checksums and the boot script are in the repository under
 <code>runs/2026-12-09/</code>.</li>
 </ul>

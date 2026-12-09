@@ -1,0 +1,11 @@
+## control bn1
+FAIL	01-heap-overflow	ready=False survived=False rc=139 causes=[28] want=28
+1 FAIL (8 programs)
+## control bn2
+FAIL	02-use-after-free	ready=True survived=False rc=139 causes=[28] want=25
+1 FAIL (8 programs)
+## control bn3
+FAIL	04-stack-overflow	ready=True survived=True rc=139 causes=[28] want=28
+1 FAIL (8 programs)
+## control bn4
+VOID: control=1 done=True
