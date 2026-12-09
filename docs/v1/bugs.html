@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The bugs · Memory safety in hardware</title>
+<meta name="description" content="An interactive tutorial: C memory bugs stopped by the Capstone RISC-V extension, in QEMU and on an FPGA.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div style="background:#ffe9a8;color:#222;padding:.5rem 1rem;font:14px sans-serif;text-align:center">You are viewing version 1 (9 December 2026). <a href="../index.html">The current version is here.</a></div>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html">Memory safety in hardware</a>
+<nav><a href="index.html">Start</a>
+<a href="bugs.html" aria-current=page>1 · The bugs</a>
+<a href="under-the-hood.html">2 · Under the hood</a>
+<a href="hardware.html">3 · Hardware</a>
+<a href="asan.html">4 · ASan</a>
+<a href="exercises.html">5 · Exercises</a>
+<a href="instructors.html">Instructors</a></nav>
+</div></header>
+<main><div class="wrap">
+<h1>1 · The bugs</h1>
+<p class="lede">Four programs, each with one classic memory error, and a fixed version of each. Read them first: the
+rest of the tutorial runs exactly these files.</p>
+
+<p>Every buggy program prints a line beginning <code>EDU_READY</code> just before the faulty statement. If the
+program ever prints <code>EDU_SURVIVED</code>, the bug went undetected. The grader uses these markers to tell
+"stopped at the bug" from "crashed somewhere else".</p>
+
+<h2>01 · Heap buffer overflow</h2>
+<p>A 16-byte buffer receives 17 bytes. On a conventional machine the 17th byte silently lands in whatever follows the
+buffer in the heap, often the allocator's metadata or another object.</p>
+<pre><span class="c">/* 01: heap buffer overflow. A 16-byte buffer gets one byte too many. */</span>
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(int argc, char **argv) {
+    size_t n = argc &gt; 1 ? (size_t)atoi(argv[1]) : 17;   <span class="c">/* how many bytes to write */</span>
+    char *buf = malloc(16);
+    if (!buf) return 1;
+    printf(&quot;EDU_READY:01-heap-overflow writing %zu bytes into a 16-byte buffer\n&quot;, n);
+    fflush(stdout);
+    for (size_t i = 0; i &lt; n; i++)
+        ((volatile char *)buf)[i] = &#x27;A&#x27;;                 <span class="c">/* i == 16 is out of bounds */</span>
+    puts(&quot;EDU_SURVIVED:01-heap-overflow&quot;);
+    free(buf);
+    return 0;
+}
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/01-heap-overflow.c">01-heap-overflow.c</a></p>
+<details><summary>Fixed version</summary><pre><span class="c">/* 01, fixed: write only what was allocated. */</span>
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+
+int main(void) {
+    size_t n = 16;
+    char *buf = malloc(n);
+    if (!buf) return 1;
+    for (size_t i = 0; i &lt; n; i++)
+        ((volatile char *)buf)[i] = &#x27;A&#x27;;
+    puts(&quot;EDU_OK:01-heap-overflow-fixed&quot;);
+    free(buf);
+    return 0;
+}
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/01-heap-overflow-fixed.c">01-heap-overflow-fixed.c</a></p></details>
+
+<h2>02 · Use after free</h2>
+<p>The program frees an object, allocates a new one (which may reuse the same memory), and then writes through a
+pointer it kept from before. If the memory was reused, on a conventional machine that write modifies the <em>new</em>
+object: here, another account's balance. The program prints whether the new object got the same address.</p>
+<pre><span class="c">/* 02: use after free. A pointer kept after free() is used again. */</span>
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+struct account { char owner[16]; long balance; };
+
+int main(void) {
+    struct account *a = malloc(sizeof *a);
+    if (!a) return 1;
+    strcpy(a-&gt;owner, &quot;alice&quot;);
+    a-&gt;balance = 100;
+    struct account *volatile alias = a;  <span class="c">/* a second pointer to the same object (volatile: keep the heap calls) */</span>
+    free(a);                             <span class="c">/* the object&#x27;s lifetime ends here */</span>
+    struct account *volatile b = malloc(sizeof *b);   <span class="c">/* the allocator may hand the same memory out again */</span>
+    if (!b) return 1;
+    strcpy(b-&gt;owner, &quot;bob&quot;);
+    b-&gt;balance = 0;
+    printf(&quot;EDU_READY:02-use-after-free new object at the %s address; writing through the stale pointer\n&quot;,
+           (void *)b == (void *)alias ? &quot;same&quot; : &quot;a different&quot;);
+    fflush(stdout);
+    alias-&gt;balance = 1000000;            <span class="c">/* use after free */</span>
+    printf(&quot;EDU_SURVIVED:02-use-after-free %s&#x27;s balance=%ld\n&quot;, b-&gt;owner, b-&gt;balance);
+    free(b);
+    return 0;
+}
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/02-use-after-free.c">02-use-after-free.c</a></p>
+<details><summary>Fixed version</summary><pre><span class="c">/* 02, fixed: finish using the object before freeing it, and drop every copy of the pointer. */</span>
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+struct account { char owner[16]; long balance; };
+
+int main(void) {
+    struct account *volatile a = malloc(sizeof *a);
+    if (!a) return 1;
+    strcpy(a-&gt;owner, &quot;alice&quot;);
+    a-&gt;balance = 100;
+    a-&gt;balance += 50;                    <span class="c">/* all uses happen before free */</span>
+    free(a);
+    a = NULL;
+    struct account *volatile b = malloc(sizeof *b);
+    if (!b) return 1;
+    strcpy(b-&gt;owner, &quot;bob&quot;);
+    b-&gt;balance = 0;
+    printf(&quot;EDU_OK:02-use-after-free-fixed %s&#x27;s balance=%ld\n&quot;, b-&gt;owner, b-&gt;balance);
+    free(b);
+    return 0;
+}
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/02-use-after-free-fixed.c">02-use-after-free-fixed.c</a></p></details>
+
+<h2>03 · Double free</h2>
+<p>Two parts of a program each believe they own the object, and both free it. A double free corrupts the
+allocator's free lists, a classic route to an arbitrary write.</p>
+<pre><span class="c">/* 03: double free. Two owners of one object both free it. */</span>
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+int main(void) {
+    char *p = malloc(32);
+    if (!p) return 1;
+    strcpy(p, &quot;session token&quot;);
+    char *volatile owner2 = p;           <span class="c">/* a second owner (volatile: keep the optimizer from removing the heap calls) */</span>
+    printf(&quot;using %s\n&quot;, p);
+    free(p);                             <span class="c">/* owner 1 frees */</span>
+    puts(&quot;EDU_READY:03-double-free freeing the same pointer again&quot;);
+    fflush(stdout);
+    free(owner2);                        <span class="c">/* owner 2 frees: double free */</span>
+    puts(&quot;EDU_SURVIVED:03-double-free&quot;);
+    return 0;
+}
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/03-double-free.c">03-double-free.c</a></p>
+<div class="box think"><span class="label">Think it through</span>
+<p>Why is <code>owner2</code> declared <code>volatile</code>? Without it, the optimiser sees that the memory is never
+really used and removes the <code>malloc</code> and both <code>free</code> calls, so there is no double free left to
+catch. This happened to us: the first version of this program "survived" because the compiler had deleted the bug.
+When a security test passes, first check that the test actually did what you think.</p></div>
+<details><summary>Fixed version</summary><pre><span class="c">/* 03, fixed: exactly one owner frees, and every copy is cleared. */</span>
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+int main(void) {
+    char *p = malloc(32);
+    if (!p) return 1;
+    strcpy(p, &quot;session token&quot;);
+    char *volatile owner2 = p;
+    printf(&quot;using %s\n&quot;, p);
+    free(p);
+    p = NULL;
+    owner2 = NULL;                       <span class="c">/* the second owner gives up its copy */</span>
+    free(owner2);                        <span class="c">/* free(NULL) does nothing */</span>
+    puts(&quot;EDU_OK:03-double-free-fixed&quot;);
+    return 0;
+}
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/03-double-free-fixed.c">03-double-free-fixed.c</a></p></details>
+
+<h2>04 · Stack buffer overflow</h2>
+<p><code>strcpy</code> copies a 24-byte string into a 16-byte stack buffer. This is the bug behind the classic stack
+smashing attack: the extra bytes overwrite whatever the stack holds next to the buffer.</p>
+<pre><span class="c">/* 04: stack buffer overflow. strcpy copies a name longer than the buffer. */</span>
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+
+static void greet(const char *name) {
+    char buf[16];
+    strcpy(buf, name);                   <span class="c">/* no length check */</span>
+    printf(&quot;Hello, %s\n&quot;, buf);
+}
+
+int main(int argc, char **argv) {
+    const char *name = argc &gt; 1 ? argv[1] : &quot;AAAAAAAAAAAAAAAAAAAAAAA&quot;;   <span class="c">/* 23 characters + NUL = 24 bytes */</span>
+    printf(&quot;EDU_READY:04-stack-overflow copying %zu bytes into a 16-byte buffer\n&quot;, strlen(name) + 1);
+    fflush(stdout);
+    greet(name);
+    puts(&quot;EDU_SURVIVED:04-stack-overflow&quot;);
+    return 0;
+}
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/04-stack-overflow.c">04-stack-overflow.c</a></p>
+<details><summary>Fixed version</summary><pre><span class="c">/* 04, fixed: copy at most what fits. */</span>
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+
+static void greet(const char *name) {
+    char buf[16];
+    snprintf(buf, sizeof buf, &quot;%s&quot;, name);   <span class="c">/* truncates instead of overflowing */</span>
+    printf(&quot;Hello, %s\n&quot;, buf);
+}
+
+int main(int argc, char **argv) {
+    const char *name = argc &gt; 1 ? argv[1] : &quot;AAAAAAAAAAAAAAAAAAAAAAA&quot;;
+    greet(name);
+    puts(&quot;EDU_OK:04-stack-overflow-fixed&quot;);
+    return 0;
+}
+</pre><p class="small"><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/04-stack-overflow-fixed.c">04-stack-overflow-fixed.c</a></p></details>
+
+<div class="box check"><span class="label">Checkpoint</span>
+<p>For each of the four programs, which byte or which access is the first one that is wrong?</p>
+<details><summary>Answer</summary>
+<ul><li>01: the store to <code>buf[16]</code>, the 17th byte.</li>
+<li>02: the store to <code>alias-&gt;balance</code> after <code>free(a)</code>.</li>
+<li>03: the second <code>free</code>, on <code>owner2</code>.</li>
+<li>04: the 17th byte written by <code>strcpy</code> into <code>buf</code>.</li></ul></details></div>
+
+<div class="pager"><a href="index.html">← Start</a><a href="under-the-hood.html">2 · Under the hood →</a></div>
+</div></main>
+<footer><div class="wrap">
+<p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
+<p>Source of every program, the grader and the recorded runs:
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
+<code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
+</div></footer>
+</body>
+</html>

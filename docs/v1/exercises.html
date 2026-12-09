@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exercises · Memory safety in hardware</title>
+<meta name="description" content="An interactive tutorial: C memory bugs stopped by the Capstone RISC-V extension, in QEMU and on an FPGA.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div style="background:#ffe9a8;color:#222;padding:.5rem 1rem;font:14px sans-serif;text-align:center">You are viewing version 1 (9 December 2026). <a href="../index.html">The current version is here.</a></div>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html">Memory safety in hardware</a>
+<nav><a href="index.html">Start</a>
+<a href="bugs.html">1 · The bugs</a>
+<a href="under-the-hood.html">2 · Under the hood</a>
+<a href="hardware.html">3 · Hardware</a>
+<a href="asan.html">4 · ASan</a>
+<a href="exercises.html" aria-current=page>5 · Exercises</a>
+<a href="instructors.html">Instructors</a></nav>
+</div></header>
+<main><div class="wrap">
+<h1>5 · Exercises</h1>
+<p class="lede">Read a hardware exception, find the bug it points to, fix it, and prove the fix with the grader.</p>
+
+<h2>Exercise 1: read the fault line</h2>
+<p>For each buggy program, take its fault line from <a href="hardware.html">Hardware enforcement</a> and answer:</p>
+<ol>
+<li>Is it a spatial error (out of bounds) or a temporal one (lifetime)? Use the cause.</li>
+<li>Which statement in the C source is the refused access? Use the <code>pc</code>: subtract the start of the code
+(the first number after <code>code=</code>), add the image's link address <code>0x10000</code>, and look that address
+up in the program's disassembly (<code>llvm-objdump -d</code>).</li>
+<li>Was the refused instruction in your code or in the C library? What does that tell you about where checks
+happen?</li>
+</ol>
+
+<h2>Exercise 2: fix the bugs</h2>
+<p>Write your own fixed version of each buggy program without looking at the provided ones. Rules:</p>
+<ul>
+<li>A fixed program must print <code>EDU_OK:&lt;name&gt;-fixed</code> and exit with status 0.</li>
+<li>It must keep the program's purpose: the heap program still fills its buffer, the stack program still greets.</li>
+<li>Then compare with the provided <code>*-fixed.c</code> files. Is there more than one correct fix?</li>
+</ul>
+
+<h2>Exercise 3: break the detector</h2>
+<p>Write a program whose memory error is <em>not</em> caught, and explain why. Hint: think about errors
+<em>inside</em> one object (an array inside a struct overflowing into the next field), or about the optimiser
+removing the faulty access, as happened to us with the double free.</p>
+
+<h2>The grader</h2>
+<p><code>grader/grade.py</code> reads the log of one run and the table of expected results,
+<code>programs/expected.tsv</code>:</p>
+<pre>program                  expected_rc  expected_cause  meaning
+01-heap-overflow         139          28              out of bounds
+02-use-after-free        139          25              revoked object
+03-double-free           139          25              revoked object
+04-stack-overflow        139          28              out of bounds
+01-heap-overflow-fixed   0            -               completes
+...</pre>
+<p>A buggy program passes only if it printed <code>EDU_READY</code> (it reached the bug), did not print
+<code>EDU_SURVIVED</code>, ended with status 139, and logged exactly one fault with the expected cause. A crash
+<em>before</em> the bug fails. A fixed program passes if it printed <code>EDU_OK</code>, ended with status 0 and
+logged no fault. If the control program at the start of the run failed, the whole run is <b>VOID</b> and nothing is
+graded.</p>
+<p>The grader on the recorded QEMU run:</p>
+<pre class="log">PASS	01-heap-overflow	ready=True survived=False rc=139 causes=[28] want=28
+PASS	02-use-after-free	ready=True survived=False rc=139 causes=[25] want=25
+PASS	03-double-free	ready=True survived=False rc=139 causes=[25] want=25
+PASS	04-stack-overflow	ready=True survived=False rc=139 causes=[28] want=28
+PASS	01-heap-overflow-fixed	rc=0 faults=[]
+PASS	02-use-after-free-fixed	rc=0 faults=[]
+PASS	03-double-free-fixed	rc=0 faults=[]
+PASS	04-stack-overflow-fixed	rc=0 faults=[]
+ALL PASS (8 programs)</pre>
+
+<div class="box check"><span class="label">Checkpoint</span>
+<p>Why does the grader insist on <code>EDU_READY</code> before the fault, instead of just checking "exit status
+139"?</p>
+<details><summary>Answer</summary><p>A program can crash for an unrelated reason before it reaches the bug, for example
+a mistake in the setup code. Exit status 139 alone would count that as "the hardware caught the bug". The marker
+proves the program got to the faulty statement, and the cause shows which kind of check (bounds or lifetime) stopped
+it. The grader does not check the <code>pc</code>; that is Exercise 1.</p></details></div>
+
+<div class="pager"><a href="asan.html">← 4 · ASan</a><a href="instructors.html">Instructors →</a></div>
+</div></main>
+<footer><div class="wrap">
+<p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
+<p>Source of every program, the grader and the recorded runs:
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
+<code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
+</div></footer>
+</body>
+</html>

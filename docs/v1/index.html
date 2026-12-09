@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory safety in hardware · Memory safety in hardware</title>
+<meta name="description" content="An interactive tutorial: C memory bugs stopped by the Capstone RISC-V extension, in QEMU and on an FPGA.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div style="background:#ffe9a8;color:#222;padding:.5rem 1rem;font:14px sans-serif;text-align:center">You are viewing version 1 (9 December 2026). <a href="../index.html">The current version is here.</a></div>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html">Memory safety in hardware</a>
+<nav><a href="index.html" aria-current=page>Start</a>
+<a href="bugs.html">1 · The bugs</a>
+<a href="under-the-hood.html">2 · Under the hood</a>
+<a href="hardware.html">3 · Hardware</a>
+<a href="asan.html">4 · ASan</a>
+<a href="exercises.html">5 · Exercises</a>
+<a href="instructors.html">Instructors</a></nav>
+</div></header>
+<main><div class="wrap">
+<h1>Memory safety in hardware</h1>
+<p class="lede">You have seen how a missing bounds check or a dangling pointer turns into an exploit. This tutorial runs
+the same kinds of bugs on a processor that checks every memory access in hardware, and lets you watch each one end
+in a hardware exception instead.</p>
+
+<p>The processor is <b>Capstone</b>, an extension of the RISC-V instruction set. On Capstone a pointer is not a bare
+number. It is a <em>capability</em>: an address together with the range of memory it may reach and a link to the
+object it belongs to. The hardware checks that link on every load and store. When a program writes past the end of
+a buffer, or uses an object after freeing it, the access is refused and the program stops with an exception that
+names the reason.</p>
+
+<p>The four bug programs and their fixed versions were compiled with the Capstone LLVM toolchain and run in QEMU,
+an emulator of the Capstone processor, and on a Capstone processor built on an FPGA board. Every output on these
+pages is copied from a recorded run.</p>
+
+<h2>What you will do</h2>
+<div class="cards">
+  <a class="card" href="bugs.html"><b>1 · The bugs</b><span>Four short C programs: a heap overflow, a use after free, a double free and a stack overflow, each with a fixed version.</span></a>
+  <a class="card" href="under-the-hood.html"><b>2 · Under the hood</b><span>What the compiler and the allocator do with your pointers, in real LLVM IR and assembly.</span></a>
+  <a class="card" href="hardware.html"><b>3 · Hardware enforcement</b><span>The same programs on Capstone: the exception each bug raises, in QEMU and on the FPGA.</span></a>
+  <a class="card" href="asan.html"><b>4 · A software comparison</b><span>AddressSanitizer on the same programs, and a bug it cannot see.</span></a>
+  <a class="card" href="exercises.html"><b>5 · Exercises</b><span>Fix the bugs, explain which check fired, and grade your work automatically.</span></a>
+  <a class="card" href="instructors.html"><b>For instructors</b><span>Setup, timing, expected outputs.</span></a>
+</div>
+
+<h2>Before you start</h2>
+<ul>
+  <li>You should be comfortable reading C and know what <code>malloc</code> and <code>free</code> do.</li>
+  <li>It helps to have met these bugs from the attacker's side: an overflow that overwrites a neighbouring object or a
+    return address, and a dangling pointer that ends up pointing at a new object.</li>
+  <li>Running the programs yourself needs the Capstone toolchain and emulator (see <a href="instructors.html">For
+    instructors</a>). Without them you can still follow every step: each page shows the recorded output, and the
+    grader runs on the recorded logs.</li>
+</ul>
+
+<div class="box think"><span class="label">How to read the boxes</span>
+<p><b>Try it</b> boxes are commands to run. <b>Checkpoint</b> boxes ask a question; the answer is folded underneath.
+<b>Think it through</b> boxes go one step further.</p></div>
+
+<h2>The two causes you will meet</h2>
+<div class="table-scroll"><table>
+<tr><th>Cause</th><th>Meaning</th><th>Raised by</th></tr>
+<tr><td><code>28</code></td><td>Out of bounds: the address is outside the range the capability may reach.</td><td>heap overflow, stack overflow</td></tr>
+<tr><td><code>25</code></td><td>Revoked: the object the capability belongs to has been freed.</td><td>use after free, double free</td></tr>
+</table></div>
+<p>A program stopped this way is killed by the operating system with <code>SIGSEGV</code>, so the shell reports exit
+status 139.</p>
+
+<div class="pager"><span></span><a href="bugs.html">1 · The bugs →</a></div>
+</div></main>
+<footer><div class="wrap">
+<p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
+<p>Source of every program, the grader and the recorded runs:
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
+<code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
+</div></footer>
+</body>
+</html>
