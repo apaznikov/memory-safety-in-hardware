@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build.py: render the tutorial site from site-src/*.html into site/.
+"""build.py: render the tutorial site from site-src/*.html into docs/.
 
 Every program listing and every output shown on the site is read from the repository, never typed by hand:
   {{src:NAME.c}}            the program source, from programs/
@@ -16,10 +16,10 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent          # capstone/edu/memsafety
-SRC, OUT = ROOT / 'site-src', ROOT / 'site'
+ROOT = Path(__file__).resolve().parent.parent          # the repository root
+SRC, OUT = ROOT / 'site-src', ROOT / 'docs'
 RUN = ROOT / 'runs/2026-12-09'
-REPO = 'https://github.com/project-starch/llvm-capstone/blob/edu/memsafety-site/capstone/edu/memsafety'
+REPO = 'https://github.com/apaznikov/memory-safety-in-hardware/blob/main'
 
 PAGES = [  # file, nav label, title
     ('index.html', 'Start', 'Memory safety in hardware'),
@@ -153,7 +153,7 @@ def main():
 <footer><div class="wrap">
 <p>{ACK}</p>
 <p>Source of every program, the grader and the recorded runs:
-<a href="{REPO.replace('/blob/', '/tree/')}">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
+<a href="{REPO.replace('/blob/', '/tree/')}">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs on these pages are copied from recorded runs, not typed. The kernel's log prefix is shown as
 <code>capstone:</code>; ASan reports are shortened, with process ids and local paths replaced.</p>
 </div></footer>
 </body>

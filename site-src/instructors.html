@@ -3,14 +3,14 @@
 
 <h2>What is in the repository</h2>
 <div class="table-scroll"><table>
-<tr><th>Path (under <code>capstone/edu/memsafety/</code>)</th><th>Contents</th></tr>
+<tr><th>Path (in the <a href="https://github.com/apaznikov/memory-safety-in-hardware">repository</a>)</th><th>Contents</th></tr>
 <tr><td><code>programs/</code></td><td>The four buggy programs, their fixed versions, the ASan example
 <code>05-overflow-into-neighbour.c</code>, and <code>expected.tsv</code>.</td></tr>
 <tr><td><code>grader/grade.py</code></td><td>The auto-grader (Python 3, no dependencies).</td></tr>
 <tr><td><code>runs/2026-12-09/</code></td><td>The recorded runs: QEMU, the FPGA board, ASan; the boot script
 (<code>init</code>); checksums of every image; the compiler's IR and assembly for programs 01 and 04.</td></tr>
-<tr><td><code>site-src/</code></td><td>This site. <code>python3 site-src/build.py</code> regenerates it from the
-recorded runs.</td></tr>
+<tr><td><code>site-src/</code>, <code>docs/</code></td><td>This site: the page sources, and the generated pages that GitHub
+Pages serves. <code>python3 site-src/build.py</code> regenerates <code>docs/</code> from the recorded runs.</td></tr>
 </table></div>
 
 <h2>Running the programs</h2>
