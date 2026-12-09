@@ -5,10 +5,12 @@
 
 Inputs: every recorded run under runs/ with its table, each also with the kernel prefix shown as on the site, plus
 controls made from them (bug never reached, wrong cause, survived, failed control, missing EDU_DONE, empty log,
-spliced board line). Exit 1 on any difference, 2 if nothing was compared.
+spliced board line). Every doctored control must also read FAIL or VOID
+(DEAD otherwise). Exit 1 on any difference or dead control, 2 if nothing was compared.
 """
 import csv
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -31,18 +33,24 @@ def cases():
             else:
                 exp_used = exp
             t = log.read_text(errors='replace')
-            out.append((f'{run.name}/{log.name}', t, exp_used))
-            out.append((f'{run.name}/{log.name} [site prefix]', t.replace(KP, 'capstone: '), exp_used))
+            out.append((f'{run.name}/{log.name}', t, exp_used, False))
+            out.append((f'{run.name}/{log.name} [site prefix]', t.replace(KP, 'capstone: '), exp_used, False))
             rows = list(csv.DictReader(exp_used.open(), delimiter='\t'))
             bug = next((r['program'] for r in rows if r['expected_rc'] != '0'), None)
             if bug:
-                out.append((f'{log.name} no READY', t.replace(f'EDU_READY:{bug}', f'EDU_SETUP:{bug}', 1), exp_used))
-                out.append((f'{log.name} wrong cause', t.replace('fault cause=28', 'fault cause=25', 1), exp_used))
-                out.append((f'{log.name} survived', t.replace(f'EDU_READY:{bug}', f'EDU_READY:{bug}\nEDU_SURVIVED:{bug}', 1), exp_used))
-            out.append((f'{log.name} control 1', t.replace('EDU_EXIT:control-smoke:7', 'EDU_EXIT:control-smoke:1'), exp_used))
-            out.append((f'{log.name} no DONE', t.replace('EDU_DONE', 'EDU_D0NE'), exp_used))
-            out.append((f'{log.name} spliced', t.replace(f'EDU_READY:{bug}', f'EDU_READY:{bug[:6]}[   12.345678] {KP}fault x\n{bug[6:]}', 1) if bug else t, exp_used))
-    out.append(('empty', '', ROOT / 'programs/expected.tsv'))
+                # Each control must hit the line the grader reads. On the board the kernel's fault line can split a
+                # program's EDU_READY line ("EDU_READY:01-hea[ ... fault ...]p-overflow ..."), so match a prefix of
+                # the name, and change the cause in the script's own EDU_FAULT record, not in the kernel line.
+                ready = re.compile(r'EDU_READY:(?=' + re.escape(bug[:6]) + ')')
+                out.append((f'{log.name} no READY', ready.sub('EDU_SETUP:', t, count=1), exp_used, True))
+                out.append((f'{log.name} wrong cause', re.sub(r'(EDU_FAULT:' + re.escape(bug) + r':[^\n]*?cause=)(\d+)',
+                            lambda m: m[1] + ('25' if m[2] != '25' else '28'), t, count=1), exp_used, True))
+                out.append((f'{log.name} survived', t.replace(f'EDU_BEGIN:{bug}\n', f'EDU_BEGIN:{bug}\nEDU_SURVIVED:{bug}\n', 1),
+                            exp_used, True))
+            out.append((f'{log.name} control 1', t.replace('EDU_EXIT:control-smoke:7', 'EDU_EXIT:control-smoke:1'), exp_used, True))
+            out.append((f'{log.name} no DONE', t.replace('EDU_DONE', 'EDU_D0NE'), exp_used, True))
+            out.append((f'{log.name} spliced', t.replace(f'EDU_READY:{bug}', f'EDU_READY:{bug[:6]}[   12.345678] {KP}fault x\n{bug[6:]}', 1) if bug else t, exp_used, False))
+    out.append(('empty', '', ROOT / 'programs/expected.tsv', True))
     return out
 
 
@@ -64,13 +72,15 @@ def main():
         pg = b.new_page()
         pg.goto((ROOT / 'docs/index.html').as_uri())
         pg.wait_for_function('window.EduGrader !== undefined')
-        for name, text, exp in cs:
+        for name, text, exp, must_fail in cs:
             rows = list(csv.DictReader(exp.open(), delimiter='\t'))
             js = pg.evaluate('([t, r]) => EduGrader.grade(t, r)', [text, rows])
             py_lines, py_rc = py_grade(text, exp)
             same = js['lines'] == py_lines and js['status'] == py_rc
-            bad += not same
-            print(('OK  ' if same else 'DIFF') + f'  {name}: rc py={py_rc} js={js["status"]}  {py_lines[-1][:60]}')
+            fired = py_rc != 0 if must_fail else True     # a doctored control that still reads ALL PASS tests nothing
+            bad += not (same and fired)
+            tag = 'OK  ' if same and fired else ('DIFF' if not same else 'DEAD')
+            print(tag + f'  {name}: rc py={py_rc} js={js["status"]}  {py_lines[-1][:60]}')
             if not same:
                 print('   py:', json.dumps(py_lines)[:400]); print('   js:', json.dumps(js['lines'])[:400])
         b.close()

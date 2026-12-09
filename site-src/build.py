@@ -243,6 +243,19 @@ def fb_hero(d):
             f'{body}</table></div>')
 
 
+def splice_excerpt(raw):
+    """The no-JS view of the board console: the first program whose kernel fault line lands inside its own output line,
+    from its EDU_BEGIN to its EDU_FAULT record, whole lines only."""
+    lines = raw.split('\n')
+    for i, l in enumerate(lines):
+        if l.startswith('EDU_READY:') and re.search(r'\[\s*\d+\.\d+\] \S+: fault ', l):
+            name = l[len('EDU_READY:'):].split('[')[0]
+            b = max(j for j in range(i) if lines[j].startswith('EDU_BEGIN:'))
+            e = next(j for j in range(i, len(lines)) if lines[j].startswith('EDU_FAULT:'))
+            return '\n'.join(lines[b:e + 1])
+    raise BuildError('board record: no spliced fault line to show in the splice fallback')
+
+
 def fb_text(msg):
     return f'<p class="noscript-note">{msg}</p>'
 
@@ -250,7 +263,7 @@ def fb_text(msg):
 STATIC_FALLBACK = {
     'matrix': fb_matrix,
     'decoder': lambda d, a: fb_text('The fault-line decoder needs JavaScript. The recorded fault lines are on this page.'),
-    'splice': lambda d, a: (f'<pre class="log">{esc(d["board_raw"][:1600])}</pre>' if d['board_raw']
+    'splice': lambda d, a: (f'<pre class="log">{esc(splice_excerpt(d["board_raw"]))}</pre>' if d['board_raw']
                             else fb_text('The FPGA run of this version is pending.')),
     'grader': lambda d, a: fb_text('The in-browser grader needs JavaScript. <code>python3 grader/grade.py</code> does the same.'),
     'lab': lambda d, a: fb_text('The bounds lab needs JavaScript.'),
