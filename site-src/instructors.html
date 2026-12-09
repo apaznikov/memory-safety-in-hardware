@@ -1,0 +1,54 @@
+<h1>For instructors</h1>
+<p class="lede">How to run the tutorial, how long it takes, and what students should see.</p>
+
+<h2>What is in the repository</h2>
+<div class="table-scroll"><table>
+<tr><th>Path (under <code>capstone/edu/memsafety/</code>)</th><th>Contents</th></tr>
+<tr><td><code>programs/</code></td><td>The four buggy programs, their fixed versions, the ASan example
+<code>05-overflow-into-neighbour.c</code>, and <code>expected.tsv</code>.</td></tr>
+<tr><td><code>grader/grade.py</code></td><td>The auto-grader (Python 3, no dependencies).</td></tr>
+<tr><td><code>runs/2026-12-09/</code></td><td>The recorded runs: QEMU, the FPGA board, ASan; the boot script
+(<code>init</code>); checksums of every image; the compiler's IR and assembly for programs 01 and 04.</td></tr>
+<tr><td><code>site-src/</code></td><td>This site. <code>python3 site-src/build.py</code> regenerates it from the
+recorded runs.</td></tr>
+</table></div>
+
+<h2>Running the programs</h2>
+<p>Running the programs needs the Capstone toolchain and the Capstone QEMU model. The toolchain
+(<a href="https://github.com/project-starch/llvm-capstone">llvm-capstone</a>) is public. The QEMU model is not yet
+public, so the ready-to-run Docker image (toolchain, QEMU, Linux image and programs, one command) is available to
+instructors on request. Every step of the tutorial can be followed without it, because each page shows the recorded
+output, and the grader runs on the recorded logs.</p>
+<p>With the image, a run is one Linux boot in QEMU that executes all programs in a few seconds after the boot.</p>
+
+<h2>Suggested timing</h2>
+<div class="table-scroll"><table>
+<tr><th>Part</th><th>Time</th><th>Notes</th></tr>
+<tr><td>1 · The bugs</td><td>15 min</td><td>Students predict what each bug does on a conventional machine.</td></tr>
+<tr><td>2 · Under the hood</td><td>20 min</td><td>The key idea: no check instructions; the pointer carries its bounds and lifetime.</td></tr>
+<tr><td>3 · Hardware enforcement</td><td>15 min</td><td>Read the fault lines; spatial = 28, temporal = 25.</td></tr>
+<tr><td>4 · ASan</td><td>15 min</td><td>Program 05 is the discussion point.</td></tr>
+<tr><td>5 · Exercises</td><td>30 min or homework</td><td>Exercise 3 works well as an open-ended homework.</td></tr>
+</table></div>
+
+<h2>Expected results</h2>
+<div class="table-scroll"><table>
+<tr><th>Program</th><th>Capstone</th><th>ASan (x86-64)</th></tr>
+<tr><td>01 heap overflow</td><td>stopped, cause 28</td><td>reported</td></tr>
+<tr><td>02 use after free</td><td>stopped, cause 25</td><td>reported</td></tr>
+<tr><td>03 double free</td><td>stopped, cause 25 (inside <code>free</code>)</td><td>reported</td></tr>
+<tr><td>04 stack overflow</td><td>stopped, cause 28 (inside <code>strcpy</code>)</td><td>reported</td></tr>
+<tr><td>05 overflow into neighbour</td><td>stopped, cause 28 (QEMU)</td><td><b>not</b> reported</td></tr>
+<tr><td>all fixed versions</td><td>exit 0</td><td>exit 0</td></tr>
+</table></div>
+
+<h2>Common pitfalls</h2>
+<ul>
+<li><b>The optimiser deletes the bug.</b> A heap object that is allocated and freed but never really used can be
+removed entirely at <code>-O2</code>, together with the bug. Program 03 keeps a <code>volatile</code> second owner for
+this reason. If a student's buggy program "survives", check the disassembly for the calls first.</li>
+<li><b>Bounds are rounded for large objects.</b> Very large allocations can get slightly larger bounds than requested,
+because bounds are stored compactly. The programs use small sizes, where bounds are exact.</li>
+<li><b>Errors inside one object</b> (an overflow from one struct field into the next) are not caught: the
+capability covers the whole object. This is the subject of Exercise 3.</li>
+</ul>

@@ -1,0 +1,17 @@
+EDU_READY:04-stack-overflow copying 24 bytes into a 16-byte buffer
+=================================================================
+==PID==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x72b371700030 at pc 0x625857084d74 bp 0x7fffd269da10 sp 0x7fffd269d1c8
+WRITE of size 24 at 0x72b371700030 thread T0
+    #0 0x625857084d73 in strcpy (./04-stack-overflow+0xadd73) (BuildId: b1f90b51d038f24eb222e1741c56d1dff4c0688e)
+    #1 0x6258570db83b in greet capstone/edu/memsafety/programs/04-stack-overflow.c:7:5
+    #2 0x6258570db83b in main capstone/edu/memsafety/programs/04-stack-overflow.c:15:5
+    #3 0x72b37362a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #4 0x72b37362a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #5 0x625857002344 in _start (./04-stack-overflow+0x2b344) (BuildId: b1f90b51d038f24eb222e1741c56d1dff4c0688e)
+
+Address 0x72b371700030 is located in stack of thread T0 at offset 48 in frame
+    #0 0x6258570db73f in main capstone/edu/memsafety/programs/04-stack-overflow.c:11
+
+  This frame has 1 object(s):
+    [32, 48) 'buf.i' (line 6) <== Memory access at offset 48 overflows this variable
+HINT: this may be a false positive if your program uses some custom stack 

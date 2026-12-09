@@ -1,0 +1,45 @@
+<h1>1 · The bugs</h1>
+<p class="lede">Four programs, each with one classic memory error, and a fixed version of each. Read them first: the
+rest of the tutorial runs exactly these files.</p>
+
+<p>Every buggy program prints a line beginning <code>EDU_READY</code> just before the faulty statement. If the
+program ever prints <code>EDU_SURVIVED</code>, the bug went undetected. The grader uses these markers to tell
+"stopped at the bug" from "crashed somewhere else".</p>
+
+<h2>01 · Heap buffer overflow</h2>
+<p>A 16-byte buffer receives 17 bytes. On a conventional machine the 17th byte silently lands in whatever follows the
+buffer in the heap, often the allocator's metadata or another object.</p>
+{{src:01-heap-overflow.c}}
+<details><summary>Fixed version</summary>{{src:01-heap-overflow-fixed.c}}</details>
+
+<h2>02 · Use after free</h2>
+<p>The program frees an object, allocates a new one (which may reuse the same memory), and then writes through a
+pointer it kept from before. On a conventional machine that write modifies the <em>new</em> object: here, another
+account's balance.</p>
+{{src:02-use-after-free.c}}
+<details><summary>Fixed version</summary>{{src:02-use-after-free-fixed.c}}</details>
+
+<h2>03 · Double free</h2>
+<p>Two parts of a program each believe they own the object, and both free it. A double free corrupts the
+allocator's free lists, a classic route to an arbitrary write.</p>
+{{src:03-double-free.c}}
+<div class="box think"><span class="label">Think it through</span>
+<p>Why is <code>owner2</code> declared <code>volatile</code>? Without it, the optimiser sees that the memory is never
+really used and removes the <code>malloc</code> and both <code>free</code> calls, so there is no double free left to
+catch. This happened to us: the first version of this program "survived" because the compiler had deleted the bug.
+When a security test passes, first check that the test actually did what you think.</p></div>
+<details><summary>Fixed version</summary>{{src:03-double-free-fixed.c}}</details>
+
+<h2>04 · Stack buffer overflow</h2>
+<p><code>strcpy</code> copies a 24-byte string into a 16-byte stack buffer. This is the bug behind the classic stack
+smashing attack: the extra bytes overwrite whatever the stack holds next to the buffer.</p>
+{{src:04-stack-overflow.c}}
+<details><summary>Fixed version</summary>{{src:04-stack-overflow-fixed.c}}</details>
+
+<div class="box check"><span class="label">Checkpoint</span>
+<p>For each of the four programs, which byte or which access is the first one that is wrong?</p>
+<details><summary>Answer</summary>
+<ul><li>01: the store to <code>buf[16]</code>, the 17th byte.</li>
+<li>02: the store to <code>alias-&gt;balance</code> after <code>free(a)</code>.</li>
+<li>03: the second <code>free</code>, on <code>owner2</code>.</li>
+<li>04: the 17th byte written by <code>strcpy</code> into <code>buf</code>.</li></ul></details></div>

@@ -1,0 +1,9 @@
+PASS	01-heap-overflow	ready=True survived=False rc=139 causes=[28] want=28
+PASS	02-use-after-free	ready=True survived=False rc=139 causes=[25] want=25
+PASS	03-double-free	ready=True survived=False rc=139 causes=[25] want=25
+PASS	04-stack-overflow	ready=True survived=False rc=139 causes=[28] want=28
+PASS	01-heap-overflow-fixed	rc=0 faults=[]
+PASS	02-use-after-free-fixed	rc=0 faults=[]
+PASS	03-double-free-fixed	rc=0 faults=[]
+PASS	04-stack-overflow-fixed	rc=0 faults=[]
+ALL PASS (8 programs)

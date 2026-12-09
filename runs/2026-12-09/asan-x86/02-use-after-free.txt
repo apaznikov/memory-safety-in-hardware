@@ -1,0 +1,15 @@
+EDU_READY:02-use-after-free writing through the stale pointer
+=================================================================
+==PID==ERROR: AddressSanitizer: heap-use-after-free on address 0x503000000050 at pc 0x55e2ca26c7c2 bp 0x7ffd141dd4f0 sp 0x7ffd141dd4e8
+WRITE of size 8 at 0x503000000050 thread T0
+    #0 0x55e2ca26c7c1 in main capstone/edu/memsafety/programs/02-use-after-free.c:20:49
+    #1 0x7ba756c2a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #2 0x7ba756c2a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x55e2ca193344 in _start (./02-use-after-free+0x2b344) (BuildId: 085b22acb2666d2e20774aae4935d69d54ae14b6)
+
+0x503000000050 is located 16 bytes inside of 24-byte region [0x503000000040,0x503000000058)
+freed by thread T0 here:
+    #0 0x55e2ca22defa in free (./02-use-after-free+0xc5efa) (BuildId: 085b22acb2666d2e20774aae4935d69d54ae14b6)
+    #1 0x55e2ca26c74a in main capstone/edu/memsafety/programs/02-use-after-free.c:14:5
+    #2 0x7ba756c2a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x55e2ca193344 in _start (./02-use-after-free+0x2b344) (BuildId: 085b22acb2666d2e20774aae4935d6

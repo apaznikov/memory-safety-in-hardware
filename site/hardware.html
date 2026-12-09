@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardware enforcement · Memory safety in hardware</title>
+<meta name="description" content="An interactive tutorial: C memory bugs stopped by the Capstone RISC-V extension, in QEMU and on an FPGA.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html">Memory safety in hardware</a>
+<nav><a href="index.html">Start</a>
+<a href="bugs.html">1 · The bugs</a>
+<a href="under-the-hood.html">2 · Under the hood</a>
+<a href="hardware.html" aria-current=page>3 · Hardware</a>
+<a href="asan.html">4 · ASan</a>
+<a href="exercises.html">5 · Exercises</a>
+<a href="instructors.html">Instructors</a></nav>
+</div></header>
+<main><div class="wrap">
+<h1>3 · Hardware enforcement</h1>
+<p class="lede">The same eight programs on Capstone: once in QEMU, and once on a Capstone processor on an FPGA board.
+The buggy programs stop at the bug with an exception that names its cause. The fixed programs run to the end.</p>
+
+<p>All the programs run in one boot of Linux. A small script runs each one, prints its exit status, and then
+prints the kernel's record of the fault:</p>
+<pre>EDU_BEGIN:&lt;program&gt;
+... the program's own output ...
+EDU_EXIT:&lt;program&gt;:&lt;exit status&gt;          <span class="c"># 0 = completed, 139 = killed by SIGSEGV</span>
+EDU_FAULT:&lt;program&gt;: ... fault cause=C pc=... address=...</pre>
+<p>In the fault line, <code>cause</code> is the reason, <code>pc</code> the instruction that was refused, and
+<code>address</code> the memory it tried to reach. Before the programs the script runs a known-good control program;
+if the control fails, the whole run is void.</p>
+
+<div class="box try"><span class="label">Try it</span>
+<p>Grade the recorded QEMU run yourself (Python 3 only, from <code>capstone/edu/memsafety/</code> in the repository):</p>
+<pre>python3 grader/grade.py runs/2026-12-09/qemu-twin.result-lines.txt</pre>
+<p>With the course image, the same boot script runs your own builds of the programs (see
+<a href="instructors.html">For instructors</a>).</p></div>
+
+<h2>01 · Heap buffer overflow: cause 28</h2>
+<p><span class="tag pending">board: pending</span></p>
+<div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer
+<span class="hl">EDU_EXIT:01-heap-overflow:139</span>
+<span class="hl">[    1.715477] sublet: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=44 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
+<p>The refused instruction is the <code>sb</code> store in <code>main</code>. The buffer starts at the address
+<code>address&nbsp;−&nbsp;16</code>, so the store is the 17th byte.</p>
+
+<h2>02 · Use after free: cause 25</h2>
+<p><span class="tag pending">board: pending</span></p>
+<div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:02-use-after-free writing through the stale pointer
+<span class="hl">EDU_EXIT:02-use-after-free:139</span>
+<span class="hl">[    1.775425] sublet: fault cause=25 pc=0x3ff7fe1a18 address=0x3ff7fdb050 pid=48 comm=02-use-after-fr ra=0x3ff7fe1a0c fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
+<p>The write through the stale pointer in <code>main</code> is refused: its object was revoked by
+<code>free</code>. The new object, which may occupy the same memory, is never touched. The program never reaches the
+line that prints its balance.</p>
+
+<h2>03 · Double free: cause 25</h2>
+<p><span class="tag pending">board: pending</span></p>
+<div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:03-double-free freeing the same pointer again
+<span class="hl">EDU_EXIT:03-double-free:139</span>
+<span class="hl">[    1.829830] sublet: fault cause=25 pc=0x3ff7fe2418 address=0x3ff7fdb040 pid=52 comm=03-double-free. ra=0x3ff7fe1ac4 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
+<p>This time the refused instruction is inside the C library's <code>free</code> (<code>__libc_free</code>): the
+second call receives a capability whose object is already revoked, and its first access through it fails. The
+allocator's lists are never corrupted.</p>
+
+<h2>04 · Stack buffer overflow: cause 28</h2>
+<p><span class="tag pending">board: pending</span></p>
+<div class="pair"><div><h4>QEMU</h4><pre class="log">EDU_READY:04-stack-overflow copying 24 bytes into a 16-byte buffer
+<span class="hl">EDU_EXIT:04-stack-overflow:139</span>
+<span class="hl">[    1.885180] sublet: fault cause=28 pc=0x3ff7fe0c64 address=0x3ff7effce0 pid=56 comm=04-stack-overfl ra=0x3ff7fe9548 fp=0x3ff7effcd0 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div><div><h4>FPGA board</h4><div class="box think"><span class="label">Board run pending</span><p>The FPGA run of this program is scheduled; its output appears here once the board has run it.</p></div></div></div>
+<p>The refused instruction is inside <code>stpcpy</code>, which <code>strcpy</code> calls: the first store past the
+end of <code>buf</code> is refused, because the capability it was given covers exactly <code>buf</code>. Nothing past
+the buffer is written, so the return address saved further up the frame stays intact. <code>Hello, ...</code> is never
+printed.</p>
+
+<h2>The fixed programs</h2>
+<div class="table-scroll"><table>
+<tr><th>Program</th><th>QEMU</th><th>FPGA board</th></tr>
+<tr><td>01-heap-overflow-fixed</td><td><span class="tag done">exit 0</span></td><td><span class="tag pending">board: pending</span></td></tr>
+<tr><td>02-use-after-free-fixed</td><td><span class="tag done">exit 0</span></td><td><span class="tag pending">board: pending</span></td></tr>
+<tr><td>03-double-free-fixed</td><td><span class="tag done">exit 0</span></td><td><span class="tag pending">board: pending</span></td></tr>
+<tr><td>04-stack-overflow-fixed</td><td><span class="tag done">exit 0</span></td><td><span class="tag pending">board: pending</span></td></tr>
+</table></div>
+<p>Protection that also broke correct programs would be useless. Each fix runs to completion with no fault.</p>
+
+<div class="box check"><span class="label">Checkpoint</span>
+<p>Programs 01 and 04 both end with cause 28, programs 02 and 03 with cause 25. What single property of the bug
+decides the cause?</p>
+<details><summary>Answer</summary><p>Whether the pointer is used <em>outside its object's range</em> (spatial error:
+cause 28) or <em>outside its object's lifetime</em> (temporal error: cause 25). The location of the bug (heap or
+stack, your code or the C library) does not matter.</p></details></div>
+
+<h2>What exactly ran</h2>
+<ul>
+<li>Programs: compiled with the Capstone LLVM toolchain and its C library (musl), <code>-O2</code>.</li>
+<li>QEMU: the Capstone QEMU model, booting the same Linux kernel image as the board.</li>
+<li>FPGA: a Capstone processor (a modified CVA6 RISC-V core) on an FPGA board, running the same Linux image and the
+same program files, byte for byte.</li>
+<li>The recorded outputs, the image checksums and the boot script are in the repository under
+<code>runs/2026-12-09/</code>.</li>
+</ul>
+
+<div class="pager"><a href="under-the-hood.html">← 2 · Under the hood</a><a href="asan.html">4 · ASan →</a></div>
+</div></main>
+<footer><div class="wrap">
+<p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
+<p>Source of every program, the grader and the recorded runs:
+<a href="https://github.com/project-starch/llvm-capstone/blob/edu/memsafety-site/capstone/edu/memsafety">capstone/edu/memsafety</a>. Outputs on these pages are copied from recorded runs, not typed.</p>
+</div></footer>
+</body>
+</html>

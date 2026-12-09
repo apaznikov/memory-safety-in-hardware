@@ -1,0 +1,15 @@
+EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer
+=================================================================
+==PID==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000000020 at pc 0x631b00139804 bp 0x7ffd89af38f0 sp 0x7ffd89af38e8
+WRITE of size 1 at 0x502000000020 thread T0
+    #0 0x631b00139803 in main capstone/edu/memsafety/programs/01-heap-overflow.c:12:35
+    #1 0x79acb282a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #2 0x79acb282a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x631b00060344 in _start (./01-heap-overflow+0x2b344) (BuildId: 2ca811229222c80856141b64f176624efa671e33)
+
+0x502000000020 is located 0 bytes after 16-byte region [0x502000000010,0x502000000020)
+allocated by thread T0 here:
+    #0 0x631b000fb193 in malloc (./01-heap-overflow+0xc6193) (BuildId: 2ca811229222c80856141b64f176624efa671e33)
+    #1 0x631b00139771 in main capstone/edu/memsafety/programs/01-heap-overflow.c:7:17
+    #2 0x79acb282a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x631b00060344 in _start (./01-heap-overflow+0x2b344) (BuildId: 2ca811229222c80856141b64f1766
