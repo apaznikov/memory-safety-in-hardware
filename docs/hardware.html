@@ -89,23 +89,28 @@ exit status 139
 <p>Every bug that was stopped left one line in the kernel log. Take it apart: click a field. Switch on the comparison
 to put the FPGA board's line under QEMU's; identical fields are underlined in green.</p>
 <div class="w wide" data-widget="decoder" data-arg=""><div class="fallback"><p class="noscript-note">The fault-line decoder needs JavaScript. The recorded fault lines are on this page.</p></div></div>
-
-<p class="box note"><span class="label">FPGA run pending</span> This version's programs are pre-registered for a run
-on the FPGA board; until it lands, the comparison shows QEMU only. In this tutorial's first version, every program that
-ran on both machines ended exactly as in QEMU (<a href="v1/hardware.html">version 1</a>).</p>
+<p>On the FPGA board, 17 of 17 programs ended exactly as in
+QEMU: the same exit status and, for every fault, the same cause, instruction offset and address (the process ids
+differ, as they do between any two boots). The build refuses to publish this page if any program differs.</p>
 
 <div class="box note"><span class="label">Reading the board's console</span>
 <p>On the FPGA board the kernel writes to the same serial line as the programs, so its lines can land in the middle of
 a program's line. The program had printed its whole line; the two streams are interleaved on the wire. The grader
 untangles them with one rule: kernel text that starts in the middle of a line is dropped, and faults are read from the
 script's own <code>EDU_FAULT</code> lines.</p>
-<p class="noscript-note">The board's console for this version will
-appear here when the FPGA run lands.</p>
+<div class="w wide" data-widget="splice" data-arg=""><div class="fallback"><pre class="log">EDU_BEGIN:01-heap-overflow
+[   32.546304] capstone: 01-heap-overflo[60] enters 0x3ff7fe0000, table 0x81c5f000
+EDU_READY:01-hea[   32.589484] capstone: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=60 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+p-overflow writing 17 bytes into a 16-byte buffer
+Segmentation fault
+EDU_EXIT:01-heap-overflow:139
+EDU_FAULT:01-heap-overflow: [   32.589484] capstone: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=60 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</pre></div></div>
 </div>
 
 <h2 id="fixed">The fixed programs</h2>
 <p>Protection that also broke correct programs would be useless. Of the 8 fixed versions,
-8 ran to completion with no fault in QEMU; the FPGA run is pending.</p>
+8 ran to completion with no fault in QEMU and 8 on the
+board; the grader checks both.</p>
 
 <h2 id="what-ran">What exactly ran</h2>
 <ul>
