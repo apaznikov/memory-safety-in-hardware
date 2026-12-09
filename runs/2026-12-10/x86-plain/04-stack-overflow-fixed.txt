@@ -1,0 +1,3 @@
+Hello, AAAAAAAAAAAAAAA
+EDU_OK:04-stack-overflow-fixed
+EXIT_STATUS:0

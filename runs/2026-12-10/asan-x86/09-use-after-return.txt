@@ -1,0 +1,50 @@
+EDU_READY:09-use-after-return writing through a pointer to a finished function's buffer
+=================================================================
+==PID==ERROR: AddressSanitizer: stack-use-after-return on address 0x72677c300020 at pc 0x609b53c427a0 bp 0x7ffdee345020 sp 0x7ffdee345018
+WRITE of size 1 at 0x72677c300020 thread T0
+    #0 0x609b53c4279f in main programs/09-use-after-return.c:23:14
+    #1 0x72677e42a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #2 0x72677e42a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x609b53b69344 in _start (09-use-after-return.asan+0x2b344) (BuildId: e4234f1e8fc82fd1569290b536f362aef2ec4934)
+
+Address 0x72677c300020 is located in stack of thread T0 at offset 32 in frame
+    #0 0x609b53c427bf in remember programs/09-use-after-return.c:7
+
+  This frame has 1 object(s):
+    [32, 48) 'local' (line 8) <== Memory access at offset 32 is inside this variable
+HINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork
+      (longjmp and C++ exceptions *are* supported)
+SUMMARY: AddressSanitizer: stack-use-after-return programs/09-use-after-return.c:23:14 in main
+Shadow bytes around the buggy address:
+  0x72677c2ffd80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x72677c2ffe00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x72677c2ffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x72677c2fff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x72677c2fff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+=>0x72677c300000: f5 f5 f5 f5[f5]f5 f5 f5 00 00 00 00 00 00 00 00
+  0x72677c300080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x72677c300100: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x72677c300180: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x72677c300200: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x72677c300280: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==PID==ABORTING
+EXIT_STATUS:1

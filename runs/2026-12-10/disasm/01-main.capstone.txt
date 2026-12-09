@@ -1,0 +1,94 @@
+0000000000011988 <main>:
+   11988:      	cincoffsetimm	sp, sp, -0x50
+   1198c:      	sd	ra, 0x40(sp)
+   11990:      	stc	s0, 0x30(sp)
+   11994:      	stc	s1, 0x20(sp)
+   11998:      	stc	s2, 0x10(sp)
+   1199c:      	stc	s3, 0x0(sp)
+   119a0:      	cincoffsetimm	s0, sp, 0x50
+   119a4:      	li	a2, 0x2
+   119a8:      	blt	a0, a2, 0x119c4 <.Lpcrel_hi0+0x14>
+   119ac:      	ldc	a0, 0x10(a1)
+
+00000000000119b0 <.Lpcrel_hi0>:
+   119b0:      	auipc	a1, 0x8
+   119b4:      	addi	a1, a1, -0x4cc
+   119b8:      	jalr	a1
+   119bc:      	mv	s2, a0
+   119c0:      	j	0x119c8 <.Lpcrel_hi1>
+   119c4:      	li	s2, 0x11
+
+00000000000119c8 <.Lpcrel_hi1>:
+   119c8:      	auipc	a0, 0x1
+   119cc:      	addi	a1, a0, -0x65c
+   119d0:      	li	a0, 0x10
+   119d4:      	li	s3, 0x10
+   119d8:      	jalr	a1
+   119dc:      	movc	s1, a0
+   119e0:      	beqz	s1, 0x11a90 <.Lpcrel_hi8+0x1c>
+   119e4:      	li	a0, 0x44
+
+00000000000119e8 <.Lpcrel_hi2>:
+   119e8:      	auipc	a1, 0x9
+   119ec:      	addi	a1, a1, 0x3ee
+   119f0:      	add	a2, a1, a0
+   119f4:      	scc	a0, gp, a1
+   119f8:      	shrink	a0, a1, a2
+
+00000000000119fc <.Lpcrel_hi3>:
+   119fc:      	auipc	a1, 0x4
+   11a00:      	addi	a1, a1, -0x168
+   11a04:      	mv	a2, a1
+   11a08:      	mv	a1, s2
+   11a0c:      	jalr	a2
+
+0000000000011a10 <.Lpcrel_hi4>:
+   11a10:      	auipc	a0, 0xb
+   11a14:      	addi	a0, a0, -0x7a0
+   11a18:      	add	s3, a0, s3
+   11a1c:      	scc	a1, gp, a0
+   11a20:      	shrink	a1, a0, s3
+   11a24:      	ldc	a0, 0x0(a1)
+
+0000000000011a28 <.Lpcrel_hi5>:
+   11a28:      	auipc	a1, 0x3
+   11a2c:      	addi	a1, a1, 0x658
+   11a30:      	jalr	a1
+   11a34:      	beqz	s2, 0x11a50 <.Lpcrel_hi5+0x28>
+   11a38:      	cincoffset	a0, s1, s2
+   11a3c:      	li	a1, 0x41
+   11a40:      	movc	a2, s1
+   11a44:      	sb	a1, 0x0(a2)
+   11a48:      	cincoffsetimm	a2, a2, 0x1
+   11a4c:      	bne	a2, a0, 0x11a44 <.Lpcrel_hi5+0x1c>
+   11a50:      	li	a0, 0x1e
+
+0000000000011a54 <.Lpcrel_hi6>:
+   11a54:      	auipc	a1, 0x9
+   11a58:      	addi	a1, a1, 0x35c
+   11a5c:      	add	a2, a1, a0
+   11a60:      	scc	a0, gp, a1
+   11a64:      	shrink	a0, a1, a2
+
+0000000000011a68 <.Lpcrel_hi7>:
+   11a68:      	auipc	a1, 0x4
+   11a6c:      	addi	a1, a1, -0x14c
+   11a70:      	jalr	a1
+
+0000000000011a74 <.Lpcrel_hi8>:
+   11a74:      	auipc	a0, 0x0
+   11a78:      	addi	a0, a0, 0x500
+   11a7c:      	mv	a1, a0
+   11a80:      	movc	a0, s1
+   11a84:      	jalr	a1
+   11a88:      	li	a0, 0x0
+   11a8c:      	j	0x11a94 <.Lpcrel_hi8+0x20>
+   11a90:      	li	a0, 0x1
+   11a94:      	ld	ra, 0x40(sp)
+   11a98:      	ldc	s0, 0x30(sp)
+   11a9c:      	ldc	s1, 0x20(sp)
+   11aa0:      	ldc	s2, 0x10(sp)
+   11aa4:      	ldc	s3, 0x0(sp)
+   11aa8:      	cincoffsetimm	sp, sp, 0x50
+   11aac:      	ret
+

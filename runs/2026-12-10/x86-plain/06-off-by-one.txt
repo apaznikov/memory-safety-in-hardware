@@ -1,0 +1,3 @@
+EDU_READY:06-off-by-one copying 11 bytes into a 10-byte buffer
+EDU_SURVIVED:06-off-by-one copy=capability
+EXIT_STATUS:0

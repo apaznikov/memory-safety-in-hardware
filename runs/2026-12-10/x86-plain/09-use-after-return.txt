@@ -1,0 +1,3 @@
+EDU_READY:09-use-after-return writing through a pointer to a finished function's buffer
+EDU_SURVIVED:09-use-after-return
+EXIT_STATUS:0

@@ -1,0 +1,3 @@
+EDU_READY:08-forged-pointer writing through a pointer rebuilt from an integer
+EDU_SURVIVED:08-forged-pointer secret is now "Xecret"
+EXIT_STATUS:0

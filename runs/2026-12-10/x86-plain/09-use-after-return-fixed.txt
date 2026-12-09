@@ -1,0 +1,2 @@
+EDU_OK:09-use-after-return-fixed buf=Xemporary
+EXIT_STATUS:0

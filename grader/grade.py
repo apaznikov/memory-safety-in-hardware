@@ -7,6 +7,9 @@ A bug program PASSES only if all of these hold:
   - it ended with exit status 139 (SIGSEGV);
   - exactly one kernel line "<prefix>: fault cause=C" was logged (the site shows the prefix as capstone:) for it, with the expected cause.
 A fixed program PASSES if it ended with status 0, printed EDU_OK:<name>, and logged no fault.
+A program whose row says expected_outcome=survives (a documented limitation: the error is real but no check stops it)
+PASSES if it printed EDU_READY and EDU_SURVIVED, ended with status 0, and logged no fault. Without that column a row
+with rc 0 is a fixed program and a row with rc 139 a caught one.
 The run is VOID unless the control (smoke.dom) read 7 and the log contains EDU_DONE.
 The grader checks the cause, not the pc: it proves which KIND of check fired (bounds or lifetime), not where.
 Give it ONE boot's segment: two concatenated boots give duplicate causes and fail.
@@ -61,12 +64,18 @@ def main():
     fails = 0
     for row in expected:
         p, want_rc = row['program'], int(row['expected_rc'])
+        outcome = row.get('expected_outcome') or ('completes' if want_rc == 0 else 'caught')
         s = segs.get(p)
         if s is None:
             verdict, why = 'FAIL', 'did not run (no EDU_BEGIN/EDU_EXIT pair)'
         else:
             causes = [int(c) for c in re.findall(r'(?:sublet|capstone): fault cause=(\d+)', s['faults'])]
-            if want_rc == 0:
+            if outcome == 'survives':
+                ready = f'EDU_READY:{p}' in s['body']
+                survived = f'EDU_SURVIVED:{p}' in s['body']
+                ok = ready and survived and s['rc'] == 0 and not causes
+                why = f'ready={ready} survived={survived} rc={s["rc"]} faults={causes} (expected to survive)'
+            elif want_rc == 0:
                 ok = s['rc'] == 0 and f'EDU_OK:{p}' in s['body'] and not causes
                 why = f'rc={s["rc"]} faults={causes}'
             else:

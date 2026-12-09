@@ -1,0 +1,2 @@
+EDU_OK:08-forged-pointer-fixed secret is now "Secret"
+EXIT_STATUS:0

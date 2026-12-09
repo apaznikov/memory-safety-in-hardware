@@ -1,0 +1,2 @@
+EDU_OK:07-intra-object-fixed name=mallory is_admin=0
+EXIT_STATUS:0

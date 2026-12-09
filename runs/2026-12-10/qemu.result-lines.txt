@@ -1,0 +1,105 @@
+EDU: up, kernel 6.1.0
+[    1.525836] sublet: smoke.dom[27] enters 0x3ff7ff0000, table 0x816bc000
+okEDU_EXIT:control-smoke:7
+EDU_BEGIN:01-heap-overflow-fixed
+[    1.597948] sublet: 01-heap-overflo[28] enters 0x3ff7ff0000, table 0x816b2000
+EDU_OK:01-heap-overflow-fixed
+EDU_EXIT:01-heap-overflow-fixed:0
+EDU_BEGIN:02-use-after-free-fixed
+[    1.664117] sublet: 02-use-after-fr[32] enters 0x3ff7fe0000, table 0x81cb4000
+EDU_OK:02-use-after-free-fixed bob's balance=0
+EDU_EXIT:02-use-after-free-fixed:0
+EDU_BEGIN:03-double-free-fixed
+[    1.710576] sublet: 03-double-free-[36] enters 0x3ff7fe0000, table 0x81cba000
+using session token
+EDU_OK:03-double-free-fixed
+EDU_EXIT:03-double-free-fixed:0
+EDU_BEGIN:04-stack-overflow-fixed
+[    1.756223] sublet: 04-stack-overfl[40] enters 0x3ff7fe0000, table 0x81ccc000
+Hello, AAAAAAAAAAAAAAA
+EDU_OK:04-stack-overflow-fixed
+EDU_EXIT:04-stack-overflow-fixed:0
+EDU_BEGIN:06-off-by-one-fixed
+[    1.799489] sublet: 06-off-by-one-f[44] enters 0x3ff7fe0000, table 0x816be000
+EDU_OK:06-off-by-one-fixed copy=capability
+EDU_EXIT:06-off-by-one-fixed:0
+EDU_BEGIN:07-intra-object-fixed
+[    1.845778] sublet: 07-intra-object[48] enters 0x3ff7fe0000, table 0x81cb0000
+EDU_OK:07-intra-object-fixed name=mallory is_admin=0
+EDU_EXIT:07-intra-object-fixed:0
+EDU_BEGIN:08-forged-pointer-fixed
+[    1.901291] sublet: 08-forged-point[52] enters 0x3ff7fe0000, table 0x81cb2000
+EDU_OK:08-forged-pointer-fixed secret is now "Secret"
+EDU_EXIT:08-forged-pointer-fixed:0
+EDU_BEGIN:09-use-after-return-fixed
+[    1.956877] sublet: 09-use-after-re[56] enters 0x3ff7fe0000, table 0x81cc8000
+EDU_OK:09-use-after-return-fixed buf=Xemporary
+EDU_EXIT:09-use-after-return-fixed:0
+EDU_BEGIN:01-heap-overflow
+[    2.013706] sublet: 01-heap-overflo[60] enters 0x3ff7fe0000, table 0x81cb8000
+EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer
+[CAPSTONE] Cap mem access OOB: insn = 00b60023, pc = 3ff7fe1a44, rs1 = x12, cursor = 3ff7fdb050, imm = 0, addr = 3ff7fdb050, size = 1, bounds = (3ff7fdb040, 3ff7fdb050)
+[    2.020593] sublet: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=60 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+Segmentation fault
+EDU_EXIT:01-heap-overflow:139
+EDU_FAULT:01-heap-overflow: [    2.020593] sublet: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=60 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+EDU_BEGIN:02-use-after-free
+[    2.084008] sublet: 02-use-after-fr[64] enters 0x3ff7fe0000, table 0x816be000
+EDU_READY:02-use-after-free new object at the same address; writing through the stale pointer
+[CAPSTONE] Cap mem access on revoked capability: pc = 3ff7fe1acc, rs1 = x10, imm = 16, cursor = 3ff7fdb040, bounds = (3ff7fdb040, 3ff7fdb058)
+[    2.091013] sublet: fault cause=25 pc=0x3ff7fe1acc address=0x3ff7fdb050 pid=64 comm=02-use-after-fr ra=0x3ff7fe1ac0 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+Segmentation fault
+EDU_EXIT:02-use-after-free:139
+EDU_FAULT:02-use-after-free: [    2.091013] sublet: fault cause=25 pc=0x3ff7fe1acc address=0x3ff7fdb050 pid=64 comm=02-use-after-fr ra=0x3ff7fe1ac0 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+EDU_BEGIN:03-double-free
+[    2.152360] sublet: 03-double-free.[68] enters 0x3ff7fe0000, table 0x816ba000
+using session token
+EDU_READY:03-double-free freeing the same pointer again
+[CAPSTONE] Cap mem access on revoked capability: pc = 3ff7fe2418, rs1 = x11, imm = 0, cursor = 3ff7fdb040, bounds = (3ff7fdb040, 3ff7fdb060)
+[    2.160787] sublet: fault cause=25 pc=0x3ff7fe2418 address=0x3ff7fdb040 pid=68 comm=03-double-free. ra=0x3ff7fe1ac4 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+Segmentation fault
+EDU_EXIT:03-double-free:139
+EDU_FAULT:03-double-free: [    2.160787] sublet: fault cause=25 pc=0x3ff7fe2418 address=0x3ff7fdb040 pid=68 comm=03-double-free. ra=0x3ff7fe1ac4 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+EDU_BEGIN:04-stack-overflow
+[    2.241352] sublet: 04-stack-overfl[72] enters 0x3ff7fe0000, table 0x81cb7000
+EDU_READY:04-stack-overflow copying 24 bytes into a 16-byte buffer
+[CAPSTONE] Cap mem access OOB: insn = 00d500a3, pc = 3ff7fe0c64, rs1 = x10, cursor = 3ff7effcdf, imm = 1, addr = 3ff7effce0, size = 1, bounds = (3ff7effcd0, 3ff7effce0)
+[    2.245768] sublet: fault cause=28 pc=0x3ff7fe0c64 address=0x3ff7effce0 pid=72 comm=04-stack-overfl ra=0x3ff7fe9548 fp=0x3ff7effcd0 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+Segmentation fault
+EDU_EXIT:04-stack-overflow:139
+EDU_FAULT:04-stack-overflow: [    2.245768] sublet: fault cause=28 pc=0x3ff7fe0c64 address=0x3ff7effce0 pid=72 comm=04-stack-overfl ra=0x3ff7fe9548 fp=0x3ff7effcd0 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+EDU_BEGIN:05-overflow-into-neighbour
+[    2.311006] sublet: 05-overflow-int[76] enters 0x3ff7fe0000, table 0x81cbb000
+EDU_READY:05-overflow-into-neighbour writing a[32], which is b[0]
+[CAPSTONE] Cap mem access OOB: insn = 00b50023, pc = 3ff7fe1a48, rs1 = x10, cursor = 3ff7fdb060, imm = 0, addr = 3ff7fdb060, size = 1, bounds = (3ff7fdb040, 3ff7fdb050)
+[    2.318041] sublet: fault cause=28 pc=0x3ff7fe1a48 address=0x3ff7fdb060 pid=76 comm=05-overflow-int ra=0x3ff7fe1a3c fp=0x3ff7effd30 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+Segmentation fault
+EDU_EXIT:05-overflow-into-neighbour:139
+EDU_FAULT:05-overflow-into-neighbour: [    2.318041] sublet: fault cause=28 pc=0x3ff7fe1a48 address=0x3ff7fdb060 pid=76 comm=05-overflow-int ra=0x3ff7fe1a3c fp=0x3ff7effd30 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+EDU_BEGIN:06-off-by-one
+[    2.383738] sublet: 06-off-by-one.d[80] enters 0x3ff7fe0000, table 0x81cb8000
+EDU_READY:06-off-by-one copying 11 bytes into a 10-byte buffer
+[CAPSTONE] Cap mem access OOB: insn = 00d500a3, pc = 3ff7fe0c64, rs1 = x10, cursor = 3ff7fdb049, imm = 1, addr = 3ff7fdb04a, size = 1, bounds = (3ff7fdb040, 3ff7fdb04a)
+[    2.392200] sublet: fault cause=28 pc=0x3ff7fe0c64 address=0x3ff7fdb04a pid=80 comm=06-off-by-one.d ra=0x3ff7fe9320 fp=0x3ff7fdb040 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+Segmentation fault
+EDU_EXIT:06-off-by-one:139
+EDU_FAULT:06-off-by-one: [    2.392200] sublet: fault cause=28 pc=0x3ff7fe0c64 address=0x3ff7fdb04a pid=80 comm=06-off-by-one.d ra=0x3ff7fe9320 fp=0x3ff7fdb040 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+EDU_BEGIN:07-intra-object
+[    2.453238] sublet: 07-intra-object[84] enters 0x3ff7fe0000, table 0x81cc2000
+EDU_READY:07-intra-object copying 10 bytes into an 8-byte field; is_admin=0
+EDU_SURVIVED:07-intra-object is_admin=33
+EDU_EXIT:07-intra-object:0
+EDU_BEGIN:09-use-after-return
+[    2.519894] sublet: 09-use-after-re[88] enters 0x3ff7ff0000, table 0x81cc7000
+EDU_READY:09-use-after-return writing through a pointer to a finished function's buffer
+EDU_SURVIVED:09-use-after-return
+EDU_EXIT:09-use-after-return:0
+EDU_BEGIN:08-forged-pointer
+[    2.585891] sublet: 08-forged-point[92] enters 0x3ff7fe0000, table 0x81cce000
+EDU_READY:08-forged-pointer writing through a pointer rebuilt from an integer
+[CAPSTONE] Cap mem access requires capability: pc = 3ff7fe1a68, rs1 = x19, imm = 0, value = 3ff7fdb040, value_hi = 0
+[    2.591946] sublet: fault cause=24 pc=0x3ff7fe1a68 address=0x3ff7fdb040 pid=92 comm=08-forged-point ra=0x3ff7fe1a60 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+Segmentation fault
+EDU_EXIT:08-forged-pointer:139
+EDU_FAULT:08-forged-pointer: [    2.591946] sublet: fault cause=24 pc=0x3ff7fe1a68 address=0x3ff7fdb040 pid=92 comm=08-forged-point ra=0x3ff7fe1a60 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+EDU_DONE

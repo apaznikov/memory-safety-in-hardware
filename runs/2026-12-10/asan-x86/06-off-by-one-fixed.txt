@@ -1,0 +1,2 @@
+EDU_OK:06-off-by-one-fixed copy=capability
+EXIT_STATUS:0

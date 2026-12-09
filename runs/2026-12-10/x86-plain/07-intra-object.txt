@@ -1,0 +1,3 @@
+EDU_READY:07-intra-object copying 10 bytes into an 8-byte field; is_admin=0
+EDU_SURVIVED:07-intra-object is_admin=33
+EXIT_STATUS:0

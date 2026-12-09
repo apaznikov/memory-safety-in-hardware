@@ -1,0 +1,3 @@
+EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer
+EDU_SURVIVED:01-heap-overflow
+EXIT_STATUS:0
