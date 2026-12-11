@@ -170,6 +170,7 @@ main { display: block; }
 .page > * { grid-column: 2; min-width: 0; }
 .page > .wide { grid-column: 1 / -1; width: 100%; max-width: 1120px; margin-left: auto; margin-right: auto; }
 .page > .half-wide { grid-column: 1 / -1; width: 100%; max-width: 920px; margin-left: auto; margin-right: auto; }
+@media (min-width: 761px) { .page > .wide, .page > .half-wide { width: calc(100% - 40px); } }  /* a 20px gutter, as the header's, until the block reaches its max width */
 @media (max-width: 760px) {
   body { font-size: 16px; }
   .page { display: block; padding: 18px 16px 64px; }
@@ -285,6 +286,7 @@ footer p { max-width: 60em; }
 .pager a:hover { border-color: var(--cap); }
 .pager a small { color: var(--muted); font: 500 .75rem/1.3 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .08em; }
 .pager a.next { text-align: right; }
+.pager > span:empty { display: none; }  /* no previous page: the next link takes the whole column, flush with the text */
 
 /* ---------- figures ---------- */
 figure { margin: 2em 0; }
@@ -340,7 +342,7 @@ input[type="range"] { width: 100%; accent-color: var(--cap); }
 /* ---------- memory strip ---------- */
 .mem { overflow-x: auto; padding: 8px 2px 4px; }
 .mem { scrollbar-width: thin; }
-.mem-svg { display: block; margin: 0 auto; max-width: none; }
+.mem-svg { display: block; margin: 0 auto; max-width: none; overflow: visible; }
 .mem-svg.fit { width: 100%; height: auto; min-width: 0; }
 .mem-svg .svg-stamp .st-box { fill: var(--panel); stroke: var(--stamp-ink); stroke-width: 2.5; }
 .mem-svg .svg-stamp .st-word { font: 700 11px "JetBrains Mono", monospace; letter-spacing: .1em; fill: var(--stamp-ink); text-anchor: middle; }
@@ -577,7 +579,7 @@ h3 .tag { vertical-align: .2em; margin-left: .4em; }
 }
 
 /* ---------- on this page: a sticky row of section chips under the header ---------- */
-.page > .toc { grid-column: 1 / -1; position: sticky; top: 60px; z-index: 8; margin: -12px 0 18px; padding: 8px 0;
+.page > .toc { grid-column: 1 / -1; position: sticky; top: 60px; z-index: 8; margin: -12px 0 18px; padding: 8px 20px;
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--line-2); }
 .toc details > summary { display: none; }
 .toc ol { list-style: none; margin: 0 auto; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; max-width: 1120px; }
@@ -623,6 +625,8 @@ html { scroll-padding-top: 118px; }
 .tok-a { color: var(--muted); }
 /* the footer's text sits in the same 720px column as the page text */
 footer .wrap { max-width: 760px; }
+@media (min-width: 761px) { footer .wrap { max-width: 784px; padding: 0 32px; } }  /* = the text column, including the grid's 32px gap */
+.page > details + p { margin-top: 1em; }
 /* the line numbers stay in place while a long line is scrolled sideways */
 pre.src .ln::before { position: sticky; left: 0; z-index: 1; background: var(--code-bg); opacity: 1; }
 pre.src .ln.hl::before { background: linear-gradient(var(--access-soft), var(--access-soft)), var(--code-bg); }
