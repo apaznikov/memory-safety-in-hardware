@@ -164,7 +164,47 @@
 
   window.W = { EDU: EDU, el: el, svg: svg, t: t, hex: hex, store: store, reduced: reduced, tip: tip, hideTip: hideTip,
     shell: shell, seg: seg, nextId: nextId, mount: mount, focusScroll: focusScroll, replayHref: replayHref, prov: prov, logPre: logPre, stamp: stamp, causeName: causeName, register: register };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountAll); else setTimeout(mountAll, 0);
+  /* "program 06" in text a widget draws links to that program, as the build does for the page text */
+  var PROG_RE = /(\b[Pp]rograms?|(?:^|[^\wа-яё])[Пп]рограмм[а-яё]*)((?:\s| )+0[1-9](?:(?:,\s*|,?\s+and\s+|\s+or\s+|\s+и\s+|\s+или\s+)0[1-9])*)\b/;
+  var NO_LINK = /^(A|CODE|PRE|BUTTON|SELECT|OPTION|TEXTAREA|LABEL|SUMMARY|H1|H2|H3|SCRIPT|STYLE)$/;
+  var progTitle = {};
+  (EDU.catalog || []).forEach(function (r) { progTitle[r.program.slice(0, 2)] = r.program + ' · ' + r.title; });
+  function linkPrograms(root) {
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+      for (var p = n.parentNode; p && p !== root.parentNode; p = p.parentNode) {
+        if (p.nodeType === 1 && (NO_LINK.test(p.tagName) || p.namespaceURI === 'http://www.w3.org/2000/svg')) return NodeFilter.FILTER_REJECT;
+      }
+      return PROG_RE.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+    } });
+    var hits = [], n;
+    while ((n = walker.nextNode())) hits.push(n);
+    var here = document.body.getAttribute('data-page') === 'bugs.html' ? '' : 'bugs.html';
+    hits.forEach(function (node) {
+      var s = node.nodeValue, m = PROG_RE.exec(s);
+      if (!m) return;
+      var frag = document.createDocumentFragment(), start = m.index + m[1].length;
+      frag.appendChild(document.createTextNode(s.slice(0, start)));
+      m[2].split(/(0[1-9])/).forEach(function (part) {
+        if (/^0[1-9]$/.test(part) && progTitle[part]) {
+          frag.appendChild(el('a', { class: 'prog-ref', href: here + '#p' + part, title: progTitle[part], text: part }));
+        } else if (part) frag.appendChild(document.createTextNode(part));
+      });
+      var rest = document.createTextNode(s.slice(start + m[2].length));
+      frag.appendChild(rest);
+      node.parentNode.replaceChild(frag, node);
+      linkPrograms(rest.parentNode);   /* a second mention later in the same text */
+    });
+  }
+  function watchWidgets() {
+    var pending = false;
+    var run = function () { pending = false; document.querySelectorAll('.w.is-live, .tip').forEach(linkPrograms); };
+    run();
+    if (window.MutationObserver) new MutationObserver(function () { if (!pending) { pending = true; setTimeout(run, 0); } })
+      .observe(document.querySelector('main') || document.body, { childList: true, subtree: true, characterData: true });
+  }
+  window.W.linkPrograms = linkPrograms;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { mountAll(); watchWidgets(); });
+  else setTimeout(function () { mountAll(); watchWidgets(); }, 0);
 })();
 
 /* ---- theme.js ---- */
@@ -425,7 +465,12 @@
     var lines = (W.EDU.sources[name] || '').replace(/\n$/, '').split('\n');
     var pre = W.el('pre', { class: 'src', tabindex: '0', 'aria-label': 'programs/' + name + '.c' });
     var code = W.el('code');
-    lines.forEach(function (l, i) { code.appendChild(W.el('span', { class: 'ln', 'data-ln': i + 1, text: l || ' ' })); });
+    var hl = (W.EDU.sources_html || {})[name];   /* highlighted at build time, from the same source text */
+    lines.forEach(function (l, i) {
+      var s = W.el('span', { class: 'ln', 'data-ln': i + 1 });
+      if (hl && hl.length === lines.length) s.innerHTML = hl[i] || ' '; else s.textContent = l || ' ';
+      code.appendChild(s);
+    });
     pre.appendChild(code);
     return pre;
   }

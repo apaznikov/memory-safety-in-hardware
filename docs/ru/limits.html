@@ -35,7 +35,7 @@
 </header>
 
 <h2 id="exact">Насколько точны границы?</h2>
-<p>Программа 06 выделяет <code>strlen("capability")</code> байт: 10, не кратно ни 8, ни 16. Если бы аллокатор
+<p>Программа <a class="prog-ref" href="bugs.html#p06" title="06-off-by-one · Ошибка на единицу">06</a> выделяет <code>strlen("capability")</code> байт: 10, не кратно ни 8, ни 16. Если бы аллокатор
 округлил размер до 16, завершающий NUL попал бы в границы, и никто бы ничего не заметил. Диагностика QEMU показывает,
 что мандат охватывал диапазон от <code>0x3ff7fdb040</code> до
 <code>0x3ff7fdb04a</code>: ровно 10 байт. 11-й байт был отклонён с
@@ -48,7 +48,7 @@ exit status 139
 запрошенного, потому что хранятся в сжатом виде; этот случай учебник не измеряет.</p>
 
 <h2 id="inside">Переполнение внутри одного объекта <span class="tag missed">не остановлено</span></h2>
-<p>Программа 07 переполняет 8-байтовое поле <code>name</code> и пишет во флаг <code>is_admin</code> той же
+<p>Программа <a class="prog-ref" href="bugs.html#p07" title="07-intra-object · Переполнение внутри структуры">07</a> переполняет 8-байтовое поле <code>name</code> и пишет во флаг <code>is_admin</code> той же
 структуры. Каждый записанный байт находится внутри структуры, а структура — это один объект с одним мандатом. Capstone
 это пропустил, ровно как x86-64 и ASan:</p>
 <div class="w wide" id="replay-07-intra-object" data-widget="replay" data-arg="07-intra-object"><div class="fallback"><div class="code-title"><span>Capstone, QEMU</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/qemu.result-lines.txt">протокол</a></div><pre class="log"><span class="k-edu">EDU_READY:07-intra-object copying 10 bytes into an 8-byte field; is_admin=0</span>
@@ -58,12 +58,12 @@ exit status 139
 <p>Это видно по скомпилированному вызову. <code>u</code> загружается в <code>a0</code>, первый аргумент, и
 передаётся в <code>strcpy</code> как есть; <code>name</code> находится по смещению 0, поэтому указатель на поле — это
 указатель на структуру, с границами структуры:</p>
-<div class="code-title"><span>runs/2026-12-10/disasm/07-main.capstone.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/disasm/07-main.capstone.txt#L79">протокол</a></div><pre class="src excerpt"><code><span class="ln num hl" data-n="79">   11abc:       ldc     a0, 0x0(s1)</span><span class="ln num" data-n="80">   11ac0:       ldc     a1, 0x0(s3)</span><span class="ln num" data-n="81"> </span><span class="ln num" data-n="82">0000000000011ac4 &lt;.Lpcrel_hi7&gt;:</span><span class="ln num" data-n="83">   11ac4:       auipc   a2, 0x8</span><span class="ln num" data-n="84">   11ac8:       addi    a2, a2, -0x7f0</span><span class="ln num hl" data-n="85">   11acc:       jalr    a2</span></code></pre>
+<div class="code-title"><span>runs/2026-12-10/disasm/07-main.capstone.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/disasm/07-main.capstone.txt#L79">протокол</a></div><pre class="src excerpt"><code><span class="ln num hl" data-n="79"><span class="tok-a">   11abc:</span>       <span class="tok-k">ldc</span>     <span class="tok-r">a0</span>, <span class="tok-n">0x0</span>(<span class="tok-r">s1</span>)</span><span class="ln num" data-n="80"><span class="tok-a">   11ac0:</span>       <span class="tok-k">ldc</span>     <span class="tok-r">a1</span>, <span class="tok-n">0x0</span>(<span class="tok-r">s3</span>)</span><span class="ln num" data-n="81"> </span><span class="ln num" data-n="82"><span class="tok-f">0000000000011ac4 &lt;.Lpcrel_hi7&gt;:</span></span><span class="ln num" data-n="83"><span class="tok-a">   11ac4:</span>       <span class="tok-k">auipc</span>   <span class="tok-r">a2</span>, <span class="tok-n">0x8</span></span><span class="ln num" data-n="84"><span class="tok-a">   11ac8:</span>       <span class="tok-k">addi</span>    <span class="tok-r">a2</span>, <span class="tok-r">a2</span>, <span class="tok-n">-0x7f0</span></span><span class="ln num hl" data-n="85"><span class="tok-a">   11acc:</span>       <span class="tok-k">jalr</span>    <span class="tok-r">a2</span></span></code></pre>
 
 <h2 id="return">Указатель на завершившуюся функцию <span class="tag missed">не остановлено</span></h2>
-<p>Программа 09 хранит указатель на локальный буфер после того, как его функция вернула управление. Компилятор сузил
+<p>Программа <a class="prog-ref" href="bugs.html#p09" title="09-use-after-return · Использование после возврата">09</a> хранит указатель на локальный буфер после того, как его функция вернула управление. Компилятор сузил
 мандат до 16 байт буфера, так что дотянуться до чего-то ещё он не может:</p>
-<div class="code-title"><span>runs/2026-12-10/disasm/09-remember.capstone.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/disasm/09-remember.capstone.txt#L11">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="11">   11a0c:       cincoffsetimm   a0, sp, 0x0</span><span class="ln num" data-n="12">   11a10:       mv      a2, a0</span><span class="ln num" data-n="13">   11a14:       add     a1, a2, a1</span><span class="ln num hl" data-n="14">   11a18:       shrink  a0, a2, a1</span><span class="ln num hl" data-n="15">   11a1c:       stc     a0, 0x0(a3)</span></code></pre>
+<div class="code-title"><span>runs/2026-12-10/disasm/09-remember.capstone.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/disasm/09-remember.capstone.txt#L11">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="11"><span class="tok-a">   11a0c:</span>       <span class="tok-k">cincoffsetimm</span>   <span class="tok-r">a0</span>, <span class="tok-r">sp</span>, <span class="tok-n">0x0</span></span><span class="ln num" data-n="12"><span class="tok-a">   11a10:</span>       <span class="tok-k">mv</span>      <span class="tok-r">a2</span>, <span class="tok-r">a0</span></span><span class="ln num" data-n="13"><span class="tok-a">   11a14:</span>       <span class="tok-k">add</span>     <span class="tok-r">a1</span>, <span class="tok-r">a2</span>, <span class="tok-r">a1</span></span><span class="ln num hl" data-n="14"><span class="tok-a">   11a18:</span>       <span class="tok-k">shrink</span>  <span class="tok-r">a0</span>, <span class="tok-r">a2</span>, <span class="tok-r">a1</span></span><span class="ln num hl" data-n="15"><span class="tok-a">   11a1c:</span>       <span class="tok-k">stc</span>     <span class="tok-r">a0</span>, <span class="tok-n">0x0</span>(<span class="tok-r">a3</span>)</span></code></pre>
 <p>Но при возврате из функции его время жизни ничто не завершает. В этом наборе инструментов время жизни завершается в
 <code>free</code>, а возвращающаяся функция ничего не освобождает; отзывать кадры стека при возврате мог бы решить
 компилятор вместе со средой выполнения, но этот учебник такой вариант не проверяет. Запись через устаревший указатель попадает в память
@@ -76,7 +76,7 @@ exit status 139
 память, объясняет глава 5). Ни один инструмент не покрывает всё.</p>
 
 <h2 id="forged">Корректный C, который Capstone отвергает <span class="tag legal">совместимость</span></h2>
-<p>На x86-64 программа 08 не содержит ошибки работы с памятью: там преобразование указателя в <code>uintptr_t</code> и
+<p>На x86-64 программа <a class="prog-ref" href="bugs.html#p08" title="08-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">08</a> не содержит ошибки работы с памятью: там преобразование указателя в <code>uintptr_t</code> и
 обратно — корректный C, и оно снова даёт тот же указатель. В этом наборе инструментов Capstone <code>uintptr_t</code> хранит
 только адрес (компилятор пишет «cast to smaller integer type»), поэтому преобразование туда и обратно сохраняет адрес и
 теряет всё остальное: ни границ, ни действительного тега. Процессор отказался использовать результат как указатель, с
@@ -87,7 +87,7 @@ exit status 139
 <span class="k-fault">[    2.591946] capstone: fault cause=24 pc=0x3ff7fe1a68 address=0x3ff7fdb040 pid=92 comm=08-forged-point ra=0x3ff7fe1a60 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div></div>
 <p>Причина 24: значение — не мандат. Компилятор это предвидел
 и предупредил:</p>
-<div class="code-title"><span>runs/2026-12-10/compile-warnings.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/compile-warnings.txt#L3">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="3">08-forged-pointer.c:13:20: warning: casting a value of type &#x27;uintptr_t&#x27; (aka &#x27;unsigned long&#x27;) to &#x27;char *&#x27; does not restore capability provenance on Capstone: the result is untagged and faults when dereferenced [-Wcapstone-pointer-roundtrip]</span></code></pre>
+<div class="code-title"><span>runs/2026-12-10/compile-warnings.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/compile-warnings.txt#L3">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="3">08-forged-pointer.c:13:20: warning: casting a value of type 'uintptr_t' (aka 'unsigned long') to 'char *' does not restore capability provenance on Capstone: the result is untagged and faults when dereferenced [-Wcapstone-pointer-roundtrip]</span></code></pre>
 <p>Такова цена правила, которое останавливает поддельные указатели: значение, которое стало просто числом, снова стать
 указателем не может. Код, хранящий указатели в целых числах (хеш-таблицы с ключом по адресу, указатели с метками,
 некоторые аллокаторы), придётся изменить, чтобы хранить указатель как указатель или использовать тип, несущий мандат.
@@ -115,7 +115,7 @@ exit status 139
 реализация процессора.</p>
 
 <div class="box check"><span class="label">Контрольный вопрос</span>
-<p>Для каждой из программ 06, 07, 08 и 09 назовите свойство мандатов, которое определило исход.</p>
+<p>Для каждой из программ <a class="prog-ref" href="bugs.html#p06" title="06-off-by-one · Ошибка на единицу">06</a>, <a class="prog-ref" href="bugs.html#p07" title="07-intra-object · Переполнение внутри структуры">07</a>, <a class="prog-ref" href="bugs.html#p08" title="08-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">08</a> и <a class="prog-ref" href="bugs.html#p09" title="09-use-after-return · Использование после возврата">09</a> назовите свойство мандатов, которое определило исход.</p>
 <details><summary>Ответ</summary><p>06: для такого размера границы точны до байта, поэтому 11-й байт снаружи.
 07: мандат, переданный в <code>strcpy</code>, покрывал всю структуру, поэтому запись между её полями — внутри.
 08: указателем может служить только действительный мандат, поэтому число отклоняется. 09: время жизни завершается в

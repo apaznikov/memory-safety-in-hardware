@@ -9,7 +9,12 @@
     var lines = (W.EDU.sources[name] || '').replace(/\n$/, '').split('\n');
     var pre = W.el('pre', { class: 'src', tabindex: '0', 'aria-label': 'programs/' + name + '.c' });
     var code = W.el('code');
-    lines.forEach(function (l, i) { code.appendChild(W.el('span', { class: 'ln', 'data-ln': i + 1, text: l || ' ' })); });
+    var hl = (W.EDU.sources_html || {})[name];   /* highlighted at build time, from the same source text */
+    lines.forEach(function (l, i) {
+      var s = W.el('span', { class: 'ln', 'data-ln': i + 1 });
+      if (hl && hl.length === lines.length) s.innerHTML = hl[i] || ' '; else s.textContent = l || ' ';
+      code.appendChild(s);
+    });
     pre.appendChild(code);
     return pre;
   }

@@ -55,7 +55,7 @@ name the mechanism that decides each.</li>
 <tr><th>Plan</th><th>Segment</th><th>Time</th><th>Objectives</th></tr>
 <tr><td rowspan="4">One 50-minute class</td><td>Start page and Chapter 1: predict each bug on x86-64</td><td>12 min</td><td>4</td></tr>
 <tr><td>Chapter 3: replays of 01, 02, 05; decode one fault line</td><td>18 min</td><td>1, 3</td></tr>
-<tr><td>Chapter 5: program 05 in the bounds lab; the matrix</td><td>12 min</td><td>4</td></tr>
+<tr><td>Chapter 5: program <a class="prog-ref" href="bugs.html#p05" title="05-overflow-into-neighbour · Overflow into a neighbour">05</a> in the bounds lab; the matrix</td><td>12 min</td><td>4</td></tr>
 <tr><td>Chapter 4: one limit, discussed</td><td>8 min</td><td>5</td></tr>
 <tr><td rowspan="4">Two 50-minute classes</td><td>Class 1: Chapters 1 and 2 (bounds, shrink, revocation)</td><td>50 min</td><td>1, 2</td></tr>
 <tr><td>Class 2: Chapter 3 and the decoder</td><td>20 min</td><td>1, 3</td></tr>
@@ -100,8 +100,8 @@ call's target, do not just count call instructions. It happened to us four times
 <code>malloc</code> or a <code>free</code> in the first run, 06 and 07 lost their <code>strcpy</code> in the second.</li>
 <li><b>"Caught" is not "all memory errors".</b> Chapter 4 is not optional: it is where students learn what the model
 is.</li>
-<li><b>The cause names the check, not the bug.</b> Students often map 28 to "heap overflow". Program 04 is a stack
-overflow and program 05 lands in valid memory; both are 28.</li>
+<li><b>The cause names the check, not the bug.</b> Students often map 28 to "heap overflow". Program <a class="prog-ref" href="bugs.html#p04" title="04-stack-overflow · Stack buffer overflow">04</a> is a stack
+overflow and program <a class="prog-ref" href="bugs.html#p05" title="05-overflow-into-neighbour · Overflow into a neighbour">05</a> lands in valid memory; both are 28.</li>
 <li><b>Bounds are exact for these sizes.</b> Every bound in the records is exact. Very large objects can get slightly
 larger bounds, because bounds are stored compactly; the tutorial does not measure that.</li>
 </ul>
@@ -115,8 +115,8 @@ real costs that are not measured here: 16-byte pointers, extra instructions wher
 work <code>free</code> does to revoke.</p></details>
 <details><summary>Does existing C code run unchanged?</summary><p>This tutorial cannot answer that: nine small
 programs are not evidence about real code bases. What it shows is one pattern that does break, keeping pointers in
-integers (program 08), and that the compiler warns about that one.</p></details>
-<details><summary>Can an attacker forge a capability?</summary><p>Not from data: program 08 shows that a number
+integers (program <a class="prog-ref" href="bugs.html#p08" title="08-forged-pointer · A pointer rebuilt from an integer (legal C)">08</a>), and that the compiler warns about that one.</p></details>
+<details><summary>Can an attacker forge a capability?</summary><p>Not from data: program <a class="prog-ref" href="bugs.html#p08" title="08-forged-pointer · A pointer rebuilt from an integer (legal C)">08</a> shows that a number
 with the right address is refused. In the architecture's design, user code can only derive a capability from another
 one it already holds, never with wider bounds; the tutorial's records show the refusal, not the design.</p></details>
 
