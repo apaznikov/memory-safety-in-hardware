@@ -207,11 +207,14 @@ pre {
 }
 pre.log { white-space: pre-wrap; word-break: break-word; }
 .src { counter-reset: ln; padding-left: 0; }
-.src .ln { display: block; padding: 0 16px 0 3.2em; text-indent: -3.2em; white-space: pre-wrap; word-break: break-word; border-left: 3px solid transparent; transition: background .2s, border-color .2s; }
+.src .ln { display: block; padding: 0 16px 0 0; white-space: pre; border-left: 3px solid transparent; transition: background .2s, border-color .2s; }
+/* code never wraps: a long line scrolls sideways, and every line (with its highlight) is as wide as the longest */
+pre.src code { display: inline-block; min-width: 100%; }
 .src .ln::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3.2em; padding-right: 1em; text-align: right; color: var(--muted); opacity: .7; user-select: none; }
 .src.excerpt { counter-reset: none; }
 .src.excerpt .ln.num::before { content: attr(data-n); counter-increment: none; }
-.src.excerpt .ln.gap { color: var(--muted); padding-left: 3.2em; }
+.src.excerpt .ln.gap { color: var(--muted); }
+.src.excerpt .ln.gap::before { content: ""; counter-increment: none; }  /* a gap between quoted ranges has no line number */
 .src .ln.hl { background: var(--access-soft); border-left-color: var(--access); }
 .src .ln.hl-cap { background: var(--cap-soft); border-left-color: var(--cap); }
 .src .ln.hl-bad { background: var(--refuse-soft); border-left-color: var(--refuse); }
@@ -613,3 +616,13 @@ html { scroll-padding-top: 118px; }
 .lang-slot a:hover { color: var(--ink); background: var(--panel-2); }
 .lang-slot a[aria-current] { color: var(--ink); background: var(--cap-soft); box-shadow: inset 0 -2px 0 var(--cap); }
 @media (max-width: 560px), (min-width: 1081px) and (max-width: 1240px) { .brand span { display: none; } }
+/* syntax highlighting (site-src/highlight.py): one hue per role, from the existing tokens */
+.tok-f { color: var(--ink); font-weight: 600; }
+.tok-p { color: var(--sw); }
+.tok-r { color: var(--sw); }
+.tok-a { color: var(--muted); }
+/* the footer's text sits in the same 720px column as the page text */
+footer .wrap { max-width: 760px; }
+/* the line numbers stay in place while a long line is scrolled sideways */
+pre.src .ln::before { position: sticky; left: 0; z-index: 1; background: var(--code-bg); opacity: 1; }
+pre.src .ln.hl::before { background: linear-gradient(var(--access-soft), var(--access-soft)), var(--code-bg); }

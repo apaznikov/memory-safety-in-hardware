@@ -36,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import data as D          # noqa: E402
 import scenarios          # noqa: E402
+import highlight as H     # noqa: E402
 
 ROOT = HERE.parent
 OUT = ROOT / 'docs'
@@ -97,19 +98,6 @@ def esc(s):
 
 
 # ---------- C and log rendering ----------
-C_KEYWORDS = r'\b(int|char|long|size_t|uintptr_t|void|const|volatile|static|struct|return|if|for|sizeof|unsigned|__attribute__)\b'
-
-
-def c_line(line):
-    out, i = [], 0
-    for m in re.finditer(r'(/\*.*?\*/|//.*$)|("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\')', line):
-        out.append(re.sub(C_KEYWORDS, r'<span class="tok-k">\1</span>', esc(line[i:m.start()])))
-        out.append(f'<span class="tok-c">{esc(m[1])}</span>' if m[1] else f'<span class="tok-s">{esc(m[2])}</span>')
-        i = m.end()
-    out.append(re.sub(C_KEYWORDS, r'<span class="tok-k">\1</span>', esc(line[i:])))
-    return ''.join(out)
-
-
 def src_block(name, data, hl=(), strip=()):
     """A program's source, numbered. hl: line numbers to highlight. strip: lines whose trailing comment is hidden
     behind a marker (so a comment does not give a question's answer away); the full file is one click away."""
@@ -120,21 +108,8 @@ def src_block(name, data, hl=(), strip=()):
         if not re.search(r'/\*.*\*/\s*$', lines[n - 1]):
             raise BuildError(f'{name}: line {n} has no trailing comment to hide')
         lines[n - 1] = re.sub(r'\s*/\*.*\*/\s*$', '   /* … */', lines[n - 1])
-    out, in_comment = [], False
-    for i, l in enumerate(lines):
-        if in_comment:
-            end = l.find('*/')
-            head, rest = (l, '') if end < 0 else (l[:end + 2], l[end + 2:])
-            html_ = f'<span class="tok-c">{esc(head)}</span>' + c_line(rest)
-            in_comment = end < 0
-        else:
-            html_ = c_line(l)
-            opened = re.search(r'/\*(?!.*\*/)', re.sub(r'"(?:\\.|[^"\\])*"', '""', l))
-            if opened:
-                k = l.rfind('/*')
-                html_ = c_line(l[:k]) + f'<span class="tok-c">{esc(l[k:])}</span>'
-                in_comment = True
-        out.append(f'<span class="ln{" hl" if i + 1 in hl else ""}" data-ln="{i + 1}">{html_ or " "}</span>')
+    out = [f'<span class="ln{" hl" if i + 1 in hl else ""}" data-ln="{i + 1}">{h or " "}</span>'
+           for i, h in enumerate(H.c('\n'.join(lines)))]
     body = ''.join(out)
     return (f'<div class="code-title"><span>programs/{esc(name)}.c</span>'
             f'<a href="{REPO}/blob/main/programs/{esc(name)}.c">{bt("source", "source")}</a></div>'
@@ -336,6 +311,7 @@ def excerpt(args):
     if not p.exists() or not spans:
         raise BuildError(f'@excerpt {path}: no file or no line range')
     lines = p.read_text(encoding='utf-8').split('\n')
+    shown = H.for_path(path)('\n'.join(D.display(l).expandtabs(8) for l in lines))
     out = []
     for k, (lo, hi) in enumerate(spans):
         if hi > len(lines) or lo < 1 or lo > hi:
@@ -344,7 +320,7 @@ def excerpt(args):
             out.append('<span class="ln gap" aria-hidden="true">…</span>')
         for i in range(lo, hi + 1):
             cls = ' hl' if i in hl else ''
-            out.append(f'<span class="ln num{cls}" data-n="{i}">{esc(D.display(lines[i - 1]).expandtabs(8)) or " "}</span>')
+            out.append(f'<span class="ln num{cls}" data-n="{i}">{shown[i - 1] or " "}</span>')
     return (f'<div class="code-title"><span>{esc(path)}</span><a href="{REPO}/blob/main/{esc(path)}#L{spans[0][0]}">{bt("record", "record")}</a></div>'
             f'<pre class="src excerpt"><code>{"".join(out)}</code></pre>')
 
@@ -418,6 +394,38 @@ def render_body(text, data, sc):
     if '<!--@' in text:
         raise BuildError('unresolved directive: ' + text[text.index('<!--@'):][:80])
     return text
+
+
+PROG_REF = {
+    'en': re.compile(r'\b([Pp]rograms?)((?:\s|&nbsp;)+0[1-9](?:(?:,\s*|,?\s+and\s+|\s+or\s+)0[1-9])*)\b'),
+    'ru': re.compile(r'(?<!\w)([Пп]рограмм[а-яё]*)((?:\s|&nbsp;)+0[1-9](?:(?:,\s*|\s+и\s+|\s+или\s+)0[1-9])*)\b'),
+}
+NO_LINK = {'a', 'code', 'pre', 'button', 'h1', 'h2', 'h3', 'summary', 'script', 'svg', 'title', 'select', 'option',
+           'textarea', 'label'}
+
+
+def link_programs(body, fname, catalog):
+    """Turn every "program 06" (and "programs 01, 04 and 05") in the prose into links to that program's section in
+    Chapter 1, titled with its name. Text inside links, code, headings, buttons and diagrams is left alone."""
+    titles = {r['program'][:2]: f"{r['program']} · {r['title']}" for r in catalog}
+    href = '' if fname == 'bugs.html' else 'bugs.html'
+
+    def nums(m):
+        return m[1] + re.sub(r'0[1-9]', lambda n: (f'<a class="prog-ref" href="{href}#p{n[0]}" title="{esc(titles[n[0]])}">{n[0]}</a>'
+                                                     if n[0] in titles else n[0]), m[2])
+    out, skip = [], 0
+    for part in re.split(r'(<[^>]+>)', body):
+        if part.startswith('<'):
+            tag = re.match(r'</?\s*([a-zA-Z0-9]+)', part)
+            name = tag[1].lower() if tag else ''
+            if name in NO_LINK and not part.endswith('/>'):
+                skip += -1 if part.startswith('</') else 1
+            out.append(part)
+        else:
+            out.append(part if skip > 0 else PROG_REF[LANG].sub(nums, part))
+    if skip != 0:
+        raise BuildError(f'{fname}: unbalanced tags while linking program numbers')
+    return out and ''.join(out)
 
 
 def slug(text):
@@ -690,6 +698,7 @@ def build(lang, run, dev, pending=False):
     (out / 'app.js').write_text('\n'.join(js), encoding='utf-8')
     public = {k: data[k] for k in ('run', 'link_address', 'sources', 'catalog', 'qemu', 'qemu_raw', 'board', 'board_raw', 'x86', 'asan',
                                    'cost', 'cost_env', 'x86_env', 'sites', 'expected', 'asm', 'board_summary', 'fault_insns', 'fixed_summary')}
+    public['sources_html'] = {k: H.c(v.rstrip('\n')) for k, v in data['sources'].items()}
     public['scenarios'] = sc
     public['matrix'] = matrix(data)
     public['i18n'] = strings
@@ -699,7 +708,8 @@ def build(lang, run, dev, pending=False):
         src = HERE / 'pages' / lang / page[0]
         if not src.exists():
             raise BuildError(f'missing pages/{lang}/{page[0]}')
-        body = add_toc(render_body(src.read_text(encoding='utf-8'), data, sc), page[0], ids[page[0]] if ids else None)
+        body = add_toc(link_programs(render_body(src.read_text(encoding='utf-8'), data, sc), page[0], data['catalog']),
+                       page[0], ids[page[0]] if ids else None)
         (out / page[0]).write_text(page_html(i, page, body, lang, strings), encoding='utf-8')
     audit_output(out)
     print(f'built {len(PAGES)} pages ({lang}) from {run} into {out.relative_to(ROOT)}'
