@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """build.py: render the tutorial site into docs/ (served by GitHub Pages from main:/docs).
 
-    python3 site-src/build.py [--lang en] [--run runs/2026-12-10] [--dev]
+    python3 site-src/build.py [--lang en,ru] [--run runs/2026-12-10] [--dev]
 
 Pages are site-src/pages/<lang>/*.html. A page pulls recorded content in with directives written as HTML comments,
 so they can never be mistaken for C or JavaScript:
@@ -16,6 +16,12 @@ so they can never be mistaken for C or JavaScript:
 
 Every directive must resolve; any unknown directive, missing record or leftover directive is an error (exit 1).
 Without --dev the Capstone run must have both its QEMU and its board record. docs/v1/ is never touched.
+
+Languages. English is the original and is built into docs/; another language goes to docs/<lang>/ and needs
+pages/<lang>/ (the same headings and directives as the English pages: a heading takes the English page's id by
+position, so every #anchor works in both), i18n/<lang>.json with every key of en.json plus "_build" (the page chrome
+written inline here as bt('key', 'English')), "_svg" (diagram labels by their English text, and each diagram's
+title:/caption:) and "_catalog" (program titles). A missing string is a build error, not an English fallback.
 """
 import argparse
 import html
@@ -61,6 +67,26 @@ JS_ORDER = ['core', 'theme', 'memstrip', 'replay', 'hero', 'lab', 'timeline', 'd
 
 class BuildError(Exception):
     pass
+
+
+LANG = 'en'
+BT = {}      # the page's build strings: i18n/<lang>.json's "_build" object (English needs none: the defaults are inline)
+SITE = 'https://apaznikov.github.io/memory-safety-in-hardware/'
+LANGS = [('en', 'EN', 'English'), ('ru', 'RU', 'Русский')]
+
+
+def bt(key, en):
+    """A build-side string: the English text is written inline; any other language must supply every key."""
+    if LANG == 'en':
+        return en
+    if key not in BT:
+        raise BuildError(f'i18n/{LANG}.json: _build has no {key!r} (English: {en!r})')
+    return BT[key]
+
+
+def pages():
+    """PAGES in the language being built (file and chapter never change)."""
+    return [(f, bt(f'nav:{f}', n), c, bt(f'title:{f}', ti), bt(f'desc:{f}', de)) for f, n, c, ti, de in PAGES]
 
 
 DEV = False   # --dev: a preview may lack records; each gap is drawn as a visible DEV box instead of failing
@@ -111,7 +137,7 @@ def src_block(name, data, hl=(), strip=()):
         out.append(f'<span class="ln{" hl" if i + 1 in hl else ""}" data-ln="{i + 1}">{html_ or " "}</span>')
     body = ''.join(out)
     return (f'<div class="code-title"><span>programs/{esc(name)}.c</span>'
-            f'<a href="{REPO}/blob/main/programs/{esc(name)}.c">source</a></div>'
+            f'<a href="{REPO}/blob/main/programs/{esc(name)}.c">{bt("source", "source")}</a></div>'
             f'<pre class="src" data-src="{esc(name)}"><code>{body}</code></pre>')
 
 
@@ -140,8 +166,8 @@ def log_block(machine, name, data):
         if DEV:
             return f'<p class="noscript-note">DEV preview: no {machine} record for {esc(name)}.</p>'
         raise BuildError(f'no {machine} record for {name}')
-    return (f'<div class="code-title"><span>{MACHINE_LABEL[machine]}</span>'
-            f'<a href="{REPO}/blob/main/{esc(o["src"])}">record</a></div>'
+    return (f'<div class="code-title"><span>{bt("machine:" + machine, MACHINE_LABEL[machine])}</span>'
+            f'<a href="{REPO}/blob/main/{esc(o["src"])}">{bt("record", "record")}</a></div>'
             f'<pre class="log">{chr(10).join(log_line(l) for l in o["lines"])}</pre>')
 
 
@@ -166,9 +192,9 @@ def quiz(qid, text):
     items = ''.join(f'<button type="button" class="opt" data-right="{int(c)}" aria-pressed="false">'
                     f'<span class="key">{chr(65 + i)}</span><span>{o}</span></button>' for i, (o, c) in enumerate(opts))
     right = next(chr(65 + i) for i, (_, c) in enumerate(opts) if c)
-    return (f'<div class="box check quiz" data-quiz="{esc(qid)}"><span class="label">Predict</span>'
-            f'<div class="q">{q}</div><div class="opts" role="group" aria-label="Your prediction">{items}</div>'
-            f'<details class="fallback"><summary>Answer</summary><p><b>{right}.</b> {" ".join(ans)}</p></details>'
+    return (f'<div class="box check quiz" data-quiz="{esc(qid)}"><span class="label">{bt("predict", "Predict")}</span>'
+            f'<div class="q">{q}</div><div class="opts" role="group" aria-label="{bt("your_prediction", "Your prediction")}">{items}</div>'
+            f'<details class="fallback"><summary>{bt("answer", "Answer")}</summary><p><b>{right}.</b> {" ".join(ans)}</p></details>'
             f'<div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> {" ".join(ans)}</p></div></div>')
 
 
@@ -177,25 +203,25 @@ def quiz(qid, text):
 # legal C (08) is not a memory error: what each machine does with it is shown, but it is not counted as caught or missed.
 def classify_x86(m, r, legal):
     if m == 'asan' and r['asan']:
-        return {'cls': 'caught', 'text': 'reported: ' + r['asan'], 'kind': 'caught'}
+        return {'cls': 'caught', 'text': bt('mx_reported', 'reported: ') + r['asan'], 'kind': 'caught', 'report': r['asan']}
     if r['libc']:
-        return {'cls': 'caught', 'text': 'aborted by libc', 'kind': 'caught'}
+        return {'cls': 'caught', 'text': bt('mx_libc', 'aborted by libc'), 'kind': 'caught', 'libc': True}
     if legal:
-        return {'cls': 'plain', 'text': 'runs, as C allows', 'kind': 'legal'}
+        return {'cls': 'plain', 'text': bt('mx_legal', 'runs, as C allows'), 'kind': 'legal'}
     if r['survived']:
-        return {'cls': 'missed', 'text': 'not stopped: ' + r['survived'].split(' ', 1)[-1] if ' ' in r['survived'] else 'not stopped', 'kind': 'missed'}
-    return {'cls': 'plain', 'text': f'exit {r["status"]}', 'kind': 'other'}
+        return {'cls': 'missed', 'text': bt('mx_not_stopped', 'not stopped') + ': ' + r['survived'].split(' ', 1)[-1] if ' ' in r['survived'] else bt('mx_not_stopped', 'not stopped'), 'kind': 'missed'}
+    return {'cls': 'plain', 'text': bt('mx_exit', 'exit') + f' {r["status"]}', 'kind': 'other'}
 
 
 def classify_cap(r, legal):
     if r['faults']:
         c = r['faults'][0]['cause']
         if legal:
-            return {'cls': 'legal', 'text': f'refused: cause {c}', 'kind': 'legal'}
-        return {'cls': 'caught', 'text': f'stopped: cause {c}', 'kind': 'caught'}
+            return {'cls': 'legal', 'text': bt('mx_refused', 'refused: cause') + f' {c}', 'kind': 'legal', 'cause': c}
+        return {'cls': 'caught', 'text': bt('mx_stopped', 'stopped: cause') + f' {c}', 'kind': 'caught', 'cause': c}
     if r['survived']:
-        return {'cls': 'missed', 'text': 'not stopped: ' + r['survived'].split(' ', 1)[-1] if ' ' in r['survived'] else 'not stopped', 'kind': 'missed'}
-    return {'cls': 'plain', 'text': f'exit {r["rc"]}', 'kind': 'other'}
+        return {'cls': 'missed', 'text': bt('mx_not_stopped', 'not stopped') + ': ' + r['survived'].split(' ', 1)[-1] if ' ' in r['survived'] else bt('mx_not_stopped', 'not stopped'), 'kind': 'missed'}
+    return {'cls': 'plain', 'text': bt('mx_exit', 'exit') + f' {r["rc"]}', 'kind': 'other'}
 
 
 def matrix(data):
@@ -213,12 +239,12 @@ def matrix(data):
 
 def tag_html(c):
     if c is None:
-        return '<span class="tag plain">pending</span>'
+        return f'<span class="tag plain">{bt("pending", "pending")}</span>'
     return f'<span class="tag {esc(c["cls"])}">{esc(c["text"])}</span>'
 
 
 def fb_matrix(data, arg):
-    head = '<tr><th>Program</th><th>x86-64</th><th>ASan</th><th>Capstone QEMU</th><th>Capstone FPGA</th></tr>'
+    head = f'<tr><th>{bt("th_program", "Program")}</th><th>x86-64</th><th>ASan</th><th>Capstone QEMU</th><th>Capstone FPGA</th></tr>'
     body = ''.join(f'<tr><td class="prog">{esc(r["prog"])}</td>' + ''.join(f'<td>{tag_html(c)}</td>' for c in r['cells'])
                    + '</tr>' for r in matrix(data))
     return f'<div class="table-scroll"><table class="matrix">{head}{body}</table></div>'
@@ -227,19 +253,20 @@ def fb_matrix(data, arg):
 def fb_cost(d):
     rows = ''.join(f'<tr><td>{esc(loop)}</td><td>{v["plain"]["median"]:.3f}</td><td>{v["asan"]["median"]:.3f}</td>'
                    f'<td>{v["asan"]["median"] / v["plain"]["median"]:.2f}×</td></tr>' for loop, v in d['cost'].items())
-    return ('<div class="table-scroll"><table><tr><th>Loop</th><th>plain, ns per element</th><th>ASan, ns per element</th>'
-            f'<th>ratio</th></tr>{rows}</table></div>')
+    return (f'<div class="table-scroll"><table><tr><th>{bt("th_loop", "Loop")}</th><th>{bt("th_plain_ns", "plain, ns per element")}</th>'
+            f'<th>{bt("th_asan_ns", "ASan, ns per element")}</th><th>{bt("th_ratio", "ratio")}</th></tr>{rows}</table></div>')
 
 
 def fb_hero(d):
     p = d['qemu']['programs']
-    rows = [('p[15] = \'A\'', 'allowed', '01-heap-overflow')]
+    rows = [('p[15] = \'A\'', bt('allowed', 'allowed'), '01-heap-overflow')]
     for prog, code in (('01-heap-overflow', "p[16] = 'A'"), ('02-use-after-free', "free(p); p[0] = 'A'"),
                        ('08-forged-pointer', "p = (char *)addr; p[0] = 'A'")):
         if prog in p and p[prog]['faults']:
-            rows.append((code, f'refused, cause {p[prog]["faults"][0]["cause"]}', prog))
+            rows.append((code, bt('refused_cause', 'refused, cause') + f' {p[prog]["faults"][0]["cause"]}', prog))
     body = ''.join(f'<tr><td><code>{esc(c)}</code></td><td>{esc(r)}</td><td>{esc(g)}</td></tr>' for c, r, g in rows)
-    return ('<div class="table-scroll"><table><tr><th>Access through p</th><th>On Capstone</th><th>Outcome recorded by (a similar access)</th></tr>'
+    return (f'<div class="table-scroll"><table><tr><th>{bt("th_access", "Access through p")}</th><th>{bt("th_on_cap", "On Capstone")}</th>'
+            f'<th>{bt("th_recorded_by", "Outcome recorded by (a similar access)")}</th></tr>'
             f'{body}</table></div>')
 
 
@@ -262,17 +289,17 @@ def fb_text(msg):
 
 STATIC_FALLBACK = {
     'matrix': fb_matrix,
-    'decoder': lambda d, a: fb_text('The fault-line decoder needs JavaScript. The recorded fault lines are on this page.'),
+    'decoder': lambda d, a: fb_text(bt('fb_decoder', 'The fault-line decoder needs JavaScript. The recorded fault lines are on this page.')),
     'splice': lambda d, a: (f'<pre class="log">{esc(splice_excerpt(d["board_raw"]))}</pre>' if d['board_raw']
-                            else fb_text('The FPGA run of this version is pending.')),
-    'grader': lambda d, a: fb_text('The in-browser grader needs JavaScript. <code>python3 grader/grade.py</code> does the same.'),
-    'lab': lambda d, a: fb_text('The bounds lab needs JavaScript.'),
-    'timeline': lambda d, a: fb_text('The lifetime timeline needs JavaScript.'),
-    'asmx': lambda d, a: fb_text('The assembly explorer needs JavaScript; the listings are in the repository under runs/.'),
+                            else fb_text(bt('fb_pending', 'The FPGA run of this version is pending.'))),
+    'grader': lambda d, a: fb_text(bt('fb_grader', 'The in-browser grader needs JavaScript. <code>python3 grader/grade.py</code> does the same.')),
+    'lab': lambda d, a: fb_text(bt('fb_lab', 'The bounds lab needs JavaScript.')),
+    'timeline': lambda d, a: fb_text(bt('fb_timeline', 'The lifetime timeline needs JavaScript.')),
+    'asmx': lambda d, a: fb_text(bt('fb_asmx', 'The assembly explorer needs JavaScript; the listings are in the repository under runs/.')),
     'hero': lambda d, a: fb_hero(d),
-    'predict': lambda d, a: fb_text('The prediction grid needs JavaScript. The recorded results are in Chapter 5.'),
+    'predict': lambda d, a: fb_text(bt('fb_predict', 'The prediction grid needs JavaScript. The recorded results are in Chapter 5.')),
     'cost': lambda d, a: fb_cost(d),
-    'strips': lambda d, a: fb_text('The instruction strips need JavaScript.'),
+    'strips': lambda d, a: fb_text(bt('fb_strips', 'The instruction strips need JavaScript.')),
 }
 
 
@@ -318,7 +345,7 @@ def excerpt(args):
         for i in range(lo, hi + 1):
             cls = ' hl' if i in hl else ''
             out.append(f'<span class="ln num{cls}" data-n="{i}">{esc(D.display(lines[i - 1]).expandtabs(8)) or " "}</span>')
-    return (f'<div class="code-title"><span>{esc(path)}</span><a href="{REPO}/blob/main/{esc(path)}#L{spans[0][0]}">record</a></div>'
+    return (f'<div class="code-title"><span>{esc(path)}</span><a href="{REPO}/blob/main/{esc(path)}#L{spans[0][0]}">{bt("record", "record")}</a></div>'
             f'<pre class="src excerpt"><code>{"".join(out)}</code></pre>')
 
 
@@ -369,7 +396,7 @@ def render_body(text, data, sc):
             p = HERE / 'svg' / f'{args[0]}.svg'
             if not p.exists():
                 raise BuildError(f'no svg {p.name}')
-            return p.read_text(encoding='utf-8')
+            return svg_text(p.read_text(encoding='utf-8'), args[0])
         if kind == 'file':
             p = ROOT / args[0]
             if not p.exists():
@@ -384,7 +411,7 @@ def render_body(text, data, sc):
             if args[1] not in ('caught', 'missed', 'legal'):
                 raise BuildError(f'@set: unknown kind {args[1]}')
             hits = [r['prog'][:2] for r in matrix(data) if r['cells'][col] and r['cells'][col]['kind'] == args[1]]
-            return esc(', '.join(hits) if hits else 'none')
+            return esc(', '.join(hits) if hits else bt('none', 'none'))
         raise BuildError(f'unknown directive @{kind}')
 
     text = re.sub(r'<!--@(\w+) ?(.*?)-->', one, text)
@@ -397,14 +424,25 @@ def slug(text):
     return re.sub(r'[^a-z0-9]+', '-', re.sub(r'<[^>]+>', '', text).lower()).strip('-')[:40]
 
 
-def add_toc(body, fname):
-    """Give every h2/h3 an id, and add an 'On this page' list (sticky in the left margin on wide screens)."""
+def add_toc(body, fname, ids=None, collect=None):
+    """Give every h2/h3 an id, and add an 'On this page' list (sticky in the left margin on wide screens).
+    ids: the English page's ids, by position, so a translated page keeps every anchor (#…) the English one has.
+    collect: a list that receives this page's ids."""
     seen, items = set(), []
+    k = [0]
 
     def fix(m):
         level, attrs, inner = m[1], m[2] or '', m[3]
         idm = re.search(r'id="([^"]+)"', attrs)
-        hid = idm[1] if idm else slug(inner)
+        if ids is not None:
+            if k[0] >= len(ids):
+                raise BuildError(f'{fname}: more headings than the English page ({len(ids)})')
+            if idm and idm[1] != ids[k[0]]:
+                raise BuildError(f'{fname}: heading {k[0] + 1} has id {idm[1]!r}, the English one {ids[k[0]]!r}')
+            hid = ids[k[0]]
+        else:
+            hid = idm[1] if idm else slug(inner)
+        k[0] += 1
         while hid in seen:
             hid += '-x'
         seen.add(hid)
@@ -416,10 +454,15 @@ def add_toc(body, fname):
         return f'<h{level}{attrs}>{inner}</h{level}>'
 
     body = re.sub(r'<h([23])((?:\s[^>]*)?)>(.*?)</h\1>', fix, body, flags=re.S)
+    if ids is not None and k[0] != len(ids):
+        raise BuildError(f'{fname}: {k[0]} headings, the English page has {len(ids)}')
+    if collect is not None:
+        collect.extend(i[1] for i in items)
     if fname in ('index.html', 'glossary.html') or len(items) < 4:
         return body
     lis = ''.join(f'<li class="l{lv}"><a href="#{h}">{esc(t)}</a></li>' for lv, h, t in items)
-    toc = (f'<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol>{lis}</ol>'
+    otp = bt('toc', 'On this page')
+    toc = (f'<nav class="toc" aria-label="{otp}"><details open><summary>{otp}</summary><ol>{lis}</ol>'
            f'</details></nav>')
     return toc + body
 
@@ -439,10 +482,33 @@ stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="#5ee0ff" str
 stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="#ffb547"/></svg>'''))
 
 
+FOOTER = """<p>Every program, record and tool behind these pages is in
+<a href="{repo}">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs are copied from recorded runs, never typed.
+On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
+<code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, and ASan reports are shortened, with
+process ids and local paths replaced. <a href="{v1}">The first version of this tutorial</a> is kept as it was.
+Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code: MIT
+(<a href="{repo}/blob/main/LICENSE">licence</a>).</p>"""
+
+
+def lang_links(fname):
+    """The language switcher and the hreflang alternates for one page."""
+    up = '' if LANG == 'en' else '../'
+    nav, alt = [], []
+    for code, short, name in LANGS:
+        href = (up if code == 'en' else up + code + '/') + fname
+        cur = ' aria-current="true"' if code == LANG else ''
+        nav.append(f'<a href="{href}" lang="{code}" hreflang="{code}" title="{name}"{cur}>{short}</a>')
+        alt.append(f'<link rel="alternate" hreflang="{code}" href="{SITE}{"" if code == "en" else code + "/"}{fname}">')
+    alt.append(f'<link rel="alternate" hreflang="x-default" href="{SITE}{fname}">')
+    return ('<nav class="lang-slot" aria-label="Language · Язык">' + ''.join(nav) + '</nav>'), '\n'.join(alt)
+
+
 def page_html(i, page, body, lang, strings):
     fname, nav, chap, title, desc = page
+    PG = pages()
     links = []
-    for p in PAGES:
+    for p in PG:
         if not p[2] and p[0] == 'index.html':
             continue
         aux = '' if p[2] else ' class="aux"'
@@ -450,11 +516,17 @@ def page_html(i, page, body, lang, strings):
         num = f'<span class="n">{p[2]}</span>' if p[2] else ''
         links.append(f'<a href="{p[0]}"{aux} data-page="{p[0]}"{cur}>{num}{esc(p[1])}'
                      f'<span class="done" aria-hidden="true"></span></a>')
-    prev_, next_ = (PAGES[i - 1] if i > 0 else None), (PAGES[i + 1] if i + 1 < len(PAGES) else None)
-    pager = ('<nav class="pager" aria-label="Previous and next">'
-             + (f'<a class="prev" href="{prev_[0]}"><small>Previous</small>{esc(prev_[3])}</a>' if prev_ else '<span></span>')
-             + (f'<a class="next" href="{next_[0]}"><small>Next</small>{esc(next_[3])}</a>' if next_ else '') + '</nav>')
-    full_title = title if fname == 'index.html' else f'{title} · Memory safety in hardware'
+    prev_, next_ = (PG[i - 1] if i > 0 else None), (PG[i + 1] if i + 1 < len(PG) else None)
+    pv, nx = bt('previous', 'Previous'), bt('next', 'Next')
+    pager = (f'<nav class="pager" aria-label="{bt("pager", "Previous and next")}">'
+             + (f'<a class="prev" href="{prev_[0]}"><small>{pv}</small>{esc(prev_[3])}</a>' if prev_ else '<span></span>')
+             + (f'<a class="next" href="{next_[0]}"><small>{nx}</small>{esc(next_[3])}</a>' if next_ else '') + '</nav>')
+    brand = bt('brand', 'Memory safety in hardware')
+    full_title = title if fname == 'index.html' else f'{title} · {brand}'
+    switch, alternates = lang_links(fname)
+    up = '' if LANG == 'en' else '../'
+    ack = f'<p>{ACK}</p>' if LANG == 'en' else f'<p>{bt("ack", ACK)}</p>\n<p lang="en">{ACK}</p>'
+    foot = bt('footer', FOOTER).format(repo=REPO, v1=up + 'v1/index.html')
     s = {k: esc(v) for k, v in strings.items() if isinstance(v, str)}
     return f'''<!doctype html>
 <html lang="{lang}">
@@ -466,18 +538,19 @@ def page_html(i, page, body, lang, strings):
 <meta property="og:title" content="{esc(full_title)}">
 <meta property="og:description" content="{esc(desc)}">
 <link rel="icon" href="{FAVICON}">
+{alternates}
 <script>document.documentElement.classList.add('js');try{{var t=localStorage.getItem('edu-theme');if(t)document.documentElement.setAttribute('data-theme',t)}}catch(e){{}}</script>
-<link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/{'plex-sans-400.woff2' if LANG == 'en' else 'plex-sans-var-cyr.woff2'}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 </head>
 <body data-page="{fname}">
 <a class="skip" href="#main">{s["skip"]}</a>
 <header class="top"><div class="bar">
-<a class="brand" href="index.html">{LOGO}<span>Memory safety in hardware</span></a>
+<a class="brand" href="index.html">{LOGO}<span>{esc(brand)}</span></a>
 <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="{s["menu"]}">{ICONS["menu"]}</button>
 <nav class="chapters" id="chapters" aria-label="{s["chapters"]}">{''.join(links)}</nav>
 <div class="tools">
-<div class="lang-slot" hidden></div>
+{switch}
 <button class="icon-btn theme-btn" type="button" aria-label="{s["theme"]}" title="{s["theme"]}">{ICONS["sun"]}</button>
 </div></div><div class="progress-line" aria-hidden="true"></div></header>
 <main id="main"><div class="page">
@@ -485,14 +558,8 @@ def page_html(i, page, body, lang, strings):
 {pager}
 </div></main>
 <footer><div class="wrap">
-<p>{ACK}</p>
-<p>Every program, record and tool behind these pages is in
-<a href="{REPO}">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs are copied from recorded runs, never typed.
-On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
-<code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, and ASan reports are shortened, with
-process ids and local paths replaced. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
-Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code: MIT
-(<a href="{REPO}/blob/main/LICENSE">licence</a>).</p>
+{ack}
+{foot}
 </div></footer>
 <div class="tip" hidden role="tooltip"></div>
 <script src="data.js"></script>
@@ -502,20 +569,118 @@ Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 
 '''
 
 
+def svg_text(svg, name):
+    """A diagram in the language being built: each <text> label is looked up by its English text in _svg."""
+    if LANG == 'en':
+        return svg
+    table = SVG_T
+
+    def one(m):
+        label = m[2]
+        if not label.strip() or not re.search(r'[A-Za-z]{2}', label):
+            return m[0]
+        if label not in table:
+            raise BuildError(f'i18n/{LANG}.json: _svg has no translation for {label!r} (svg/{name}.svg)')
+        return m[1] + table[label] + m[3]
+    svg = re.sub(r'(<(?:text|tspan)\b[^>]*>)([^<]*)(</(?:text|tspan)>)', one, svg)
+    for tag, key in (('title', f'title:{name}'), ('figcaption', f'caption:{name}')):
+        if f'<{tag}' in svg:
+            if key not in table:
+                raise BuildError(f'i18n/{LANG}.json: _svg has no {key!r}')
+            svg, n = re.subn(rf'(<{tag}\b[^>]*>).*?(</{tag}>)', lambda m: m[1] + table[key] + m[2], svg, count=1, flags=re.S)
+    return svg
+
+
+SVG_T = {}
+CYR = 'U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116'
+LATIN = ('U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, '
+         'U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD')
+
+
+def site_css(lang):
+    """site.css for one language. English is the file as written. A Cyrillic page has no Space Grotesk (it has no
+    Cyrillic), so every heading and label uses IBM Plex Sans, drawn from variable fonts that cover both scripts."""
+    css = (HERE / 'css' / 'site.css').read_text(encoding='utf-8')
+    if lang == 'en':
+        return css
+    ff = '@font-face {{ font-family: "{fam}"; font-weight: {w};{it} font-display: swap; src: url(fonts/{f}) format("woff2"); unicode-range: {r}; }}'
+    swaps = [
+        (r'@font-face \{ font-family: "Space Grotesk";[^\n]*\n', ''),
+        (r'@font-face \{ font-family: "IBM Plex Sans"; font-weight: 400; font-display[^\n]*\n',
+         ff.format(fam='IBM Plex Sans', w='100 700', it='', f='plex-sans-var-latin.woff2', r=LATIN) + '\n'
+         + ff.format(fam='IBM Plex Sans', w='100 700', it='', f='plex-sans-var-cyr.woff2', r=CYR) + '\n'),
+        (r'(@font-face \{ font-family: "IBM Plex Sans"; font-weight: 400; font-style: italic;[^\n]*\n)',
+         lambda m: m[1] + ff.format(fam='IBM Plex Sans', w='400', it=' font-style: italic;', f='plex-sans-400i-cyr.woff2', r=CYR) + '\n'),
+        (r'@font-face \{ font-family: "IBM Plex Sans"; font-weight: 600;[^\n]*\n', ''),
+        (r'(@font-face \{ font-family: "JetBrains Mono"; font-weight: 700;[^\n]*\n)',
+         lambda m: m[1] + ff.format(fam='JetBrains Mono', w='400 800', it='', f='jbmono-var-cyr.woff2', r=CYR) + '\n'),
+    ]
+    for pat, rep in swaps:
+        css, n = re.subn(pat, rep, css)
+        if n < 1:
+            raise BuildError(f'site_css({lang}): no match for {pat[:50]!r}')
+    css = css.replace('"Space Grotesk"', '"IBM Plex Sans"')
+    if 'Space Grotesk' in css:
+        raise BuildError(f'site_css({lang}): Space Grotesk left')
+    return css
+
+
+def load_strings(lang):
+    strings = json.loads((HERE / 'i18n' / f'{lang}.json').read_text(encoding='utf-8'))
+    build_strings = strings.pop('_build', {})
+    svg_t = strings.pop('_svg', {})
+    catalog = strings.pop('_catalog', {})
+    if lang != 'en':
+        en = json.loads((HERE / 'i18n' / 'en.json').read_text(encoding='utf-8'))
+        missing = [k for k in en if not k.startswith('_') and k not in strings]
+        if missing:
+            raise BuildError(f'i18n/{lang}.json lacks {len(missing)} keys of en.json: {missing[:8]}')
+    return strings, build_strings, svg_t, catalog
+
+
+def english_ids(data):
+    """The heading ids of every English page, by position (a translated page reuses them)."""
+    global LANG
+    saved, LANG = LANG, 'en'
+    try:
+        sc = scenarios.build(data, 'en')
+        ids = {}
+        for page in PAGES:
+            got = []
+            add_toc(render_body((HERE / 'pages' / 'en' / page[0]).read_text(encoding='utf-8'), data, sc), page[0], collect=got)
+            ids[page[0]] = got
+        return ids
+    finally:
+        LANG = saved
+
+
 def build(lang, run, dev, pending=False):
-    global DEV
+    global DEV, LANG, BT, SVG_T
     DEV = dev
     data = D.load(run)
     if not data['board'] and not (dev or pending):
         raise BuildError(f'{run}: no board record (use --pending to publish with the FPGA run marked pending)')
-    sc = scenarios.build(data)
-    strings = json.loads((HERE / 'i18n' / f'{lang}.json').read_text(encoding='utf-8'))
+    strings, BT, SVG_T, catalog = load_strings(lang)
+    ids = english_ids(data) if lang != 'en' else None
+    LANG = lang
+    if lang != 'en':
+        gaps = [r['program'] for r in data['catalog'] if r['program'] not in catalog]
+        if gaps:
+            raise BuildError(f'i18n/{lang}.json: _catalog has no title for {gaps}')
+        data = dict(data, catalog=[dict(r, title=catalog[r['program']]) for r in data['catalog']])
+    sc = scenarios.build(data, lang)
     out = OUT if lang == 'en' else OUT / lang
     out.mkdir(parents=True, exist_ok=True)
     (out / 'fonts').mkdir(exist_ok=True)
+    css = site_css(lang)
+    used = set(re.findall(r'url\(fonts/([^)]+)\)', css))
     for f in (HERE / 'fonts').iterdir():
-        shutil.copy2(f, out / 'fonts' / f.name)
-    shutil.copy2(HERE / 'css' / 'site.css', out / 'site.css')
+        if f.name in used or f.suffix == '.txt':
+            shutil.copy2(f, out / 'fonts' / f.name)
+    missing = [u for u in used if not (out / 'fonts' / u).exists()]
+    if missing:
+        raise BuildError(f'site.css names fonts that do not exist: {missing}')
+    (out / 'site.css').write_text(css, encoding='utf-8')
     js = []
     for n in JS_ORDER:
         p = HERE / 'js' / f'{n}.js'
@@ -530,14 +695,14 @@ def build(lang, run, dev, pending=False):
     public['i18n'] = strings
     (out / 'data.js').write_text('window.EDU=' + json.dumps(public, separators=(',', ':')) + ';\n', encoding='utf-8')
     (out / '.nojekyll').write_text('')
-    for i, page in enumerate(PAGES):
+    for i, page in enumerate(pages()):
         src = HERE / 'pages' / lang / page[0]
         if not src.exists():
             raise BuildError(f'missing pages/{lang}/{page[0]}')
-        body = add_toc(render_body(src.read_text(encoding='utf-8'), data, sc), page[0])
+        body = add_toc(render_body(src.read_text(encoding='utf-8'), data, sc), page[0], ids[page[0]] if ids else None)
         (out / page[0]).write_text(page_html(i, page, body, lang, strings), encoding='utf-8')
     audit_output(out)
-    print(f'built {len(PAGES)} pages from {run} into {out.relative_to(ROOT)}'
+    print(f'built {len(PAGES)} pages ({lang}) from {run} into {out.relative_to(ROOT)}'
           + ('' if data['board'] else (' (FPGA run pending)' if pending else ' (DEV PREVIEW: no board record)')))
 
 
@@ -556,13 +721,14 @@ def audit_output(out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--lang', default='en')
+    ap.add_argument('--lang', default='en,ru', help='comma-separated; en goes to docs/, any other to docs/<lang>/')
     ap.add_argument('--run', default='runs/2026-12-10')
     ap.add_argument('--dev', action='store_true')
     ap.add_argument('--pending', action='store_true', help='publish before the board record exists: FPGA marked pending')
     a = ap.parse_args()
     try:
-        build(a.lang, a.run, a.dev, a.pending)
+        for lang in a.lang.split(','):
+            build(lang, a.run, a.dev, a.pending)
     except (BuildError, D.RecordError, scenarios.ScenarioError, OSError, KeyError) as e:
         print(f'build failed: {type(e).__name__}: {e}', file=sys.stderr)
         return 1

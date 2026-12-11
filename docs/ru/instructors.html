@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Для преподавателей · Безопасность памяти в аппаратуре</title>
+<meta name="description" content="Цели обучения, планы занятий, ответы и раздаточный материал для печати.">
+<meta property="og:title" content="Для преподавателей · Безопасность памяти в аппаратуре">
+<meta property="og:description" content="Цели обучения, планы занятий, ответы и раздаточный материал для печати.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
+<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/instructors.html">
+<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/instructors.html">
+<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/instructors.html">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('edu-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preload" href="fonts/plex-sans-var-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body data-page="instructors.html">
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="top"><div class="bar">
+<a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти в аппаратуре</span></a>
+<button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Главы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="chapters" id="chapters" aria-label="Главы"><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>Ошибки<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Устройство<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Аппаратура<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>Пределы<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>ASan<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Упражнения<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html" aria-current="page">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
+<div class="tools">
+<nav class="lang-slot" aria-label="Language · Язык"><a href="../instructors.html" lang="en" hreflang="en" title="English">EN</a><a href="../ru/instructors.html" lang="ru" hreflang="ru" title="Русский" aria-current="true">RU</a></nav>
+<button class="icon-btn theme-btn" type="button" aria-label="Переключить светлую или тёмную тему" title="Переключить светлую или тёмную тему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div></div><div class="progress-line" aria-hidden="true"></div></header>
+<main id="main"><div class="page">
+<nav class="toc" aria-label="На этой странице"><details open><summary>На этой странице</summary><ol><li class="l2"><a href="#learning-objectives">Цели обучения</a></li><li class="l2"><a href="#plans">Планы занятий</a></li><li class="l2"><a href="#answers">Ответы</a></li><li class="l2"><a href="#expected">Что увидят студенты</a></li><li class="l2"><a href="#pitfalls">Типичные ловушки</a></li><li class="l2"><a href="#questions">Вопросы студентов</a></li><li class="l2"><a href="#about">Об этом материале</a></li><li class="l2"><a href="#environment">Как запустить программы самостоятельно</a></li><li class="l2"><a href="#handout">Раздаточный материал на одну страницу</a></li></ol></details></nav><header class="chapter-head">
+<span class="kicker">Для преподавателей</span>
+<h1>Как преподавать по этому учебнику</h1>
+<p class="lede">Цели, два плана занятий, что увидят студенты, типичные ловушки и одностраничный раздаточный материал,
+который можно распечатать прямо с этой страницы.</p>
+</header>
+
+<section class="objectives">
+<h2 id="learning-objectives">Цели обучения</h2>
+<p>В конце студент может:</p>
+<ol>
+<li><b>Прочитать мандат.</b> По строке исключения и диагностике QEMU сказать, был ли отклонённый доступ за границами
+или через отозванный мандат, и обосновать это числами.</li>
+<li><b>Проследить границу до источника.</b> Назвать код, задавший границы объекта в куче (<code>malloc</code>) и
+буфера на стеке (<code>shrink</code>, сгенерированная компилятором), и показать его в ассемблерном коде.</li>
+<li><b>Сопоставить исключение с кодом.</b> По <code>pc</code> исключения найти функцию и сказать, где сработала
+проверка: в программе или в библиотеке C.</li>
+<li><b>Предсказать поведение на трёх платформах.</b> Для новой небольшой программы предсказать, что сделают Capstone,
+ASan и обычный x86-64, и назвать механизм, который решает в каждом случае.</li>
+<li><b>Построить пропущенную ошибку.</b> Написать ошибку, которую данный механизм не ловит, и объяснить почему.</li>
+<li><b>Проверить результат.</b> Убедиться, что ошибка была достигнута, что компилятор её сохранил и что контрольная
+программа прошла.</li>
+</ol>
+</section>
+
+<h2 id="plans">Планы занятий</h2>
+<div class="table-scroll"><table class="plan">
+<tr><th>План</th><th>Часть</th><th>Время</th><th>Цели</th></tr>
+<tr><td rowspan="4">Одно занятие, 50 минут</td><td>Стартовая страница и глава 1: прогноз каждой ошибки на x86-64</td><td>12 мин</td><td>4</td></tr>
+<tr><td>Глава 3: разборы 01, 02, 05; расшифровка одной строки исключения</td><td>18 мин</td><td>1, 3</td></tr>
+<tr><td>Глава 5: программа 05 в лаборатории границ; матрица</td><td>12 мин</td><td>4</td></tr>
+<tr><td>Глава 4: обсуждение одного ограничения</td><td>8 мин</td><td>5</td></tr>
+<tr><td rowspan="4">Два занятия по 50 минут</td><td>Занятие 1: главы 1 и 2 (границы, shrink, отзыв)</td><td>50 мин</td><td>1, 2</td></tr>
+<tr><td>Занятие 2: глава 3 и расшифровщик</td><td>20 мин</td><td>1, 3</td></tr>
+<tr><td>Занятие 2: главы 4 и 5</td><td>20 мин</td><td>4, 5</td></tr>
+<tr><td>Занятие 2: упражнение 5 в парах; упражнения 3 и 4 на дом</td><td>10 мин</td><td>4, 5, 6</td></tr>
+</table></div>
+<p>Студентам ничего не нужно устанавливать: все выводы записаны, все виджеты работают в браузере. Что нужно знать
+заранее: указатели в C, <code>malloc</code> и <code>free</code>, кадры стека, умение прочитать несколько строк
+ассемблера RISC-V, шестнадцатеричная арифметика и соглашение, что код завершения 139 значит «убит сигналом 11,
+SIGSEGV».</p>
+
+<h2 id="answers">Ответы</h2>
+<p>Каждый тест объясняет ответ, когда на него ответили, и у каждого контрольного вопроса есть свёрнутый ответ.
+Открытые вопросы:</p>
+<ul>
+<li><b>Глава 1, «для каких нужна проверка указателей?»</b> Проверка адресов (можно ли обращаться к этому байту?)
+может поймать 01, 04, 06 и устаревшие доступы, пока память ещё помечена; только проверка указателей ловит 05
+(память действительная, указатель не тот). 08 на x86-64 не ошибка, но только проверка указателей может отличить число от
+указателя, поэтому Capstone её и отклоняет.</li>
+<li><b>Глава 2, «достаточно ли сужения при выходе адреса из функции?»</b> Внутри <code>greet</code> код мог бы
+индексировать от собственного мандата указателя стека, который охватывает весь стек; сужение защищает буфер от кода,
+которому его передали, а не от функции, которой он принадлежит.</li>
+<li><b>Глава 5, «что и когда использовать?»</b> ASan — при разработке: он называет ошибку и строку и работает на
+обычных машинах. Аппаратные мандаты — в эксплуатации: они соблюдают границы и время жизни при каждом доступе
+перекомпилированной программы и к тому же отклоняют поддельные указатели. Каждый пропускает случаи, которые ловит
+другой (05; 09).</li>
+<li><b>Упражнение 3 (прогноз).</b> Ответ для Capstone под упражнением — рассуждение, а не протокол; прогоны на
+x86-64 записаны. Хороший ответ студента называет правило для каждой машины и то, что должен показать прогон.</li>
+<li><b>Упражнение 4.</b> Засчитывайте любую ошибку внутри одного объекта (как 07), любой устаревший указатель на кадр
+стека (как 09) или аргументированный случай вроде границ, округлённых вверх для очень большого блока, — при условии,
+что студент говорит, какая проверка должна сработать и почему она не срабатывает.</li>
+</ul>
+
+<h2 id="expected">Что увидят студенты</h2>
+<div class="w wide" data-widget="matrix" data-arg=""><div class="fallback"><div class="table-scroll"><table class="matrix"><tr><th>Программа</th><th>x86-64</th><th>ASan</th><th>Capstone QEMU</th><th>Capstone FPGA</th></tr><tr><td class="prog">01-heap-overflow</td><td><span class="tag missed">не остановлено</span></td><td><span class="tag caught">в отчёте: heap-buffer-overflow</span></td><td><span class="tag caught">остановлено, причина 28</span></td><td><span class="tag caught">остановлено, причина 28</span></td></tr><tr><td class="prog">04-stack-overflow</td><td><span class="tag missed">не остановлено</span></td><td><span class="tag caught">в отчёте: stack-buffer-overflow</span></td><td><span class="tag caught">остановлено, причина 28</span></td><td><span class="tag caught">остановлено, причина 28</span></td></tr><tr><td class="prog">06-off-by-one</td><td><span class="tag missed">не остановлено: copy=capability</span></td><td><span class="tag caught">в отчёте: heap-buffer-overflow</span></td><td><span class="tag caught">остановлено, причина 28</span></td><td><span class="tag caught">остановлено, причина 28</span></td></tr><tr><td class="prog">05-overflow-into-neighbour</td><td><span class="tag missed">не остановлено: b is now &quot;Xecret&quot;</span></td><td><span class="tag missed">не остановлено: b is now &quot;Xecret&quot;</span></td><td><span class="tag caught">остановлено, причина 28</span></td><td><span class="tag caught">остановлено, причина 28</span></td></tr><tr><td class="prog">02-use-after-free</td><td><span class="tag missed">не остановлено: bob&#x27;s balance=1000000</span></td><td><span class="tag caught">в отчёте: heap-use-after-free</span></td><td><span class="tag caught">остановлено, причина 25</span></td><td><span class="tag caught">остановлено, причина 25</span></td></tr><tr><td class="prog">03-double-free</td><td><span class="tag caught">аварийно завершено libc</span></td><td><span class="tag caught">в отчёте: attempting double-free</span></td><td><span class="tag caught">остановлено, причина 25</span></td><td><span class="tag caught">остановлено, причина 25</span></td></tr><tr><td class="prog">09-use-after-return</td><td><span class="tag missed">не остановлено</span></td><td><span class="tag caught">в отчёте: stack-use-after-return</span></td><td><span class="tag missed">не остановлено</span></td><td><span class="tag missed">не остановлено</span></td></tr><tr><td class="prog">07-intra-object</td><td><span class="tag missed">не остановлено: is_admin=33</span></td><td><span class="tag missed">не остановлено: is_admin=33</span></td><td><span class="tag missed">не остановлено: is_admin=33</span></td><td><span class="tag missed">не остановлено: is_admin=33</span></td></tr><tr><td class="prog">08-forged-pointer</td><td><span class="tag plain">работает: в C можно</span></td><td><span class="tag plain">работает: в C можно</span></td><td><span class="tag legal">отказ, причина 24</span></td><td><span class="tag legal">отказ, причина 24</span></td></tr></table></div></div></div>
+<p>Исправленные программы, выполнившиеся без исключений, из 8: x86-64 —
+8, ASan — 8, QEMU — 8, FPGA —
+8.</p>
+
+<h2 id="pitfalls">Типичные ловушки</h2>
+<ul>
+<li><b>Оптимизатор удаляет ошибку.</b> Код, результат которого нигде не используется, может быть удалён при
+<code>-O2</code> — вместе с ошибкой. Прежде чем верить «выжила», выпишите функции, которые <code>main</code> вызывает в
+скомпилированной программе: определите цель каждого вызова, а не просто посчитайте инструкции вызова. С нами это
+случилось четыре раза: в первом прогоне 02 и 03 потеряли <code>malloc</code> или <code>free</code>, во втором 06 и 07
+потеряли <code>strcpy</code>.</li>
+<li><b>«Поймано» — не значит «все ошибки работы с памятью».</b> Глава 4 обязательна: именно там студенты узнают, что
+такое эта модель.</li>
+<li><b>Причина называет проверку, а не ошибку.</b> Студенты часто сопоставляют 28 с «переполнением кучи». Программа 04 —
+переполнение на стеке, а программа 05 попадает в действительную память; у обеих 28.</li>
+<li><b>Для этих размеров границы точны.</b> Все границы в протоколах точные. Очень большие объекты могут получить
+чуть более широкие границы, потому что границы хранятся в сжатом виде; учебник этого не измеряет.</li>
+</ul>
+
+<h2 id="questions">Вопросы студентов</h2>
+<details><summary>Аварийное завершение правда лучше повреждения памяти?</summary><p>Для безопасности — да: атакующий
+теряет возможность записи, а остановленной программой нельзя управлять. Но страдает доступность: удалённый атакующий,
+способный вызвать ошибку, всё ещё может остановить сервис.</p></details>
+<details><summary>Чего это стоит?</summary><p>Учебник измеряет только стоимость ASan на одной машине. У Capstone есть
+реальные затраты, которые здесь не измерены: 16-байтовые указатели, дополнительные инструкции там, где компилятор сужает
+границы, и работа, которую <code>free</code> выполняет для отзыва.</p></details>
+<details><summary>Работает ли существующий код на C без изменений?</summary><p>Этот учебник не может на это ответить:
+девять маленьких программ ничего не доказывают про реальные кодовые базы. Он показывает один шаблон, который
+действительно ломается, — хранение указателей в целых числах (программа 08), — и то, что компилятор о нём
+предупреждает.</p></details>
+<details><summary>Может ли атакующий подделать мандат?</summary><p>Не из данных: программа 08 показывает, что число с
+правильным адресом отклоняется. По замыслу архитектуры пользовательский код может получить мандат только из другого
+мандата, который у него уже есть, и никогда — с более широкими границами; протоколы учебника показывают отказ, а не
+замысел архитектуры.</p></details>
+
+<h2 id="about">Об этом материале</h2>
+<p>Учебник вырос из исследований Capstone — расширения RISC-V мандатами, — его компилятора и аппаратной реализации. Это
+короткий самодостаточный учебный материал: веб-учебник с практическими упражнениями и автоматической проверкой,
+построенный на прогонах, записанных для него на эмуляторе, на FPGA-плате и на x86-64.</p>
+<p>Он сделан с помощью ИИ (Claude): написание и проверка программ, запуск и запись экспериментов, создание сайта и его
+интерактивных частей, рецензирование результата. Каждое число и каждый вывод на страницах генератор сайта читает из
+записанного прогона, а не набирает вручную; проходы рецензирования и то, что они изменили, записаны в папке
+<code>audit/</code> репозитория. Этот перевод на русский сделан с помощью тех же инструментов; программы и протоколы
+не переводились.</p>
+<p><b>Благодарность.</b> Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing,
+NUS за предоставленный к ним доступ.</p>
+<p lang="en"><b>Acknowledgement.</b> This material was developed with the help of AI tools (Claude); we thank the School of
+Computing, NUS for enabling access to them.</p>
+<p>Лицензия: текст и схемы — <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, код — MIT.</p>
+
+<h2 id="environment">Как запустить программы самостоятельно</h2>
+<p>Инструменты (<a href="https://github.com/project-starch/llvm-capstone">llvm-capstone</a>) открыты. Модель QEMU пока
+не опубликована; преподаватели, которые хотят, чтобы студенты собирали и запускали свои программы, могут попросить у
+авторов готовое окружение (инструменты, QEMU, образ Linux и загрузочный скрипт). Одна загрузка выполняет все программы
+за несколько секунд.</p>
+
+<h2 id="handout">Раздаточный материал на одну страницу</h2>
+<p class="noprint">Распечатайте эту страницу, чтобы получить раздаточный материал; при печати браузер сохраняет
+разделы ниже.</p>
+<p class="noprint"><button class="btn" type="button" data-print-handout>Напечатать только раздаточный материал</button></p>
+<div class="box note" id="handout-box"><span class="label">Раздаточный материал: как читать исключение Capstone</span>
+<ul>
+<li><b>Мандат</b> = адрес + границы [base, end) + права + ссылка на время жизни, а также тег, отмечающий его как
+настоящий мандат.</li>
+<li><b>Границы</b>: задаёт <code>malloc</code> (куча) или инструкция компилятора <code>shrink</code> (стек). Адресная
+арифметика никогда их не расширяет.</li>
+<li><b>Время жизни</b>: завершает <code>free</code>; после этого отклоняется каждая копия.</li>
+<li><b>Строка исключения</b>: <code>cause</code> — какая проверка не прошла (28 — выход за границы, 25 — отозван, 24 —
+не мандат); <code>pc</code> — отклонённая инструкция; <code>address</code> — куда она пыталась обратиться;
+<code>code=start-end</code> — куда загружена программа.</li>
+<li><b>От pc к функции</b>: pc − начало кода + 0x10000, затем найти адрес в таблице символов программы.</li>
+<li><b>Код завершения 139</b> = убит сигналом SIGSEGV (128 + 11).</li>
+<li><b>Не ловится</b>: переполнение внутри одного объекта и указатель на кадр стека вернувшейся функции; см.
+главу 4.</li>
+</ul></div>
+
+<nav class="pager" aria-label="Предыдущая и следующая страницы"><a class="prev" href="exercises.html"><small>Назад</small>Упражнения</a><a class="next" href="glossary.html"><small>Далее</small>Глоссарий</a></nav>
+</div></main>
+<footer><div class="wrap">
+<p>Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing, NUS за предоставленный к ним доступ.</p>
+<p lang="en">This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
+<p>Все программы, протоколы и инструменты, стоящие за этими страницами, лежат в
+<a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Выводы скопированы из записанных прогонов, а не набраны вручную.
+На этих страницах префикс журнала ядра показан как <code>capstone:</code>, префикс загрузочного скрипта
+<code>EDU_FAULT:&lt;program&gt;:</code> убран из строк исключений, а отчёты ASan сокращены: идентификаторы процессов и
+локальные пути заменены. Программы, исходные тексты и протоколы приведены в оригинале, на английском.
+<a href="../index.html">Английская версия</a> — основная. <a href="../v1/index.html">Первая версия этого учебника</a> сохранена без изменений.
+Текст и схемы: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; код: MIT
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">лицензия</a>).</p>
+</div></footer>
+<div class="tip" hidden role="tooltip"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

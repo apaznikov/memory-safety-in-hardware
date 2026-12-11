@@ -7,6 +7,23 @@ needs from a record is missing, rather than drawing a guess.
 """
 import re
 
+LANG = 'en'
+
+
+def bytes_ru(n):
+    """«байт» agreeing with a number: 1 байт, 2-4 байта, 5+ байт (11-14 байт)."""
+    n = abs(int(n))
+    if n % 10 == 1 and n % 100 != 11:
+        return 'байт'
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return 'байта'
+    return 'байт'
+
+
+def tx(en, ru):
+    """The step text in the language being built; both are written from the same recorded values."""
+    return ru if LANG == 'ru' else en
+
 
 class ScenarioError(Exception):
     pass
@@ -62,7 +79,9 @@ def outcome_lines(D, prog):
     return out
 
 
-def build(D):
+def build(D, lang='en'):
+    global LANG
+    LANG = lang
     q = D['qemu']['programs']
     src = D['sources']
     S = {}
@@ -82,15 +101,19 @@ def build(D):
         'view': [lo, hi + 8], 'objects': [{'label': 'buf: malloc(16)', 'lo': lo, 'hi': hi, 'prov': 'rec'}],
         'steps': [
             {'line': [line_of(s, 'malloc(16)')], 'caps': [cap('buf', lo, hi, 'rec')],
-             'text': f'malloc(16) returns a capability whose bounds are exactly the 16 bytes [{h(lo)}, {h(hi)}).'},
+             'text': tx(f'malloc(16) returns a capability whose bounds are exactly the 16 bytes [{h(lo)}, {h(hi)}).',
+                        f'malloc(16) возвращает мандат, границы которого — ровно 16 байт [{h(lo)}, {h(hi)}).')},
             {'line': [line_of(s, 'for (size_t i'), line_of(s, "= 'A'")], 'caps': [cap('buf', lo, hi, 'rec')],
              'written': [[lo, hi, 'A']], 'probe': {'addr': hi - 1, 'ok': True, 'prov': 'model'},
-             'text': 'The loop stores ‘A’ into bytes 0 to 15. Every store is checked against buf’s bounds, '
-                     'and every one is inside them.'},
+             'text': tx('The loop stores ‘A’ into bytes 0 to 15. Every store is checked against buf’s bounds, '
+                        'and every one is inside them.',
+                        'Цикл записывает «A» в байты с 0 по 15. Каждая запись проверяется по границам buf, и все они внутри.')},
             {'line': [line_of(s, "= 'A'")], 'caps': [cap('buf', lo, hi, 'rec')], 'written': [[lo, hi, 'A']],
              'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
-             'text': f'i = 16: the store’s address {f["address"]} is buf’s end, the first byte it may not reach. '
-                     f'The processor refuses the store: cause {f["cause"]}, out of bounds. The 17th byte is never written.'},
+             'text': tx(f'i = 16: the store’s address {f["address"]} is buf’s end, the first byte it may not reach. '
+                        f'The processor refuses the store: cause {f["cause"]}, out of bounds. The 17th byte is never written.',
+                        f'i = 16: адрес записи {f["address"]} — конец buf, первый байт, до которого мандат уже не достаёт. '
+                        f'Процессор отказывает в записи: причина {f["cause"]}, выход за границы. 17-й байт так и не записан.')},
         ]}
 
     # 02: use after free
@@ -107,25 +130,33 @@ def build(D):
         'steps': [
             {'line': [line_of(s, 'struct account *a = malloc')], 'caps': [cap('a', lo, hi, 'rec')],
              'written': [[lo, lo + 5, 'alice'], [lo + 16, hi, '100']],
-             'text': f'a points to a new 24-byte account at {h(lo)}: alice, balance 100.'},
+             'text': tx(f'a points to a new 24-byte account at {h(lo)}: alice, balance 100.',
+                        f'a указывает на новый 24-байтовый счёт по адресу {h(lo)}: alice, баланс 100.')},
             {'line': [line_of(s, 'alias = a;')], 'caps': [cap('a', lo, hi, 'rec'), cap('alias', lo, hi, 'rec')],
              'written': [[lo, lo + 5, 'alice'], [lo + 16, hi, '100']],
-             'text': 'alias is a copy of the same capability: same address, same bounds, same object.'},
+             'text': tx('alias is a copy of the same capability: same address, same bounds, same object.',
+                        'alias — копия того же мандата: тот же адрес, те же границы, тот же объект.')},
             {'line': [line_of(s, 'free(a);')], 'caps': [cap('a', lo, hi, 'rec', 'revoked'), cap('alias', lo, hi, 'rec', 'revoked')],
              'written': [[lo, lo + 5, 'alice'], [lo + 16, hi, '100']], 'objstate': 'freed',
-             'text': 'free(a) ends the object’s lifetime. Every capability for it, including alias, is now revoked. '
-                     'Nothing about alias itself changed: its address and bounds are the same.'},
+             'text': tx('free(a) ends the object’s lifetime. Every capability for it, including alias, is now revoked. '
+                        'Nothing about alias itself changed: its address and bounds are the same.',
+                        'free(a) завершает время жизни объекта. Все мандаты на него, включая alias, теперь отозваны. '
+                        'В самом alias ничего не изменилось: адрес и границы те же.')},
             {'line': [line_of(s, '*volatile b = malloc')], 'caps': [cap('alias', lo, hi, 'rec', 'revoked'), cap('b', lo, hi, 'model')],
              'written': [[lo, lo + 3, 'bob'], [lo + 16, hi, '0']],
-             'text': ('The next malloc returns the same address for bob’s account (the program printed “the same '
-                      'address”). b is a new capability for a new object.') if same else
-                     'The next malloc returns a new object for bob.'},
+             'text': (tx('The next malloc returns the same address for bob’s account (the program printed “the same '
+                         'address”). b is a new capability for a new object.',
+                         'Следующий malloc возвращает тот же адрес для счёта bob (программа напечатала «the same '
+                         'address»). b — новый мандат на новый объект.') if same else
+                      tx('The next malloc returns a new object for bob.', 'Следующий malloc возвращает новый объект для bob.'))},
             {'line': [line_of(s, 'alias->balance = 1000000')], 'caps': [cap('alias', lo, hi, 'rec', 'revoked'), cap('b', lo, hi, 'model')],
              'written': [[lo, lo + 3, 'bob'], [lo + 16, hi, '0']],
              'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
-             'text': f'The write through alias goes to {f["address"]}, inside alias’s bounds, so no bounds check would '
-                     f'object. But alias belongs to a lifetime that has ended: cause {f["cause"]}, revoked. The store is never '
-                     'performed.'},
+             'text': tx(f'The write through alias goes to {f["address"]}, inside alias’s bounds, so no bounds check would '
+                        f'object. But alias belongs to a lifetime that has ended: cause {f["cause"]}, revoked. The store is never '
+                        'performed.',
+                        f'Запись через alias идёт по адресу {f["address"]}, внутри границ alias, так что проверка границ не возразила бы. '
+                        f'Но alias относится к завершившемуся времени жизни: причина {f["cause"]}, мандат отозван. Запись не выполняется.')},
         ]}
 
     # 03: double free
@@ -140,18 +171,24 @@ def build(D):
         'steps': [
             {'line': [line_of(s, 'malloc(32)'), line_of(s, 'strcpy(p')], 'caps': [cap('p', lo, hi, 'rec')],
              'written': [[lo, lo + 14, 'session token␀']],
-             'text': f'p is a capability for 32 bytes at {h(lo)}, holding “session token”.'},
+             'text': tx(f'p is a capability for 32 bytes at {h(lo)}, holding “session token”.',
+                        f'p — мандат на 32 байта по адресу {h(lo)}, в них строка «session token».')},
             {'line': [line_of(s, 'owner2 = p;')], 'caps': [cap('p', lo, hi, 'rec'), cap('owner2', lo, hi, 'rec')],
-             'written': [[lo, lo + 14, 'session token␀']], 'text': 'owner2 is a second copy of the same capability.'},
+             'written': [[lo, lo + 14, 'session token␀']], 'text': tx('owner2 is a second copy of the same capability.',
+                                                                   'owner2 — вторая копия того же мандата.')},
             {'line': [line_of(s, 'free(p);')], 'caps': [cap('p', lo, hi, 'rec', 'revoked'), cap('owner2', lo, hi, 'rec', 'revoked')],
              'written': [[lo, lo + 14, 'session token␀']], 'objstate': 'freed',
-             'text': 'The first free ends the lifetime: both copies are revoked.'},
+             'text': tx('The first free ends the lifetime: both copies are revoked.',
+                        'Первый free завершает время жизни: обе копии отозваны.')},
             {'line': [line_of(s, 'free(owner2);')], 'caps': [cap('owner2', lo, hi, 'rec', 'revoked')],
              'written': [[lo, lo + 14, 'session token␀']], 'objstate': 'freed',
              'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
-             'text': f'The second free starts by reading one byte through the pointer it was given (inside {site}). '
-                     f'That load, free’s third instruction, uses a revoked capability and is refused: cause {f["cause"]}, '
-                     'before free has updated anything.'},
+             'text': tx(f'The second free starts by reading one byte through the pointer it was given (inside {site}). '
+                        f'That load, free’s third instruction, uses a revoked capability and is refused: cause {f["cause"]}, '
+                        'before free has updated anything.',
+                        f'Второй free начинает с чтения одного байта через переданный ему указатель (внутри {site}). '
+                        f'Эта загрузка, третья инструкция free, использует отозванный мандат и получает отказ: причина {f["cause"]}, '
+                        'ещё до того, как free что-либо изменил.')},
         ]}
 
     # 04: stack overflow
@@ -163,21 +200,26 @@ def build(D):
     site = D['sites'].get('04-stack-overflow', {}).get('symbol', 'strcpy')
     S['04-stack-overflow'] = {
         'view': [lo, hi + 16],
-        'objects': [{'label': 'buf[16] on the stack', 'lo': lo, 'hi': hi, 'prov': 'rec'},
-                    {'label': 'next on the stack: a saved register', 'lo': hi, 'hi': hi + 16, 'prov': 'model', 'other': True}],
+        'objects': [{'label': tx('buf[16] on the stack', 'buf[16] на стеке'), 'lo': lo, 'hi': hi, 'prov': 'rec'},
+                    {'label': tx('next on the stack: a saved register', 'дальше на стеке: сохранённый регистр'), 'lo': hi, 'hi': hi + 16, 'prov': 'model', 'other': True}],
         'steps': [
-            {'line': [line_of(s, 'char buf[16];')], 'caps': [cap('sp (stack)', None, None, 'model', 'wide')],
-             'text': 'buf lives on the stack (greet is inlined into main). The stack pointer’s capability reaches the '
-                     'whole stack.'},
+            {'line': [line_of(s, 'char buf[16];')], 'caps': [cap(tx('sp (stack)', 'sp (стек)'), None, None, 'model', 'wide')],
+             'text': tx('buf lives on the stack (greet is inlined into main). The stack pointer’s capability reaches the '
+                        'whole stack.',
+                        'buf находится на стеке (greet встроена в main). Мандат указателя стека охватывает весь стек.')},
             {'line': [line_of(s, 'strcpy(buf, name);')], 'caps': [cap('buf', lo, hi, 'rec')],
-             'text': f'Before buf is handed to strcpy, the compiler narrows its capability to exactly buf: [{h(lo)}, {h(hi)}).'},
+             'text': tx(f'Before buf is handed to strcpy, the compiler narrows its capability to exactly buf: [{h(lo)}, {h(hi)}).',
+                        f'Прежде чем передать buf в strcpy, компилятор сужает его мандат ровно до buf: [{h(lo)}, {h(hi)}).')},
             {'line': [line_of(s, 'strcpy(buf, name);')], 'caps': [cap('buf', lo, hi, 'rec')], 'written': [[lo, hi, 'A']],
              'probe': {'addr': hi - 1, 'ok': True, 'prov': 'model'},
-             'text': 'strcpy copies the name one byte at a time. The first 16 bytes fit.'},
+             'text': tx('strcpy copies the name one byte at a time. The first 16 bytes fit.',
+                        'strcpy копирует имя по одному байту. Первые 16 байт помещаются.')},
             {'line': [line_of(s, 'strcpy(buf, name);')], 'caps': [cap('buf', lo, hi, 'rec')], 'written': [[lo, hi, 'A']],
              'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
-             'text': f'The 17th byte would go to {f["address"]}, buf’s end. The store, inside {site}, is refused: '
-                     f'cause {f["cause"]}. The saved register next to buf is never touched.'},
+             'text': tx(f'The 17th byte would go to {f["address"]}, buf’s end. The store, inside {site}, is refused: '
+                        f'cause {f["cause"]}. The saved register next to buf is never touched.',
+                        f'17-й байт пошёл бы по адресу {f["address"]} — это конец buf, первый байт за его границами. Запись внутри {site} получает отказ: '
+                        f'причина {f["cause"]}. Сохранённый регистр рядом с buf не затронут.')},
         ]}
 
     # 05: overflow into a neighbour
@@ -191,19 +233,22 @@ def build(D):
         S['05-overflow-into-neighbour'] = {
             'view': [lo, lo + dist + 16],
             'objects': [{'label': 'a: malloc(16)', 'lo': lo, 'hi': hi, 'prov': 'rec'},
-                        {'label': 'between a and b', 'lo': hi, 'hi': lo + dist, 'prov': 'model', 'other': True},
+                        {'label': tx('between a and b', 'между a и b'), 'lo': hi, 'hi': lo + dist, 'prov': 'model', 'other': True},
                         {'label': 'b: malloc(16)', 'lo': lo + dist, 'hi': lo + dist + 16, 'prov': 'rec'}],
             'steps': [
                 {'line': [line_of(s, 'char *a = malloc(16);'), line_of(s, 'char *b = malloc(16);')],
                  'caps': [cap('a', lo, hi, 'rec'), cap('b', lo + dist, lo + dist + 16, 'model')],
-                 'text': f'Two 16-byte buffers. The program printed their distance: b starts {dist} bytes after a.'},
+                 'text': tx(f'Two 16-byte buffers. The program printed their distance: b starts {dist} bytes after a.',
+                            f'Два 16-байтовых буфера. Программа напечатала расстояние между ними: смещение b относительно a — {dist} {bytes_ru(dist)}.')},
                 {'line': [line_of(s, 'strcpy(b, "secret");')], 'caps': [cap('a', lo, hi, 'rec'), cap('b', lo + dist, lo + dist + 16, 'model')],
-                 'written': [[lo + dist, lo + dist + 7, 'secret␀']], 'text': 'b holds the secret.'},
+                 'written': [[lo + dist, lo + dist + 7, 'secret␀']], 'text': tx('b holds the secret.', 'В b лежит секрет.')},
                 {'line': [line_of(s, "[distance] = 'X'")], 'caps': [cap('a', lo, hi, 'rec'), cap('b', lo + dist, lo + dist + 16, 'model')],
                  'written': [[lo + dist, lo + dist + 7, 'secret␀']],
                  'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
-                 'text': f'a[{dist}] is b[0]: real, allocated memory. But the store goes through a, and a reaches only '
-                         f'[{h(lo)}, {h(hi)}): cause {f["cause"]}. The store is never performed.'},
+                 'text': tx(f'a[{dist}] is b[0]: real, allocated memory. But the store goes through a, and a reaches only '
+                            f'[{h(lo)}, {h(hi)}): cause {f["cause"]}. The store is never performed.',
+                            f'a[{dist}] — это b[0]: настоящая, выделенная память. Но запись идёт через a, а a достаёт только до '
+                            f'[{h(lo)}, {h(hi)}): причина {f["cause"]}. Запись не выполняется.')},
             ]}
 
     for prog in ('06-off-by-one', '07-intra-object', '08-forged-pointer', '09-use-after-return'):
@@ -235,17 +280,20 @@ def generic(D, prog, p, s):
         n = hi - lo
         steps = [
             {'line': [line_of(s, 'malloc(strlen(word))')], 'caps': [cap('copy', lo, hi, prov)],
-             'text': f'malloc(strlen(word)) asks for 10 bytes; the capability covers {n} bytes.'},
+             'text': tx(f'malloc(strlen(word)) asks for 10 bytes; the capability covers {n} bytes.',
+                        f'malloc(strlen(word)) запрашивает 10 байт; мандат покрывает {n} байт.')},
             {'line': [line_of(s, 'strcpy(copy, word);')], 'caps': [cap('copy', lo, hi, prov)], 'written': [[lo, lo + 10, 'capability']],
-             'text': 'strcpy copies the ten letters.'},
+             'text': tx('strcpy copies the ten letters.', 'strcpy копирует десять букв.')},
         ]
         last = {'line': [line_of(s, 'strcpy(copy, word);')], 'caps': [cap('copy', lo, hi, prov)], 'written': [[lo, lo + 10, 'capability']]}
         if f:
             last.update(probe={'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
-                        text=f'Then the terminating NUL, the 11th byte, at {f["address"]}: refused, cause {f["cause"]}.')
+                        text=tx(f'Then the terminating NUL, the 11th byte, at {f["address"]}: refused, cause {f["cause"]}.',
+                                f'Затем завершающий NUL, 11-й байт, по адресу {f["address"]}: отказ, причина {f["cause"]}.'))
         else:
             last.update(probe={'addr': lo + 10, 'ok': True, 'prov': 'model'}, written=[[lo, lo + 11, 'capability␀']],
-                        text='Then the terminating NUL, the 11th byte. The program survived: see the record.')
+                        text=tx('Then the terminating NUL, the 11th byte. The program survived: see the record.',
+                                'Затем завершающий NUL, 11-й байт. Программа продолжила работу: см. протокол.'))
         steps.append(last)
         view, objects = [lo, lo + 16], [{'label': 'copy: malloc(10)', 'lo': lo, 'hi': lo + 10, 'prov': 'model'}]
     elif prog == '07-intra-object':
@@ -255,59 +303,77 @@ def generic(D, prog, p, s):
         view = [0, 16]
         steps = [
             {'line': [line_of(s, 'struct user *volatile u = malloc')], 'caps': [cap('u', 0, 12, 'model')], 'written': [[8, 12, '0']],
-             'text': 'u points to a 12-byte struct: an 8-byte name, then is_admin = 0. The capability covers the whole struct.'},
+             'text': tx('u points to a 12-byte struct: an 8-byte name, then is_admin = 0. The capability covers the whole struct.',
+                        'u указывает на 12-байтовую структуру: 8-байтовое имя, затем is_admin = 0. Мандат покрывает всю структуру.')},
             {'line': [line_of(s, 'strcpy(u->name, input);')], 'caps': [cap('u', 0, 12, 'model')], 'written': [[0, 10, 'mallory!!␀']],
              'probe': {'addr': 9, 'ok': f is None, 'prov': 'model'},
-             'text': 'strcpy writes 10 bytes into the 8-byte name. Bytes 8 and 9 land in is_admin, but they are still inside '
-                     'the struct, so still inside u’s bounds.'},
+             'text': tx('strcpy writes 10 bytes into the 8-byte name. Bytes 8 and 9 land in is_admin, but they are still inside '
+                        'the struct, so still inside u’s bounds.',
+                        'strcpy записывает 10 байт в 8-байтовое имя. Байты 8 и 9 попадают в is_admin, но они всё ещё внутри '
+                        'структуры, а значит, внутри границ u.')},
         ]
         surv = p['survived'] or ''
         steps.append({'line': [line_of(s, 'printf("EDU_SURVIVED:07')], 'caps': [cap('u', 0, 12, 'model')],
                       'written': [[0, 10, 'mallory!!␀']], 'corrupt': [[8, 12]], 'final_ok': p['survived'] is not None,
-                      'text': f'Nothing was refused. The record: {surv or "no survival line"} (rc {p["rc"]}).'})
+                      'text': tx(f'Nothing was refused. The record: {surv or "no survival line"} (rc {p["rc"]}).',
+                                 f'Отказа не было. Протокол: {surv or "строки о продолжении работы нет"} (rc {p["rc"]}).')})
     elif prog == '08-forged-pointer':
         objects = [{'label': 'secret: malloc(16)', 'lo': 0, 'hi': 16, 'prov': 'model'}]
         view = [0, 16]
         steps = [
             {'line': [line_of(s, 'char *secret = malloc(16);')], 'caps': [cap('secret', 0, 16, 'model')],
-             'written': [[0, 7, 'secret␀']], 'text': 'secret is a real capability for 16 bytes.'},
+             'written': [[0, 7, 'secret␀']], 'text': tx('secret is a real capability for 16 bytes.', 'secret — настоящий мандат на 16 байт.')},
             {'line': [line_of(s, 'uintptr_t addr = ')], 'caps': [cap('secret', 0, 16, 'model'), cap('addr', None, None, 'model', 'integer')],
-             'written': [[0, 7, 'secret␀']], 'text': 'addr keeps only the address, as a plain number. No bounds, no tag.'},
+             'written': [[0, 7, 'secret␀']], 'text': tx('addr keeps only the address, as a plain number. No bounds, no tag.',
+                                                    'addr хранит только адрес, как обычное число. Ни границ, ни тега.')},
             {'line': [line_of(s, 'char *forged = (char *)addr;')], 'caps': [cap('secret', 0, 16, 'model'), cap('forged', None, None, 'model', 'untagged')],
              'written': [[0, 7, 'secret␀']],
-             'text': 'Casting the number back gives a pointer with the right address but no valid tag. The compiler warns '
-                     'about exactly this.'},
+             'text': tx('Casting the number back gives a pointer with the right address but no valid tag. The compiler warns '
+                        'about exactly this.',
+                        'Приведение числа обратно к указателю даёт указатель с правильным адресом, но без действительного тега. '
+                        'Компилятор предупреждает именно об этом.')},
         ]
         last = {'line': [line_of(s, "= 'X';")], 'caps': [cap('secret', 0, 16, 'model'), cap('forged', None, None, 'model', 'untagged')],
                 'written': [[0, 7, 'secret␀']]}
         if f:
             val = (d or {}).get('value')
-            seen = f' The processor saw the value 0x{val}: the right address, as a plain number.' if val else ''
+            seen = tx(f' The processor saw the value 0x{val}: the right address, as a plain number.',
+                      f' Процессор увидел значение 0x{val}: правильный адрес, но как обычное число.') if val else ''
             last.update(probe={'addr': 0, 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
-                        text=f'The write through forged is refused: cause {f["cause"]}.{seen} A number cannot become a pointer.')
+                        text=tx(f'The write through forged is refused: cause {f["cause"]}.{seen} A number cannot become a pointer.',
+                                f'Запись через forged получает отказ: причина {f["cause"]}.{seen} Число не может стать указателем.'))
         else:
-            last.update(probe={'addr': 0, 'ok': True, 'prov': 'model'}, text='The write was not refused: see the record.')
+            last.update(probe={'addr': 0, 'ok': True, 'prov': 'model'}, text=tx('The write was not refused: see the record.',
+                                                                                 'Запись не получила отказа: см. протокол.'))
         steps.append(last)
     elif prog == '09-use-after-return':
-        objects = [{'label': 'local[16] in remember()', 'lo': 0, 'hi': 16, 'prov': 'model'}]
+        objects = [{'label': tx('local[16] in remember()', 'local[16] в remember()'), 'lo': 0, 'hi': 16, 'prov': 'model'}]
         view = [0, 16]
         steps = [
             {'line': [line_of(s, 'char local[16];')], 'caps': [cap('local', 0, 16, 'model')],
-             'text': 'remember() has a 16-byte buffer on its stack frame.'},
+             'text': tx('remember() has a 16-byte buffer on its stack frame.',
+                        'У remember() в кадре стека есть 16-байтовый буфер.')},
             {'line': [line_of(s, 'saved = local;')], 'caps': [cap('saved', 0, 16, 'model')],
-             'text': 'Its address escapes into a global, as a capability the compiler narrowed to the 16 bytes '
-                     '(shrink, then a capability store, in the recorded disassembly of remember).'},
+             'text': tx('Its address escapes into a global, as a capability the compiler narrowed to the 16 bytes '
+                        '(shrink, then a capability store, in the recorded disassembly of remember).',
+                        'Его адрес утекает в глобальную переменную — как мандат, который компилятор сузил до этих 16 байт '
+                        '(shrink, затем сохранение мандата, в записанном дизассемблированном коде remember).')},
             {'line': [line_of(s, 'reuse_stack();')], 'caps': [cap('saved', 0, 16, 'model')],
-             'objstate': 'dead', 'text': 'remember() has returned. Later calls reuse that stack memory; what it holds now '
-                                         'is not recorded.'},
+             'objstate': 'dead', 'text': tx('remember() has returned. Later calls reuse that stack memory; what it holds now '
+                                            'is not recorded.',
+                                            'remember() вернула управление. Последующие вызовы переиспользуют эту память стека; '
+                                            'что в ней сейчас, в протоколе не зафиксировано.')},
         ]
         last = {'line': [line_of(s, "saved[0] = 'X';")], 'caps': [cap('saved', 0, 16, 'model')], 'objstate': 'dead'}
         if f:
             last.update(probe={'addr': 0, 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
-                        text=f'The write through saved is refused: cause {f["cause"]}.')
+                        text=tx(f'The write through saved is refused: cause {f["cause"]}.',
+                                f'Запись через saved получает отказ: причина {f["cause"]}.'))
         else:
             last.update(probe={'addr': 0, 'ok': True, 'prov': 'rec'}, corrupt=[[0, 1]], final_ok=True,
-                        text='The write through saved is allowed: nothing ended its lifetime when remember() returned, so '
-                             'the narrowed capability is still valid. The record shows the program ran to the end.')
+                        text=tx('The write through saved is allowed: nothing ended its lifetime when remember() returned, so '
+                                'the narrowed capability is still valid. The record shows the program ran to the end.',
+                                'Запись через saved разрешена: когда remember() вернула управление, ничто не завершило время жизни '
+                                'буфера, так что суженный мандат всё ещё действителен. Протокол показывает, что программа дошла до конца.'))
         steps.append(last)
     return {'view': view, 'objects': objects, 'steps': steps, 'relative': prog in ('07-intra-object', '08-forged-pointer', '09-use-after-return') or not (d and 'bounds' in d)}

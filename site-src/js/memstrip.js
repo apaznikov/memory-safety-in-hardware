@@ -55,7 +55,7 @@
     lay.cols.forEach(function (c) {
       if (c.kind === 'block') {
         s.appendChild(W.svg('rect', { class: 'cell other', x: c.x + 2, y: cy, width: c.w - 4, height: CELLH, rx: 5 }));
-        s.appendChild(W.svg('text', { class: 'cell-txt', x: c.x + c.w / 2, y: cy + CELLH / 2, style: 'font-weight:400;fill:var(--muted)', text: (c.hi - c.lo) + ' bytes' }));
+        s.appendChild(W.svg('text', { class: 'cell-txt', x: c.x + c.w / 2, y: cy + CELLH / 2, style: 'font-weight:400;fill:var(--muted)', text: W.t('{n} bytes', { n: c.hi - c.lo }) }));
         return;
       }
       var a = c.lo, cls = 'cell';
@@ -130,10 +130,11 @@
   function describe(sc, st) {
     var parts = [];
     (st.caps || []).forEach(function (c) {
-      if (c.lo !== null && c.lo !== undefined) parts.push(c.name + ' reaches ' + label(sc, c.lo) + ' to ' + label(sc, c.hi) + (c.state === 'revoked' ? ', revoked' : ''));
+      if (c.lo !== null && c.lo !== undefined) parts.push(W.t('{name} reaches {lo} to {hi}', { name: c.name, lo: label(sc, c.lo), hi: label(sc, c.hi) }) + (c.state === 'revoked' ? W.t(', revoked') : ''));
     });
-    if (st.probe) parts.push('access at ' + label(sc, st.probe.addr) + (st.probe.ok ? ' allowed' : ' refused, cause ' + st.probe.cause));
-    return 'Memory: ' + parts.join('; ');
+    if (st.probe) parts.push(st.probe.ok ? W.t('access at {a} allowed', { a: label(sc, st.probe.addr) })
+                                          : W.t('access at {a} refused, cause {c}', { a: label(sc, st.probe.addr), c: st.probe.cause }));
+    return W.t('Memory: ') + parts.join('; ');
   }
   function capCards(sc, st) {
     var box = W.el('div', { class: 'cap-cards' });
@@ -143,7 +144,7 @@
       if (c.state === 'integer') rows = [['kind', W.t('cap_integer')], ['tag', W.t('none')]];
       else if (c.state === 'untagged') rows = [['address', W.t('right_address')], ['tag', W.t('invalid')]];
       else if (c.state === 'wide') rows = [['bounds', W.t('whole_stack')], ['tag', W.t('valid')]];
-      else rows = [['bounds', '[' + label(sc, c.lo) + ', ' + label(sc, c.hi) + ')'], ['length', (c.hi - c.lo) + ' bytes'],
+      else rows = [['bounds', '[' + label(sc, c.lo) + ', ' + label(sc, c.hi) + ')'], ['length', W.t('{n} bytes', { n: c.hi - c.lo })],
         ['lifetime', c.state === 'revoked' ? W.t('ended') : W.t('live')]];
       box.appendChild(W.el('div', { class: cls }, [W.el('div', { class: 'nm' }, [c.name + ' ', W.prov(c.prov)])].concat(rows.map(function (r) {
         return W.el('div', { class: 'row' }, [W.el('span', { text: W.t('f_' + r[0]) }), W.el('b', { text: r[1] })]);

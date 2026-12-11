@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Как это устроено · Безопасность памяти в аппаратуре</title>
+<meta name="description" content="Что такое мандат, откуда берутся его границы и как освобождение объекта его отзывает.">
+<meta property="og:title" content="Как это устроено · Безопасность памяти в аппаратуре">
+<meta property="og:description" content="Что такое мандат, откуда берутся его границы и как освобождение объекта его отзывает.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
+<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/under-the-hood.html">
+<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/under-the-hood.html">
+<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/under-the-hood.html">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('edu-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preload" href="fonts/plex-sans-var-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body data-page="under-the-hood.html">
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="top"><div class="bar">
+<a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти в аппаратуре</span></a>
+<button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Главы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="chapters" id="chapters" aria-label="Главы"><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>Ошибки<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html" aria-current="page"><span class="n">2</span>Устройство<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Аппаратура<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>Пределы<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>ASan<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Упражнения<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
+<div class="tools">
+<nav class="lang-slot" aria-label="Language · Язык"><a href="../under-the-hood.html" lang="en" hreflang="en" title="English">EN</a><a href="../ru/under-the-hood.html" lang="ru" hreflang="ru" title="Русский" aria-current="true">RU</a></nav>
+<button class="icon-btn theme-btn" type="button" aria-label="Переключить светлую или тёмную тему" title="Переключить светлую или тёмную тему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div></div><div class="progress-line" aria-hidden="true"></div></header>
+<main id="main"><div class="page">
+<nav class="toc" aria-label="На этой странице"><details open><summary>На этой странице</summary><ol><li class="l2"><a href="#capability">Указатель — это мандат</a></li><li class="l3"><a href="#loop">Цикл программы 01, тремя способами</a></li><li class="l2"><a href="#bounds">Откуда берутся границы</a></li><li class="l3"><a href="#heap-bounds">Куча: malloc</a></li><li class="l3"><a href="#stack-bounds">Стек: shrink</a></li><li class="l2"><a href="#lifetimes">Время жизни: что делает free</a></li><li class="l3"><a href="#double-free">Почему ловится и двойное освобождение</a></li></ol></details></nav><header class="chapter-head">
+<span class="kicker">Глава 2</span>
+<h1>Как это устроено</h1>
+<p class="lede">В исходном коде на C нет ни слова о границах и времени жизни. Эта глава показывает, откуда они
+берутся: их задают компилятор и аллокатор, а процессор проверяет их при каждой загрузке и записи.</p>
+</header>
+
+<h2 id="capability">Указатель — это мандат</h2>
+<div class="box check quiz" data-quiz="q-uth-check"><span class="label">Прогноз</span><div class="q">Программа 01 записывает buf[16]. Где в скомпилированной программе проверка границ для этой записи?</div><div class="opts" role="group" aria-label="Ваш прогноз"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>Сравнение с переходом, которое компилятор вставляет перед записью.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">B</span><span>Отдельной инструкции нет: проверяется сама запись.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">C</span><span>Вызов проверяющей функции перед записью.</span></button></div><details class="fallback"><summary>Ответ</summary><p><b>B.</b> В скомпилированном цикле ниже три инструкции: запись байта, сдвиг курсора и переход цикла. Проверка — часть <code>sb</code>, по границам, которые <code>malloc</code> записал в мандат.</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> В скомпилированном цикле ниже три инструкции: запись байта, сдвиг курсора и переход цикла. Проверка — часть <code>sb</code>, по границам, которые <code>malloc</code> записал в мандат.</p></div></div>
+<p>В Capstone указатель — это <dfn>мандат</dfn> (capability). Кроме адреса, на который он указывает (его
+<em>курсора</em>), мандат несёт диапазон памяти, до которого может дотянуться, то, что ему там разрешено делать, и
+ссылку на время жизни объекта, которому он принадлежит. Адресная арифметика двигает курсор, но никогда не расширяет
+диапазон. Процессор проверяет каждый доступ через мандат по всем этим полям, и это часть самой инструкции загрузки или
+записи: чтение проверяется так же, как запись (исключение в программе 03 — это загрузка).</p>
+<figure class="half-wide"><div class="fig"><svg viewBox="0 0 860 250" role="img" aria-labelledby="cap-anat-t"><title id="cap-anat-t">Мандат: 128-битное значение с адресом, границами, правами и ссылкой на время жизни, плюс тег, который аппаратура хранит рядом. Внизу — память, до которой он может дотянуться.</title>
+<text class="t-h" x="20" y="28">Один мандат = 128 бит + тег</text>
+<g transform="translate(20,44)">
+<rect class="f-panel2 s-cap" x="0" y="0" width="230" height="58" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="14" y="24" style="font-weight:700">адрес (курсор)</text><text class="t" x="14" y="44">куда указывает сейчас</text>
+<rect class="f-panel2 s-cap" x="236" y="0" width="250" height="58" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="250" y="24" style="font-weight:700">границы: base, end</text><text class="t" x="250" y="44">единственные доступные ему байты</text>
+<rect class="f-panel2 s-line" x="492" y="0" width="140" height="58" rx="8" stroke-width="1.5"/>
+<text class="t-m" x="506" y="24" style="font-weight:700">права</text><text class="t" x="506" y="44">чтение, запись, …</text>
+<rect class="f-panel2 s-cap" x="638" y="0" width="140" height="58" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="652" y="24" style="font-weight:700">ссылка на время</text><text class="t" x="652" y="44">жизни объекта</text>
+<rect class="f-panel s-ok" x="790" y="8" width="30" height="42" rx="6" stroke-width="2" stroke-dasharray="3 3"/>
+<text class="t-m t-ok" x="805" y="34" text-anchor="middle" style="font-weight:700">тег</text>
+</g>
+<g transform="translate(20,150)">
+<text class="t" x="0" y="-12">память</text>
+<g class="s-line" stroke-width="1">
+<rect class="f-panel" x="0" y="0" width="760" height="40" rx="6" stroke-dasharray="3 3"/>
+</g>
+<rect class="f-cap-soft s-cap" x="230" y="0" width="256" height="40" rx="6" stroke-width="2"/>
+<path class="s-cap" d="M230 -6V-18H486V-6" fill="none" stroke-width="2.5"/>
+<text class="t-m t-cap" x="358" y="-24" text-anchor="middle">[base, end)</text>
+<path class="s-acc" d="M330 64V44" stroke-width="2"/><path class="f-acc" d="M323 52l7-10 7 10z"/>
+<text class="t-m t-acc" x="330" y="82" text-anchor="middle">адрес</text>
+</g></svg></div>
+<figcaption>Доступ разрешён, только если значение — настоящий мандат (его тег действителен), адрес внутри [base, end), права это позволяют и время жизни объекта не закончилось. Арифметика двигает адрес; расширить границы не может ничто. У обычных данных, например у целого числа, нет действительного тега, поэтому их нельзя использовать как указатель. Поля нарисованы в ряд для наглядности; аппаратура хранит их в собственном сжатом формате. 128 бит — столько компилятор отводит здесь под указатель на данные: скомпилированный код сохраняет регистры-мандаты по 16 байт (<code>stc</code>) и читает элементы <code>argv</code> с шагом 16 байт.</figcaption></figure>
+
+
+
+
+<h3 id="loop">Цикл программы 01, тремя способами</h3>
+<p>Вот цикл, записывающий байты, в том виде, в каком его сгенерировал каждый компилятор. На x86-64 запись никто не
+проверяет. С AddressSanitizer компилятор добавляет проверку перед каждой записью. В Capstone проверочной инструкции нет
+вовсе.</p>
+<div class="w wide" data-widget="strips" data-arg=""><div class="fallback"><p class="noscript-note">Полосам инструкций нужен JavaScript.</p></div></div>
+<p>Здесь считаются инструкции, а не время. Компиляторы для x86-64 развернули этот цикл восемь раз, компилятор для
+Capstone — нет, поэтому здесь Capstone тратит на байт больше инструкций, чем обычный x86-64. Важно то, чего
+<em>нет</em>: ни сравнения с 16, ни вызова проверяющей функции.</p>
+
+<details><summary>Тот же цикл в LLVM IR (необязательно)</summary>
+<p>В промежуточном представлении компилятора каждый указатель находится в адресном пространстве 200 — адресном
+пространстве мандатов. <code>malloc</code> возвращает мандат, и запись идёт через мандат. И снова: никакого сравнения с
+16.</p>
+<div class="code-title"><span>runs/2026-12-09/compiler-view/01-heap-overflow.ll</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-09/compiler-view/01-heap-overflow.ll#L25">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="25">  %call1 = tail call dereferenceable_or_null(16) addrspace(200) ptr addrspace(200) @malloc(i64 noundef 16) #5</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="43">  %arrayidx6 = getelementptr inbounds nuw i8, ptr addrspace(200) %call1, i64 %i.015</span><span class="ln num hl" data-n="44">  store volatile i8 65, ptr addrspace(200) %arrayidx6, align 1, !tbaa !10</span></code></pre>
+<p class="cite">Этот IR получен напрямую из clang в составе инструментов, без параметров генерации кода из SDK;
+приведённые строки от них не зависят (см. README рядом с файлом).</p>
+</details>
+
+<h2 id="bounds">Откуда берутся границы</h2>
+<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 170" role="img" aria-labelledby="bs-t"><title id="bs-t">Откуда берутся границы: в куче malloc возвращает мандат ровно на объект; на стеке компилятор инструкцией shrink сужает мандат указателя стека до буфера, прежде чем передать его адрес дальше.</title>
+<text class="t-h" x="20" y="30">Куча: границы задаёт аллокатор</text>
+<rect class="f-panel2 s-line" x="20" y="48" width="150" height="50" rx="10"/><text class="t-m" x="95" y="78" text-anchor="middle">malloc(16)</text>
+<path class="s-muted" d="M170 73H210" stroke-width="1.5"/>
+<rect class="f-panel s-line" x="210" y="54" width="300" height="38" rx="6" stroke-dasharray="3 3"/>
+<rect class="f-cap-soft s-cap" x="260" y="54" width="160" height="38" rx="6" stroke-width="2"/>
+<path class="s-cap" d="M260 48V40H420V48" fill="none" stroke-width="2.5"/><text class="t-m t-cap" x="340" y="34" text-anchor="middle">ровно 16 байт</text>
+<text class="t" x="20" y="130">Мандат из malloc достаёт до объекта и ни до чего больше;</text>
+<text class="t" x="20" y="148">первый же байт за ним отклоняется — в вашем коде или в libc.</text>
+<text class="t-h" x="560" y="30">Стек: компилятор сужает инструкцией shrink</text>
+<rect class="f-panel2 s-line" x="560" y="48" width="160" height="50" rx="10"/><text class="t-m" x="640" y="70" text-anchor="middle">sp: весь</text><text class="t-m" x="640" y="88" text-anchor="middle">стек</text>
+<path class="s-muted" d="M720 73H760" stroke-width="1.5"/>
+<rect class="f-cap-soft s-cap" x="760" y="48" width="130" height="50" rx="10" stroke-width="2"/><text class="t-m t-cap" x="825" y="78" text-anchor="middle">shrink</text>
+<path class="s-muted" d="M890 73H930" stroke-width="1.5"/>
+<rect class="f-cap-soft s-cap" x="930" y="54" width="130" height="38" rx="6" stroke-width="2"/><text class="t-m t-cap" x="995" y="78" text-anchor="middle">buf[16]</text>
+<text class="t" x="560" y="130">Прежде чем адрес buf покинет функцию (здесь — в strcpy),</text>
+<text class="t" x="560" y="148">компилятор вставляет shrink: мандат ровно на 16 байт buf.</text>
+</svg></div>
+<figcaption>Оба решения принимает программное обеспечение: границы выбирают аллокатор и компилятор. Аппаратура лишь соблюдает их — при каждой инструкции загрузки и записи.</figcaption></figure>
+
+<h3 id="heap-bounds">Куча: malloc</h3>
+<p>Мандат программы 01 получен из <code>malloc(16)</code>. Диагностическая строка QEMU в записанном прогоне
+показывает его границы: от <code>0x3ff7fdb040</code> до
+<code>0x3ff7fdb050</code>, не включая его. Это 16 байт, и адрес
+отклонённой записи был ровно концом диапазона.</p>
+<div class="code-title"><span>runs/2026-12-09/compiler-view/01-heap-overflow.s</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-09/compiler-view/01-heap-overflow.s#L31">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="31">        auipc   a0, %pcrel_hi(malloc)</span><span class="ln num" data-n="32">        addi    a1, a0, %pcrel_lo(.Lpcrel_hi1)</span><span class="ln num" data-n="33">        li      a0, 16</span><span class="ln num" data-n="34">        li      s3, 16</span><span class="ln num" data-n="35">        jalr    a1</span><span class="ln num" data-n="36">        movc    s1, a0</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="68">.LBB0_6:                                # %for.body</span><span class="ln num" data-n="69">                                        # =&gt;This Inner Loop Header: Depth=1</span><span class="ln num hl" data-n="70">        sb      a1, 0(a2)</span><span class="ln num" data-n="71">        cincoffsetimm   a2, a2, 1</span><span class="ln num" data-n="72">        bne     a2, a0, .LBB0_6</span></code></pre>
+
+<h3 id="stack-bounds">Стек: shrink</h3>
+<p>Буфер на стеке вырезается из указателя стека, мандат которого охватывает весь стек. Прежде чем передать адрес
+<code>buf</code> в <code>strcpy</code>, компилятор сужает его до 16 байт буфера инструкцией <code>shrink</code>
+(программа 04, где <code>greet</code> встроена в <code>main</code>):</p>
+<div class="code-title"><span>runs/2026-12-09/compiler-view/04-stack-overflow.s</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-09/compiler-view/04-stack-overflow.s#L64">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="64">        auipc   a0, %pcrel_hi(strcpy)</span><span class="ln num" data-n="65">        cincoffsetimm   s2, s0, -112</span><span class="ln num" data-n="66">        addi    a0, a0, %pcrel_lo(.Lpcrel_hi6)</span><span class="ln num" data-n="67">        mv      a1, s2</span><span class="ln num" data-n="68">        add     s4, a1, s4</span><span class="ln num hl" data-n="69">        shrink  s2, a1, s4</span><span class="ln num" data-n="70">        mv      a2, a0</span><span class="ln num" data-n="71">        movc    a0, s2</span><span class="ln num" data-n="72">        movc    a1, s1</span><span class="ln num" data-n="73">        jalr    a2</span></code></pre>
+<p>Сначала <code>s2</code> — адрес на 112 байт ниже указателя кадра, всё ещё с границами стека. <code>add</code>
+вычисляет <code>buf + 16</code>, а <code>shrink</code> делает <code>s2</code> мандатом ровно на этот диапазон;
+<code>movc a0, s2</code> передаёт его в <code>strcpy</code> первым аргументом. <code>strcpy</code> ничего об этом знать
+не нужно: она просто не может записать 17-й байт, потому что единственный переданный ей указатель до него не достаёт.
+Компилятор так же сужает и другие адреса; вот пример из программы 01, где берётся адрес строковой константы
+(<code>scc</code> от глобального указателя, затем <code>shrink</code>):</p>
+<div class="code-title"><span>runs/2026-12-09/compiler-view/01-heap-overflow.s</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-09/compiler-view/01-heap-overflow.s#L44">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="44">        scc     a0, gp, a1</span><span class="ln num hl" data-n="45">        shrink  a0, a1, a2</span></code></pre>
+
+<div class="box think"><span class="label">Подумайте</span>
+<p>Буфер на стеке сужается там, где его адрес покидает функцию. Достаточно ли этого? Что должен сделать код внутри
+<code>greet</code>, чтобы записать <code>buf[16]</code> в обход суженного мандата?</p></div>
+
+<h2 id="lifetimes">Время жизни: что делает free</h2>
+<div class="box check quiz" data-quiz="q-uth-stale"><span class="label">Прогноз</span><div class="q">В программе 02 устаревшая запись идёт по адресу 0x3ff7fdb040 + 16. Находится ли этот адрес в границах устаревшего указателя?</div><div class="opts" role="group" aria-label="Ваш прогноз"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>Нет: free стёр границы указателя.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">B</span><span>Да: одна только проверка границ её бы пропустила.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">C</span><span>Нет: новый объект находится по другому адресу.</span></button></div><details class="fallback"><summary>Ответ</summary><p><b>B.</b> Записанные границы — [0x3ff7fdb040, 0x3ff7fdb058): 24 байта, а запись идёт по смещению 16, в поле balance. Она отклонена с причиной 25 потому, что время жизни закончилось, а не из-за границ.</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> Записанные границы — [0x3ff7fdb040, 0x3ff7fdb058): 24 байта, а запись идёт по смещению 16, в поле balance. Она отклонена с причиной 25 потому, что время жизни закончилось, а не из-за границ.</p></div></div>
+<p>Границы не могут остановить использование после освобождения: у устаревшего указателя ровно те границы, которые
+нужны старому объекту. Поэтому у каждого объекта в куче есть ещё и время жизни, и каждый мандат на него связан с этим
+временем жизни. <code>free</code> — обычный программный код библиотеки C — <em>отзывает</em> объект: завершает его время
+жизни. С этого момента процессор отклоняет любой доступ через любой мандат на этот объект, где бы ни хранились его
+копии, с причиной 25. Искать копии не нужно: каждый мандат несёт ссылку на служебную запись (record) о времени жизни объекта, проверка при
+каждом доступе обращается к этой записи, а <code>free</code> помечает эту запись завершённой (так это задумано в архитектуре Capstone;
+протоколы показывают только следствие — отказ). Если аллокатор снова выдаст ту же память, у нового объекта будет новое
+время жизни и новые мандаты.</p>
+<div class="w wide" data-widget="timeline" data-arg=""><div class="fallback"><p class="noscript-note">Временной шкале нужен JavaScript.</p></div></div>
+
+
+
+<h3 id="double-free">Почему ловится и двойное освобождение</h3>
+<p>В образе программы 03 <code>free</code> — это переход из четырёх инструкций на <code>__libc_free</code>, которая
+начинается так:</p>
+<div class="code-title"><span>runs/2026-12-10/disasm/03-free.capstone.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/disasm/03-free.capstone.txt#L1">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="1">0000000000011fd0 &lt;free&gt;:</span><span class="ln num" data-n="2">   11fd0:       auipc   a1, 0x0</span><span class="ln num" data-n="3">   11fd4:       addi    a1, a1, 0x440</span><span class="ln num" data-n="4">   11fd8:       mv      t1, a1</span><span class="ln num" data-n="5">   11fdc:       jr      t1</span></code></pre>
+<div class="code-title"><span>runs/2026-12-10/disasm/03-libc_free-start.capstone.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/disasm/03-libc_free-start.capstone.txt#L1">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="1">0000000000012410 &lt;__libc_free&gt;:</span><span class="ln num" data-n="2">   12410:       movc    a1, a0</span><span class="ln num" data-n="3">   12414:       beqz    a1, 0x124a8 &lt;.Lpcrel_hi0+0x70&gt;</span><span class="ln num hl" data-n="4">   12418:       lbu     zero, 0x0(a1)</span></code></pre>
+<p>Она копирует аргумент, уходит, если он <code>NULL</code>, а затем загружает один байт через указатель в
+<code>zero</code> — регистр, который отбрасывает всё, что в него записано. Эта загрузка существует только ради
+проверки. При втором <code>free</code> указатель принадлежит завершившемуся времени жизни, поэтому эта загрузка,
+третья инструкция, отклоняется прежде, чем <code>free</code> что-либо изменит (записанное исключение — ровно на этой
+инструкции). Двойное освобождение ловится потому, что этот аллокатор решил сначала прикоснуться к объекту: проверку
+даёт аппаратура, доступ даёт аллокатор.</p>
+
+<div class="box check"><span class="label">Контрольный вопрос</span>
+<p>Кто задаёт границы объекта в куче, кто задаёт границы буфера на стеке, кто завершает время жизни объекта и кто
+проверяет все три?</p>
+<details><summary>Ответ</summary><p>Аллокатор (<code>malloc</code>); компилятор (<code>shrink</code>); снова
+аллокатор (<code>free</code>); и процессор — при каждой загрузке и записи. Аппаратура — только последний.</p></details></div>
+
+<nav class="pager" aria-label="Предыдущая и следующая страницы"><a class="prev" href="bugs.html"><small>Назад</small>Ошибки</a><a class="next" href="hardware.html"><small>Далее</small>Аппаратура</a></nav>
+</div></main>
+<footer><div class="wrap">
+<p>Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing, NUS за предоставленный к ним доступ.</p>
+<p lang="en">This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
+<p>Все программы, протоколы и инструменты, стоящие за этими страницами, лежат в
+<a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Выводы скопированы из записанных прогонов, а не набраны вручную.
+На этих страницах префикс журнала ядра показан как <code>capstone:</code>, префикс загрузочного скрипта
+<code>EDU_FAULT:&lt;program&gt;:</code> убран из строк исключений, а отчёты ASan сокращены: идентификаторы процессов и
+локальные пути заменены. Программы, исходные тексты и протоколы приведены в оригинале, на английском.
+<a href="../index.html">Английская версия</a> — основная. <a href="../v1/index.html">Первая версия этого учебника</a> сохранена без изменений.
+Текст и схемы: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; код: MIT
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">лицензия</a>).</p>
+</div></footer>
+<div class="tip" hidden role="tooltip"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

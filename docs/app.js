@@ -313,7 +313,7 @@
     lay.cols.forEach(function (c) {
       if (c.kind === 'block') {
         s.appendChild(W.svg('rect', { class: 'cell other', x: c.x + 2, y: cy, width: c.w - 4, height: CELLH, rx: 5 }));
-        s.appendChild(W.svg('text', { class: 'cell-txt', x: c.x + c.w / 2, y: cy + CELLH / 2, style: 'font-weight:400;fill:var(--muted)', text: (c.hi - c.lo) + ' bytes' }));
+        s.appendChild(W.svg('text', { class: 'cell-txt', x: c.x + c.w / 2, y: cy + CELLH / 2, style: 'font-weight:400;fill:var(--muted)', text: W.t('{n} bytes', { n: c.hi - c.lo }) }));
         return;
       }
       var a = c.lo, cls = 'cell';
@@ -388,10 +388,11 @@
   function describe(sc, st) {
     var parts = [];
     (st.caps || []).forEach(function (c) {
-      if (c.lo !== null && c.lo !== undefined) parts.push(c.name + ' reaches ' + label(sc, c.lo) + ' to ' + label(sc, c.hi) + (c.state === 'revoked' ? ', revoked' : ''));
+      if (c.lo !== null && c.lo !== undefined) parts.push(W.t('{name} reaches {lo} to {hi}', { name: c.name, lo: label(sc, c.lo), hi: label(sc, c.hi) }) + (c.state === 'revoked' ? W.t(', revoked') : ''));
     });
-    if (st.probe) parts.push('access at ' + label(sc, st.probe.addr) + (st.probe.ok ? ' allowed' : ' refused, cause ' + st.probe.cause));
-    return 'Memory: ' + parts.join('; ');
+    if (st.probe) parts.push(st.probe.ok ? W.t('access at {a} allowed', { a: label(sc, st.probe.addr) })
+                                          : W.t('access at {a} refused, cause {c}', { a: label(sc, st.probe.addr), c: st.probe.cause }));
+    return W.t('Memory: ') + parts.join('; ');
   }
   function capCards(sc, st) {
     var box = W.el('div', { class: 'cap-cards' });
@@ -401,7 +402,7 @@
       if (c.state === 'integer') rows = [['kind', W.t('cap_integer')], ['tag', W.t('none')]];
       else if (c.state === 'untagged') rows = [['address', W.t('right_address')], ['tag', W.t('invalid')]];
       else if (c.state === 'wide') rows = [['bounds', W.t('whole_stack')], ['tag', W.t('valid')]];
-      else rows = [['bounds', '[' + label(sc, c.lo) + ', ' + label(sc, c.hi) + ')'], ['length', (c.hi - c.lo) + ' bytes'],
+      else rows = [['bounds', '[' + label(sc, c.lo) + ', ' + label(sc, c.hi) + ')'], ['length', W.t('{n} bytes', { n: c.hi - c.lo })],
         ['lifetime', c.state === 'revoked' ? W.t('ended') : W.t('live')]];
       box.appendChild(W.el('div', { class: cls }, [W.el('div', { class: 'nm' }, [c.name + ' ', W.prov(c.prov)])].concat(rows.map(function (r) {
         return W.el('div', { class: 'row' }, [W.el('span', { text: W.t('f_' + r[0]) }), W.el('b', { text: r[1] })]);
@@ -582,7 +583,7 @@
         s.appendChild(W.svg('path', { class: 'dim' + rev, d: 'M' + (x(0) + 10) + ' ' + y0 + 'H' + (x(n) - 10) }));
         s.appendChild(W.svg('path', { class: 'dim-arrow' + rev, d: 'M' + x(0) + ' ' + y0 + 'l12 -6v12zM' + x(n) + ' ' + y0 + 'l-12 -6v12z' }));
         s.appendChild(W.svg('rect', { class: 'dim-label-bg', x: x(n / 2) - 120, y: y0 - 15, width: 240, height: 28, rx: 5 }));
-        s.appendChild(W.svg('text', { class: 'dim-label' + rev, x: x(n / 2), y: y0 + 5, 'text-anchor': 'middle', text: 'p · ' + n + ' bytes' + (a.revoked ? ' · ' + W.t('revoked_word') : '') }));
+        s.appendChild(W.svg('text', { class: 'dim-label' + rev, x: x(n / 2), y: y0 + 5, 'text-anchor': 'middle', text: 'p · ' + W.t('{n} bytes', { n: n }) + (a.revoked ? ' · ' + W.t('revoked_word') : '') }));
         s.appendChild(W.svg('text', { class: 'callout', x: x(0), y: y0 - 22, text: 'base ' + W.hex(lo) }));
         s.appendChild(W.svg('text', { class: 'callout', x: x(n), y: y0 - 22, 'text-anchor': 'end', text: 'end ' + W.hex(hi) }));
       } else {
@@ -884,8 +885,8 @@
       if (current === 'pc' || current === 'code') {
         var site = E.sites[it.prog];
         math.innerHTML = '';
-        [['pc', q.pc], ['code start', q.code_lo], ['offset = pc − code start', q.offset], ['+ link address', E.link_address],
-          ['= address in llvm-objdump', q.objdump], ['function', site ? site.symbol : W.t('dec_nosite')]].forEach(function (r) {
+        [['pc', q.pc], [W.t('code start'), q.code_lo], [W.t('offset = pc − code start'), q.offset], [W.t('+ link address'), E.link_address],
+          [W.t('= address in llvm-objdump'), q.objdump], [W.t('function'), site ? site.symbol : W.t('dec_nosite')]].forEach(function (r) {
           math.appendChild(W.el('div', null, [W.el('span', { style: 'display:inline-block;min-width:16em', text: r[0] }), W.el('b', { style: 'color:var(--ink)', text: r[1] })]));
         });
       }
@@ -995,7 +996,7 @@
         W.tip(tile, function () { return '<b>' + ins.replace(/</g, '&lt;') + '</b><br>' + explain(m[0], ins, k); });
         tiles.appendChild(tile);
         bar.appendChild(W.el('i', { class: k || 'loop' }));
-        var op = ins.split(' ')[0] + (k === 'check' && /^j/.test(ins) ? ' (check)' : '');
+        var op = ins.split(' ')[0] + (k === 'check' && /^j/.test(ins) ? W.t(' (check)') : '');
         ops[op] = explain(m[0], ins, k);
       });
       bar.setAttribute('aria-label', W.t('st_bar', { n: L.insns.length, s: nStore, c: nCheck }));
@@ -1312,7 +1313,7 @@
     rows.forEach(function (r, i) {
       if (i > 0 && r.loop !== rows[i - 1].loop) y += gap;
       var cy = y + rowH / 2, col = r.build === 'asan' ? 'var(--series-2)' : 'var(--series-1)';
-      s.appendChild(W.svg('text', { class: 'lbl', x: L - 12, y: cy + 4, 'text-anchor': 'end', text: W.t('loop_' + r.loop) + ' · ' + W.t('build_' + r.build) }));
+      s.appendChild(W.svg('text', { class: 'lbl', x: L - 12, y: cy + 4, 'text-anchor': 'end', text: ((W.EDU.i18n || {})['loop_short_' + r.loop] || W.t('loop_' + r.loop)) + ' · ' + W.t('build_' + r.build) }));   /* a language whose loop names are long gives short axis labels */
       var bar = W.svg('rect', { x: L, y: cy - 7, width: Math.max(1, x(r.v.median) - L - 2), height: 14, rx: 4, fill: col, opacity: 0.85 });
       s.appendChild(bar);
       s.appendChild(W.svg('line', { x1: x(r.v.min), x2: x(r.v.max), y1: cy, y2: cy, stroke: 'var(--ink)', 'stroke-width': 1.5 }));
@@ -1337,12 +1338,11 @@
     det.appendChild(W.el('div', { class: 'table-scroll' }, tb));
     f.body.appendChild(det);
   });
-  function shortText(c) {
-    if (c.kind === 'legal') return /cause/.test(c.text) ? W.t('short_refused', { c: /cause (\d+)/.exec(c.text)[1] }) : W.t('short_legal');
-    var m = /cause (\d+)/.exec(c.text);
-    if (m) return W.t('short_cause', { c: m[1] });
-    if (/^reported: /.test(c.text)) return c.text.replace(/^reported: /, '');
-    if (/aborted by libc/.test(c.text)) return W.t('short_libc');
+  function shortText(c) {   /* from the cell's fields, never its words: the text is in the page's language */
+    if (c.kind === 'legal') return c.cause !== undefined ? W.t('short_refused', { c: c.cause }) : W.t('short_legal');
+    if (c.cause !== undefined) return W.t('short_cause', { c: c.cause });
+    if (c.report) return c.report;
+    if (c.libc) return W.t('short_libc');
     if (c.kind === 'missed') return W.t('short_missed');
     return c.text;
   }

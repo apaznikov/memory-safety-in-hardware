@@ -7,7 +7,8 @@ its own bounds and lifetime and the processor checks every access. The same prog
 with and without AddressSanitizer, so each bug can be compared across four machines. Exercises come with an auto-grader
 that also runs in the browser.
 
-**Read it at <https://apaznikov.github.io/memory-safety-in-hardware/>.** The first version is kept at
+**Read it at <https://apaznikov.github.io/memory-safety-in-hardware/>**, or in Russian at
+<https://apaznikov.github.io/memory-safety-in-hardware/ru/> (English is the original). The first version is kept at
 [/v1/](https://apaznikov.github.io/memory-safety-in-hardware/v1/) and as the git tag `v1`.
 
 Every output on the pages is copied from a recorded run, never typed: in QEMU (the Capstone emulator), on a Capstone
@@ -22,8 +23,8 @@ processor built on an FPGA board, and on x86-64.
 | `runs/2026-12-10/` | Run 2, which the site shows: the QEMU and FPGA result lines, the boot script, the pre-registration, image checksums, the functions each `main` calls, the x86-64 and ASan records, the ASan cost measurement, and the disassembly the pages quote. Its own `expected.tsv`. |
 | `runs/2026-12-09/` | Run 1 (programs 01-05), the record behind version 1. |
 | `bench/` | The ASan cost benchmark and its runner. |
-| `site-src/` | The generator (`build.py`, `data.py`, `scenarios.py`), page sources (`pages/en/`), widgets (`js/`), styles, fonts (SIL OFL, licences included), diagrams and interface strings (`i18n/en.json`). |
-| `docs/` | The generated site, served by GitHub Pages. `docs/v1/` is version 1, unchanged. |
+| `site-src/` | The generator (`build.py`, `data.py`, `scenarios.py`), page sources (`pages/en/`, `pages/ru/`), widgets (`js/`), styles, fonts (SIL OFL, licences included), diagrams and interface strings (`i18n/en.json`, `i18n/ru.json`). |
+| `docs/` | The generated site, served by GitHub Pages: English in `docs/`, Russian in `docs/ru/`. `docs/v1/` is version 1, unchanged. |
 | `audit/` | The audit reports of each version. |
 
 ## Use
@@ -39,7 +40,7 @@ python3 grader/grade.py runs/2026-12-09/qemu-twin.result-lines.txt programs/expe
 Regenerate the site (Python 3, no dependencies):
 
 ```sh
-python3 site-src/build.py
+python3 site-src/build.py              # English into docs/, Russian into docs/ru/
 ```
 
 The build refuses to publish if a record is missing, a directive does not resolve, the board and QEMU records disagree,
@@ -51,14 +52,17 @@ Tests (they need Playwright with Chromium):
 ```sh
 python3 -m http.server -d docs 8765 &
 python3 site-src/test_widgets.py      # drives every widget and compares it with the records
+python3 site-src/test_widgets.py http://127.0.0.1:8765/ru     # the same on the Russian pages
 python3 grader/test_parity.py         # the browser grader must print exactly what grade.py prints
 ```
 
 The site works offline and from `file://` except for its fonts, which browsers only load over http. To serve it
 locally: `python3 -m http.server -d docs`.
 
-Adding a language: copy `site-src/pages/en/` and `site-src/i18n/en.json` to a new language code, translate them, and
-run `build.py --lang <code>`; the pages go to `docs/<code>/`.
+Adding a language: copy `site-src/pages/en/` and `site-src/i18n/en.json` to a new language code and translate them,
+adding the `_build`, `_svg` and `_catalog` sections that `ru.json` has (the build names every missing string); then
+run `build.py --lang en,<code>`. The pages go to `docs/<code>/`, and the language switcher in `build.py` (`LANGS`) gets
+the new code. Program sources, outputs and logs are records and stay as recorded.
 
 Running the programs themselves needs the Capstone toolchain
 ([llvm-capstone](https://github.com/project-starch/llvm-capstone), public) and the Capstone QEMU model, which is not
