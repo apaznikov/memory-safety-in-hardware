@@ -135,7 +135,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 3rem 0; }
   text-decoration: none; font: 500 .88rem/1 "Space Grotesk", sans-serif; white-space: nowrap;
 }
 .chapters a.aux { color: var(--muted); font-weight: 400; }
-@media (min-width: 1081px) and (max-width: 1360px) { .chapters a.aux { display: none; } }
+@media (min-width: 1081px) and (max-width: 1480px) { .chapters a.aux { display: none; } }
+@media (min-width: 1081px) { .chapters a[data-page="glossary.html"] { display: none; } }  /* the header bar is 1240px wide: the glossary stays in the phone menu and on the start page */
 .chapters a .n { font-family: "JetBrains Mono", monospace; font-size: .74rem; color: var(--muted); }
 .chapters a:hover { background: var(--panel-2); color: var(--ink); }
 .chapters a[aria-current="page"] { color: var(--ink); background: var(--cap-soft); box-shadow: inset 0 -2px 0 var(--cap); }
@@ -602,3 +603,13 @@ html { scroll-padding-top: 118px; }
 .mem-svg .cell.stale { fill: transparent; stroke-dasharray: 2 3; }
 
 .toc ol { -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); mask-image: linear-gradient(90deg, #000 92%, transparent); padding-right: 28px; }
+
+/* ---------- language switcher (EN | RU) ---------- */
+.lang-slot { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+.lang-slot a {
+  display: inline-grid; place-items: center; min-width: 30px; height: 28px; padding: 0 6px; border-radius: 6px;
+  font: 700 .72rem/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .04em; color: var(--muted); text-decoration: none;
+}
+.lang-slot a:hover { color: var(--ink); background: var(--panel-2); }
+.lang-slot a[aria-current] { color: var(--ink); background: var(--cap-soft); box-shadow: inset 0 -2px 0 var(--cap); }
+@media (max-width: 560px), (min-width: 1081px) and (max-width: 1240px) { .brand span { display: none; } }

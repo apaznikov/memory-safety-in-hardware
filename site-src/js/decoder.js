@@ -61,8 +61,8 @@
       if (current === 'pc' || current === 'code') {
         var site = E.sites[it.prog];
         math.innerHTML = '';
-        [['pc', q.pc], ['code start', q.code_lo], ['offset = pc − code start', q.offset], ['+ link address', E.link_address],
-          ['= address in llvm-objdump', q.objdump], ['function', site ? site.symbol : W.t('dec_nosite')]].forEach(function (r) {
+        [['pc', q.pc], [W.t('code start'), q.code_lo], [W.t('offset = pc − code start'), q.offset], [W.t('+ link address'), E.link_address],
+          [W.t('= address in llvm-objdump'), q.objdump], [W.t('function'), site ? site.symbol : W.t('dec_nosite')]].forEach(function (r) {
           math.appendChild(W.el('div', null, [W.el('span', { style: 'display:inline-block;min-width:16em', text: r[0] }), W.el('b', { style: 'color:var(--ink)', text: r[1] })]));
         });
       }

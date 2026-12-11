@@ -32,7 +32,7 @@
         W.tip(tile, function () { return '<b>' + ins.replace(/</g, '&lt;') + '</b><br>' + explain(m[0], ins, k); });
         tiles.appendChild(tile);
         bar.appendChild(W.el('i', { class: k || 'loop' }));
-        var op = ins.split(' ')[0] + (k === 'check' && /^j/.test(ins) ? ' (check)' : '');
+        var op = ins.split(' ')[0] + (k === 'check' && /^j/.test(ins) ? W.t(' (check)') : '');
         ops[op] = explain(m[0], ins, k);
       });
       bar.setAttribute('aria-label', W.t('st_bar', { n: L.insns.length, s: nStore, c: nCheck }));

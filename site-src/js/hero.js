@@ -64,7 +64,7 @@
         s.appendChild(W.svg('path', { class: 'dim' + rev, d: 'M' + (x(0) + 10) + ' ' + y0 + 'H' + (x(n) - 10) }));
         s.appendChild(W.svg('path', { class: 'dim-arrow' + rev, d: 'M' + x(0) + ' ' + y0 + 'l12 -6v12zM' + x(n) + ' ' + y0 + 'l-12 -6v12z' }));
         s.appendChild(W.svg('rect', { class: 'dim-label-bg', x: x(n / 2) - 120, y: y0 - 15, width: 240, height: 28, rx: 5 }));
-        s.appendChild(W.svg('text', { class: 'dim-label' + rev, x: x(n / 2), y: y0 + 5, 'text-anchor': 'middle', text: 'p · ' + n + ' bytes' + (a.revoked ? ' · ' + W.t('revoked_word') : '') }));
+        s.appendChild(W.svg('text', { class: 'dim-label' + rev, x: x(n / 2), y: y0 + 5, 'text-anchor': 'middle', text: 'p · ' + W.t('{n} bytes', { n: n }) + (a.revoked ? ' · ' + W.t('revoked_word') : '') }));
         s.appendChild(W.svg('text', { class: 'callout', x: x(0), y: y0 - 22, text: 'base ' + W.hex(lo) }));
         s.appendChild(W.svg('text', { class: 'callout', x: x(n), y: y0 - 22, 'text-anchor': 'end', text: 'end ' + W.hex(hi) }));
       } else {

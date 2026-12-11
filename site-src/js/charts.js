@@ -134,7 +134,7 @@
     rows.forEach(function (r, i) {
       if (i > 0 && r.loop !== rows[i - 1].loop) y += gap;
       var cy = y + rowH / 2, col = r.build === 'asan' ? 'var(--series-2)' : 'var(--series-1)';
-      s.appendChild(W.svg('text', { class: 'lbl', x: L - 12, y: cy + 4, 'text-anchor': 'end', text: W.t('loop_' + r.loop) + ' · ' + W.t('build_' + r.build) }));
+      s.appendChild(W.svg('text', { class: 'lbl', x: L - 12, y: cy + 4, 'text-anchor': 'end', text: ((W.EDU.i18n || {})['loop_short_' + r.loop] || W.t('loop_' + r.loop)) + ' · ' + W.t('build_' + r.build) }));   /* a language whose loop names are long gives short axis labels */
       var bar = W.svg('rect', { x: L, y: cy - 7, width: Math.max(1, x(r.v.median) - L - 2), height: 14, rx: 4, fill: col, opacity: 0.85 });
       s.appendChild(bar);
       s.appendChild(W.svg('line', { x1: x(r.v.min), x2: x(r.v.max), y1: cy, y2: cy, stroke: 'var(--ink)', 'stroke-width': 1.5 }));
@@ -159,12 +159,11 @@
     det.appendChild(W.el('div', { class: 'table-scroll' }, tb));
     f.body.appendChild(det);
   });
-  function shortText(c) {
-    if (c.kind === 'legal') return /cause/.test(c.text) ? W.t('short_refused', { c: /cause (\d+)/.exec(c.text)[1] }) : W.t('short_legal');
-    var m = /cause (\d+)/.exec(c.text);
-    if (m) return W.t('short_cause', { c: m[1] });
-    if (/^reported: /.test(c.text)) return c.text.replace(/^reported: /, '');
-    if (/aborted by libc/.test(c.text)) return W.t('short_libc');
+  function shortText(c) {   /* from the cell's fields, never its words: the text is in the page's language */
+    if (c.kind === 'legal') return c.cause !== undefined ? W.t('short_refused', { c: c.cause }) : W.t('short_legal');
+    if (c.cause !== undefined) return W.t('short_cause', { c: c.cause });
+    if (c.report) return c.report;
+    if (c.libc) return W.t('short_libc');
     if (c.kind === 'missed') return W.t('short_missed');
     return c.text;
   }

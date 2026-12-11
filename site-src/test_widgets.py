@@ -2,7 +2,8 @@
 """test_widgets.py: drive every widget on every page in headless Chromium and check it against the records.
 
     python3 -m http.server -d docs 8765 &   # the fonts load only over http
-    python3 site-src/test_widgets.py [http://127.0.0.1:8765]
+    python3 site-src/test_widgets.py [http://127.0.0.1:8765]        # English
+    python3 site-src/test_widgets.py http://127.0.0.1:8765/ru       # Russian
 
 Fails (exit 1) on any console error, any widget that did not mount, or any widget whose result disagrees with
 docs/data.js. The expected values are read from the data the build wrote, never typed here.
@@ -36,6 +37,7 @@ def main():
             pg.wait_for_timeout(300)
             E = pg.evaluate('window.EDU')
             board = bool(E['board'])
+            I = E['i18n']   # expected words come from the page's own language
             widgets = pg.eval_on_selector_all('.w[data-widget]', 'ws => ws.map(w => [w.dataset.widget, w.dataset.arg, w.classList.contains("is-live")])')
             for kind, arg, live in widgets:
                 if kind == 'splice' and not board:
@@ -56,7 +58,8 @@ def main():
                 else:
                     check(stamp.count() == 0, f'{name}: replay {arg} ends with no refusal (recorded: survived)')
                 w.locator('.controls .btn').nth(0).click()
-                check(f'{n - 1} OF {n}' in w.locator('.narr').inner_text().upper(), f'{name}: replay {arg} steps back')
+                want = I['step_n'].replace('{n}', str(n - 1)).replace('{of}', str(n)).upper()
+                check(want in w.locator('.narr').inner_text().upper(), f'{name}: replay {arg} steps back')
             # quizzes: answering reveals the explanation
             qs = pg.locator('.quiz[data-quiz]')
             for i in range(qs.count()):
@@ -89,7 +92,7 @@ def main():
                 for idx, cap_refused in [(0, False), (15, False), (16, True), (dist, True)]:
                     lab.locator('input[type=range]').fill(str(idx))
                     tags = lab.locator('.capcard .tag').all_inner_texts()
-                    check(('refused' in tags[2]) == cap_refused, f'lab a[{idx}]: Capstone {"refuses" if cap_refused else "allows"}')
+                    check((I['refused'] in tags[2]) == cap_refused, f'lab a[{idx}]: Capstone {"refuses" if cap_refused else "allows"}')
             if name == 'index.html':
                 cells = pg.locator('[data-widget=predict] .pcell')
                 check(cells.count() == 24, f'prediction grid has 24 cells (got {cells.count()})')
@@ -101,7 +104,7 @@ def main():
                 check(pg.locator('.sheet .svg-stamp .st-num').count() == 1, 'hero ends on a refusal stamp')
             if name == 'under-the-hood.html':
                 tl = pg.locator('[data-widget=timeline]')
-                for label, needle in [('Capstone · QEMU', 'revoked'), ('x86-64', 'balance=1000000'), ('x86-64 + ASan', 'heap-use-after-free')]:
+                for label, needle in [('Capstone · QEMU', I['revoked_word']), ('x86-64', 'balance=1000000'), ('x86-64 + ASan', 'heap-use-after-free')]:
                     tl.get_by_role('tab', name=label, exact=True).click()
                     check(needle in tl.locator('.narr').inner_text(), f'timeline on {label}: {needle}')
             pg.locator('.theme-btn').click()
