@@ -126,8 +126,13 @@ def src_block(name, data, hl=(), strip=()):
         if not re.search(r'/\*.*\*/\s*$', lines[n - 1]):
             raise BuildError(f'{name}: line {n} has no trailing comment to hide')
         lines[n - 1] = re.sub(r'\s*/\*.*\*/\s*$', '   /* … */', lines[n - 1])
-    out = [f'<span class="ln{" hl" if i + 1 in hl else ""}" data-ln="{i + 1}">{h or " "}</span>'
-           for i, h in enumerate(H.c('\n'.join(lines)))]
+    # a long line wraps with a hanging indent of its own indent (--i) plus three columns; the indent
+    # itself never wraps (a break right after it would leave an empty line)
+    def ln(i, h):
+        ind = len(lines[i]) - len(lines[i].lstrip(' '))
+        h = re.sub(r'^((?:<span[^>]*>)?)( +)', r'\1<span class="in">\2</span>', h)
+        return f'<span class="ln{" hl" if i + 1 in hl else ""}" data-ln="{i + 1}" style="--i:{ind}">{h or " "}</span>'
+    out = [ln(i, h) for i, h in enumerate(H.c('\n'.join(lines)))]
     body = ''.join(out)
     return (f'<div class="code-title"><span>programs/{esc(name)}.c</span>'
             f'<a href="{REPO}/blob/main/programs/{esc(name)}.c">{bt("source", "source")}</a></div>'

@@ -209,9 +209,15 @@ pre {
 pre.log { white-space: pre-wrap; word-break: break-word; }
 .src { counter-reset: ln; padding-left: 0; }
 .src .ln { display: block; padding: 0 16px 0 0; white-space: pre; border-left: 3px solid transparent; transition: background .2s, border-color .2s; }
-/* code never wraps: a long line scrolls sideways, and every line (with its highlight) is as wide as the longest */
+/* a record never wraps: a long line scrolls sideways, and every line (with its highlight) is as wide as the longest */
 pre.src code { display: inline-block; min-width: 100%; }
-.src .ln::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3.2em; padding-right: 1em; text-align: right; color: var(--muted); opacity: .7; user-select: none; }
+/* a program wraps a long line instead, with a hanging indent: past the line number, the line's own indent
+   (--i) and three more columns, so a continuation does not look like a nesting level */
+pre.src:not(.excerpt) code { display: block; min-width: 0; }
+pre.src:not(.excerpt) .ln { white-space: pre-wrap; overflow-wrap: anywhere;
+  padding-left: calc(4.2em + (var(--i, 0) + 3) * 1ch); text-indent: calc(-4.2em - (var(--i, 0) + 3) * 1ch); }
+.src .ln .in { white-space: pre; }
+.src .ln::before { counter-increment: ln; content: counter(ln); display: inline-block; text-indent: 0; width: 3.2em; padding-right: 1em; text-align: right; color: var(--muted); opacity: .7; user-select: none; }
 .src.excerpt { counter-reset: none; }
 .src.excerpt .ln.num::before { content: attr(data-n); counter-increment: none; }
 .src.excerpt .ln.gap { color: var(--muted); }
@@ -371,7 +377,8 @@ input[type="range"] { width: 100%; accent-color: var(--cap); }
 .replay-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 14px; }
 @media (max-width: 900px) { .replay-grid { grid-template-columns: 1fr; } .replay-grid .replay-side { order: -1; } }
 .replay-grid pre { margin: 0; max-height: 330px; font-size: 12.5px; }
-.replay-grid .src .ln { white-space: pre; padding-left: 0; text-indent: 0; }
+.replay-grid pre.src .ln { white-space: pre; padding-left: 0; text-indent: 0; }
+.replay-grid pre.src code { display: inline-block; min-width: 100%; }
 .replay-side { display: flex; flex-direction: column; gap: 12px; }
 .replay-side .narr { min-height: 5em; }
 .replay-side .controls { margin-top: 0; }
