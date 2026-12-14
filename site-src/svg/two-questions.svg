@@ -16,4 +16,4 @@
 <text class="t" x="0" y="84">it leaves a's range, wherever it lands, even in valid memory.</text>
 </g>
 </svg></div>
-<figcaption>Neither question covers everything. ASan also tracks freed memory and stack frames that have returned; a capability follows the pointer but covers a whole object, so an overflow inside one object stays inside the bounds.</figcaption></figure>
+<figcaption>Neither question covers everything. ASan also tracks freed memory and, with a run-time option, the stack frames of functions that have returned; a capability belongs to the pointer but covers a whole object, so an overflow inside one object stays inside the bounds.</figcaption></figure>

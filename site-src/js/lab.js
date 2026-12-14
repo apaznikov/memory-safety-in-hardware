@@ -1,14 +1,36 @@
 /* lab.js: the bounds lab. Program 05's layout: buffer a, the gap the allocator left, buffer b. Drag the index and
-   see what each machine does. The two endpoints that were run are marked recorded; the rest is each machine's rule. */
+   see what each machine does. The two endpoints that were run are marked recorded on every lane, and on x86-64 every
+   index in the gap too (runs/2026-12-14/x86-variants, 05-gap.a16..a31); the rest is each machine's rule.
+   With an argument naming a quiz (the page writes "widget lab q-asan-05"), the lab stays folded until that quiz is answered,
+   because it shows the quiz's answer. */
 (function () {
   'use strict';
   var W = window.W;
 
-  W.register('lab', function (root) {
+  W.register('lab', function (root, quizId) {
     var E = W.EDU, sc = E.scenarios['05-overflow-into-neighbour'];
     if (!sc) throw new Error('no 05 scenario');
     var a = sc.objects[0], b = sc.objects[2], dist = b.lo - a.lo, size = a.hi - a.lo, n = dist + 16;
     var f = W.shell(root, W.t('lab_title'), W.t('lab_foot'));
+    /* glibc gives a 16-byte request 24 usable bytes (usable-size.clang), so a[16..23] are a's own spare bytes;
+       from a[24] on, the 05-gap runs abort in a later free() (05-gap.a24..a31) */
+    var SPARE = 8;
+    var quiz = quizId ? document.querySelector('.quiz[data-quiz="' + quizId + '"]') : null;
+    var reveal = quiz && quiz.querySelector('.reveal');
+    if (reveal && reveal.hidden) {
+      var inner = W.el('div', { hidden: true });
+      while (f.body.firstChild) inner.appendChild(f.body.firstChild);
+      var open = function () {
+        if (!gate.parentNode) return;
+        gate.parentNode.removeChild(gate); inner.hidden = false; render();
+      };
+      var gate = W.el('div', { class: 'lab-gate', style: 'padding:6px 0' }, [
+        W.el('p', { style: 'margin:0 0 8px', text: W.t('lab_gate') }),
+        W.el('button', { class: 'btn', type: 'button', text: W.t('lab_gate_btn'), on: { click: open } })]);
+      f.body.appendChild(gate); f.body.appendChild(inner);
+      new MutationObserver(function () { if (!reveal.hidden) open(); }).observe(reveal, { attributes: true, attributeFilter: ['hidden'] });
+      f.body = inner;
+    }
     var range = W.el('input', { type: 'range', min: 0, max: n - 1, value: dist, 'aria-label': W.t('lab_index') });
     var idxOut = W.el('output', { class: 'mono', style: 'font-weight:700;font-size:1.05rem;min-width:2.5ch;text-align:center' });
     f.body.appendChild(W.el('div', { class: 'controls', style: 'margin:0 0 8px' }, [W.el('span', { class: 'mono', text: 'a[' }), idxOut, W.el('span', { class: 'mono', text: '] = \'X\'' }), range]));
@@ -61,8 +83,9 @@
     }
     function results(i) {
       var inA = i < size, inB = i >= dist;
+      var gapTag = i < size + SPARE ? ['missed', W.t('l_gap_changed')] : ['limit', W.t('l_gap_header')];
       return [
-        { ok: true, tag: inA ? ['done', W.t('l_written')] : inB ? ['missed', W.t(i - dist < 7 ? 'l_b_changed' : 'l_b_after')] : ['missed', W.t('l_gap_changed')] },
+        { ok: true, tag: inA ? ['done', W.t('l_written')] : inB ? ['missed', W.t(i - dist < 7 ? 'l_b_changed' : 'l_b_after')] : gapTag },
         inA ? { ok: true, tag: ['done', W.t('l_written')] } : inB ? { ok: true, tag: ['missed', W.t('l_asan_silent')] } : { ok: false, tag: ['caught', W.t('l_asan_report')] },
         inA ? { ok: true, tag: ['done', W.t('l_written')] } : { ok: false, tag: ['caught', W.t('l_cap_refused', { c: E.qemu.programs['05-overflow-into-neighbour'].faults[0].cause })] }
       ];
@@ -78,10 +101,14 @@
       live.textContent = 'a[' + i + ']: ' + zone + '. ' + W.t('lane_cap') + ': ' + d.res[2].tag[1];
       ['x86', 'asan', 'cap'].forEach(function (k, j) {
         var t = d.res[j].tag, p = rec[i];
+        /* provenance is per lane: the gap runs are x86-64 only */
+        var gapRec = k === 'x86' && !p && i > size && i < dist;
+        var note = p ? (i === size ? W.t('l_rec_by_16') : W.t('l_rec_by', { p: p }))
+          : gapRec ? W.t(i < size + SPARE ? 'l_rec_gap_spare' : 'l_rec_gap_header', { i: i }) : W.t('l_rule_' + k);
         lanes.appendChild(W.el('div', { class: 'capcard', style: 'border-color:var(--line);background:var(--panel)' }, [
-          W.el('div', { class: 'nm', style: 'color:var(--ink)' }, [W.t('lane_' + k) + ' ', W.prov(p ? 'rec' : 'model')]),
-          W.el('div', { style: 'margin:6px 0' }, W.el('span', { class: 'tag ' + t[0], text: t[1] })),
-          W.el('div', { style: 'color:var(--muted)', text: p ? (i === size ? W.t('l_rec_by_16') : W.t('l_rec_by', { p: p })) : W.t('l_rule_' + k) })]));
+          W.el('div', { class: 'nm', style: 'color:var(--ink)' }, [W.t('lane_' + k) + ' ', W.prov(p || gapRec ? 'rec' : 'model')]),
+          W.el('div', { style: 'margin:6px 0' }, W.el('span', { class: 'tag ' + t[0], style: 'white-space:normal', text: t[1] })),
+          W.el('div', { style: 'color:var(--muted)', text: note })]));
       });
     }
     range.addEventListener('input', render);

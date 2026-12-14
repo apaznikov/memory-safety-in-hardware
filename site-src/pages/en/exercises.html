@@ -1,44 +1,59 @@
 <header class="chapter-head">
 <span class="kicker">Chapter 6</span>
 <h1>Exercises</h1>
-<p class="lede">Decode a hardware exception, fix the bugs, predict a program nobody ran, and check a result the way the
-tutorial checks its own. Everything here works from the recorded runs, in your browser.</p>
+<p class="lede">Decode a hardware exception, fix the bugs, predict what a program nobody ran will do, and check a
+result the way the tutorial checks its own. Everything here is built on the recorded runs and works in your
+browser.</p>
 </header>
 
 <h2 id="ex1">Exercise 1: from fault line to instruction</h2>
 <p>For each program that Capstone stopped or refused, use the decoder and answer before you click:</p>
 <ol>
-<li>Which check failed: bounds (cause 28), lifetime (cause 25) or "not a capability" (cause 24)?</li>
+<li>Which check failed: bounds (cause 28), lifetime (cause 25) or the tag, "not a capability" (cause 24)?</li>
 <li>Where is the refused instruction in the program image? Work it out from the line yourself: <code>pc</code> minus the
 start of the code (the first number after <code>code=</code>), plus the link address <code>0x10000</code>. Then click
-<code>pc</code> to check your arithmetic, see the function, and see the instruction itself.</li>
+<code>pc</code> to check your result, see the function, and see the instruction itself.</li>
 <li>Was the refused instruction in the program's own code or in the C library? What does that tell you about where the
 check happens?</li>
-<li>Is it a load or a store? Which register held the capability?</li>
+<li>Is it a load or a store? Which register held the capability it went through? For 08 that register held something
+else: say what. QEMU's diagnostic line names the register by number (<code>rs1 = x12</code>), the disassembly by its
+ABI name (<code>a2</code>); <a href="under-the-hood.html#asm-primer">the assembly primer in Chapter 2</a> gives the
+mapping.</li>
 </ol>
 <!--@widget decoder-->
 <details><summary>Answer key</summary>
 <p>01: cause <!--@val qemu.programs.01-heap-overflow.faults.0.cause-->, bounds, in
-<code><!--@val sites.01-heap-overflow.symbol--></code>: the store <code>buf[i] = 'A'</code> at i = 16.
+<code><!--@val sites.01-heap-overflow.symbol--></code>: the store <code>buf[i] = 'A'</code> at i = 16
+(<code>sb</code> through <code>a2</code>, <code>rs1 = <!--@val qemu.programs.01-heap-overflow.diag.0.rs1--></code>).
 02: cause <!--@val qemu.programs.02-use-after-free.faults.0.cause-->, lifetime, in
-<code><!--@val sites.02-use-after-free.symbol--></code>: <code>alias->balance = 1000000</code>.
+<code><!--@val sites.02-use-after-free.symbol--></code>: the store <code>alias->balance = 1000000</code>
+(<code>sd</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.02-use-after-free.diag.0.rs1--></code>).
 03: cause <!--@val qemu.programs.03-double-free.faults.0.cause-->, lifetime, in the C library's
-<code><!--@val sites.03-double-free.symbol--></code>: the one-byte load at its start (a load, not a store).
+<code><!--@val sites.03-double-free.symbol--></code>: the one-byte load at its start, a load, not a store
+(<code>lbu</code> through <code>a1</code>, <code>rs1 = <!--@val qemu.programs.03-double-free.diag.0.rs1--></code>).
 04: cause <!--@val qemu.programs.04-stack-overflow.faults.0.cause-->, bounds, in the C library's
-<code><!--@val sites.04-stack-overflow.symbol--></code> (called by <code>strcpy</code>): the 17th byte.
+<code><!--@val sites.04-stack-overflow.symbol--></code> (called by <code>strcpy</code>): the store of the 17th byte
+(<code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.04-stack-overflow.diag.0.rs1--></code>).
 05: cause <!--@val qemu.programs.05-overflow-into-neighbour.faults.0.cause-->, bounds, in
-<code><!--@val sites.05-overflow-into-neighbour.symbol--></code>: <code>a[distance] = 'X'</code>.
+<code><!--@val sites.05-overflow-into-neighbour.symbol--></code>: the store <code>a[distance] = 'X'</code>
+(<code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.05-overflow-into-neighbour.diag.0.rs1--></code>).
 06: cause <!--@val qemu.programs.06-off-by-one.faults.0.cause-->, bounds, in the C library's
-<code><!--@val sites.06-off-by-one.symbol--></code>: the terminating NUL, at the same instruction as 04.
+<code><!--@val sites.06-off-by-one.symbol--></code>: the store of the terminating NUL, at the same instruction as 04
+(<code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.06-off-by-one.diag.0.rs1--></code>).
 08: cause <!--@val qemu.programs.08-forged-pointer.faults.0.cause-->, not a capability, in
-<code><!--@val sites.08-forged-pointer.symbol--></code>: the store through the pointer rebuilt from an integer.
-The point of question 3: the check happens wherever a capability is used, so library code that knows nothing about
-Capstone is protected the same way.</p></details>
+<code><!--@val sites.08-forged-pointer.symbol--></code>: the store through the pointer rebuilt from an integer
+(<code>sb</code> through <code>s3</code>, <code>rs1 = <!--@val qemu.programs.08-forged-pointer.diag.0.rs1--></code>).
+Here <code>s3</code> held no capability at all, only the integer address: QEMU's line prints it as
+<code>value</code>, with no bounds.
+The point of question 3: the check happens wherever a capability is used. The C library was recompiled for Capstone,
+but its copy routine contains no bounds test of its own: the refusal came from the store instruction itself, so
+library code is protected the same way as the program's.</p></details>
 
 <h2 id="ex2">Exercise 2: fix the bugs</h2>
-<p>Write your own fixed version of each bug program (05 has none: it exists only to compare with ASan), without looking
-at the provided ones. A fixed program must keep its purpose (the heap program still fills its buffer, the stack
-program still greets), print <code>EDU_OK:&lt;name&gt;-fixed</code> and exit with status 0. Then compare.</p>
+<p>Write your own fixed version of each bug program except 05 (it exists only to compare with ASan), without looking at
+the provided fixes. A fixed program must keep its purpose: 01 still fills its buffer, 04 still greets, and 08 still
+changes the secret's first letter through a second variable, which must now be a pointer, not an integer. It must
+also print <code>EDU_OK:&lt;name&gt;-fixed</code> and exit with status 0. Then compare.</p>
 <details><summary>The provided fixes (spoilers)</summary>
 <!--@src 01-heap-overflow-fixed-->
 <!--@src 02-use-after-free-fixed-->
@@ -56,7 +71,13 @@ program still greets), print <code>EDU_OK:&lt;name&gt;-fixed</code> and exit wit
 does), reject names that do not fit, or keep the flag somewhere a name cannot reach. Only the last one also protects
 against the next bug of the same kind.</p></details></div>
 <p>Running your fixes needs the Capstone toolchain and QEMU; see <a href="instructors.html">For instructors</a>. Without
-them, check your fix on x86-64 with <code>clang -fsanitize=address</code>: it will catch most of what you missed.</p>
+them, check your fixes on x86-64 with <code>clang -fsanitize=address</code>: ASan will catch most of what you missed,
+but not in 07 or 08. ASan never reported the original 07 (an overflow inside one object) or 08 (valid C, and correct on
+x86-64), so a clean ASan run says nothing about those two fixes. Check them another way. For 07, print
+<code>is_admin</code> after the copy and make sure it stays 0 with a name longer than the field; Ubuntu's gcc with its
+default <code>_FORTIFY_SOURCE</code>, which aborted the original 07 (Chapter 4), checks this one call too, but not
+stores in general. For 08, read your fix: no pointer may be rebuilt from an integer. The Capstone compiler warns about
+every such conversion (the warnings in <a href="limits.html#forged">Chapter 4</a>); on x86-64 nothing will.</p>
 
 <h2 id="ex3">Exercise 3: a program nobody ran on Capstone</h2>
 <p>This program reads one byte past the end of a buffer instead of writing it. It was <b>not</b> run on Capstone.
@@ -65,36 +86,81 @@ sure.</p>
 <!--@excerpt runs/2026-12-10/x86-overread/overread-volatile.c 6-15 hl=12-->
 <details><summary>A reasoned answer for Capstone, and the x86-64 records</summary>
 <p>Capstone (reasoned, not recorded): a load is checked against the bounds just like a store (the fault in 03 is a
-load), and p's capability ends at byte 16, so the load should be refused with cause 28. To be sure you would need the
-run's <code>EDU_READY</code> line, no <code>EDU_SURVIVED</code> line, exit status 139, one fault line with cause 28 at
-an address equal to p's end, and <code>main</code>'s calls listed to show the compiler kept the read.</p>
-<p>x86-64 (recorded): the plain build read a byte past the end and went on (<code>c=0</code>, exit 0); the ASan build
-reported a heap-buffer-overflow READ of size 1.</p>
+load), and p's capability covers bytes 0 to 15, so the load of p[16] should be refused with cause 28. To be sure you
+would need the run's <code>EDU_READY</code> line, no <code>EDU_SURVIVED</code> line, exit status 139, one fault line
+with cause 28 at an address equal to p's end, and the load itself in <code>main</code>'s disassembly, to show the
+compiler kept the read. A list of the functions <code>main</code> calls cannot show that: a read is not a call.</p>
+<p>x86-64 (recorded): the program in the plain build read a byte past the end and went on (<code>c=0</code>, exit
+status 0, which the run script prints as <code>EXIT_STATUS:0</code>); the ASan build reported a heap-buffer-overflow
+READ of size 1.</p>
 <!--@excerpt runs/2026-12-10/x86-overread/volatile.plain.txt 1-3-->
 <!--@excerpt runs/2026-12-10/x86-overread/volatile.asan.txt 3-4-->
 <p>Why the <code>volatile</code>? Built without it at <code>-O2</code>, the plain program's <code>main</code> no longer
 calls <code>malloc</code> at all: the compiler deleted the buffer, the <code>memset</code> and the read, and the
-program still printed <code>EDU_SURVIVED</code>. Printing <code>c</code> was not enough to keep the bug.</p>
+program still printed <code>EDU_SURVIVED</code>. That <code>c</code> was printed was not enough to keep the bug. The
+call lists show the buffer disappearing; only the disassembly shows the read itself. With <code>volatile</code>,
+<code>main</code> of the plain build loads one byte at offset 16 from p (<code>movsx esi,BYTE PTR [rax+0x10]</code>);
+without it there is no such load, and <code>c</code> is the constant 0 (<code>xor esi,esi</code>):</p>
 <!--@excerpt runs/2026-12-10/x86-overread/plain.plain.calls.txt 1-1-->
 <!--@excerpt runs/2026-12-10/x86-overread/volatile.plain.calls.txt 1-1-->
+<!--@excerpt runs/2026-12-10/x86-overread/volatile.plain.main.txt 17-18 hl=18-->
+<!--@excerpt runs/2026-12-10/x86-overread/plain.plain.main.txt 8-11 hl=9-->
 </details>
 
 <h2 id="ex4">Exercise 4: break the detector</h2>
 <p>Write a program with a real memory error that Capstone does not stop, and explain from the mechanism why. You wrote
-a first guess at the end of Chapter 3; compare it with Chapter 4. Then go one step further: find a different one.</p>
+a first guess at the end of Chapter 3; compare it with what Chapter 4 shows. Then go one step further: find a
+different one.</p>
 <p>A good answer names the check that should have fired (bounds or lifetime), explains why it did not, says what the
 program needs so the compiler cannot delete the bug (see "Is the bug really in the program?" in Chapter 1), and says
 what a run would have to show to confirm it.</p>
+<details><summary>A worked answer (reasoned, not run)</summary>
+<p>One example beyond 07 and 09: an overflow from one element of a heap array into the next. Every byte it writes is
+inside the one allocation, so the bounds check has nothing to refuse.</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+struct user {
+  char name[8];
+  int is_admin;
+};
+
+int main(void) {
+  struct user *volatile users = calloc(2, sizeof(struct user));
+  if (!users)
+    return 1;
+  /* 19 characters + NUL = 20 bytes for an 8-byte name */
+  const char *volatile input = "AAAAAAAAAAAAmallory";
+  printf("EDU_READY:ex4 copying %zu bytes into users[0].name\n",
+         strlen(input) + 1);
+  fflush(stdout);
+  strcpy(users[0].name, input); /* runs into users[1] */
+  printf("EDU_SURVIVED:ex4 users[1].name=%s\n", users[1].name);
+  free(users);
+  return 0;
+}</code></pre>
+<p>The check that should have fired is bounds. <code>calloc</code> gives the array one capability for its 24 bytes,
+and, as program 07's compiled call shows, the pointer to a field is passed with the bounds of what contains it. The
+copy writes bytes 0 to 19, all inside those 24, so <code>stpcpy</code>'s stores are allowed and
+<code>users[1].name</code> becomes <code>mallory</code>. The <code>volatile</code> pointers keep the compiler from
+working out the copy at compile time. To confirm it, a run would have to show the <code>EDU_READY</code> and
+<code>EDU_SURVIVED</code> lines, exit status 0 and no fault line, and the disassembly would have to show the call to
+<code>strcpy</code> receiving the array's capability. This program was not run on any machine.</p></details>
 
 <h2 id="ex5">Exercise 5: is the result real?</h2>
-<p>The grader below runs the same rules as <code>grader/grade.py</code>. Pick each control log. Each one is the
-recorded QEMU run with one thing broken. Before you press Grade, predict the verdict and say which rule decides it.</p>
+<p>The grader below runs the same rules as <code>grader/grade.py</code>. Pick each doctored log in turn. Each one is
+the recorded QEMU run with one line changed, and the grader shows which. Before you press Grade, predict the verdict
+and say which rule decides it. To grade your own log, pick "Paste your own log": the grader says what a log must
+contain.</p>
 <!--@widget grader-->
-<details><summary>Answer</summary><p>Log A: the bug was never reached (<code>EDU_READY</code> missing), so the program
-FAILs: a crash before the bug could have any cause. Log B: the fault's cause differs from the one the expected table
-names, so it FAILs: the run did not show the check the table predicts. Log C: the control program did not return 7, so
-the whole run is VOID, not FAIL: if a known-good program did not behave, nothing else in that boot can be trusted, in
-either direction. In the recorded runs, 07 and 09 PASS because they ran to the end exactly as predicted for a
-documented limitation; PASS means "as predicted", not "protected".</p></details>
+<details><summary>Answer</summary><p>Doctored log A: the program never reached its bug (<code>EDU_READY</code>
+missing), so it FAILs: a crash before the bug could have any cause. Doctored log B: the fault's cause differs from the
+one the expected table names, so it FAILs: the run did not show the check the table predicts. Doctored log C: the
+control program did not return 7, so the whole run is VOID, not FAIL: if a known-good program did not behave, nothing
+else in that boot can be trusted, in either direction. A run is also VOID without its last line,
+<code>EDU_DONE</code>, which the boot script prints after the last program (the grader's <code>done=False</code>).
+In the recorded runs, 07 and 09 PASS because they ran to the end exactly as predicted for a documented limitation;
+PASS means "as predicted", not "protected".</p></details>
 <p>From the command line, the same check on the recorded run:</p>
 <pre>python3 grader/grade.py runs/2026-12-10/qemu.result-lines.txt runs/2026-12-10/expected.tsv</pre>

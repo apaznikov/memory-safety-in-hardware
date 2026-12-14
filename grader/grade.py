@@ -10,7 +10,11 @@ A fixed program PASSES if it ended with status 0, printed EDU_OK:<name>, and log
 A program whose row says expected_outcome=survives (a documented limitation: the error is real but no check stops it)
 PASSES if it printed EDU_READY and EDU_SURVIVED, ended with status 0, and logged no fault. Without that column a row
 with rc 0 is a fixed program and a row with rc 139 a caught one.
-The run is VOID unless the control (smoke.dom) read 7 and the log contains EDU_DONE.
+The run is VOID unless the control (smoke.dom) read 7 and the log contains EDU_DONE (the line the boot script prints
+after the last program; without it the boot did not finish, or the log was cut).
+A program the log ran (EDU_BEGIN:<name>) that has no row in the table is listed as NOT GRADED, after the graded rows.
+It changes neither the verdict nor the exit status: the table decides what is graded, and an extra program can make
+no graded program right or wrong. The summary line counts it.
 The grader checks the cause, not the pc: it proves which KIND of check fired (bounds or lifetime), not where.
 Give it ONE boot's segment: two concatenated boots give duplicate causes and fail.
 Exit status: 0 all pass, 1 any fail, 2 VOID or bad input. No data is an error, never a pass.
@@ -48,6 +52,10 @@ def segments(text):
     return out
 
 
+def causes_of(s):
+    return [int(c) for c in re.findall(r'(?:sublet|capstone): fault cause=(\d+)', s['faults'])]
+
+
 def main():
     if len(sys.argv) not in (2, 3):
         print(__doc__); return 2
@@ -69,7 +77,7 @@ def main():
         if s is None:
             verdict, why = 'FAIL', 'did not run (no EDU_BEGIN/EDU_EXIT pair)'
         else:
-            causes = [int(c) for c in re.findall(r'(?:sublet|capstone): fault cause=(\d+)', s['faults'])]
+            causes = causes_of(s)
             if outcome == 'survives':
                 ready = f'EDU_READY:{p}' in s['body']
                 survived = f'EDU_SURVIVED:{p}' in s['body']
@@ -87,7 +95,14 @@ def main():
             verdict = 'PASS' if ok else 'FAIL'
         fails += verdict == 'FAIL'
         print(f'{verdict}\t{p}\t{why}')
-    print(f'{"ALL PASS" if not fails else f"{fails} FAIL"} ({len(expected)} programs)')
+    known = {row['program'] for row in expected}
+    extra = [p for p in dict.fromkeys(re.findall(r'EDU_BEGIN:(\S+)', log)) if p not in known]
+    for p in extra:
+        s = segs.get(p)
+        seen = f'rc={s["rc"]} faults={causes_of(s)}' if s else 'no EDU_EXIT line'
+        print(f'NOT GRADED\t{p}\tno expectation in the table ({seen})')
+    more = f', {len(extra)} not graded' if extra else ''
+    print(f'{"ALL PASS" if not fails else f"{fails} FAIL"} ({len(expected)} programs{more})')
     return 1 if fails else 0
 
 

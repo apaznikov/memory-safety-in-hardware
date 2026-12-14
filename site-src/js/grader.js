@@ -27,6 +27,11 @@
     });
     return out;
   }
+  function causesOf(s) {
+    var causes = [], cre = /\b[a-z]+: fault cause=(\d+)/g   /* the kernel's prefix, or capstone: as shown on these pages */, c;
+    while ((c = cre.exec(s.faults))) causes.push(parseInt(c[1], 10));
+    return causes;
+  }
   function pyList(a) { return '[' + a.join(', ') + ']'; }
   function pyBool(b) { return b ? 'True' : 'False'; }
   /* grade(logText, expectedRows) -> {lines, status} exactly as grade.py prints them */
@@ -44,9 +49,7 @@
       var s = segs[p], verdict, why;
       if (!s) { verdict = 'FAIL'; why = 'did not run (no EDU_BEGIN/EDU_EXIT pair)'; }
       else {
-        var causes = [], cre = /\b[a-z]+: fault cause=(\d+)/g   /* the kernel's prefix, or capstone: as shown on these pages */, c;
-        while ((c = cre.exec(s.faults))) causes.push(parseInt(c[1], 10));
-        var ok, ready, survived;
+        var causes = causesOf(s), ok, ready, survived;
         if (outcome === 'survives') {
           ready = s.body.indexOf('EDU_READY:' + p) >= 0; survived = s.body.indexOf('EDU_SURVIVED:' + p) >= 0;
           ok = ready && survived && s.rc === 0 && !causes.length;
@@ -65,12 +68,25 @@
       if (verdict === 'FAIL') fails++;
       lines.push(verdict + '\t' + p + '\t' + why);
     });
-    lines.push((fails ? fails + ' FAIL' : 'ALL PASS') + ' (' + expected.length + ' programs)');
+    /* programs the log ran that the table does not name: listed, never graded, never counted as a FAIL */
+    var known = Object.create(null), extra = [], bre = /EDU_BEGIN:(\S+)/g, m;
+    expected.forEach(function (row) { known[row.program] = true; });
+    while ((m = bre.exec(log))) if (!known[m[1]] && extra.indexOf(m[1]) < 0) extra.push(m[1]);
+    extra.forEach(function (p) {
+      var s = segs[p];
+      lines.push('NOT GRADED\t' + p + '\tno expectation in the table (' + (s ? 'rc=' + s.rc + ' faults=' + pyList(causesOf(s)) : 'no EDU_EXIT line') + ')');
+    });
+    lines.push((fails ? fails + ' FAIL' : 'ALL PASS') + ' (' + expected.length + ' programs' + (extra.length ? ', ' + extra.length + ' not graded' : '') + ')');
     return { lines: lines, status: fails ? 1 : 0 };
   }
   window.EduGrader = { grade: grade, unsplice: unsplice, segments: segments };
 
-  /* samples: the recorded runs, and copies of one with a single thing broken (none of which may PASS) */
+  /* samples: the recorded runs, and copies of one with a single line changed (none of which may PASS) */
+  function changedLine(a, b) {
+    var x = a.split('\n'), y = b.split('\n');
+    for (var i = 0; i < Math.max(x.length, y.length); i++) if (x[i] !== y[i]) return { n: i + 1, was: x[i] || '', now: y[i] || '' };
+    return null;
+  }
   function samples() {
     var E = W.EDU, out = [], q = E.qemu_raw, b = E.board_raw;
     if (q) out.push({ id: 'qemu', label: W.t('g_qemu'), text: q });
@@ -82,9 +98,27 @@
         out.push({ id: 'cause', label: W.t('g_cause', { p: bug }), text: q.replace(new RegExp('(EDU_FAULT:' + esc(bug) + ': [^\\n]*?fault cause=)(\\d+)'), function (m, a, c) { return a + (c === '28' ? '25' : '28'); }) });
       }
       out.push({ id: 'control', label: W.t('g_control'), text: q.replace(/EDU_EXIT:control-smoke:7/, 'EDU_EXIT:control-smoke:1') });
+      out.forEach(function (s) { if (s.id !== 'qemu' && s.id !== 'board') s.change = changedLine(q, s.text); });
     }
     out.push({ id: 'paste', label: W.t('g_paste'), text: '' });
     return out;
+  }
+  /* the verdict's reason in words, read from grade()'s own lines */
+  function reason(r) {
+    var last = r.lines[r.lines.length - 1];
+    if (r.status === 2) {
+      var m = /^VOID: control=(\S+) done=(\S+)/.exec(last);
+      if (!m) return last;
+      var why = [];
+      if (m[1] === 'missing') why.push(W.t('g_void_nocontrol'));
+      else if (m[1] !== '7') why.push(W.t('g_void_control', { c: m[1] }));
+      if (m[2] !== 'True') why.push(W.t('g_void_nodone'));
+      return why.join(' ');
+    }
+    var failed = r.lines.filter(function (l) { return /^FAIL\t/.test(l); }).map(function (l) { return l.split('\t')[1]; });
+    var skipped = r.lines.filter(function (l) { return /^NOT GRADED\t/.test(l); }).length;
+    var s = r.status === 1 ? W.t('g_fail_why', { n: failed.length, p: failed.join(', ') }) : W.t('g_pass_why');
+    return s + (skipped ? ' ' + W.t('g_notgraded_n', { n: skipped }) : '');
   }
 
   W.register('grader', function (root) {
@@ -92,27 +126,49 @@
     var ss = samples();
     var sel = W.el('select', { id: 'grader-pick' });
     ss.forEach(function (s) { sel.appendChild(W.el('option', { value: s.id, text: s.label })); });
-    var ta = W.el('textarea', { spellcheck: 'false', 'aria-label': W.t('grader_log') });
+    var ta = W.el('textarea', { spellcheck: 'false', 'aria-label': W.t('grader_log'), 'aria-describedby': 'grader-help', placeholder: W.t('g_placeholder') });
     var run = W.el('button', { class: 'btn primary', type: 'button', text: W.t('grade_it') });
+    var help = W.el('p', { id: 'grader-help', class: 'w-note', style: 'margin:0 0 8px;font-size:.85rem;color:var(--ink-2)' });
+    var change = W.el('div', { class: 'g-change', style: 'margin:0 0 8px' });
     var res = W.el('div');
     f.body.appendChild(W.el('div', { class: 'controls', style: 'margin:0 0 10px' }, [W.el('label', { for: 'grader-pick', text: W.t('grader_pick') }), sel, run]));
+    f.body.appendChild(help);
+    f.body.appendChild(change);
     f.body.appendChild(ta);
     f.body.appendChild(res);
-    function load() { var s = ss.filter(function (x) { return x.id === sel.value; })[0]; ta.value = s.text; res.innerHTML = ''; }
+    function load() {
+      var s = ss.filter(function (x) { return x.id === sel.value; })[0];
+      ta.value = s.text; res.innerHTML = ''; change.innerHTML = '';
+      help.textContent = s.id === 'paste' ? W.t('g_paste_help') : '';
+      help.hidden = s.id !== 'paste';
+      if (s.change) {
+        var c = s.change;
+        change.appendChild(W.el('p', { style: 'margin:0 0 4px;font-size:.85rem;color:var(--ink-2)', text: W.t('g_changed', { n: c.n }) }));
+        change.appendChild(W.el('pre', { class: 'log', style: 'font-size:12px;margin:0' }, [
+          W.el('span', { style: 'display:block;color:var(--refuse)', text: '− ' + c.was }),
+          W.el('span', { style: 'display:block;color:var(--ok)', text: '+ ' + c.now })]));
+        /* bring the changed line into the box's view */
+        var lh = parseFloat(getComputedStyle(ta).lineHeight) || 18;
+        ta.scrollTop = Math.max(0, (c.n - 3) * lh);
+      } else ta.scrollTop = 0;
+    }
     function go() {
       var r = grade(ta.value, W.EDU.expected);
       res.innerHTML = '';
       var head = r.status === 0 ? ['done', W.t('g_allpass')] : r.status === 1 ? ['caught', W.t('g_fail')] : ['missed', W.t('g_void')];
       res.appendChild(W.el('div', { class: 'verdict', role: 'status' }, [W.el('span', { class: 'tag ' + head[0], text: head[1] }),
         W.el('span', { class: 'mono', style: 'font-size:.8rem;color:var(--muted)', text: W.t('g_exit', { s: r.status }) })]));
+      res.appendChild(W.el('p', { class: 'g-reason', style: 'margin:6px 0 10px', text: reason(r) }));
       var rows = r.lines.filter(function (l) { return l.split('\t').length === 3; });
       if (rows.length) {
         var tb = W.el('table');
         tb.appendChild(W.el('tr', null, [W.el('th', { text: W.t('g_verdict') }), W.el('th', { text: W.t('g_program') }), W.el('th', { text: W.t('g_why') })]));
         rows.forEach(function (l) {
           var p = l.split('\t');
-          var surv = /expected to survive/.test(p[2]);
-          tb.appendChild(W.el('tr', null, [W.el('td', null, W.el('span', { class: 'tag ' + (p[0] === 'PASS' ? (surv ? 'missed' : 'done') : 'caught solid'), title: surv ? W.t('g_surv_title') : '', text: p[0] + (surv && p[0] === 'PASS' ? ' · ' + W.t('g_surv') : '') })),
+          var surv = /expected to survive/.test(p[2]), skip = p[0] === 'NOT GRADED';
+          var cls = skip ? 'plain' : p[0] === 'PASS' ? (surv ? 'missed' : 'done') : 'caught solid';
+          var txt = skip ? W.t('g_notgraded') : p[0] + (surv && p[0] === 'PASS' ? ' · ' + W.t('g_surv') : '');
+          tb.appendChild(W.el('tr', null, [W.el('td', null, W.el('span', { class: 'tag ' + cls, title: surv ? W.t('g_surv_title') : '', text: txt })),
             W.el('td', { class: 'mono', style: 'font-size:.82rem', text: p[1] }), W.el('td', { class: 'mono', style: 'font-size:.76rem;color:var(--ink-2)', text: p[2] })]));
         });
         res.appendChild(W.el('div', { class: 'table-scroll' }, tb));
@@ -120,6 +176,6 @@
       res.appendChild(W.el('details', null, [W.el('summary', { text: W.t('g_raw') }), W.el('pre', { class: 'log', style: 'font-size:12px', text: r.lines.join('\n') })]));
     }
     sel.addEventListener('change', load); run.addEventListener('click', go);
-    load(); go();
+    load();   /* nothing is graded until the reader presses Grade */
   });
 })();

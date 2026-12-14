@@ -5,8 +5,10 @@
 
 Inputs: every recorded run under runs/ with its table, each also with the kernel prefix shown as on the site, plus
 controls made from them (bug never reached, wrong cause, survived, failed control, missing EDU_DONE, empty log,
-spliced board line). Every doctored control must also read FAIL or VOID
-(DEAD otherwise). Exit 1 on any difference or dead control, 2 if nothing was compared.
+spliced board line, and a program the table does not name). Every doctored control must also read FAIL or VOID
+(DEAD otherwise). The unnamed program must be listed as NOT GRADED and leave the verdict as it was (MISS otherwise):
+both graders dropping it silently would still agree with each other. Exit 1 on any difference, dead control or miss,
+2 if nothing was compared.
 """
 import csv
 import json
@@ -49,9 +51,20 @@ def cases():
                             exp_used, True))
             out.append((f'{log.name} control 1', t.replace('EDU_EXIT:control-smoke:7', 'EDU_EXIT:control-smoke:1'), exp_used, True))
             out.append((f'{log.name} no DONE', t.replace('EDU_DONE', 'EDU_D0NE'), exp_used, True))
+            # a learner's own program, e.g. Exercise 3's over-read, pasted in with a fault: listed, never graded
+            extra = ('EDU_BEGIN:10-over-read\nEDU_READY:10-over-read reading p[16]\n'
+                     f'EDU_FAULT:10-over-read: [    3.000000] {KP}fault cause=28 pc=0x3ff7fe1a00\n'
+                     'EDU_EXIT:10-over-read:139\nEDU_DONE')
+            if 'EDU_DONE' in t:
+                out.append((f'{log.name} unknown program', t.replace('EDU_DONE', extra, 1), exp_used, 'extra'))
             out.append((f'{log.name} spliced', t.replace(f'EDU_READY:{bug}', f'EDU_READY:{bug[:6]}[   12.345678] {KP}fault x\n{bug[6:]}', 1) if bug else t, exp_used, False))
     out.append(('empty', '', ROOT / 'programs/expected.tsv', True))
     return out
+
+
+def extra_block(text):
+    i = text.index('EDU_BEGIN:10-over-read')
+    return text[i:text.index('EDU_DONE', i) + len('EDU_DONE')]
 
 
 def py_grade(text, exp):
@@ -77,9 +90,16 @@ def main():
             js = pg.evaluate('([t, r]) => EduGrader.grade(t, r)', [text, rows])
             py_lines, py_rc = py_grade(text, exp)
             same = js['lines'] == py_lines and js['status'] == py_rc
-            fired = py_rc != 0 if must_fail else True     # a doctored control that still reads ALL PASS tests nothing
+            if must_fail == 'extra':
+                # listed, and the verdict unchanged: the same text without the extra program grades the same
+                base_lines, base_rc = py_grade(text.replace(extra_block(text), 'EDU_DONE'), exp)
+                fired = ('NOT GRADED\t10-over-read\tno expectation in the table (rc=139 faults=[28])' in py_lines
+                         and py_rc == base_rc and py_lines[-1].startswith(base_lines[-1].split(' (')[0])
+                         and py_lines[-1].endswith(', 1 not graded)'))
+            else:
+                fired = py_rc != 0 if must_fail else True     # a doctored control that still reads ALL PASS tests nothing
             bad += not (same and fired)
-            tag = 'OK  ' if same and fired else ('DIFF' if not same else 'DEAD')
+            tag = 'OK  ' if same and fired else ('DIFF' if not same else ('MISS' if must_fail == 'extra' else 'DEAD'))
             print(tag + f'  {name}: rc py={py_rc} js={js["status"]}  {py_lines[-1][:60]}')
             if not same:
                 print('   py:', json.dumps(py_lines)[:400]); print('   js:', json.dumps(js['lines'])[:400])
