@@ -8,12 +8,17 @@
 Fails (exit 1) on any console error, any widget that did not mount, or any widget whose result disagrees with
 docs/data.js. The expected values are read from the data the build wrote, never typed here.
 """
+import json
 import sys
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import machine_model as MM   # noqa: E402  the Python twin of js/machine.js
+
 BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765').rstrip('/')
-PAGES = ['index.html', 'intro.html', 'bugs.html', 'under-the-hood.html', 'hardware.html', 'limits.html', 'asan.html',
+PAGES = ['index.html', 'intro.html', 'bugs.html', 'under-the-hood.html', 'hardware.html', 'machine.html', 'limits.html', 'asan.html',
          'exercises.html', 'instructors.html', 'glossary.html']
 fails = []
 
@@ -129,14 +134,80 @@ def main():
                 for label, needle in [('Capstone · QEMU', I['revoked_word']), ('x86-64', 'balance=1000000'), ('x86-64 + ASan', 'heap-use-after-free')]:
                     tl.get_by_role('tab', name=label, exact=True).click()
                     check(needle in tl.locator('.narr').inner_text(), f'timeline on {label}: {needle}')
+            if name == 'machine.html':
+                test_machine(pg, E, I)
             pg.locator('.theme-btn').click()
             th = pg.evaluate('document.documentElement.getAttribute("data-theme")')
             check(th in ('light', 'dark'), f'{name}: theme toggle sets {th}')
             check(not errs, f'{name}: no console errors {errs[:2]}')
             pg.close()
+        # the machine at phone width: nothing wider than the screen
+        ctx = b.new_context(viewport={'width': 390, 'height': 844})
+        pg = ctx.new_page()
+        pg.goto(f'{BASE}/machine.html')
+        pg.wait_for_timeout(300)
+        pg.select_option('.mc-pick', '05-use-after-free')
+        pg.locator('.mc-side .btn').nth(2).click()
+        sw = pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')
+        check(sw[0] <= sw[1], f'machine.html at 390 px: no horizontal page scroll (scrollWidth {sw[0]})')
+        ctx.close()
         b.close()
     print(f'{len(fails)} failure(s)')
     return 1 if fails else 0
+
+
+TAG = {'stopped': 'caught', 'missed': 'missed', 'clean': 'done', 'unknown': 'limit'}
+
+
+def test_machine(pg, E, I):
+    """The capability machine: the JavaScript engine must agree with machine_model.py, which the build checked against
+    the records, on every preset and vector; the page must show each preset's verdicts and run a program typed in."""
+    shipped = [(p['program'], p['code']) for p in E['machine']['presets']]
+    check(shipped == [(p['program'], p['code']) for p in MM.PRESETS], 'machine: data.js ships machine_model.PRESETS')
+    progs = [(p['program'], p['code'], True) for p in MM.PRESETS] + list(MM.VECTORS) + [(n, c, True) for n, c, _ in MM.VARIANTS]
+    bad = []
+    for name, code, shrink in progs:
+        want = json.loads(json.dumps(MM.signature(MM.run(code, shrink))))
+        got = pg.evaluate('([c, s]) => Machine.signature(Machine.run(c, s))', [code, shrink])
+        if got != want:
+            bad.append(name)
+    check(not bad, f'machine: the JS engine agrees with machine_model.py on {len(progs)} programs (differ: {bad[:5]})')
+    w = pg.locator('[data-widget=machine]')
+    for pre in MM.PRESETS:
+        res = MM.run(pre['code'])['result']
+        w.locator('.mc-pick').select_option(pre['program'])
+        w.locator('.mc-side .btn').nth(2).click()
+        tags = w.locator('.mc-lane-head .tag')
+        cls = [tags.nth(k).get_attribute('class').split()[-1] for k in range(3)]
+        want = [TAG[res[k]['verdict']] for k in MM.MACHINES]
+        check(cls == want, f'machine: {pre["program"]} ends {want} on x86-64, ASan, Capstone (got {cls})')
+        agree = w.locator('.mc-agree.yes').count()
+        check(agree == 3, f'machine: {pre["program"]} agrees with its record on 3 machines (got {agree})')
+    # a program typed in: no recorded column, a verdict on every machine
+    w.locator('.mc-bar .btn').click()
+    w.locator('textarea.mc-code').fill("call f {\n  char buf[16]\n  p = buf\n}\np[0] = 'X'")
+    w.locator('.mc-editor .btn.primary').click()
+    w.locator('.mc-side .btn').nth(2).click()
+    cls = [w.locator('.mc-lane-head .tag').nth(k).get_attribute('class').split()[-1] for k in range(3)]
+    check(cls == ['missed', 'caught', 'missed'], f'machine: a typed use after return: ASan alone stops it (got {cls})')
+    check(w.locator('.mc-pick').input_value() == '' and w.locator('.mc-agree').count() == 0,
+          'machine: a typed program is "your program", with no recorded column')
+    check(w.locator('.mc-lane .prov.model').count() == 3, 'machine: every lane is labelled model')
+    w.locator('textarea.mc-code').fill('p = malloc(16)\np[0] == 1')
+    w.locator('.mc-editor .btn.primary').click()
+    check(w.locator('.mc-err').is_visible() and I['mc_err_line'].replace('{line}', '2') in w.locator('.mc-err').inner_text(),
+          'machine: a syntax error names its line')
+    # the stack-narrowing assumption: off, program 10 no longer agrees with its record on Capstone
+    w.locator('.mc-pick').select_option('10-overflow-between-locals')
+    w.locator('.mc-check input').uncheck()
+    w.locator('.mc-side .btn').nth(2).click()
+    check(w.locator('.mc-agree.no').count() == 1, 'machine: with narrowing off, 10 differs from its record on one machine')
+    w.locator('.mc-check input').check()
+    # keyboard: the arrow keys step
+    w.locator('.mc-pick').select_option('01-heap-overflow')
+    w.locator('.mc-listing').focus()
+    pg.keyboard.press('ArrowRight')
+    check(w.locator('.mc-side .mono').inner_text().startswith('2 /'), 'machine: ArrowRight steps forward')
 
 
 if __name__ == '__main__':

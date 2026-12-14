@@ -164,7 +164,7 @@
   window.W = { EDU: EDU, el: el, svg: svg, t: t, hex: hex, store: store, reduced: reduced, tip: tip, hideTip: hideTip,
     shell: shell, seg: seg, nextId: nextId, mount: mount, focusScroll: focusScroll, replayHref: replayHref, prov: prov, logPre: logPre, stamp: stamp, causeName: causeName, register: register };
   /* "program 03" in text a widget draws links to that program, as the build does for the page text */
-  var PROG_RE = /(\b[Pp]rograms?|(?:^|[^\wа-яё])[Пп]рограмм[а-яё]*)((?:\s| )+0[1-9](?:(?:,\s*|,?\s+and\s+|\s+or\s+|\s+и\s+|\s+или\s+)0[1-9])*)\b/;
+  var PROG_RE = /(\b[Pp]rograms?|(?:^|[^\wа-яё])[Пп]рограмм[а-яё]*)((?:\s| )+(?:0[1-9]|10)(?:(?:,\s*|,?\s+and\s+|\s+or\s+|\s+и\s+|\s+или\s+)(?:0[1-9]|10))*)\b/;
   var NO_LINK = /^(A|CODE|PRE|BUTTON|SELECT|OPTION|TEXTAREA|LABEL|SUMMARY|H1|H2|H3|SCRIPT|STYLE)$/;
   var progTitle = {};
   (EDU.catalog || []).forEach(function (r) { progTitle[r.program.slice(0, 2)] = r.program + ' · ' + r.title; });
@@ -183,8 +183,8 @@
       if (!m) return;
       var frag = document.createDocumentFragment(), start = m.index + m[1].length;
       frag.appendChild(document.createTextNode(s.slice(0, start)));
-      m[2].split(/(0[1-9])/).forEach(function (part) {
-        if (/^0[1-9]$/.test(part) && progTitle[part]) {
+      m[2].split(/(0[1-9]|10)/).forEach(function (part) {
+        if (/^(0[1-9]|10)$/.test(part) && progTitle[part]) {
           frag.appendChild(el('a', { class: 'prog-ref', href: here + '#p' + part, title: progTitle[part], text: part }));
         } else if (part) frag.appendChild(document.createTextNode(part));
       });

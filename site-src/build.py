@@ -37,6 +37,7 @@ sys.path.insert(0, str(HERE))
 import data as D          # noqa: E402
 import scenarios          # noqa: E402
 import highlight as H     # noqa: E402
+import machine_model as MM   # noqa: E402
 
 ROOT = HERE.parent
 OUT = ROOT / 'docs'
@@ -55,6 +56,9 @@ PAGES = [  # file, nav label, chapter, title, description
      'What a capability is, where its bounds come from, and how freeing an object revokes it.'),
     ('hardware.html', 'Hardware', '3', 'Hardware',
      'Step through five of the bugs Capstone stops, on the heap and the stack, in QEMU and on an FPGA board, and decode the exception each raises.'),
+    ('machine.html', 'Machine', '·', 'The capability machine',
+     'Run a short program on three models side by side, Capstone, AddressSanitizer and plain x86-64, and compare each '
+     'verdict with the recorded runs.'),
     ('limits.html', 'The edges', '4', 'The edges',
      'What capabilities do not catch, what they refuse that ordinary code relies on, and what they cost.'),
     ('asan.html', 'Software checks', '5', 'Software checks: AddressSanitizer',
@@ -66,7 +70,7 @@ PAGES = [  # file, nav label, chapter, title, description
     ('glossary.html', 'Glossary', '', 'Glossary', 'Every term the tutorial uses, in one place.'),
 ]
 JS_ORDER = ['core', 'theme', 'memstrip', 'replay', 'hero', 'lab', 'timeline', 'decoder', 'splice', 'asmx', 'grader',
-            'quiz', 'charts']
+            'quiz', 'charts', 'machine']
 
 
 class BuildError(Exception):
@@ -313,6 +317,42 @@ def fb_hero(d):
             f'{body}</table></div>')
 
 
+def fb_machine(d):
+    """Without JavaScript: the model's verdict on each preset, as a table (the gate has checked it against the records)."""
+    legal = {r['program'] for r in d['catalog'] if r['kind'] == 'legal-c'}
+
+    def cell(r, prog):
+        st = r['status']
+        if r['verdict'] == 'stopped':
+            if st['kind'] == 'cause':
+                return bt('mx_refused' if prog in legal else 'mx_stopped', 'refused: cause' if prog in legal else 'stopped: cause') + f' {st["code"]}'
+            if st['kind'] == 'asan':
+                return bt('mx_reported', 'reported: ') + st['code']
+            return bt('mx_libc', 'aborted by libc')
+        if prog in legal and r['verdict'] == 'clean':
+            return bt('mx_legal', 'runs, as C allows')
+        return bt('mx_not_stopped', 'not stopped')
+    rows = ''
+    for pre in MM.PRESETS:
+        res = MM.run(pre['code'])['result']
+        rows += f'<tr><td class="prog">{esc(pre["program"])}</td>' + ''.join(f'<td>{esc(cell(res[k], pre["program"]))}</td>' for k in MM.MACHINES) + '</tr>'
+    head = (f'<tr><th>{bt("th_program", "Program")}</th><th>x86-64</th><th>x86-64 + ASan</th><th>Capstone</th></tr>')
+    return (fb_text(bt('fb_machine', 'The capability machine needs JavaScript. Without it, here is the model\'s verdict '
+                                     'on each of the ten programs; every one agrees with the recorded runs.'))
+            + f'<div class="table-scroll"><table class="matrix">{head}{rows}</table></div>')
+
+
+def machine_gate(data):
+    """The capability machine's model must give every preset's recorded outcome on every machine (machine_model.gate)."""
+    problems, compared = MM.gate(data, ROOT)
+    want = len(MM.MACHINES) * len(MM.PRESETS) + sum(len(v[2]) for v in MM.VARIANTS)
+    if not problems and compared != want:
+        problems.append(f'compared {compared} outcomes, expected {want}')
+    if problems:
+        raise BuildError('the capability machine disagrees with the records:\n  ' + '\n  '.join(problems))
+    return compared
+
+
 def splice_excerpt(raw):
     """The no-JS view of the board console: the first program whose kernel fault line lands inside its own output line,
     from its EDU_BEGIN to its EDU_FAULT record, whole lines only."""
@@ -343,6 +383,7 @@ STATIC_FALLBACK = {
     'predict': lambda d, a: fb_text(bt('fb_predict', 'The prediction grid needs JavaScript. The recorded results are in Chapter 5.')),
     'cost': lambda d, a: fb_cost(d),
     'strips': lambda d, a: fb_text(bt('fb_strips', 'The instruction strips need JavaScript.')),
+    'machine': lambda d, a: fb_machine(d),
 }
 
 
@@ -358,7 +399,8 @@ def widget(kind, arg, data, sc, opt=None):
         fb = STATIC_FALLBACK[kind](data, arg)
     else:
         raise BuildError(f'unknown widget {kind}')
-    wide = ' wide' if kind in ('replay', 'lab', 'timeline', 'matrix', 'predict', 'decoder', 'splice', 'asmx', 'grader', 'strips', 'hero') else ''
+    wide = ' wide' if kind in ('replay', 'lab', 'timeline', 'matrix', 'predict', 'decoder', 'splice', 'asmx', 'grader', 'strips', 'hero',
+                               'machine') else ''
     anchor = f' id="replay-{esc(arg)}"' if kind == 'replay' else ''
     return (f'<div class="w{wide}"{anchor} data-widget="{esc(kind)}" data-arg="{esc(arg or "")}">'
             f'<div class="fallback">{fb}</div></div>')
@@ -467,8 +509,8 @@ def render_body(text, data, sc):
 
 
 PROG_REF = {
-    'en': re.compile(r'\b([Pp]rograms?)((?:\s|&nbsp;)+0[1-9](?:(?:,\s*|,?\s+and\s+|\s+or\s+)0[1-9])*)\b'),
-    'ru': re.compile(r'(?<!\w)([Пп]рограмм[а-яё]*)((?:\s|&nbsp;)+0[1-9](?:(?:,\s*|\s+и\s+|\s+или\s+)0[1-9])*)\b'),
+    'en': re.compile(r'\b([Pp]rograms?)((?:\s|&nbsp;)+(?:0[1-9]|10)(?:(?:,\s*|,?\s+and\s+|\s+or\s+)(?:0[1-9]|10))*)\b'),
+    'ru': re.compile(r'(?<!\w)([Пп]рограмм[а-яё]*)((?:\s|&nbsp;)+(?:0[1-9]|10)(?:(?:,\s*|\s+и\s+|\s+или\s+)(?:0[1-9]|10))*)\b'),
 }
 NO_LINK = {'a', 'code', 'pre', 'button', 'h1', 'h2', 'h3', 'summary', 'script', 'svg', 'title', 'select', 'option',
            'textarea', 'label'}
@@ -481,7 +523,7 @@ def link_programs(body, fname, catalog):
     href = '' if fname == 'bugs.html' else 'bugs.html'
 
     def nums(m):
-        return m[1] + re.sub(r'0[1-9]', lambda n: (f'<a class="prog-ref" href="{href}#p{n[0]}" title="{esc(titles[n[0]])}">{n[0]}</a>'
+        return m[1] + re.sub(r'0[1-9]|10', lambda n: (f'<a class="prog-ref" href="{href}#p{n[0]}" title="{esc(titles[n[0]])}">{n[0]}</a>'
                                                      if n[0] in titles else n[0]), m[2])
     out, skip = [], 0
     for part in re.split(r'(<[^>]+>)', body):
@@ -833,6 +875,7 @@ def build(lang, run, dev, pending=False):
     data = D.load(run)
     if not data['board'] and not (dev or pending):
         raise BuildError(f'{run}: no board record (use --pending to publish with the FPGA run marked pending)')
+    compared = machine_gate(data)
     strings, BT, SVG_T, catalog = load_strings(lang)
     ids = english_ids(data) if lang != 'en' else None
     LANG = lang
@@ -866,6 +909,7 @@ def build(lang, run, dev, pending=False):
     public['sources_html'] = {k: H.c(v.rstrip('\n')) for k, v in data['sources'].items()}
     public['scenarios'] = sc
     public['matrix'] = matrix(data)
+    public['machine'] = {'presets': [{'program': p['program'], 'code': p['code']} for p in MM.PRESETS]}
     public['i18n'] = {k: ru_typography(v) if lang == 'ru' and isinstance(v, str) else v for k, v in strings.items()}
     (out / 'data.js').write_text('window.EDU=' + json.dumps(public, separators=(',', ':')) + ';\n', encoding='utf-8')
     (out / '.nojekyll').write_text('')
@@ -878,7 +922,8 @@ def build(lang, run, dev, pending=False):
         html = page_html(i, page, link_glossary(body, lang, page[0]), lang, strings)
         (out / page[0]).write_text(ru_typography(html) if lang == 'ru' else html, encoding='utf-8')
     audit_output(out)
-    print(f'built {len(PAGES)} pages ({lang}) from {run} into {out.relative_to(ROOT)}'
+    print(f'built {len(PAGES)} pages ({lang}) from {run} into {out.relative_to(ROOT)}; machine model agrees with '
+          f'{compared} recorded outcomes'
           + ('' if data['board'] else (' (FPGA run pending)' if pending else ' (DEV PREVIEW: no board record)')))
 
 
