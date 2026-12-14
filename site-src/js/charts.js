@@ -126,11 +126,15 @@
   });
 
   /* dot-and-range chart: one row per loop and build, a bar from 0 to the median, whiskers for min..max */
+  /* a number in the page's language: Russian writes the decimal comma */
+  function dec(t) { return document.documentElement.lang === 'ru' ? t.replace('.', ',') : t; }
+  function num(v, d) { return dec(v.toFixed(d)); }
+
   W.register('cost', function (root) {
-    var C = W.EDU.cost, loops = Object.keys(C);
+    var C = W.EDU.cost, loops = Object.keys(C), ns = ' ' + W.t('unit_ns');
     var f = W.shell(root, W.t('cost_title'), W.t('cost_foot', { env: W.EDU.cost_env.replace(/\n/g, ' · ') }));
     f.body.appendChild(W.el('div', { class: 'big-ratios' }, loops.map(function (l) {
-      return W.el('div', { class: 'ratio' }, [W.el('b', { text: '\u00d7' + (C[l].asan.median / C[l].plain.median).toFixed(2) }), W.el('span', { text: W.t('ratio_of', { l: W.t('loop_' + l) }) })]);
+      return W.el('div', { class: 'ratio' }, [W.el('b', { text: '\u00d7' + num(C[l].asan.median / C[l].plain.median, 2) }), W.el('span', { text: W.t('ratio_of', { l: W.t('loop_' + l) }) })]);
     })));
     var rows = [];
     loops.forEach(function (l) { ['plain', 'asan'].forEach(function (b) { rows.push({ loop: l, build: b, v: C[l][b] }); }); });
@@ -142,7 +146,7 @@
     var ticks = 5, step = niceStep(max / ticks);
     for (var tv = 0; tv <= max; tv += step) {
       s.appendChild(W.svg('line', { class: 'gridl', x1: x(tv), x2: x(tv), y1: top - 4, y2: H - 40 }));
-      s.appendChild(W.svg('text', { class: 'axis', x: x(tv), y: H - 26, 'text-anchor': 'middle' }, [W.svg('tspan', { style: 'font:400 11px JetBrains Mono, monospace;fill:var(--muted)', text: (+tv.toFixed(3)).toString() })]));
+      s.appendChild(W.svg('text', { class: 'axis', x: x(tv), y: H - 26, 'text-anchor': 'middle' }, [W.svg('tspan', { style: 'font:400 11px JetBrains Mono, monospace;fill:var(--muted)', text: dec(String(+tv.toFixed(3))) })]));
     }
     var y = top;
     rows.forEach(function (r, i) {
@@ -152,12 +156,12 @@
       var bar = W.svg('rect', { x: L, y: cy - 7, width: Math.max(1, x(r.v.median) - L - 2), height: 14, rx: 4, fill: col, opacity: 0.85 });
       s.appendChild(bar);
       s.appendChild(W.svg('line', { x1: x(r.v.min), x2: x(r.v.max), y1: cy, y2: cy, stroke: 'var(--ink)', 'stroke-width': 1.5 }));
-      s.appendChild(W.svg('text', { class: 'val', x: x(r.v.max) + 8, y: cy + 4, text: r.v.median.toFixed(3) }));
+      s.appendChild(W.svg('text', { class: 'val', x: x(r.v.max) + 8, y: cy + 4, text: num(r.v.median, 3) }));
       var hit = W.svg('rect', { x: L, y: y, width: Wd - L, height: rowH, fill: 'transparent', tabindex: 0, role: 'img',
-        'aria-label': W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + ': ' + W.t('median') + ' ' + r.v.median.toFixed(4) + ' ns' });
+        'aria-label': W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + ': ' + W.t('median') + ' ' + num(r.v.median, 4) + ns });
       W.tip(hit, function () {
-        return '<b>' + W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + '</b><br>' + W.t('median') + ' ' + r.v.median.toFixed(4) + ' ns<br>'
-          + W.t('range') + ' ' + r.v.min.toFixed(4) + '–' + r.v.max.toFixed(4) + ' ns<br>' + r.v.n + ' ' + W.t('runs');
+        return '<b>' + W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + '</b><br>' + W.t('median') + ' ' + num(r.v.median, 4) + ns + '<br>'
+          + W.t('range') + ' ' + num(r.v.min, 4) + '–' + num(r.v.max, 4) + ns + '<br>' + r.v.n + ' ' + W.t('runs');
       });
       s.appendChild(hit);
       y += rowH;
@@ -168,7 +172,7 @@
     var tb = W.el('table');
     tb.appendChild(W.el('tr', null, ['loop', 'build', 'median', 'min', 'max', 'runs'].map(function (h) { return W.el('th', { text: W.t('th_' + h) }); })));
     rows.forEach(function (r) {
-      tb.appendChild(W.el('tr', null, [W.t('loop_' + r.loop), W.t('build_' + r.build), r.v.median.toFixed(4), r.v.min.toFixed(4), r.v.max.toFixed(4), String(r.v.n)].map(function (c) { return W.el('td', { text: c }); })));
+      tb.appendChild(W.el('tr', null, [W.t('loop_' + r.loop), W.t('build_' + r.build), num(r.v.median, 4), num(r.v.min, 4), num(r.v.max, 4), String(r.v.n)].map(function (c) { return W.el('td', { text: c }); })));
     });
     det.appendChild(W.el('div', { class: 'table-scroll' }, tb));
     f.body.appendChild(det);

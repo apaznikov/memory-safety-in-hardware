@@ -209,9 +209,10 @@ def quiz(qid, text):
             raise BuildError(f'quiz {qid}: cannot read line {l!r}')
     if not q or len(opts) < 2 or sum(c for _, c in opts) != 1 or not ans:
         raise BuildError(f'quiz {qid}: needs Q:, two or more options with exactly one *, and A:')
+    letters = 'АБВГДЕ' if LANG == 'ru' else 'ABCDEF'   # option letters in the page's own alphabet
     items = ''.join(f'<button type="button" class="opt" data-right="{int(c)}" aria-pressed="false">'
-                    f'<span class="key">{chr(65 + i)}</span><span>{o}</span></button>' for i, (o, c) in enumerate(opts))
-    right = next(chr(65 + i) for i, (_, c) in enumerate(opts) if c)
+                    f'<span class="key">{letters[i]}</span><span>{o}</span></button>' for i, (o, c) in enumerate(opts))
+    right = next(letters[i] for i, (_, c) in enumerate(opts) if c)
     return (f'<div class="box check quiz" data-quiz="{esc(qid)}"><span class="label">{bt("predict", "Predict")}</span>'
             f'<div class="q">{q}</div><div class="opts" role="group" aria-label="{bt("your_prediction", "Your prediction")}">{items}</div>'
             f'<details class="fallback"><summary>{bt("answer", "Answer")}</summary><p><b>{right}.</b> {" ".join(ans)}</p></details>'
@@ -278,12 +279,10 @@ def fb_cost(d):
 
 
 def fb_hero(d):
-    p = d['qemu']['programs']
     rows = [('p[15] = \'A\'', bt('allowed', 'allowed'), '01-heap-overflow')]
-    for prog, code in (('01-heap-overflow', "p[16] = 'A'"), ('02-use-after-free', "free(p); p[0] = 'A'"),
-                       ('08-forged-pointer', "p = (char *)addr; p[0] = 'A'")):
-        if prog in p and p[prog]['faults']:
-            rows.append((code, bt('refused_cause', 'refused, cause') + f' {p[prog]["faults"][0]["cause"]}', prog))
+    # the other three accesses are left as questions here too: the reader predicts them at the end of Chapter 1
+    for code in ("p[16] = 'A'", "free(p); p[0] = 'A'", "p = (char *)addr; p[0] = 'A'"):
+        rows.append((code, '?', bt('hero_nojs_later', 'predicted in Chapter 1, shown in Chapter 3')))
     body = ''.join(f'<tr><td><code>{esc(c)}</code></td><td>{esc(r)}</td><td>{esc(g)}</td></tr>' for c, r, g in rows)
     return (f'<div class="table-scroll"><table><tr><th>{bt("th_access", "Access through p")}</th><th>{bt("th_on_cap", "On Capstone")}</th>'
             f'<th>{bt("th_recorded_by", "Outcome recorded by (a similar access)")}</th></tr>'
@@ -337,8 +336,7 @@ def widget(kind, arg, data, sc, opt=None):
         raise BuildError(f'unknown widget {kind}')
     wide = ' wide' if kind in ('replay', 'lab', 'timeline', 'matrix', 'predict', 'decoder', 'splice', 'asmx', 'grader', 'strips', 'hero') else ''
     anchor = f' id="replay-{esc(arg)}"' if kind == 'replay' else ''
-    start = ' data-start="last"' if opt == 'last' else ''
-    return (f'<div class="w{wide}"{anchor}{start} data-widget="{esc(kind)}" data-arg="{esc(arg or "")}">'
+    return (f'<div class="w{wide}"{anchor} data-widget="{esc(kind)}" data-arg="{esc(arg or "")}">'
             f'<div class="fallback">{fb}</div></div>')
 
 
@@ -681,6 +679,99 @@ def site_css(lang):
     return css
 
 
+# ---------- glossary links ----------
+GLOSSARY_TERMS = {  # id: (English pattern, Russian pattern); the first mention on each page links to the glossary
+    'capability': (r'capabilit(?:y|ies)', r'мандат(?:ы|а|у|ом|е|ов|ам|ами|ах)?'),
+    'bounds': (r'bounds', r'границ(?:ы|ам|ами|ах)'),
+    'lifetime': (r'lifetimes?', r'врем(?:я|ени|енем)_жизни'),
+    'revoke': (r'revo(?:ked|kes|ke|cation)', r'(?:отзыв(?:а|у|ом|е)?|отозван\w*)'),
+    'tag': (r'tag', r'тег(?:а|у|ом|е)?'),
+    'provenance': (r'provenance', r'происхождени\w+_указател\w+'),
+    'shadow': (r'shadow_memory', r'тенев\w+_памят\w+'),
+    'redzone': (r'redzones?', r'красн\w+_зон\w*'),
+    'quarantine': (r'quarantine', r'карантин\w*'),
+    'poisoned': (r'poisoned', r'отравлен\w*'),
+    'stack-protector': (r'stack_protector', r'защит\w+_стека'),
+    'tcache': (r'tcache', r'tcache'),
+    'link-address': (r'link_address', r'адрес\w*_компоновки'),
+    'control': (r'control_program', r'контрольн\w+_программ\w*'),
+    'fpga': (r'FPGA_board', r'FPGA-плат\w*'),
+    'qemu': (r'QEMU', r'QEMU'),
+    'asan': (r'AddressSanitizer', r'AddressSanitizer'),
+}
+GLOSS_SKIP = ('a', 'code', 'pre', 'script', 'style', 'button', 'summary', 'svg', 'h1', 'h2', 'h3', 'h4', 'label', 'dt',
+              'th', 'textarea', 'kbd', 'samp', 'figcaption', 'title')
+
+
+def link_glossary(html, lang, fname):
+    """Link the first mention of each glossary term on a page (not in headings, code, links or widgets' labels)."""
+    if fname == 'glossary.html':
+        return html
+    pats = {gid: re.compile(r'(?<![\w\-])(' + (en if lang == 'en' else ru).replace('_', r'[  \n]+') + r')(?![\w\-])',
+                            re.I if lang == 'en' else 0)
+            for gid, (en, ru) in GLOSSARY_TERMS.items()}
+    done, out, skip = set(), [], []
+    for part in re.split(r'(<[^>]+>)', html):
+        if part.startswith('<'):
+            m = re.match(r'<(/?)([a-zA-Z0-9]+)', part)
+            if m and m.group(2).lower() in GLOSS_SKIP and not part.endswith('/>'):
+                if m.group(1):
+                    if m.group(2).lower() in skip:
+                        while skip and skip.pop() != m.group(2).lower():
+                            pass
+                else:
+                    skip.append(m.group(2).lower())
+            out.append(part)
+            continue
+        if skip or not part.strip():
+            out.append(part)
+            continue
+        res, rest = [], part
+        while True:   # the earliest remaining term first; search only the text after the link just made
+            hits = [(mm.start(), gid, mm) for gid, pat in pats.items() if gid not in done for mm in [pat.search(rest)] if mm]
+            if not hits:
+                break
+            _, gid, mm = min(hits, key=lambda h: h[0])
+            res.append(rest[:mm.start()] + f'<a class="gl" href="glossary.html#{gid}">{mm.group(1)}</a>')
+            rest = rest[mm.end():]
+            done.add(gid)
+        out.append(''.join(res) + rest)
+    return ''.join(out)
+
+
+# ---------- Russian typography ----------
+RU_SHORT = r'(?:в|к|с|у|о|и|а|я|но|не|ни|на|по|до|за|из|от|об|во|со|ко|же|ли|бы)'
+RU_UNIT = r'(?:байт(?:а|ов)?|бит(?:а|ов)?|Б|КБ|МБ|ГБ|КиБ|МиБ|ГиБ|нс|мкс|мс|мин|с|ч|%)'
+RU_SKIP = ('pre', 'code', 'script', 'style', 'textarea', 'kbd', 'samp')
+
+
+def ru_text(t):
+    """Non-breaking spaces in Russian running text: after a short preposition or conjunction, before a dash, and between
+    a number and its unit, so a line never ends on «в» or starts with «—» or «байт»."""
+    t = re.sub(rf'(?<![\w\-.])({RU_SHORT})[ \n]+(?=\S)', '\\1\u00a0', t, flags=re.I)
+    t = re.sub(r'[ \n]+—', '\u00a0—', t)
+    t = re.sub(rf'(\d)[ \n]+({RU_UNIT})(?![\w])', '\\1\u00a0\\2', t)
+    return t
+
+
+def ru_typography(html):
+    """ru_text on every text node outside code, logs, scripts and form fields; tags and attributes are left alone."""
+    out, skip = [], []
+    for part in re.split(r'(<[^>]+>)', html):
+        if part.startswith('<'):
+            m = re.match(r'<(/?)([a-zA-Z0-9]+)', part)
+            if m and m.group(2).lower() in RU_SKIP and not part.endswith('/>'):
+                if m.group(1):
+                    if skip and skip[-1] == m.group(2).lower():
+                        skip.pop()
+                else:
+                    skip.append(m.group(2).lower())
+            out.append(part)
+        else:
+            out.append(part if skip else ru_text(part))
+    return ''.join(out)
+
+
 def load_strings(lang):
     strings = json.loads((HERE / 'i18n' / f'{lang}.json').read_text(encoding='utf-8'))
     build_strings = strings.pop('_build', {})
@@ -749,7 +840,7 @@ def build(lang, run, dev, pending=False):
     public['sources_html'] = {k: H.c(v.rstrip('\n')) for k, v in data['sources'].items()}
     public['scenarios'] = sc
     public['matrix'] = matrix(data)
-    public['i18n'] = strings
+    public['i18n'] = {k: ru_typography(v) if lang == 'ru' and isinstance(v, str) else v for k, v in strings.items()}
     (out / 'data.js').write_text('window.EDU=' + json.dumps(public, separators=(',', ':')) + ';\n', encoding='utf-8')
     (out / '.nojekyll').write_text('')
     for i, page in enumerate(pages()):
@@ -758,7 +849,8 @@ def build(lang, run, dev, pending=False):
             raise BuildError(f'missing pages/{lang}/{page[0]}')
         body = add_toc(link_programs(render_body(src.read_text(encoding='utf-8'), data, sc), page[0], data['catalog']),
                        page[0], ids[page[0]] if ids else None)
-        (out / page[0]).write_text(page_html(i, page, body, lang, strings), encoding='utf-8')
+        html = page_html(i, page, link_glossary(body, lang, page[0]), lang, strings)
+        (out / page[0]).write_text(ru_typography(html) if lang == 'ru' else html, encoding='utf-8')
     audit_output(out)
     print(f'built {len(PAGES)} pages ({lang}) from {run} into {out.relative_to(ROOT)}'
           + ('' if data['board'] else (' (FPGA run pending)' if pending else ' (DEV PREVIEW: no board record)')))

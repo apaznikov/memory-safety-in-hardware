@@ -74,6 +74,7 @@
   "loop_fill": "fill a byte buffer",
   "build_plain": "plain",
   "build_asan": "ASan",
+  "unit_ns": "ns",
   "median": "median",
   "range": "range",
   "runs": "runs",

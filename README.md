@@ -11,14 +11,15 @@ that also runs in the browser.
 <https://apaznikov.github.io/memory-safety-in-hardware/ru/> (English is the original). The first version is kept at
 [/v1/](https://apaznikov.github.io/memory-safety-in-hardware/v1/) and as the git tag `v1`.
 
-Every output on the pages is copied from a recorded run, never typed: in QEMU (the Capstone emulator), on a Capstone
-processor built on an FPGA board, and on x86-64.
+Every program output on the pages is copied from a recorded run, never typed: in QEMU (the Capstone emulator), on a
+Capstone processor built on an FPGA board, and on x86-64. Numbers quoted in the prose were checked against those
+records by hand.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `programs/` | The bug programs and their fixed versions; `catalog.tsv` names and classifies them (08 is legal C, not a memory error). `expected.tsv` is run 1's table (kept for its records). |
+| `programs/` | The bug programs and their fixed versions; `catalog.tsv` names and classifies them (08 is legal C, not a memory error). `expected.tsv` is run 1's table (kept for its records). Formatted by clang-format in LLVM style (`.clang-format`); the reformatting and the proof that it left the compiled code unchanged are in `runs/2026-12-14/README.md`. |
 | `grader/grade.py` | The auto-grader (Python 3, no dependencies). `test_parity.py` checks that the browser grader prints exactly the same. |
 | `runs/2026-12-10/` | Run 2, which the site shows: the QEMU and FPGA result lines, the boot script, the pre-registration, image checksums, the functions each `main` calls, the x86-64 and ASan records, the ASan cost measurement, and the disassembly the pages quote. Its own `expected.tsv`. |
 | `runs/2026-12-09/` | Run 1 (programs 01-05), the record behind version 1. |

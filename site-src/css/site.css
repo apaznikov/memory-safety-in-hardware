@@ -646,3 +646,7 @@ footer .wrap { max-width: 760px; }
 /* the line numbers stay in place while a long line is scrolled sideways */
 pre.src .ln::before { position: sticky; left: 0; z-index: 1; background: var(--code-bg); opacity: 1; }
 pre.src .ln.hl::before { background: linear-gradient(var(--access-soft), var(--access-soft)), var(--code-bg); }
+
+/* the first mention of a glossary term on a page: a quiet dotted link */
+a.gl { color: inherit; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+a.gl:hover { color: var(--cap); text-decoration-style: solid; }

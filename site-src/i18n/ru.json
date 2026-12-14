@@ -74,6 +74,7 @@
   "loop_fill": "заполнение буфера",
   "build_plain": "обычная",
   "build_asan": "ASan",
+  "unit_ns": "нс",
   "median": "медиана",
   "range": "разброс",
   "runs": "запуски",
@@ -279,6 +280,7 @@
   "= address in llvm-objdump": "= адрес в llvm-objdump",
   "function": "функция",
   "_build": {
+    "hero_nojs_later": "прогноз — в главе 1, исход — в главе 3",
     "nav:index.html": "Главная",
     "title:index.html": "Безопасность памяти в аппаратуре",
     "desc:index.html": "Интерактивный учебник: ошибки работы с памятью в C на Capstone — процессоре RISC-V, который аппаратно проверяет каждый указатель.",
