@@ -1,0 +1,110 @@
+00000000000011e0 <main>:
+    11e0:	endbr64
+    11e4:	push   r13
+    11e6:	push   r12
+    11e8:	push   rbp
+    11e9:	push   rbx
+    11ea:	sub    rsp,0x68
+    11ee:	mov    eax,DWORD PTR [rip+0x2f6c]        # 4160 <__asan_option_detect_stack_use_after_return@@Base>
+    11f4:	mov    rbp,rsp
+    11f7:	mov    r13,rbp
+    11fa:	test   eax,eax
+    11fc:	jne    138e <main+0x1ae>
+    1202:	lea    rax,[rip+0xdfb]        # 2004 <_IO_stdin_used+0x4>
+    1209:	mov    r12,rbp
+    120c:	mov    edi,0x18
+    1211:	mov    QWORD PTR [rbp+0x0],0x41b58ab3
+    1219:	mov    QWORD PTR [rbp+0x8],rax
+    121d:	shr    r12,0x3
+    1221:	lea    rax,[rip+0xffffffffffffffb8]        # 11e0 <main>
+    1228:	lea    rbx,[rbp+0x60]
+    122c:	mov    QWORD PTR [rbp+0x10],rax
+    1230:	mov    DWORD PTR [r12+0x7fff8000],0xf1f1f1f1
+    123c:	mov    DWORD PTR [r12+0x7fff8004],0xf2f2f200
+    1248:	mov    DWORD PTR [r12+0x7fff8008],0xf3f3f300
+    1254:	call   1150 <malloc@plt>
+    1259:	mov    rdi,rax
+    125c:	test   rax,rax
+    125f:	je     1387 <main+0x1a7>
+    1265:	mov    QWORD PTR [rbx-0x40],rax
+    1269:	call   11a0 <free@plt>
+    126e:	mov    edi,0x18
+    1273:	call   1150 <malloc@plt>
+    1278:	mov    QWORD PTR [rbx-0x20],rax
+    127c:	mov    rax,QWORD PTR [rbx-0x20]
+    1280:	test   rax,rax
+    1283:	je     1387 <main+0x1a7>
+    1289:	mov    rdi,QWORD PTR [rbx-0x20]
+    128d:	mov    edx,0x4
+    1292:	lea    rsi,[rip+0xe47]        # 20e0 <_IO_stdin_used+0xe0>
+    1299:	call   1110 <memcpy@plt>
+    129e:	mov    rax,QWORD PTR [rbx-0x20]
+    12a2:	lea    rdi,[rax+0x10]
+    12a6:	mov    rdx,rdi
+    12a9:	shr    rdx,0x3
+    12ad:	cmp    BYTE PTR [rdx+0x7fff8000],0x0
+    12b4:	jne    13dd <main+0x1fd>
+    12ba:	mov    rdx,QWORD PTR [rbx-0x20]
+    12be:	mov    QWORD PTR [rax+0x10],0x0
+    12c6:	mov    edi,0x2
+    12cb:	lea    rsi,[rip+0xe4e]        # 2120 <_IO_stdin_used+0x120>
+    12d2:	mov    rax,QWORD PTR [rbx-0x40]
+    12d6:	cmp    rdx,rax
+    12d9:	lea    rax,[rip+0xd80]        # 2060 <_IO_stdin_used+0x60>
+    12e0:	lea    rdx,[rip+0xdb9]        # 20a0 <_IO_stdin_used+0xa0>
+    12e7:	cmove  rdx,rax
+    12eb:	xor    eax,eax
+    12ed:	call   1140 <__printf_chk@plt>
+    12f2:	lea    rdi,[rip+0x2e6f]        # 4168 <stdout@GLIBC_2.2.5>
+    12f9:	mov    rax,rdi
+    12fc:	shr    rax,0x3
+    1300:	cmp    BYTE PTR [rax+0x7fff8000],0x0
+    1307:	jne    13d8 <main+0x1f8>
+    130d:	mov    rdi,QWORD PTR [rip+0x2e54]        # 4168 <stdout@GLIBC_2.2.5>
+    1314:	call   1160 <fflush@plt>
+    1319:	mov    rax,QWORD PTR [rbx-0x40]
+    131d:	mov    rax,QWORD PTR [rbx-0x20]
+    1321:	lea    rdi,[rax+0x10]
+    1325:	mov    rdx,rdi
+    1328:	shr    rdx,0x3
+    132c:	cmp    BYTE PTR [rdx+0x7fff8000],0x0
+    1333:	jne    13d3 <main+0x1f3>
+    1339:	mov    rcx,QWORD PTR [rax+0x10]
+    133d:	mov    rdx,QWORD PTR [rbx-0x20]
+    1341:	mov    edi,0x2
+    1346:	xor    eax,eax
+    1348:	lea    rsi,[rip+0xe51]        # 21a0 <_IO_stdin_used+0x1a0>
+    134f:	call   1140 <__printf_chk@plt>
+    1354:	mov    rdi,QWORD PTR [rbx-0x20]
+    1358:	call   11a0 <free@plt>
+    135d:	xor    eax,eax
+    135f:	cmp    r13,rbp
+    1362:	jne    13a4 <main+0x1c4>
+    1364:	mov    QWORD PTR [r12+0x7fff8000],0x0
+    1370:	mov    DWORD PTR [r12+0x7fff8008],0x0
+    137c:	add    rsp,0x68
+    1380:	pop    rbx
+    1381:	pop    rbp
+    1382:	pop    r12
+    1384:	pop    r13
+    1386:	ret
+    1387:	mov    eax,0x1
+    138c:	jmp    135f <main+0x17f>
+    138e:	mov    edi,0x60
+    1393:	call   1130 <__asan_stack_malloc_1@plt>
+    1398:	test   rax,rax
+    139b:	cmovne rbp,rax
+    139f:	jmp    1202 <main+0x22>
+    13a4:	movabs rcx,0xf5f5f5f5f5f5f5f5
+    13ae:	mov    QWORD PTR [rbp+0x0],0x45e0360e
+    13b6:	mov    QWORD PTR [r12+0x7fff8000],rcx
+    13be:	mov    DWORD PTR [r12+0x7fff8008],0xf5f5f5f5
+    13ca:	mov    rdx,QWORD PTR [rbp+0x78]
+    13ce:	mov    BYTE PTR [rdx],0x0
+    13d1:	jmp    137c <main+0x19c>
+    13d3:	call   1120 <__asan_report_load8@plt>
+    13d8:	call   1120 <__asan_report_load8@plt>
+    13dd:	call   1170 <__asan_report_store8@plt>
+    13e2:	data16 cs nop WORD PTR [rax+rax*1+0x0]
+    13ed:	nop    DWORD PTR [rax]
+

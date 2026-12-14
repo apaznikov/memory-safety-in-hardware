@@ -56,6 +56,7 @@
 05-use-after-free.asan-no-quarantine	EDU_SURVIVED:05-use-after-free bob's balance=1000000 EXIT_STATUS:0 
 06-double-free.asan-no-quarantine	==PID==ERROR: AddressSanitizer: attempting free on address which was not malloc()-ed: 0x… in thread T0 EXIT_STATUS:1 
 04-overflow-into-neighbour.asan-pointer-pairs	==PID==ERROR: AddressSanitizer: invalid-pointer-pair: 0x… 0x… SUMMARY: AddressSanitizer: invalid-pointer-pair programs/04-overflow-into-neighbour.c:16:32 in
+10-overflow-between-locals.asan-pointer-pairs	==PID==ERROR: AddressSanitizer: invalid-pointer-pair: 0x… 0x… SUMMARY: AddressSanitizer: invalid-pointer-pair programs/10-overflow-between-locals.c:13:41 in
 04-reversed.clang	EDU_SURVIVED:04-reversed b is now "Xecret" EXIT_STATUS:0 
 03-word24.clang	SURVIVED copy=abcdefghijklmnopqrstuvwx EXIT_STATUS:0 
 usable-size.clang	EXIT_STATUS:0 

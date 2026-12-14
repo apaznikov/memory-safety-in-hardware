@@ -100,7 +100,10 @@
     tb.appendChild(W.el('tr', null, [W.el('th', { text: W.t('g_program') })].concat(COLS.slice(0, 3).map(function (c, j) { return W.el('th', { class: j >= 2 ? 'cap-col' : '', text: W.t(j === 2 ? 'm_cap' : c) }); }))));
     var count = W.el('span', { class: 'mono', style: 'font-size:.85rem;color:var(--muted)' });
     function label(v) { return v === 'caught' ? '\u2715 ' + W.t('you_caught') : v === 'missed' ? '\u2192 ' + W.t('you_missed') : '?'; }
-    function upd() { count.textContent = W.t('pred_count', { n: Object.keys(preds).length, of: rows.length * 3 }); }
+    function upd() {   /* count only this grid's cells, never a key left over from an older version */
+      var n = 0; rows.forEach(function (r) { for (var j = 0; j < 3; j++) if (preds[r.prog + ':' + j] !== undefined) n++; });
+      count.textContent = W.t('pred_count', { n: n, of: rows.length * 3 });
+    }
     rows.forEach(function (r) {
       var tr = W.el('tr', null, W.el('td', { class: 'prog' }, [W.el('span', { text: r.prog.slice(0, 2) + ' \u00b7 ' + r.title })]));
       [0, 1, 2].forEach(function (j) {

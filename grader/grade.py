@@ -61,7 +61,7 @@ def main():
         print(__doc__); return 2
     log = Path(sys.argv[1]).read_text(errors='replace').replace('\r', '')
     log = unsplice(log)
-    exp_path = Path(sys.argv[2]) if len(sys.argv) == 3 else Path(__file__).resolve().parent.parent / 'programs/expected.tsv'
+    exp_path = Path(sys.argv[2]) if len(sys.argv) == 3 else Path(__file__).resolve().parent.parent / 'runs/2026-12-15/expected.tsv'   # the current run's table
     expected = list(csv.DictReader(exp_path.open(), delimiter='\t'))
     if not expected:
         print(f'VOID: no rows in {exp_path}'); return 2

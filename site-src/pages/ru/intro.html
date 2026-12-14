@@ -23,7 +23,7 @@
 <div class="table-scroll"><table class="stack">
 <tr><th>Вид</th><th>Одна строка на C</th><th>Что получает атакующий</th></tr>
 <tr><td data-col="Вид"><b>Пространственная</b>: выход за границы<br><small>программы 01, 02,
-03, 04, 08</small></td><td data-col="Одна строка на C"><code style="white-space:nowrap">char buf[16];</code><br><code style="white-space:nowrap">buf[16] = 'A';</code></td><td data-col="Что получает атакующий">Запись в соседние
+03, 04, 08, 10</small></td><td data-col="Одна строка на C"><code style="white-space:nowrap">char buf[16];</code><br><code style="white-space:nowrap">buf[16] = 'A';</code></td><td data-col="Что получает атакующий">Запись в соседние
 данные, например в поле длины, флаг или сохранённый адрес возврата; чтение за концом буфера раскрывает то, что лежит дальше.</td></tr>
 <tr><td data-col="Вид"><b>Временна́я</b>: использование после освобождения<br><small>программа 05</small></td><td data-col="Одна строка на C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">p-&gt;balance = 0;</code></td><td data-col="Что получает атакующий">Память
 выдают заново, и устаревший указатель пишет в новый объект, который атакующий часто может выбрать сам.</td></tr>

@@ -1,0 +1,26 @@
+=================================================================
+==PID==ERROR: AddressSanitizer: invalid-pointer-pair: 0x… 0x…
+    #0 0x… in main programs/10-overflow-between-locals.c:13:41
+    #1 0x…  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #2 0x… in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x… in _start (10.asan-ps+0x2b344) (BuildId: 38393d62f8314357f0f797e34b952c30be325cf8)
+
+Address 0x… is located in stack of thread T0 at offset 64 in frame
+    #0 0x… in main programs/10-overflow-between-locals.c:7
+
+  This frame has 2 object(s):
+    [32, 48) 'a' (line 8)
+    [64, 80) 'b' (line 9) <== Memory access at offset 64 is inside this variable
+HINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork
+      (longjmp and C++ exceptions *are* supported)
+Address 0x… is located in stack of thread T0 at offset 32 in frame
+    #0 0x… in main programs/10-overflow-between-locals.c:7
+
+  This frame has 2 object(s):
+    [32, 48) 'a' (line 8) <== Memory access at offset 32 is inside this variable
+    [64, 80) 'b' (line 9)
+HINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork
+      (longjmp and C++ exceptions *are* supported)
+SUMMARY: AddressSanitizer: invalid-pointer-pair programs/10-overflow-between-locals.c:13:41 in main
+==PID==ABORTING
+EXIT_STATUS:1

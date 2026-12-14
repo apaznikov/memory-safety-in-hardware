@@ -33,6 +33,9 @@ for v in gcc gcc-no-dse; do
   objdump -d --no-show-raw-insn -M intel "$BIN/$( [ $v = gcc ] && echo 05-use-after-free.gcc || echo 05.gcc-no-dse )" \
     | awk '$2=="<main>:"{p=1;print;next} p&&/^[0-9a-f]+ </{exit} p' > "$O/05-use-after-free.$v.main.txt"
 done
+# and under gcc's ASan, where 05 also printed balance=0 with no report
+objdump -d --no-show-raw-insn -M intel "$BIN/05-use-after-free.gcc-asan" \
+  | awk '$2=="<main>:"{p=1;print;next} p&&/^[0-9a-f]+ </{exit} p' > "$O/05-use-after-free.gcc-asan.main.txt"
 # 2. ASan's run-time options (clang's ASan, the recorded build)
 clang -O2 -g -fsanitize=address -o "$BIN/07.asan" programs/07-use-after-return.c
 ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0 run "07-use-after-return.asan-no-uar" "$BIN/07.asan"
@@ -42,6 +45,8 @@ for p in 05-use-after-free 06-double-free; do
 done
 clang -O2 -g -fsanitize=address,pointer-subtract -o "$BIN/04.asan-ps" programs/04-overflow-into-neighbour.c
 ASAN_OPTIONS=detect_leaks=0:detect_invalid_pointer_pairs=1 run "04-overflow-into-neighbour.asan-pointer-pairs" "$BIN/04.asan-ps"
+clang -O2 -g -fsanitize=address,pointer-subtract -o "$BIN/10.asan-ps" programs/10-overflow-between-locals.c
+ASAN_OPTIONS=detect_leaks=0:detect_invalid_pointer_pairs=1 run "10-overflow-between-locals.asan-pointer-pairs" "$BIN/10.asan-ps"
 # 3. variants
 for v in 04-reversed 03-word24 usable-size; do
   clang -O2 -g -o "$BIN/$v" "$D/src/$v.c"; run "$v.clang" "$BIN/$v"

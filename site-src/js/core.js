@@ -45,6 +45,19 @@
     get: function (k, d) { try { var v = localStorage.getItem('edu-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem('edu-' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
   };
+  /* Readers of the earlier version have answers stored under the old program numbers (before run 3, 15 December 2026).
+     Predictions move to the new names; quiz answers are dropped, because several quizzes were rewritten. */
+  (function migrate() {
+    if (store.get('schema', 0) >= 3) return;
+    var OLD = { '04-stack-overflow': '02-stack-overflow', '06-off-by-one': '03-off-by-one', '05-overflow-into-neighbour': '04-overflow-into-neighbour',
+      '02-use-after-free': '05-use-after-free', '03-double-free': '06-double-free', '09-use-after-return': '07-use-after-return',
+      '07-intra-object': '08-intra-object', '08-forged-pointer': '09-forged-pointer' };
+    var p = store.get('predictions', null), q = {};
+    if (p) Object.keys(p).forEach(function (k) { var i = k.lastIndexOf(':'), n = k.slice(0, i); q[(OLD[n] || n) + k.slice(i)] = p[k]; });
+    if (p) store.set('predictions', q);
+    try { localStorage.removeItem('edu-quiz'); } catch (e) { /* private mode */ }
+    store.set('schema', 3);
+  })();
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* tooltip */

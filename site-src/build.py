@@ -940,6 +940,26 @@ def audit_output(out):
                 raise BuildError(f'{f.name} contains {what} ({word!r})')
 
 
+def same_program_refs():
+    """Every page must cite the same programs in both languages: a page that names program 10 in English and never in
+    Russian is a translation that lost a fact. Counts differ legitimately (a Russian sentence may say «в 05 и 06» where
+    the English links "programs 05 and 06"), so the check compares which programs a page cites, not how often."""
+    out = ROOT / 'docs'
+
+    def cited(f):
+        t = re.sub(r'<(script|style|pre)[^>]*>.*?</\1>', '', f.read_text(encoding='utf-8'), flags=re.S)
+        return set(re.findall(r'#p(\d\d)"', t)) | set(re.findall(r'(?<![\w.:/#-])(0[1-9]|10)(?![\w.:/-])', re.sub(r'<[^>]+>', ' ', t)))
+    bad = []
+    for en in sorted(out.glob('*.html')):
+        ru = out / 'ru' / en.name
+        if ru.exists():
+            a, b = cited(en), cited(ru)
+            if a != b:
+                bad.append(f'{en.name}: only in English {sorted(a - b)}, only in Russian {sorted(b - a)}')
+    if bad:
+        raise BuildError('the languages cite different programs: ' + '; '.join(bad))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--lang', default='en,ru', help='comma-separated; en goes to docs/, any other to docs/<lang>/')
@@ -950,6 +970,8 @@ def main():
     try:
         for lang in a.lang.split(','):
             build(lang, a.run, a.dev, a.pending)
+        if {'en', 'ru'} <= set(a.lang.split(',')):
+            same_program_refs()
     except (BuildError, D.RecordError, scenarios.ScenarioError, OSError, KeyError) as e:
         print(f'build failed: {type(e).__name__}: {e}', file=sys.stderr)
         return 1
