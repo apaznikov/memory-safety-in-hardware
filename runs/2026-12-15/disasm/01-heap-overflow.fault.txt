@@ -1,0 +1,9 @@
+refused instruction at 0x11a44
+0000000000011a28 <.Lpcrel_hi5>:
+   11a34:      	beqz	s2, 0x11a50 <.Lpcrel_hi5+0x28>
+   11a38:      	cincoffset	a0, s1, s2
+   11a3c:      	li	a1, 0x41
+   11a40:      	movc	a2, s1
+   11a44:      	sb	a1, 0x0(a2)
+   11a48:      	cincoffsetimm	a2, a2, 0x1
+   11a4c:      	bne	a2, a0, 0x11a44 <.Lpcrel_hi5+0x1c>

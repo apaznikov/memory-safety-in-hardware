@@ -1,0 +1,2 @@
+EDU_OK:01-heap-overflow-fixed
+EXIT_STATUS:0

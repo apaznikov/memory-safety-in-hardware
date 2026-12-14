@@ -1,0 +1,17 @@
+0000000000001160 <main>:
+    1160:	push   rax
+    1161:	lea    rdi,[rip+0xebc]        # 2024 <_IO_stdin_used+0x24>
+    1168:	call   1030 <puts@plt>
+    116d:	mov    rax,QWORD PTR [rip+0x2e54]        # 3fc8 <stdout@GLIBC_2.2.5>
+    1174:	mov    rdi,QWORD PTR [rax]
+    1177:	call   1050 <fflush@plt>
+    117c:	lea    rdi,[rip+0xe81]        # 2004 <_IO_stdin_used+0x4>
+    1183:	xor    esi,esi
+    1185:	xor    eax,eax
+    1187:	call   1040 <printf@plt>
+    118c:	xor    eax,eax
+    118e:	pop    rcx
+    118f:	ret
+
+Disassembly of section .fini:
+

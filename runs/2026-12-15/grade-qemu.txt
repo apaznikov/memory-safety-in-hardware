@@ -1,0 +1,20 @@
+PASS	01-heap-overflow-fixed	rc=0 faults=[]
+PASS	02-stack-overflow-fixed	rc=0 faults=[]
+PASS	03-off-by-one-fixed	rc=0 faults=[]
+PASS	05-use-after-free-fixed	rc=0 faults=[]
+PASS	06-double-free-fixed	rc=0 faults=[]
+PASS	07-use-after-return-fixed	rc=0 faults=[]
+PASS	08-intra-object-fixed	rc=0 faults=[]
+PASS	09-forged-pointer-fixed	rc=0 faults=[]
+PASS	10-overflow-between-locals-fixed	rc=0 faults=[]
+PASS	01-heap-overflow	ready=True survived=False rc=139 causes=[28] want=28
+PASS	02-stack-overflow	ready=True survived=False rc=139 causes=[28] want=28
+PASS	03-off-by-one	ready=True survived=False rc=139 causes=[28] want=28
+PASS	04-overflow-into-neighbour	ready=True survived=False rc=139 causes=[28] want=28
+PASS	05-use-after-free	ready=True survived=False rc=139 causes=[25] want=25
+PASS	06-double-free	ready=True survived=False rc=139 causes=[25] want=25
+PASS	07-use-after-return	ready=True survived=True rc=0 faults=[] (expected to survive)
+PASS	08-intra-object	ready=True survived=True rc=0 faults=[] (expected to survive)
+PASS	09-forged-pointer	ready=True survived=False rc=139 causes=[24] want=24
+PASS	10-overflow-between-locals	ready=True survived=False rc=139 causes=[28] want=28
+ALL PASS (19 programs)

@@ -1,0 +1,33 @@
+0000000000001180 <main>:
+    1180:	push   rbx
+    1181:	sub    rsp,0x10
+    1185:	mov    edi,0x10
+    118a:	call   1060 <malloc@plt>
+    118f:	mov    QWORD PTR [rsp+0x8],rax
+    1194:	cmp    QWORD PTR [rsp+0x8],0x0
+    119a:	je     11eb <main+0x6b>
+    119c:	mov    rax,QWORD PTR [rsp+0x8]
+    11a1:	movaps xmm0,XMMWORD PTR [rip+0xe68]        # 2010 <_IO_stdin_used+0x10>
+    11a8:	movups XMMWORD PTR [rax],xmm0
+    11ab:	lea    rdi,[rip+0xe8e]        # 2040 <_IO_stdin_used+0x40>
+    11b2:	call   1040 <puts@plt>
+    11b7:	mov    rax,QWORD PTR [rip+0x2e0a]        # 3fc8 <stdout@GLIBC_2.2.5>
+    11be:	mov    rdi,QWORD PTR [rax]
+    11c1:	call   1070 <fflush@plt>
+    11c6:	mov    rax,QWORD PTR [rsp+0x8]
+    11cb:	movsx  esi,BYTE PTR [rax+0x10]
+    11cf:	lea    rdi,[rip+0xe4a]        # 2020 <_IO_stdin_used+0x20>
+    11d6:	xor    ebx,ebx
+    11d8:	xor    eax,eax
+    11da:	call   1050 <printf@plt>
+    11df:	mov    rdi,QWORD PTR [rsp+0x8]
+    11e4:	call   1030 <free@plt>
+    11e9:	jmp    11f0 <main+0x70>
+    11eb:	mov    ebx,0x1
+    11f0:	mov    eax,ebx
+    11f2:	add    rsp,0x10
+    11f6:	pop    rbx
+    11f7:	ret
+
+Disassembly of section .fini:
+

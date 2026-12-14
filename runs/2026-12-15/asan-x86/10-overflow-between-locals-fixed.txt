@@ -1,0 +1,2 @@
+EDU_OK:10-overflow-between-locals-fixed b[0] is now 'X'
+EXIT_STATUS:0

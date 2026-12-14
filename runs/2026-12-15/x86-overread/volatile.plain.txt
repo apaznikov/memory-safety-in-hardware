@@ -1,0 +1,3 @@
+EDU_READY:11-over-read reading p[16]
+EDU_SURVIVED:11-over-read c=0
+EXIT_STATUS:0

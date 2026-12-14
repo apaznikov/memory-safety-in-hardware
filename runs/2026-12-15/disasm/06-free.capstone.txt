@@ -1,0 +1,6 @@
+0000000000011fd0 <free>:
+   11fd0:      	auipc	a1, 0x0
+   11fd4:      	addi	a1, a1, 0x440
+   11fd8:      	mv	t1, a1
+   11fdc:      	jr	t1
+

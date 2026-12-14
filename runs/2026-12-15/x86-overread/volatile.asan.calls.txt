@@ -1,0 +1,1 @@
+main calls: __interceptor_trampoline_malloc __asan_memset __interceptor_trampoline_puts __interceptor_trampoline_fflush __interceptor_trampoline_printf __interceptor_trampoline_free __asan_report_load1 __asan_report_load8 

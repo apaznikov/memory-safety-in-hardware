@@ -1,0 +1,18 @@
+00000000000119f0 <remember>:
+   119f0:      	cincoffsetimm	sp, sp, -0x10
+
+00000000000119f4 <.Lpcrel_hi8>:
+   119f4:      	auipc	a0, 0x8
+   119f8:      	li	a1, 0x10
+   119fc:      	addi	a0, a0, -0x64
+   11a00:      	add	a2, a0, a1
+   11a04:      	scc	a3, gp, a0
+   11a08:      	shrink	a3, a0, a2
+   11a0c:      	cincoffsetimm	a0, sp, 0x0
+   11a10:      	mv	a2, a0
+   11a14:      	add	a1, a2, a1
+   11a18:      	shrink	a0, a2, a1
+   11a1c:      	stc	a0, 0x0(a3)
+   11a20:      	cincoffsetimm	sp, sp, 0x10
+   11a24:      	ret
+

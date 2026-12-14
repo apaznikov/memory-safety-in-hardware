@@ -1,0 +1,10 @@
+refused instruction at 0x12418
+00000000000123f4 <.Lpcrel_hi12>:
+   12408:      	stc	a1, 0x0(a3)
+   1240c:      	ret
+0000000000012410 <__libc_free>:
+   12410:      	movc	a1, a0
+   12414:      	beqz	a1, 0x124a8 <.Lpcrel_hi0+0x70>
+   12418:      	lbu	zero, 0x0(a1)
+   1241c:      	mv	a0, a1
+   12420:      	mv	a0, a0

@@ -1,0 +1,10 @@
+refused instruction at 0x11a68
+0000000000011a4c <.Lpcrel_hi3>:
+   11a58:      	ld	a0, 0x0(s4)
+   11a5c:      	li	a1, 0x58
+   11a60:      	cincoffset	a0, s3, a0
+   11a64:      	li	a2, 0x3a
+   11a68:      	sb	a1, 0x0(a0)
+0000000000011a6c <.Lpcrel_hi4>:
+   11a6c:      	auipc	a0, 0x9
+   11a70:      	lb	a1, 0x0(s1)

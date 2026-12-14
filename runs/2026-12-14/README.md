@@ -9,10 +9,10 @@ lines. Only whitespace, line breaks and comments changed; every string literal p
 The images that ran in QEMU and on the board were built from the previous layout and are not rebuilt. That the
 reformatted sources compile to the same code was checked, not assumed:
 
-- **Capstone.** Every program, old and new layout, compiled with the Capstone SDK driver (`capstone-cc -O2 -c`). For
-  all 17, the disassembly and every section's bytes are identical. The same driver reproduces the recorded
-  `compile-warnings.txt` byte for byte from the old layout, so it is the compiler the images were built with. A
-  control that changes `malloc(16)` to `malloc(17)` is detected.
+- **Capstone.** Every reformatted program, built with the Capstone SDK that built the run's images
+  (`capstone-cc -O2`, the same driver that reproduces the recorded `compile-warnings.txt`), gives an image whose
+  sha256 equals the one in `runs/2026-12-10/SHA256SUMS.overlay`: 17 of 17, byte for byte (checked 2026-12-15). So
+  the code on the pages is exactly what ran in QEMU and on the board.
 - **x86-64.** clang 18 at -O0, -O2 and -O2 with AddressSanitizer: 51 builds, identical disassembly and strings.
 
 Two kinds of record carry source line numbers, so they were made again from the new layout:

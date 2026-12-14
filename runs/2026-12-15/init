@@ -1,0 +1,22 @@
+#!/bin/sh
+# Memory-safety tutorial boot, run 3 (programs numbered in the tutorial's order): the smoke.dom control, the nine
+# fixed programs, the nine bug programs that ran in run 2 under their old numbers, then program 10, new in this run,
+# last: if it stops the boot, nothing else is lost.
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev 2>/dev/null
+echo "EDU: up, kernel $(uname -r)"
+mkdir -p /tmp/run && cd /tmp/run && cp /*.dom .
+./smoke.dom; echo "EDU_EXIT:control-smoke:$?"
+for p in 01-heap-overflow-fixed 02-stack-overflow-fixed 03-off-by-one-fixed 05-use-after-free-fixed \
+         06-double-free-fixed 07-use-after-return-fixed 08-intra-object-fixed 09-forged-pointer-fixed \
+         10-overflow-between-locals-fixed \
+         01-heap-overflow 02-stack-overflow 03-off-by-one 04-overflow-into-neighbour 05-use-after-free \
+         06-double-free 07-use-after-return 08-intra-object 09-forged-pointer 10-overflow-between-locals; do
+  echo "EDU_BEGIN:$p"
+  ./$p.dom; rc=$?
+  echo "EDU_EXIT:$p:$rc"
+  busybox dmesg -c | busybox grep -E "sublet: (fault|call)" | sed "s/^/EDU_FAULT:$p: /"
+done
+echo "EDU_DONE"
+busybox poweroff -f; echo "EDU: poweroff failed"; sleep 999999

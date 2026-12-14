@@ -1,0 +1,53 @@
+0000000000104730 <main>:
+  104730:	push   rbp
+  104731:	push   rbx
+  104732:	push   rax
+  104733:	mov    edi,0x10
+  104738:	call   c5da2 <__interceptor_trampoline_malloc>
+  10473d:	test   rax,rax
+  104740:	je     1047b9 <main+0x89>
+  104742:	mov    rbx,rax
+  104745:	mov    edx,0x10
+  10474a:	mov    rdi,rax
+  10474d:	mov    esi,0x41
+  104752:	call   c4110 <__asan_memset>
+  104757:	lea    rdi,[rip+0x134a2]        # 117c00 <str>
+  10475e:	call   4209a <__interceptor_trampoline_puts>
+  104763:	mov    rax,QWORD PTR [rip+0x38866]        # 13cfd0 <stdout@GLIBC_2.2.5>
+  10476a:	mov    rcx,rax
+  10476d:	shr    rcx,0x3
+  104771:	cmp    BYTE PTR [rcx+0x7fff8000],0x0
+  104778:	jne    1047d5 <main+0xa5>
+  10477a:	mov    rdi,QWORD PTR [rax]
+  10477d:	call   4269e <__interceptor_trampoline_fflush>
+  104782:	mov    rdi,rbx
+  104785:	add    rdi,0x10
+  104789:	mov    rax,rdi
+  10478c:	shr    rax,0x3
+  104790:	movzx  eax,BYTE PTR [rax+0x7fff8000]
+  104797:	test   al,al
+  104799:	jne    1047c7 <main+0x97>
+  10479b:	movsx  esi,BYTE PTR [rbx+0x10]
+  10479f:	lea    rdi,[rip+0x1341a]        # 117bc0 <.str.1>
+  1047a6:	xor    ebp,ebp
+  1047a8:	xor    eax,eax
+  1047aa:	call   4216c <__interceptor_trampoline_printf>
+  1047af:	mov    rdi,rbx
+  1047b2:	call   c5d98 <__interceptor_trampoline_free>
+  1047b7:	jmp    1047be <main+0x8e>
+  1047b9:	mov    ebp,0x1
+  1047be:	mov    eax,ebp
+  1047c0:	add    rsp,0x8
+  1047c4:	pop    rbx
+  1047c5:	pop    rbp
+  1047c6:	ret
+  1047c7:	mov    ecx,edi
+  1047c9:	and    cl,0x7
+  1047cc:	cmp    cl,al
+  1047ce:	jl     10479b <main+0x6b>
+  1047d0:	call   ceb60 <__asan_report_load1>
+  1047d5:	mov    rdi,QWORD PTR [rip+0x387f4]        # 13cfd0 <stdout@GLIBC_2.2.5>
+  1047dc:	call   ceda0 <__asan_report_load8>
+  1047e1:	cs nop WORD PTR [rax+rax*1+0x0]
+  1047eb:	nop    DWORD PTR [rax+rax*1+0x0]
+
