@@ -280,6 +280,9 @@
   "= address in llvm-objdump": "= адрес в llvm-objdump",
   "function": "функция",
   "_build": {
+    "moreCourses": "Другие курсы: {links} · <a href=\"{all}\">все курсы</a>. <a href=\"{home}\">Сайт автора</a>.",
+    "course:gpu-from-the-inside": "GPU изнутри",
+    "course:compiling-neural-networks": "Компиляция нейросетей",
     "hero_nojs_later": "программа — в главе 1, прогон — в главе 3",
     "nav:index.html": "Главная",
     "title:index.html": "Безопасность памяти в аппаратуре",
