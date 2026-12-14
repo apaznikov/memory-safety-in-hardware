@@ -53,7 +53,7 @@ PAGES = [  # file, nav label, chapter, title, description
     ('under-the-hood.html', 'Under the hood', '2', 'Under the hood',
      'What a capability is, where its bounds come from, and how freeing an object revokes it.'),
     ('hardware.html', 'Hardware', '3', 'Hardware',
-     'Step through the five bugs Capstone stops on the heap and the stack, in QEMU and on an FPGA board, and decode the exception each raises.'),
+     'Step through five of the bugs Capstone stops, on the heap and the stack, in QEMU and on an FPGA board, and decode the exception each raises.'),
     ('limits.html', 'The edges', '4', 'The edges',
      'What capabilities do not catch, what they refuse that ordinary code relies on, and what they cost.'),
     ('asan.html', 'Software checks', '5', 'Software checks: AddressSanitizer',
@@ -128,7 +128,7 @@ def src_block(name, data, hl=(), strip=()):
         else:
             groups.append([(n, kind)])
         tok = f'HIDCMT{n}X'
-        hidden[tok] = (l[a:b], n)
+        hidden[tok] = (l[a:b].strip(), n)   # the template puts back the one space on each side, so a click restores the line exactly
         lines[n - 1] = l[:a] + ' ' + tok + (' ' if b < len(l) else '') + l[b:]
     first = {g[0][0]: (gi, g[0][1]) for gi, g in enumerate(groups)}
     member = {n: gi for gi, g in enumerate(groups) for n, _ in g}
@@ -282,7 +282,7 @@ def fb_hero(d):
     rows = [('p[15] = \'A\'', bt('allowed', 'allowed'), '01-heap-overflow')]
     # the other three accesses are left as questions here too: the reader predicts them at the end of Chapter 1
     for code in ("p[16] = 'A'", "free(p); p[0] = 'A'", "p = (char *)addr; p[0] = 'A'"):
-        rows.append((code, '?', bt('hero_nojs_later', 'predicted in Chapter 1, shown in Chapter 3')))
+        rows.append((code, '?', bt('hero_nojs_later', 'the program in Chapter 1, its run in Chapter 3')))
     body = ''.join(f'<tr><td><code>{esc(c)}</code></td><td>{esc(r)}</td><td>{esc(g)}</td></tr>' for c, r, g in rows)
     return (f'<div class="table-scroll"><table><tr><th>{bt("th_access", "Access through p")}</th><th>{bt("th_on_cap", "On Capstone")}</th>'
             f'<th>{bt("th_recorded_by", "Outcome recorded by (a similar access)")}</th></tr>'
@@ -685,7 +685,7 @@ GLOSSARY_TERMS = {  # id: (English pattern, Russian pattern); the first mention 
     'bounds': (r'bounds', r'границ(?:ы|ам|ами|ах)'),
     'lifetime': (r'lifetimes?', r'врем(?:я|ени|енем)_жизни'),
     'revoke': (r'revo(?:ked|kes|ke|cation)', r'(?:отзыв(?:а|у|ом|е)?|отозван\w*)'),
-    'tag': (r'tag', r'тег(?:а|у|ом|е)?'),
+    'tag': (r'(?<!4-bit )tag', r'(?<!4-битный )(?<!4-битным )тег(?:а|у|ом|е)?'),   # not MTE's 4-bit tag
     'provenance': (r'provenance', r'происхождени\w+_указател\w+'),
     'shadow': (r'shadow_memory', r'тенев\w+_памят\w+'),
     'redzone': (r'redzones?', r'красн\w+_зон\w*'),

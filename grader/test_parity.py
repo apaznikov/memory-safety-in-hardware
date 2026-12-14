@@ -57,6 +57,11 @@ def cases():
                      'EDU_EXIT:10-over-read:139\nEDU_DONE')
             if 'EDU_DONE' in t:
                 out.append((f'{log.name} unknown program', t.replace('EDU_DONE', extra, 1), exp_used, 'extra'))
+                if bug:   # and beside a real failure: listed, and the FAIL must survive it
+                    wrong = re.sub(r'(EDU_FAULT:' + re.escape(bug) + r':[^\n]*?cause=)(\d+)',
+                                   lambda m: m[1] + ('25' if m[2] != '25' else '28'), t, count=1)
+                    out.append((f'{log.name} unknown program + wrong cause', wrong.replace('EDU_DONE', extra, 1), exp_used,
+                                'extra-fail'))
             out.append((f'{log.name} spliced', t.replace(f'EDU_READY:{bug}', f'EDU_READY:{bug[:6]}[   12.345678] {KP}fault x\n{bug[6:]}', 1) if bug else t, exp_used, False))
     out.append(('empty', '', ROOT / 'programs/expected.tsv', True))
     return out
@@ -96,10 +101,12 @@ def main():
                 fired = ('NOT GRADED\t10-over-read\tno expectation in the table (rc=139 faults=[28])' in py_lines
                          and py_rc == base_rc and py_lines[-1].startswith(base_lines[-1].split(' (')[0])
                          and py_lines[-1].endswith(', 1 not graded)'))
+            elif must_fail == 'extra-fail':
+                fired = py_rc != 0 and any(l.startswith('NOT GRADED\t10-over-read') for l in py_lines)
             else:
                 fired = py_rc != 0 if must_fail else True     # a doctored control that still reads ALL PASS tests nothing
             bad += not (same and fired)
-            tag = 'OK  ' if same and fired else ('DIFF' if not same else ('MISS' if must_fail == 'extra' else 'DEAD'))
+            tag = 'OK  ' if same and fired else ('DIFF' if not same else ('MISS' if str(must_fail).startswith('extra') else 'DEAD'))
             print(tag + f'  {name}: rc py={py_rc} js={js["status"]}  {py_lines[-1][:60]}')
             if not same:
                 print('   py:', json.dumps(py_lines)[:400]); print('   js:', json.dumps(js['lines'])[:400])

@@ -75,7 +75,8 @@ at a glance.</p>
 <!--@src 06-off-by-one mark=malloc(strlen(word))|strcpy(copy,~word)-->
 <p>On x86-64 it ran to the end. glibc rounds the 10-byte request up to 24 usable bytes (the table under program 01), so
 the NUL landed in spare bytes of the block itself. With a 24-letter word the same mistake puts the NUL past those 24
-bytes, on the header of the next block. We ran that too, and it still exited normally: whether the C library ever
+bytes, where glibc keeps the header of the next block (our reading of glibc's layout; the run shows only the outcome).
+We ran that too, and it still exited normally: whether the C library ever
 notices depends on what lies there.</p>
 <details><summary>The recorded x86-64 run, and the 24-letter variant</summary><!--@log x86 06-off-by-one-->
 <p class="cite">Program 06 with <code>"abcdefghijklmnopqrstuvwx"</code> as the word
@@ -94,10 +95,8 @@ case too, with <code>b</code> allocated first: the printed index was 18446744073
 and the store still landed on <code>b[0]</code>. On these machines an address is a plain 64-bit number, and the
 arithmetic wraps around.</p>
 <p>In a real attack the index or the length comes from the attacker, read from a packet or a file, and nothing checks
-it. Such an index can jump over any gap and land in another live object, as this one does. On Capstone what matters is
-not where <code>b</code> is but the bounds of the pointer the store goes through: an index outside <code>a</code>'s 16
-bytes is outside them wherever <code>b</code> lies (reasoned from the bounds check; on Capstone only the order in the
-listing was run).</p>
+it. Such an index can jump over any gap and land in another live object, as this one does. What Capstone makes of it is
+one of the predictions at the end of this chapter.</p>
 <details><summary>The recorded x86-64 run, and the run with b allocated first</summary><!--@log x86 05-overflow-into-neighbour-->
 <p class="cite">Program 05 with the two <code>malloc</code> calls swapped
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-14/x86-variants/src/05-reversed.c">source</a>):</p>
@@ -125,7 +124,11 @@ code (see the note at the end of this chapter).</p>
 <p class="cite">gcc 13 -O2:</p>
 <!--@file runs/2026-12-14/x86-variants/out/02-use-after-free.gcc.txt-->
 <p class="cite">gcc 13 -O2 -fno-tree-dse:</p>
-<!--@file runs/2026-12-14/x86-variants/out/02-use-after-free.gcc-no-dse.txt--></details>
+<!--@file runs/2026-12-14/x86-variants/out/02-use-after-free.gcc-no-dse.txt-->
+<p class="cite">Where the stale store should be, gcc 13 -O2 loads <code>alias</code> (it is volatile) and goes straight on;
+with -fno-tree-dse the store of 1000000 (0xf4240) is there:</p>
+<!--@excerpt runs/2026-12-14/x86-variants/out/02-use-after-free.gcc.main.txt 32-34 hl=33-->
+<!--@excerpt runs/2026-12-14/x86-variants/out/02-use-after-free.gcc-no-dse.main.txt 36-40 hl=40--></details>
 
 <h3 id="p03"><span class="pnum">03</span>Double free</h3>
 <p>Two parts of the program each believe they own an object, and both free it. A double free corrupts the
@@ -136,7 +139,7 @@ Q: On x86-64, built as described above, what happens at the second free?
 - Nothing you can see: the program finishes.
 * The C library detects it and aborts the program.
 - The processor raises an exception.
-A: glibc's allocator (2.39 here) has a cheap check for exactly this pattern and aborts with "free(): double free detected in tcache 2" (exit status 134). It is a heuristic built to keep <code>free</code> fast, not a full check, and it misses double frees that look different. We ran three on the same machine (below). Freeing p, then q, then p again was caught the same way. When the memory had been handed out again between the two frees, the second free went unnoticed: the program ran to the end, and that free released an object that now belonged to someone else. With the allocator's cache for this size already full, the double free was not caught at the free at all, only later, as damage: "malloc_consolidate(): invalid chunk size".
+A: glibc's allocator (2.39 here) has a cheap check for exactly this pattern and aborts with "free(): double free detected in tcache 2" (exit status 134). It is a heuristic built to keep <code>free</code> fast, not a full check, and it misses double frees that look different. We ran three on the same machine (below). Freeing p, then q, then p again was caught the same way. When the memory had been handed out again between the two frees, the second free went unnoticed: the program ran to the end, and that free released an object that now belonged to someone else. With the allocator's cache for this size already full, the double-free check did not fire; glibc aborted instead with a message from another of its routines about the damage it found: "malloc_consolidate(): invalid chunk size".
 <!--@end-->
 <details><summary>The recorded x86-64 run, and the three double frees</summary><!--@log x86 03-double-free-->
 <p class="cite">The three variants

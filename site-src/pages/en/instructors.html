@@ -50,7 +50,7 @@ it.</li>
 version, not run: the compiler narrows a stack object's capability whenever it takes its address, including for its
 own loads and stores, not only where the address leaves the function. So C code inside <code>greet</code> reaches
 <code>buf</code> only through a capability narrowed to <code>buf</code>; the stack pointer's wider capability is used
-only for the compiler's own spill slots (and by hand-written assembly). What narrowing does not cover is an error
+only for the compiler's own slots, such as saved registers and stack-passed arguments (and by hand-written assembly). What narrowing does not cover is an error
 inside one object's bounds (as 07) and a frame whose function has returned (as 09).</li>
 <li><b>Chapter 5, "which would you use when?"</b> (also folded under the box). ASan while developing: it names the
 bug and the line, and runs on ordinary machines. Capability hardware in deployment: it checks bounds, and the

@@ -24,8 +24,8 @@
 <!--@widget replay 07-intra-object-->
 <p>При другой сборке x86-64 эту ошибку всё же останавливает. gcc 13 из Ubuntu с флагами по умолчанию, которые
 определяют <code>_FORTIFY_SOURCE</code>, аварийно завершил её с сообщением <code>*** buffer overflow detected
-***</code>; тот же gcc без <code>_FORTIFY_SOURCE</code> её пропустил, и clang с <code>-D_FORTIFY_SOURCE=2</code> тоже
-(протоколы <code>07-intra-object.gcc</code>, <code>.gcc-nofortify</code> и <code>.clang-fortify2</code> в
+***</code>, и так же поступила сборка gcc с ASan; тот же gcc без <code>_FORTIFY_SOURCE</code> её пропустил, и clang с <code>-D_FORTIFY_SOURCE=2</code> тоже
+(протоколы <code>07-intra-object.gcc</code>, <code>.gcc-asan</code>, <code>.gcc-nofortify</code> и <code>.clang-fortify2</code> в
 <code>runs/2026-12-14/x86-variants/</code>). Наше толкование, которое прогоны не показывают: укреплённый (fortified)
 <code>strcpy</code> в gcc получил размер 8-байтового поля. Такая проверка охватывает вызовы библиотечных функций, для
 которых компилятор видит размер приёмника, а не записи в память вообще.</p>

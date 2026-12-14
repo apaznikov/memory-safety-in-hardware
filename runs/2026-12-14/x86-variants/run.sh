@@ -28,6 +28,11 @@ for p in 04-stack-overflow 06-off-by-one 07-intra-object; do
   gcc -O2 -g -U_FORTIFY_SOURCE -o "$BIN/$p.gcc-nofortify" "programs/$p.c" 2>/dev/null; run "$p.gcc-nofortify" "$BIN/$p.gcc-nofortify"
 done
 gcc -O2 -g -fno-tree-dse -o "$BIN/02.gcc-no-dse" programs/02-use-after-free.c; run "02-use-after-free.gcc-no-dse" "$BIN/02.gcc-no-dse"
+# main of 02 under gcc, with and without dead-store elimination: the stale store of 1000000 is there only without it
+for v in gcc gcc-no-dse; do
+  objdump -d --no-show-raw-insn -M intel "$BIN/$( [ $v = gcc ] && echo 02-use-after-free.gcc || echo 02.gcc-no-dse )" \
+    | awk '$2=="<main>:"{p=1;print;next} p&&/^[0-9a-f]+ </{exit} p' > "$O/02-use-after-free.$v.main.txt"
+done
 # 2. ASan's run-time options (clang's ASan, the recorded build)
 clang -O2 -g -fsanitize=address -o "$BIN/09.asan" programs/09-use-after-return.c
 ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0 run "09-use-after-return.asan-no-uar" "$BIN/09.asan"

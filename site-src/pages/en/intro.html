@@ -34,13 +34,14 @@ into a stack frame that later calls reuse, so it reads or overwrites their data.
 attacker can write a number into memory and the program uses it as a pointer, they choose the address it
 reaches.</td></tr>
 </table></div>
-<p><em>Spatial</em> errors are about where: the address is outside the object. <em>Temporal</em> errors are about when:
+<p><em>Spatial</em> errors are about where: the address is outside the object, or outside the part of it the code
+meant, as when one field of a struct overflows into the next (program 07). <em>Temporal</em> errors are about when:
 the address is right, but the object's lifetime has ended. <em>Provenance</em> is about where a pointer came from. On an
 ordinary machine an integer that holds an address works as a pointer; converting one into the other is allowed C, and
 program 08 does exactly that. The danger is an integer the attacker controls.</p>
 
 <h2 id="why">Why it matters</h2>
-<p>Several security teams have counted how many serious vulnerabilities are memory-safety errors. Each figure below
+<p>Several security teams have counted how many of their security bugs are memory-safety errors. Each figure below
 counts its own set in its own way: one vendor's codebase, or the zero-days found being exploited in one year. None is a
 share of all software.</p>
 <div class="table-scroll"><table class="stack">
@@ -52,21 +53,21 @@ use after free</td></tr>
 Security Response Center, 2019</a></td><td data-col="What was counted">vulnerabilities Microsoft assigns a CVE, per year</td><td data-col="Memory safety">about 70% each
 year</td></tr>
 <tr><td data-col="Source"><a href="https://security.googleblog.com/2024/09/eliminating-memory-safety-vulnerabilities-Android.html">Google
-security blog on Android, 2024</a></td><td data-col="What was counted">Android vulnerabilities</td><td data-col="Memory safety">76% in 2019, 24% in 2024</td></tr>
+security blog on Android, 2024</a></td><td data-col="What was counted">Android vulnerabilities</td><td data-col="Memory safety">76% in 2019, 24% in 2024 (the post is from September 2024)</td></tr>
 <tr><td data-col="Source"><a href="https://projectzero.google/2022/04/the-more-you-know-more-you-know-you.html">Google Project Zero,
 2022</a></td><td data-col="What was counted">the 58 zero-day vulnerabilities found being exploited in the wild and disclosed in 2021</td><td data-col="Memory safety">39 of 58
 (67%) were memory corruption</td></tr>
 </table></div>
-<p>The Android figure is the one that moves, and the same post says why: from about 2019 the Android team wrote new code
-in memory-safe languages, and the share of memory-safety vulnerabilities fell as the unsafe code aged. The other three
+<p>The Android figure is the one that moves, and the same post says why: from about 2019 the Android team began to put new
+development in memory-safe languages first, and the share of memory-safety vulnerabilities fell as the unsafe code aged. The other three
 are snapshots: two of large C and C++ codebases, one of the zero-days attackers were caught using in 2021.</p>
 
 <h2 id="defences">The layers of defence</h2>
 <p>No single defence covers everything, so real systems stack several. From the language down to the hardware:</p>
 <div class="table-scroll"><table class="stack">
 <tr><th>Layer</th><th>Example</th><th>What it does</th><th>Where it falls short</th></tr>
-<tr><td data-col="Layer">Language</td><td data-col="Example">Rust, Kotlin</td><td data-col="What it does">A memory-safe language rules these errors out in ordinary code, by
-design.</td><td data-col="Where it falls short">The existing C and C++ code remains. Android writes new code in memory-safe languages and works on making
+<tr><td data-col="Layer">Language</td><td data-col="Example">Rust</td><td data-col="What it does">A memory-safe language rules these errors out in ordinary code, by
+design.</td><td data-col="Where it falls short">The existing C and C++ code remains. Android puts new development in memory-safe languages first and works on making
 calls between the languages safe.</td></tr>
 <tr><td data-col="Layer">Sanitizer, in testing</td><td data-col="Example"><a href="https://clang.llvm.org/docs/AddressSanitizer.html">AddressSanitizer</a>
 (ASan)</td><td data-col="What it does">Compiler instrumentation and a run-time library. It detects out-of-bounds accesses to heap, stack and
@@ -84,12 +85,14 @@ C library calls, such as <code>strcpy</code>, are replaced by checked versions w
 the destination; a failed check aborts the program.</td><td data-col="Where it falls short">Only those calls, and only when the size is known; plain
 loads and stores are not checked.</td></tr>
 <tr><td data-col="Layer">Hardware: capabilities</td><td data-col="Example"><a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI</a>, Arm
-Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="What it does">Every pointer carries bounds
-and permissions, and the processor checks them on every access.</td><td data-col="Where it falls short">What is checked depends on what the compiler
+Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="What it does">In code compiled for capabilities throughout
+(CHERI calls it pure-capability), every pointer carries bounds and permissions, and the processor checks them on every
+access.</td><td data-col="Where it falls short">What is checked depends on what the compiler
 and allocator put in each pointer: the subject of Chapters 2 to 4.</td></tr>
 <tr><td data-col="Layer">Hardware: memory tagging</td><td data-col="Example">Arm MTE</td><td data-col="What it does">Every 16 bytes of memory get a 4-bit tag, and pointers carry
-a 4-bit tag too; the processor checks that they match on each load and store.</td><td data-col="Where it falls short">A 4-bit tag can match by
-chance, so detection is probabilistic; an overflow within one 16-byte granule is not seen.</td></tr>
+a 4-bit tag too; the processor checks that they match on each load and store.</td><td data-col="Where it falls short">In Android's default
+mode adjacent allocations get different tags, so a linear overflow into a neighbour is always caught; otherwise a 4-bit
+tag can match by chance, so detection is probabilistic. An overflow within one 16-byte granule is not seen.</td></tr>
 <tr><td data-col="Layer">Hardware: bounds checking</td><td data-col="Example">Intel MPX</td><td data-col="What it does">Processor features that, together with compiler changes,
 check memory references for buffer overflow and underflow.</td><td data-col="Where it falls short">Removed: GCC 9 dropped support, and so did Linux
 5.6.</td></tr>
@@ -102,9 +105,9 @@ the matching on each load and store, the 16-byte granule limit and a "~93% proba
 modes are from <a href="https://source.android.com/docs/security/test/memory-safety/arm-mte">Android's MTE guide</a>.
 MPX is described in the <a href="https://www.kernel.org/doc/html/v5.4/x86/intel_mpx.html">Linux 5.4 documentation</a>,
 and its removal in the <a href="https://gcc.gnu.org/gcc-9/changes.html">GCC 9 release notes</a> and the
-<a href="https://kernelnewbies.org/Linux_5.6">Linux 5.6 changes</a>. The memory-safe languages named are those the
+<a href="https://kernelnewbies.org/Linux_5.6">Linux 5.6 changes</a>. The memory-safe language named is the one the
 Android post discusses.</p>
-<p>The stack protector and <code>_FORTIFY_SOURCE</code> come back in Chapter 1: some distributions' compilers turn them
+<p>The stack protector and <code>_FORTIFY_SOURCE</code> come back in Chapter 1: Ubuntu's gcc, for one, turns them
 on by default, and they change what an ordinary machine does with two of the programs.</p>
 
 <h2 id="fits">Where this tutorial fits</h2>
@@ -116,7 +119,7 @@ outcome.</p>
 <tr><th>Chapter</th><th>The question it answers</th></tr>
 <tr><td data-col="Chapter">0 · <a href="intro.html">Why memory safety</a></td><td data-col="The question it answers">What is the problem, how large is it, and what defends
 against it today?</td></tr>
-<tr><td data-col="Chapter">1 · <a href="bugs.html">The bugs</a></td><td data-col="The question it answers">What do nine classic bugs do on an ordinary machine, and what do you
+<tr><td data-col="Chapter">1 · <a href="bugs.html">The bugs</a></td><td data-col="The question it answers">What do eight classic bugs and one legal program do on an ordinary machine, and what do you
 expect the other two machines to do?</td></tr>
 <tr><td data-col="Chapter">2 · <a href="under-the-hood.html">Under the hood</a></td><td data-col="The question it answers">What is a capability, where do its bounds and its
 lifetime come from, and how does the processor check them?</td></tr>
@@ -133,7 +136,7 @@ and check a result on your own?</td></tr>
 <h2 id="needs">What you need</h2>
 <ul>
 <li>C: pointers, <code>malloc</code> and <code>free</code>, stack frames.</li>
-<li>No assembly beforehand. Some listings are RISC-V or x86-64 assembly; where an instruction matters to the argument,
-the text says what it does.</li>
+<li>Assembly helps but is not required. Some listings are RISC-V or x86-64 assembly; where an instruction matters to the
+argument, the text says what it does, and Chapter 2 has a short guide to reading it.</li>
 <li>Nothing installed: every output shown is a recorded run, and every widget runs in your browser.</li>
 </ul>

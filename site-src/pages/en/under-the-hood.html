@@ -139,7 +139,8 @@ to that object (the <code>-capstone-shrink-stack</code> option, on by default), 
 one local array would then be checked against that array's own bounds and refused with cause 28, as in program 04. A
 constant index that is plainly out of range is different: the compiler warns, and as undefined behaviour the store may
 be removed altogether.</p>
-<p>What narrowing does not cover: the compiler's own slots for saved registers (C code cannot name them); an overflow
+<p>What narrowing does not cover: the compiler's own slots, such as saved registers and arguments passed on the stack
+(C code cannot name them); an overflow
 inside one object, such as from one field of a struct into the next (program 07, Chapter 4); and hand-written
 assembly, which can use <code>sp</code> directly. Narrowing is the compiler's decision, not a rule of the hardware.</p>
 </details></div>

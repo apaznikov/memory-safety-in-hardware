@@ -28,7 +28,10 @@ ending where <code>buf</code> ends.</p>
 
 <h2 id="neighbour">05 · Into a neighbour: valid memory, wrong pointer</h2>
 <p>The write lands on allocated memory, inside <code>b</code>. It is refused anyway, because it goes through
-<code>a</code>, and <code>a</code>'s capability does not reach <code>b</code>.</p>
+<code>a</code>, and <code>a</code>'s capability does not reach <code>b</code>. What matters is not where
+<code>b</code> is but the bounds of the pointer the store goes through: an index outside <code>a</code>'s 16 bytes is
+outside them wherever <code>b</code> lies, so with <code>b</code> allocated first the store would be refused just the
+same (reasoned from the bounds check; on Capstone only the order in the listing was run).</p>
 <!--@widget replay 05-overflow-into-neighbour-->
 
 <h2 id="uaf">02 · Use after free: right bounds, ended lifetime</h2>

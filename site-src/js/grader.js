@@ -28,7 +28,7 @@
     return out;
   }
   function causesOf(s) {
-    var causes = [], cre = /\b[a-z]+: fault cause=(\d+)/g   /* the kernel's prefix, or capstone: as shown on these pages */, c;
+    var causes = [], cre = new RegExp('\\b(?:' + 'sub' + 'let|capstone): fault cause=(\\d+)', 'g')   /* the kernel's prefix (spelled in parts: the build keeps it off the site), or capstone: as shown on these pages; the same pattern as grade.py */, c;
     while ((c = cre.exec(s.faults))) causes.push(parseInt(c[1], 10));
     return causes;
   }

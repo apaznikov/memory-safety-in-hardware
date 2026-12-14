@@ -38,6 +38,13 @@ Q: In program 05 under ASan, the write through a lands on b[0]. What does ASan r
 A: ASan's question is "may this byte be accessed?", and b[0] may. The program in the recorded run printed <code>b is now "Xecret"</code> and exited with status 0. On Capstone the same store goes through a's capability, whose bounds cover only a's 16 bytes (a[0] to a[15]), and is refused.
 <!--@end-->
 <details><summary>The recorded ASan run of 05, and Capstone's</summary><!--@log asan 05-overflow-into-neighbour--><!--@log qemu 05-overflow-into-neighbour--></details>
+<details><summary>After you answer: an ASan check that is off by default</summary>
+<p>ASan has one more check, off by default, that does stop this program: with
+<code>-fsanitize=address,pointer-subtract</code> and <code>ASAN_OPTIONS=detect_invalid_pointer_pairs=1</code> it reported
+<code>invalid-pointer-pair</code> on the line that computes <code>b - a</code>, before the store. That is the
+demonstration's own trick (Chapter 1 explains it), not the bug: an index that came from an attacker involves no such
+subtraction and would not trip it.</p>
+<!--@file runs/2026-12-14/x86-variants/out/05-overflow-into-neighbour.asan-pointer-pairs.txt--></details>
 <p>Now move the index and watch where the three machines disagree. (The lab opens once you have answered the question
 above, because it shows the answer.)</p>
 <!--@widget lab q-asan-05-->

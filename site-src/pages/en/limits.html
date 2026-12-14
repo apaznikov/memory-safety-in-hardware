@@ -23,9 +23,9 @@ Every byte it writes is inside the struct, and the struct is one object with one
 as did the clang build on x86-64 and ASan:</p>
 <!--@widget replay 07-intra-object-->
 <p>Built differently, x86-64 does stop this one. Ubuntu's gcc 13 with its default flags, which define
-<code>_FORTIFY_SOURCE</code>, aborted it with <code>*** buffer overflow detected ***</code>; the same gcc without
+<code>_FORTIFY_SOURCE</code>, aborted it with <code>*** buffer overflow detected ***</code>, and so did gcc's own ASan build; the same gcc without
 <code>_FORTIFY_SOURCE</code> let it through, and so did clang with <code>-D_FORTIFY_SOURCE=2</code> (records
-<code>07-intra-object.gcc</code>, <code>.gcc-nofortify</code> and <code>.clang-fortify2</code> in
+<code>07-intra-object.gcc</code>, <code>.gcc-asan</code>, <code>.gcc-nofortify</code> and <code>.clang-fortify2</code> in
 <code>runs/2026-12-14/x86-variants/</code>). Our reading, not shown by the runs: gcc's fortified <code>strcpy</code> was
 given the size of the 8-byte field. Such a check covers library calls whose destination size the compiler can see,
 not stores in general.</p>
