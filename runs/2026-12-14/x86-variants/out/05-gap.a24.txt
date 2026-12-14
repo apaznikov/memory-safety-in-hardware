@@ -1,0 +1,4 @@
+a[24] written (b - a = 32), b is "secret"
+free(): invalid size
+Aborted (core dumped)
+EXIT_STATUS:134

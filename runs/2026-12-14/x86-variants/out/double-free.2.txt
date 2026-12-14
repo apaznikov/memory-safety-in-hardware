@@ -1,0 +1,3 @@
+the new object is at the freed address: yes
+SURVIVED
+EXIT_STATUS:0

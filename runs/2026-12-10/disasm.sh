@@ -19,6 +19,7 @@ fn "$O/.all" __libc_free | head -9 > "$O/03-libc_free-start.capstone.txt"
 fn "$O/.all" free > "$O/03-free.capstone.txt"
 "$L/llvm-objdump" -d --no-show-raw-insn --triple=capstone64-unknown-elf "$IMG/09-use-after-return.dom" > "$O/.all"
 fn "$O/.all" remember > "$O/09-remember.capstone.txt"
+fn "$O/.all" main > "$O/09-main.capstone.txt"   # the stale store through saved: sb s1 with s1 = 0x58, 'X'
 rm -f "$O/.all"
 # the instructions around each recorded fault, for the decoder
 python3 runs/2026-12-10/fault-insns.py "$L" "$IMG"

@@ -1,0 +1,69 @@
+0000000000011914 <main>:
+   11914:      	cincoffsetimm	sp, sp, -0x50
+   11918:      	sd	ra, 0x40(sp)
+   1191c:      	stc	s0, 0x30(sp)
+   11920:      	stc	s1, 0x20(sp)
+   11924:      	stc	s2, 0x10(sp)
+   11928:      	stc	s3, 0x0(sp)
+   1192c:      	cincoffsetimm	s0, sp, 0x50
+   11930:      	auipc	a0, 0x0
+   11934:      	addi	a0, a0, 0xc0
+   11938:      	jalr	a0
+   1193c:      	auipc	a0, 0x0
+   11940:      	addi	a0, a0, 0xec
+   11944:      	jalr	a0
+
+0000000000011948 <.Lpcrel_hi2>:
+   11948:      	auipc	a0, 0x4
+   1194c:      	li	s1, 0x58
+   11950:      	addi	a1, a0, 0x7c1
+   11954:      	add	a2, a1, s1
+   11958:      	scc	a0, gp, a1
+   1195c:      	shrink	a0, a1, a2
+
+0000000000011960 <.Lpcrel_hi3>:
+   11960:      	auipc	a1, 0x4
+   11964:      	addi	a1, a1, -0x284
+   11968:      	mv	s2, a1
+   1196c:      	jalr	s2
+   11970:      	li	s3, 0x10
+
+0000000000011974 <.Lpcrel_hi4>:
+   11974:      	auipc	a0, 0x6
+   11978:      	addi	a0, a0, -0x704
+   1197c:      	add	a1, a0, s3
+   11980:      	scc	a2, gp, a0
+   11984:      	shrink	a2, a0, a1
+   11988:      	ldc	a0, 0x0(a2)
+
+000000000001198c <.Lpcrel_hi5>:
+   1198c:      	auipc	a1, 0x3
+   11990:      	addi	a1, a1, 0x53c
+   11994:      	jalr	a1
+
+0000000000011998 <.Lpcrel_hi6>:
+   11998:      	auipc	a0, 0x8
+   1199c:      	addi	a0, a0, -0x8
+   119a0:      	add	s3, a0, s3
+   119a4:      	scc	a1, gp, a0
+   119a8:      	shrink	a1, a0, s3
+   119ac:      	li	a0, 0x21
+   119b0:      	ldc	a1, 0x0(a1)
+
+00000000000119b4 <.Lpcrel_hi7>:
+   119b4:      	auipc	a2, 0x4
+   119b8:      	addi	a2, a2, 0x7ad
+   119bc:      	add	a3, a2, a0
+   119c0:      	sb	s1, 0x0(a1)
+   119c4:      	scc	a0, gp, a2
+   119c8:      	shrink	a0, a2, a3
+   119cc:      	jalr	s2
+   119d0:      	li	a0, 0x0
+   119d4:      	ld	ra, 0x40(sp)
+   119d8:      	ldc	s0, 0x30(sp)
+   119dc:      	ldc	s1, 0x20(sp)
+   119e0:      	ldc	s2, 0x10(sp)
+   119e4:      	ldc	s3, 0x0(sp)
+   119e8:      	cincoffsetimm	sp, sp, 0x50
+   119ec:      	ret
+

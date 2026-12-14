@@ -1,0 +1,24 @@
+=================================================================
+==PID==ERROR: AddressSanitizer: invalid-pointer-pair: 0x… 0x…
+    #0 0x… in main programs/05-overflow-into-neighbour.c:16:32
+    #1 0x…  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #2 0x… in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x… in _start (05.asan-ps+0x2b344) (BuildId: 0d4fc41edc301b8e9dcd2fc2e509e2ce194b0eba)
+
+0x… is located 0 bytes inside of 16-byte region [0x…,0x…)
+allocated by thread T0 here:
+    #0 0x… in malloc (05.asan-ps+0xc6193) (BuildId: 0d4fc41edc301b8e9dcd2fc2e509e2ce194b0eba)
+    #1 0x… in main programs/05-overflow-into-neighbour.c:12:13
+    #2 0x… in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x… in _start (05.asan-ps+0x2b344) (BuildId: 0d4fc41edc301b8e9dcd2fc2e509e2ce194b0eba)
+
+0x… is located 0 bytes inside of 16-byte region [0x…,0x…)
+allocated by thread T0 here:
+    #0 0x… in malloc (05.asan-ps+0xc6193) (BuildId: 0d4fc41edc301b8e9dcd2fc2e509e2ce194b0eba)
+    #1 0x… in main programs/05-overflow-into-neighbour.c:11:13
+    #2 0x… in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x… in _start (05.asan-ps+0x2b344) (BuildId: 0d4fc41edc301b8e9dcd2fc2e509e2ce194b0eba)
+
+SUMMARY: AddressSanitizer: invalid-pointer-pair programs/05-overflow-into-neighbour.c:16:32 in main
+==PID==ABORTING
+EXIT_STATUS:1

@@ -1,0 +1,4 @@
+EDU_READY:04-stack-overflow copying 24 bytes into a 16-byte buffer
+*** stack smashing detected ***: terminated
+Aborted (core dumped)
+EXIT_STATUS:134

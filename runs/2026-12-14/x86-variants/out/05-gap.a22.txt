@@ -1,0 +1,3 @@
+a[22] written (b - a = 32), b is "secret"
+SURVIVED
+EXIT_STATUS:0

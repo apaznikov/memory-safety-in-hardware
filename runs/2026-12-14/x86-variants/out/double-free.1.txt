@@ -1,0 +1,3 @@
+free(): double free detected in tcache 2
+Aborted (core dumped)
+EXIT_STATUS:134

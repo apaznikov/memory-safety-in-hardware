@@ -1,0 +1,4 @@
+EDU_READY:07-intra-object copying 10 bytes into an 8-byte field; is_admin=0
+*** buffer overflow detected ***: terminated
+Aborted (core dumped)
+EXIT_STATUS:134

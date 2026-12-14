@@ -14,4 +14,4 @@ for src in programs/*.c; do
       | sed -e 's/==[0-9][0-9]*==/==PID==/g' -e "s#$(pwd)/##g" -e "s#$BIN/##g" > "$OUT/$dir/$p.txt"
   done
 done
-{ clang --version | head -1; uname -m; } > "$OUT/x86-env.txt"
+{ clang --version | head -1; ldd --version | head -1; uname -m; echo "ASAN_OPTIONS=detect_leaks=0, every other option at its default"; } > "$OUT/x86-env.txt"

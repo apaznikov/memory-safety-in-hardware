@@ -85,7 +85,7 @@ exit status 139
 <span class="k-fault">[    2.591946] capstone: fault cause=24 pc=0x3ff7fe1a68 address=0x3ff7fdb040 pid=92 comm=08-forged-point ra=0x3ff7fe1a60 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div></div>
 <p>Cause 24: the value is not a capability. The compiler saw it
 coming and said so:</p>
-<div class="code-title"><span>runs/2026-12-10/compile-warnings.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/compile-warnings.txt#L3">record</a></div><pre class="src excerpt"><code><span class="ln num" data-n="3">08-forged-pointer.c:13:20: warning: casting a value of type 'uintptr_t' (aka 'unsigned long') to 'char *' does not restore capability provenance on Capstone: the result is untagged and faults when dereferenced [-Wcapstone-pointer-roundtrip]</span></code></pre>
+<div class="code-title"><span>runs/2026-12-10/compile-warnings.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/compile-warnings.txt#L3">record</a></div><pre class="src excerpt"><code><span class="ln num" data-n="3">08-forged-pointer.c:17:18: warning: casting a value of type 'uintptr_t' (aka 'unsigned long') to 'char *' does not restore capability provenance on Capstone: the result is untagged and faults when dereferenced [-Wcapstone-pointer-roundtrip]</span></code></pre>
 <p>This is the price of the rule that stops forged pointers: a value that is only a number cannot become a pointer
 again. Code that keeps pointers in integers (hash tables
 keyed by address, tagged pointers, some allocators) must be changed to keep the pointer as a pointer, or to use a

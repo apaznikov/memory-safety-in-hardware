@@ -1,0 +1,24 @@
+using session token
+EDU_READY:03-double-free freeing the same pointer again
+=================================================================
+==PID==ERROR: AddressSanitizer: attempting double-free on 0x… in thread T0:
+    #0 0x… in free ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:52
+    #1 0x… in main programs/03-double-free.c:18
+    #2 0x…  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x… in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #4 0x… in _start (03-double-free.gcc-asan+0x1394) (BuildId: 0bd354b6f44ee95fa2b59dce33817ad7040ff39e)
+
+0x… is located 0 bytes inside of 32-byte region [0x…,0x…)
+freed by thread T0 here:
+    #0 0x… in free ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:52
+    #1 0x… in main programs/03-double-free.c:15
+
+previously allocated by thread T0 here:
+    #0 0x… in malloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:69
+    #1 0x… in main programs/03-double-free.c:7
+    #2 0x… in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x… in _start (03-double-free.gcc-asan+0x1394) (BuildId: 0bd354b6f44ee95fa2b59dce33817ad7040ff39e)
+
+SUMMARY: AddressSanitizer: double-free ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:52 in free
+==PID==ABORTING
+EXIT_STATUS:1

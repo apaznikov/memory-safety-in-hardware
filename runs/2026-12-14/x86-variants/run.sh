@@ -1,0 +1,56 @@
+#!/bin/sh
+# x86-64 only: the course's programs built and run under the configurations a reader might use instead of the
+# recorded one (clang 18 -O2, no stack protector, no _FORTIFY_SOURCE, ASan with default options), plus a few
+# variants that answer questions the pages raise. Nothing here ran on Capstone.
+# From the repository root: sh runs/2026-12-14/x86-variants/run.sh <scratch-dir>
+set -u
+D=runs/2026-12-14/x86-variants; BIN=${1:?scratch dir}; O=$D/out; mkdir -p "$BIN" "$O"
+clean() { sed -e 's/==[0-9][0-9]*==/==PID==/g' -e "s#$(pwd)/##g" -e "s#$BIN/##g" -e 's/0x[0-9a-f]\{8,\}/0x…/g'; }
+run() {  # run <name> <binary> [args]; ASAN_OPTIONS comes from the environment
+  n=$1; shift
+  { "$@" 2>&1; echo "EXIT_STATUS:$?"; } | clean > "$O/$n.txt"
+  printf '%s\t%s\n' "$n" "$(grep -E 'EDU_SURVIVED|SURVIVED|ERROR: AddressSanitizer|detected|corruption|invalid|abort|EXIT_STATUS' "$O/$n.txt" | head -2 | tr '\n' ' ' | cut -c1-160)" >> "$D/summary.tsv"
+}
+: > "$D/summary.tsv"
+export ASAN_OPTIONS=detect_leaks=0
+# 1. every bug program under five builds
+for src in programs/0[1-9]-*.c; do
+  case $src in *-fixed.c) continue;; esac
+  p=$(basename "$src" .c)
+  clang -O2 -g -o "$BIN/$p.clang" "$src" 2>/dev/null;                               run "$p.clang" "$BIN/$p.clang"
+  gcc -O2 -g -o "$BIN/$p.gcc" "$src" 2>/dev/null;                                   run "$p.gcc" "$BIN/$p.gcc"
+  clang -O2 -g -fstack-protector-strong -o "$BIN/$p.clang-ssp" "$src" 2>/dev/null;  run "$p.clang-ssp" "$BIN/$p.clang-ssp"
+  clang -O2 -g -D_FORTIFY_SOURCE=2 -o "$BIN/$p.clang-fortify2" "$src" 2>/dev/null;  run "$p.clang-fortify2" "$BIN/$p.clang-fortify2"
+  gcc -O2 -g -fsanitize=address -o "$BIN/$p.gcc-asan" "$src" 2>/dev/null;          run "$p.gcc-asan" "$BIN/$p.gcc-asan"
+done
+# gcc without FORTIFY, and the stale store of 02 under gcc
+for p in 04-stack-overflow 06-off-by-one 07-intra-object; do
+  gcc -O2 -g -U_FORTIFY_SOURCE -o "$BIN/$p.gcc-nofortify" "programs/$p.c" 2>/dev/null; run "$p.gcc-nofortify" "$BIN/$p.gcc-nofortify"
+done
+gcc -O2 -g -fno-tree-dse -o "$BIN/02.gcc-no-dse" programs/02-use-after-free.c; run "02-use-after-free.gcc-no-dse" "$BIN/02.gcc-no-dse"
+# 2. ASan's run-time options (clang's ASan, the recorded build)
+clang -O2 -g -fsanitize=address -o "$BIN/09.asan" programs/09-use-after-return.c
+ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0 run "09-use-after-return.asan-no-uar" "$BIN/09.asan"
+for p in 02-use-after-free 03-double-free; do
+  clang -O2 -g -fsanitize=address -o "$BIN/$p.asan" "programs/$p.c"
+  ASAN_OPTIONS=detect_leaks=0:quarantine_size_mb=0 run "$p.asan-no-quarantine" "$BIN/$p.asan"
+done
+clang -O2 -g -fsanitize=address,pointer-subtract -o "$BIN/05.asan-ps" programs/05-overflow-into-neighbour.c
+ASAN_OPTIONS=detect_leaks=0:detect_invalid_pointer_pairs=1 run "05-overflow-into-neighbour.asan-pointer-pairs" "$BIN/05.asan-ps"
+# 3. variants
+for v in 05-reversed 06-word24 usable-size; do
+  clang -O2 -g -o "$BIN/$v" "$D/src/$v.c"; run "$v.clang" "$BIN/$v"
+done
+clang -O2 -g -fsanitize=address -o "$BIN/05-reversed.asan" "$D/src/05-reversed.c"; run "05-reversed.asan" "$BIN/05-reversed.asan"
+clang -O2 -g -o "$BIN/05-gap" "$D/src/05-gap.c"
+for i in 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31; do run "05-gap.a$i" "$BIN/05-gap" "$i"; done
+clang -O2 -g -o "$BIN/double-free" "$D/src/double-free.c"
+for v in 1 2 3; do run "double-free.$v" "$BIN/double-free" "$v"; done
+# 4. what the toolchains turn on by default
+{ clang --version | head -1; gcc --version | head -1; ldd --version | head -1; uname -m
+  echo "gcc -O2 predefines: $(gcc -O2 -dM -E - </dev/null | grep -o '_FORTIFY_SOURCE [0-9]')"
+  echo "gcc -O2 enables: $(gcc -O2 -Q --help=common 2>/dev/null | grep -E 'fstack-protector-strong|fstack-clash-protection' | grep enabled | awk '{print $1}' | tr '\n' ' ')"
+  echo "clang -O2 predefines _FORTIFY_SOURCE: $(clang -O2 -dM -E - </dev/null | grep -c _FORTIFY_SOURCE)"
+  echo "clang -O2 stack protector flags: $(clang -O2 -### -c -x c /dev/null 2>&1 | grep -o 'stack-protector[^"]*' | tr '\n' ' ')"
+  echo "ASan defaults: $(ASAN_OPTIONS=help=1 "$BIN/09.asan" 2>&1 | python3 -c 'import re,sys; t=sys.stdin.read(); print(" ".join(f"{k}={re.search(rf"\t{k}\n.*?Current Value: ([^)]*)\)", t, re.S).group(1)}" for k in ("detect_stack_use_after_return","quarantine_size_mb","redzone","replace_str","detect_invalid_pointer_pairs")))')"
+} > "$D/env.txt"

@@ -87,7 +87,7 @@ exit status 139
 <span class="k-fault">[    2.591946] capstone: fault cause=24 pc=0x3ff7fe1a68 address=0x3ff7fdb040 pid=92 comm=08-forged-point ra=0x3ff7fe1a60 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div></div>
 <p>Причина 24: значение — не мандат. Компилятор это предвидел
 и предупредил:</p>
-<div class="code-title"><span>runs/2026-12-10/compile-warnings.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/compile-warnings.txt#L3">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="3">08-forged-pointer.c:13:20: warning: casting a value of type 'uintptr_t' (aka 'unsigned long') to 'char *' does not restore capability provenance on Capstone: the result is untagged and faults when dereferenced [-Wcapstone-pointer-roundtrip]</span></code></pre>
+<div class="code-title"><span>runs/2026-12-10/compile-warnings.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/compile-warnings.txt#L3">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="3">08-forged-pointer.c:17:18: warning: casting a value of type 'uintptr_t' (aka 'unsigned long') to 'char *' does not restore capability provenance on Capstone: the result is untagged and faults when dereferenced [-Wcapstone-pointer-roundtrip]</span></code></pre>
 <p>Такова цена правила, которое останавливает поддельные указатели: значение, которое стало просто числом, снова стать
 указателем не может. Код, хранящий указатели в целых числах (хеш-таблицы с ключом по адресу, указатели с метками,
 некоторые аллокаторы), придётся изменить, чтобы хранить указатель как указатель или использовать тип, несущий мандат.

@@ -1,0 +1,7 @@
+malloc(10): 24 usable bytes
+malloc(12): 24 usable bytes
+malloc(16): 24 usable bytes
+malloc(24): 24 usable bytes
+malloc(25): 40 usable bytes
+two malloc(16) blocks are 32 bytes apart
+EXIT_STATUS:0
