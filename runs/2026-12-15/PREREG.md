@@ -65,4 +65,7 @@ and address, for all 17.
   and `EDU_DONE` is printed: `grader/grade.py runs/2026-12-15/board.result-lines.txt runs/2026-12-15/expected.tsv`
   prints ALL PASS. The site's build also requires every fault's cause, pc offset and address to equal QEMU's.
 - Only this boot's segment of the console is read (the console replays the previous boot on connect).
-- If program 10 does not return, the boot reads as a miss for 10 only; everything before it stands.
+- If program 10 does not return, the boot reads as a miss for 10 only; everything before it stands. `grade.py` cannot
+  read that case: without `EDU_DONE` it prints VOID (exit 2). The 18 programs before it are then read from their
+  `EDU_EXIT` and `EDU_FAULT` lines against `expected.tsv`, by the board lane's grader (which reports it as MISS 18/19,
+  EDU_DONE not seen) and by hand. (Added before the boot, after the board lane pointed out the gap.)
