@@ -650,3 +650,5 @@ pre.src .ln.hl::before { background: linear-gradient(var(--access-soft), var(--a
 /* the first mention of a glossary term on a page: a quiet dotted link */
 a.gl { color: inherit; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 a.gl:hover { color: var(--cap); text-decoration-style: solid; }
+/* code shows the characters as typed: no ligatures (-> must not become an arrow in a C course) */
+code, pre, kbd, samp, .src, .log { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }

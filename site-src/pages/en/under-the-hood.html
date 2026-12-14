@@ -135,10 +135,10 @@ function. The registers <code>main</code> saves on entry are different: they go 
 whole stack's bounds.</p>
 <p>The overflow itself is reasoned, not run: no recorded program writes past one local array into another. The
 compiler's instruction selector narrows every pointer to a local array, and every load or store base derived from one,
-to that object (the <code>-capstone-shrink-stack</code> option, on by default), as 07 shows. An index past the end of
-one local array would then be checked against that array's own bounds and refused with cause 28, as in program 04. A
-constant index that is plainly out of range is different: the compiler warns, and as undefined behaviour the store may
-be removed altogether.</p>
+to that object (the <code>-capstone-shrink-stack</code> option, on by default), as 07 shows. A store at an index past the
+end of one local array would then be checked against that array's own bounds and refused with cause 28, as in program
+04. A constant index that is plainly out of range is different: the compiler warns, and as undefined behaviour the store
+may be removed altogether.</p>
 <p>What narrowing does not cover: the compiler's own slots, such as saved registers and arguments passed on the stack
 (C code cannot name them); an overflow
 inside one object, such as from one field of a struct into the next (program 07, Chapter 4); and hand-written

@@ -31,8 +31,8 @@ it, and at the end of a fixed program. The boot script adds <code>EDU_BEGIN</cod
 status 134 is 128 + 6, SIGABRT: a program that aborted itself, as glibc does when one of its checks fails.</dd>
 <dt id="fortify-source">_FORTIFY_SOURCE</dt><dd>A macro that makes glibc use checking versions of some library
 functions, such as <code>strcpy</code>, when the compiler knows the destination's size; they abort with "buffer
-overflow detected". Ubuntu's gcc defines it by default; the clang build recorded here did not. Built with gcc it
-aborted programs 04 and 07.</dd>
+overflow detected". Ubuntu's gcc defines it by default; the clang build recorded here did not. In the gcc build, its
+checking <code>strcpy</code> aborted programs 04 and 07.</dd>
 <dt id="fpga">FPGA board</dt><dd>A circuit board carrying an FPGA, a chip whose logic can be reprogrammed. Here the
 FPGA holds a Capstone processor, so the programs run on real hardware.</dd>
 <dt id="gp">gp</dt><dd>The global pointer register. On Capstone it holds a capability for the program's global data;
@@ -46,8 +46,8 @@ returns, but on this toolchain nothing revokes its capability then (program 09).
 fault's <code>pc</code>, minus the start of the code in memory, plus the link address, gives the address in the
 image's symbol table.</dd>
 <dt id="movc">movc</dt><dd>Capstone instruction: copy a capability from one register to another, bounds and all.</dd>
-<dt id="pc">pc</dt><dd>Program counter: the address of the instruction being executed. In a fault line, the refused
-instruction.</dd>
+<dt id="pc">pc</dt><dd>Program counter: the address of the instruction being executed. In a fault line, the address of
+the refused instruction.</dd>
 <dt id="permissions">permissions</dt><dd>The operations a capability allows its holder, such as reading or
 writing memory. They are part of every capability; none of this tutorial's programs fails a permission check.</dd>
 <dt id="poisoned">poisoned memory</dt><dd>ASan's word for bytes that its shadow memory marks as not accessible:
@@ -60,7 +60,8 @@ machine beside the FPGA board.</dd>
 <dt id="quarantine">quarantine</dt><dd>ASan does not hand freed memory out again for a while, so stale pointers hit
 poisoned memory. With the quarantine switched off, program 02's use after free was not reported (Chapter 5).</dd>
 <dt id="recorded-model">RECORDED, MODEL</dt><dd>The badges on widget values. RECORDED: the value is copied from a
-record. MODEL: it is drawn from the machine's rule or the program's source, not from a run.</dd>
+record. MODEL: it follows from the machine's rule, the program's source, or a recorded run of a similar access, not from
+this program's own run.</dd>
 <dt id="redzone">redzone (guard bytes)</dt><dd>Bytes ASan places around objects and marks as not accessible, so that
 an overflow running into them is reported. An index that jumps over them is not (program 05).</dd>
 <dt id="revoke">revoke, revocation</dt><dd>End an object's lifetime, so every capability for it is refused from then
@@ -78,7 +79,7 @@ bytes.</dd>
 it for stack objects and global addresses.</dd>
 <dt id="stack-protector">stack protector</dt><dd>A compiler option (<code>-fstack-protector-strong</code>) that puts a
 check value next to a function's stack buffers and aborts with "stack smashing detected" if it has changed when the
-function returns. Off in the clang build recorded here; with it, clang aborted program 04.</dd>
+function returns. Off in the clang build recorded here; with it, program 04 built by clang aborted.</dd>
 <dt id="stc">stc</dt><dd>Capstone instruction: store a whole capability (16 bytes) from a register to memory, as a function does when it saves registers on the stack.</dd>
 <dt id="stpcpy">stpcpy</dt><dd>The C library routine that does the copying for <code>strcpy</code> in these
 programs. The refused stores of 04 and 06 are inside it.</dd>

@@ -17,8 +17,8 @@ free is reported while the memory is still in quarantine. A buffer of a function
 the run-time option <code>detect_stack_use_after_return</code>, which is on by default in the ASan used here
 (<a href="limits.html#return">Chapter 4</a>).</li>
 </ul>
-<p>The recorded ASan runs of the nine programs used ASan's default options (only leak checking was off). Two of its catches depend
-on those defaults, and the records show it. With the quarantine switched off
+<p>The recorded ASan runs of the nine programs used ASan's default options (only leak checking was off). Two of its
+catches depend on those defaults, 02 below and 09 (Chapter 4), and the records show it. With the quarantine switched off
 (<code>ASAN_OPTIONS=quarantine_size_mb=0</code>), program 02 got the same address back for bob, wrote through the
 stale pointer and ran to the end, with no report:</p>
 <!--@excerpt runs/2026-12-14/x86-variants/out/02-use-after-free.asan-no-quarantine.txt 1-2-->

@@ -49,7 +49,8 @@ PAGES = [  # file, nav label, chapter, title, description
     ('intro.html', 'Why', '0', 'Why memory safety',
      'What a memory-safety error is, why it matters, the defences in use today, and where this tutorial fits.'),
     ('bugs.html', 'The bugs', '1', 'The bugs',
-     'Nine short C programs with classic memory errors, what they do on an ordinary machine, and your predictions.'),
+     'Eight short C programs with classic memory errors and one legal one, what they do on an ordinary machine, and '
+     'your predictions.'),
     ('under-the-hood.html', 'Under the hood', '2', 'Under the hood',
      'What a capability is, where its bounds come from, and how freeing an object revokes it.'),
     ('hardware.html', 'Hardware', '3', 'Hardware',
@@ -685,7 +686,7 @@ GLOSSARY_TERMS = {  # id: (English pattern, Russian pattern); the first mention 
     'bounds': (r'bounds', r'границ(?:ы|ам|ами|ах)'),
     'lifetime': (r'lifetimes?', r'врем(?:я|ени|енем)_жизни'),
     'revoke': (r'revo(?:ked|kes|ke|cation)', r'(?:отзыв(?:а|у|ом|е)?|отозван\w*)'),
-    'tag': (r'(?<!4-bit )tag', r'(?<!4-битный )(?<!4-битным )тег(?:а|у|ом|е)?'),   # not MTE's 4-bit tag
+    'tag': (r'(?<!4-bit\s)tag', r'(?<!4-битный\s)(?<!4-битным\s)тег(?:а|у|ом|е)?'),   # not MTE's 4-bit tag
     'provenance': (r'provenance', r'происхождени\w+_указател\w+'),
     'shadow': (r'shadow_memory', r'тенев\w+_памят\w+'),
     'redzone': (r'redzones?', r'красн\w+_зон\w*'),
@@ -699,6 +700,7 @@ GLOSSARY_TERMS = {  # id: (English pattern, Russian pattern); the first mention 
     'qemu': (r'QEMU', r'QEMU'),
     'asan': (r'AddressSanitizer', r'AddressSanitizer'),
 }
+GLOSS_PAGE_SKIP = {'intro.html': {'tag'}}   # every tag on that page is Arm MTE's memory tag, not a capability's
 GLOSS_SKIP = ('a', 'code', 'pre', 'script', 'style', 'button', 'summary', 'svg', 'h1', 'h2', 'h3', 'h4', 'label', 'dt',
               'th', 'textarea', 'kbd', 'samp', 'figcaption', 'title')
 
@@ -710,7 +712,7 @@ def link_glossary(html, lang, fname):
     pats = {gid: re.compile(r'(?<![\w\-])(' + (en if lang == 'en' else ru).replace('_', r'[  \n]+') + r')(?![\w\-])',
                             re.I if lang == 'en' else 0)
             for gid, (en, ru) in GLOSSARY_TERMS.items()}
-    done, out, skip = set(), [], []
+    done, out, skip = set(GLOSS_PAGE_SKIP.get(fname, ())), [], []
     for part in re.split(r'(<[^>]+>)', html):
         if part.startswith('<'):
             m = re.match(r'<(/?)([a-zA-Z0-9]+)', part)

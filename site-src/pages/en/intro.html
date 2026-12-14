@@ -29,7 +29,7 @@ out again, so the stale pointer now writes into a new object the attacker can of
 <tr><td data-col="Kind"><b>Temporal</b>: double free<br><small>program 03</small></td><td data-col="One line of C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">free(p);</code></td><td data-col="What an attacker gets">The allocator's lists of free memory
 are corrupted, which can be turned into a write to an address the attacker picks.</td></tr>
 <tr><td data-col="Kind"><b>Temporal</b>: use after return<br><small>program 09</small></td><td data-col="One line of C"><code style="white-space:nowrap">char b[16];</code><br><code style="white-space:nowrap">return b;</code></td><td data-col="What an attacker gets">The caller keeps a pointer
-into a stack frame that later calls reuse, so it reads or overwrites their data.</td></tr>
+into a stack frame that later calls reuse, so through it the caller can read or overwrite their data.</td></tr>
 <tr><td data-col="Kind"><b>Provenance</b>: a pointer forged from an integer<br><small>program 08</small></td><td data-col="One line of C"><code style="white-space:nowrap">char *p = (char *)addr;</code></td><td data-col="What an attacker gets">If the
 attacker can write a number into memory and the program uses it as a pointer, they choose the address it
 reaches.</td></tr>
