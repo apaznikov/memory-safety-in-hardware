@@ -76,6 +76,24 @@ SITE = 'https://apaznikov.github.io/memory-safety-in-hardware/'
 LANGS = [('en', 'EN', 'English'), ('ru', 'RU', 'Русский')]
 
 
+# The footer's line to the author's other courses and homepage. The same list is in every course's
+# build.py (gpu-from-the-inside, compiling-neural-networks, memory-safety-in-hardware): a new course
+# goes into all of them, with its name in i18n "_build" as "course:<slug>". The homepage's Teaching
+# section is the full list.
+HOME = 'https://apaznikov.github.io/'
+COURSES = [('gpu-from-the-inside', 'GPU from the inside'),
+           ('compiling-neural-networks', 'Compiling neural networks'),
+           ('memory-safety-in-hardware', 'Memory safety in hardware')]
+ME = 'memory-safety-in-hardware'
+
+
+def more_courses():
+    sub = '' if LANG == 'en' else LANG + '/'
+    links = ' · '.join(f'<a href="{HOME}{slug}/{sub}">{bt("course:" + slug, en)}</a>' for slug, en in COURSES if slug != ME)
+    line = bt('moreCourses', 'More courses: {links} · <a href="{all}">all courses</a>. <a href="{home}">The author\'s homepage</a>.')
+    return '<p class="more">' + line.format(links=links, all=HOME + '#teaching', home=HOME) + '</p>'
+
+
 def bt(key, en):
     """A build-side string: the English text is written inline; any other language must supply every key."""
     if LANG == 'en':
@@ -568,6 +586,7 @@ def page_html(i, page, body, lang, strings):
 <footer><div class="wrap">
 {ack}
 {foot}
+{more_courses()}
 </div></footer>
 <div class="tip" hidden role="tooltip"></div>
 <script src="data.js"></script>

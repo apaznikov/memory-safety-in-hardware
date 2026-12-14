@@ -252,6 +252,9 @@
   "= address in llvm-objdump": "= адрес в llvm-objdump",
   "function": "функция",
   "_build": {
+    "moreCourses": "Другие курсы: {links} · <a href=\"{all}\">все курсы</a>. <a href=\"{home}\">Сайт автора</a>.",
+    "course:gpu-from-the-inside": "GPU изнутри",
+    "course:compiling-neural-networks": "Компиляция нейросетей",
     "nav:index.html": "Старт",
     "title:index.html": "Безопасность памяти в аппаратуре",
     "desc:index.html": "Интерактивный учебник: ошибки работы с памятью в C на Capstone — процессоре RISC-V, который аппаратно проверяет каждый указатель.",
