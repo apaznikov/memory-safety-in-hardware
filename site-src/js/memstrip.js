@@ -112,7 +112,7 @@
     /* the access */
     if (st.probe) {
       /* the probe points at the middle of the byte it names. A byte that starts a collapsed block (the frame next to
-         buf in 04) is drawn as the block's first cell-width, so the cross does not straddle the previous byte. */
+         buf in 02) is drawn as the block's first cell-width, so the cross does not straddle the previous byte. */
       var px = xOf(lay, st.probe.addr) + CW / 2;
       var bad = !st.probe.ok, cls = bad ? ' refused' : '';
       s.setAttribute('data-focus', (px / lay.width).toFixed(4));

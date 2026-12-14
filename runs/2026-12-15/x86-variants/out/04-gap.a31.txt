@@ -1,0 +1,4 @@
+a[31] written (b - a = 32), b is "secret"
+double free or corruption (out)
+Aborted (core dumped)
+EXIT_STATUS:134

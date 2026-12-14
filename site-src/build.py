@@ -245,7 +245,7 @@ def quiz(qid, text):
 
 # ---------- the detection matrix (also a static fallback) ----------
 # One vocabulary for every machine: 'caught' (stopped or reported) or 'missed' (not stopped). A program whose code is
-# legal C (08) is not a memory error: what each machine does with it is shown, but it is not counted as caught or missed.
+# legal C (09) is not a memory error: what each machine does with it is shown, but it is not counted as caught or missed.
 def classify_x86(m, r, legal):
     if m == 'asan' and r['asan']:
         return {'cls': 'caught', 'text': bt('mx_reported', 'reported: ') + r['asan'], 'kind': 'caught', 'report': r['asan']}
@@ -475,7 +475,7 @@ NO_LINK = {'a', 'code', 'pre', 'button', 'h1', 'h2', 'h3', 'summary', 'script', 
 
 
 def link_programs(body, fname, catalog):
-    """Turn every "program 06" (and "programs 01, 04 and 05") in the prose into links to that program's section in
+    """Turn every "program 03" (and "programs 01, 02 and 04") in the prose into links to that program's section in
     Chapter 1, titled with its name. Text inside links, code, headings, buttons and diagrams is left alone."""
     titles = {r['program'][:2]: f"{r['program']} · {r['title']}" for r in catalog}
     href = '' if fname == 'bugs.html' else 'bugs.html'
@@ -898,7 +898,7 @@ def audit_output(out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--lang', default='en,ru', help='comma-separated; en goes to docs/, any other to docs/<lang>/')
-    ap.add_argument('--run', default='runs/2026-12-10')
+    ap.add_argument('--run', default='runs/2026-12-15')
     ap.add_argument('--dev', action='store_true')
     ap.add_argument('--pending', action='store_true', help='publish before the board record exists: FPGA marked pending')
     a = ap.parse_args()

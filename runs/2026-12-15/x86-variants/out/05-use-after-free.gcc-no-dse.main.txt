@@ -1,0 +1,55 @@
+00000000000010c0 <main>:
+    10c0:	endbr64
+    10c4:	sub    rsp,0x18
+    10c8:	mov    edi,0x18
+    10cd:	call   1090 <malloc@plt>
+    10d2:	test   rax,rax
+    10d5:	je     11ae <main+0xee>
+    10db:	mov    rdi,rax
+    10de:	mov    DWORD PTR [rax],0x63696c61
+    10e4:	mov    eax,0x65
+    10e9:	mov    WORD PTR [rdi+0x4],ax
+    10ed:	mov    QWORD PTR [rdi+0x10],0x64
+    10f5:	mov    QWORD PTR [rsp],rdi
+    10f9:	call   1080 <free@plt>
+    10fe:	mov    edi,0x18
+    1103:	call   1090 <malloc@plt>
+    1108:	mov    QWORD PTR [rsp+0x8],rax
+    110d:	mov    rax,QWORD PTR [rsp+0x8]
+    1112:	test   rax,rax
+    1115:	je     11ae <main+0xee>
+    111b:	mov    rax,QWORD PTR [rsp+0x8]
+    1120:	lea    rsi,[rip+0xef9]        # 2020 <_IO_stdin_used+0x20>
+    1127:	mov    edi,0x2
+    112c:	mov    DWORD PTR [rax],0x626f62
+    1132:	mov    rax,QWORD PTR [rsp+0x8]
+    1137:	mov    rdx,QWORD PTR [rsp+0x8]
+    113c:	mov    QWORD PTR [rax+0x10],0x0
+    1144:	mov    rax,QWORD PTR [rsp]
+    1148:	cmp    rdx,rax
+    114b:	lea    rax,[rip+0xeb2]        # 2004 <_IO_stdin_used+0x4>
+    1152:	lea    rdx,[rip+0xeb4]        # 200d <_IO_stdin_used+0xd>
+    1159:	cmove  rdx,rax
+    115d:	xor    eax,eax
+    115f:	call   10b0 <__printf_chk@plt>
+    1164:	mov    rdi,QWORD PTR [rip+0x2ea5]        # 4010 <stdout@GLIBC_2.2.5>
+    116b:	call   10a0 <fflush@plt>
+    1170:	mov    rax,QWORD PTR [rsp]
+    1174:	mov    edi,0x2
+    1179:	lea    rsi,[rip+0xf00]        # 2080 <_IO_stdin_used+0x80>
+    1180:	mov    QWORD PTR [rax+0x10],0xf4240
+    1188:	mov    rax,QWORD PTR [rsp+0x8]
+    118d:	mov    rdx,QWORD PTR [rsp+0x8]
+    1192:	mov    rcx,QWORD PTR [rax+0x10]
+    1196:	xor    eax,eax
+    1198:	call   10b0 <__printf_chk@plt>
+    119d:	mov    rdi,QWORD PTR [rsp+0x8]
+    11a2:	call   1080 <free@plt>
+    11a7:	xor    eax,eax
+    11a9:	add    rsp,0x18
+    11ad:	ret
+    11ae:	mov    eax,0x1
+    11b3:	jmp    11a9 <main+0xe9>
+    11b5:	cs nop WORD PTR [rax+rax*1+0x0]
+    11bf:	nop
+

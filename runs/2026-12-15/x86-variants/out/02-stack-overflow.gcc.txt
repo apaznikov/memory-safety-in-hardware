@@ -1,0 +1,4 @@
+EDU_READY:02-stack-overflow copying 24 bytes into a 16-byte buffer
+*** buffer overflow detected ***: terminated
+Aborted (core dumped)
+EXIT_STATUS:134

@@ -1,4 +1,4 @@
-/* timeline.js: program 02 as a timeline of lifetimes. Scrub through the five events and switch machines; the last
+/* timeline.js: program 05 as a timeline of lifetimes. Scrub through the five events and switch machines; the last
    event's result and the "same address?" line are copied from each machine's record. */
 (function () {
   'use strict';
@@ -6,7 +6,7 @@
   var EVENTS = ['ev_malloc_a', 'ev_alias', 'ev_free', 'ev_malloc_b', 'ev_write'];
 
   W.register('timeline', function (root) {
-    var E = W.EDU, prog = '02-use-after-free';
+    var E = W.EDU, prog = '05-use-after-free';
     var recs = {
       cap: E.qemu.programs[prog],
       x86: E.x86[prog],

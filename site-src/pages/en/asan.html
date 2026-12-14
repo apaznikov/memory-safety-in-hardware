@@ -18,11 +18,11 @@ the run-time option <code>detect_stack_use_after_return</code>, which is on by d
 (<a href="limits.html#return">Chapter 4</a>).</li>
 </ul>
 <p>The recorded ASan runs of the nine programs used ASan's default options (only leak checking was off). Two of its
-catches depend on those defaults, 02 below and 09 (Chapter 4), and the records show it. With the quarantine switched off
-(<code>ASAN_OPTIONS=quarantine_size_mb=0</code>), program 02 got the same address back for bob, wrote through the
+catches depend on those defaults, 05 below and 07 (Chapter 4), and the records show it. With the quarantine switched off
+(<code>ASAN_OPTIONS=quarantine_size_mb=0</code>), program 05 got the same address back for bob, wrote through the
 stale pointer and ran to the end, with no report:</p>
-<!--@excerpt runs/2026-12-14/x86-variants/out/02-use-after-free.asan-no-quarantine.txt 1-2-->
-<p>Program 03's double free was still reported with the quarantine off, though under another name ("attempting free
+<!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.asan-no-quarantine.txt 1-2-->
+<p>Program 06's double free was still reported with the quarantine off, though under another name ("attempting free
 on address which was not malloc()-ed"). A double free that comes after the memory was handed out again would release
 its new owner's object. That case was run only without ASan, where glibc missed it; under ASan it is reasoned, not
 run.</p>
@@ -30,27 +30,27 @@ run.</p>
 
 <h2 id="neighbour">Program 05: an index that jumps</h2>
 <p>The faulty index jumps from <code>a</code> over the redzone into <code>b</code>.</p>
-<!--@quiz q-asan-05
-Q: In program 05 under ASan, the write through a lands on b[0]. What does ASan report?
+<!--@quiz q-asan-04
+Q: In program 04 under ASan, the write through a lands on b[0]. What does ASan report?
 - heap-buffer-overflow: the index is past the end of a.
 - heap-buffer-overflow: the write crossed a redzone.
 * Nothing: b[0] is a byte that may be written.
 A: ASan's question is "may this byte be accessed?", and b[0] may. The program in the recorded run printed <code>b is now "Xecret"</code> and exited with status 0. On Capstone the same store goes through a's capability, whose bounds cover only a's 16 bytes (a[0] to a[15]), and is refused.
 <!--@end-->
-<details><summary>The recorded ASan run of 05, and Capstone's</summary><!--@log asan 05-overflow-into-neighbour--><!--@log qemu 05-overflow-into-neighbour--></details>
+<details><summary>The recorded ASan run of 04, and Capstone's</summary><!--@log asan 04-overflow-into-neighbour--><!--@log qemu 04-overflow-into-neighbour--></details>
 <details><summary>After you answer: an ASan check that is off by default</summary>
 <p>ASan has one more check, off by default, that does stop this program: with
 <code>-fsanitize=address,pointer-subtract</code> and <code>ASAN_OPTIONS=detect_invalid_pointer_pairs=1</code> it reported
 <code>invalid-pointer-pair</code> on the line that computes <code>b - a</code>, before the store. That is the
 demonstration's own trick (Chapter 1 explains it), not the bug: an index that came from an attacker involves no such
 subtraction and would not trip it.</p>
-<!--@file runs/2026-12-14/x86-variants/out/05-overflow-into-neighbour.asan-pointer-pairs.txt--></details>
+<!--@file runs/2026-12-15/x86-variants/out/04-overflow-into-neighbour.asan-pointer-pairs.txt--></details>
 <p>Now move the index and watch where the three machines disagree. (The lab opens once you have answered the question
 above, because it shows the answer.)</p>
-<!--@widget lab q-asan-05-->
+<!--@widget lab q-asan-04-->
 
 <h2 id="uaf">Program 02: a different address</h2>
-<p>Under ASan, program 02 printed that bob's account is at <em>a different</em> address from alice's: the freed
+<p>Under ASan, program 05 printed that bob's account is at <em>a different</em> address from alice's: the freed
 memory was still in quarantine. ASan reported the stale write as heap-use-after-free. On Capstone the allocator reused
 the address at once, and the stale capability was refused all the same, because the lifetime it belongs to has
 ended.</p>
@@ -68,9 +68,9 @@ does.</p></details></div>
 <p>ASan reports more of these bugs than glibc's own checks, and its report names the kind of bug, the faulting line
 and a stack trace: that is what makes it the right tool while you develop. Look at the rows where it says
 <span class="tag missed">not stopped</span>, and ask why. Some cells hold only for the build and options that were
-run: under ASan, 02 is caught only while the freed block is in quarantine, and 09 only with
+run: under ASan, 05 is caught only while the freed block is in quarantine, and 07 only with
 <code>detect_stack_use_after_return</code> on (with it off, the same binary ran to the end: record
-<code>09-use-after-return.asan-no-uar</code> in <code>runs/2026-12-14/x86-variants/</code>).</p>
+<code>07-use-after-return.asan-no-uar</code> in <code>runs/2026-12-15/x86-variants/</code>).</p>
 
 <h2 id="cost">What the checks cost</h2>
 <p>ASan pays for its checks in software: extra instructions before each access (Chapter 2 shows them), shadow memory,
@@ -100,6 +100,6 @@ What does each tell you that the other cannot?</p>
 and it runs on ordinary machines, so every test run can use it. Its cost in time and memory, and its dependence on
 options such as the quarantine, make it a testing tool. Capability hardware in deployment: once the program is
 recompiled, every access is checked by the processor, and a number cannot be used as a pointer; what that costs, this
-tutorial did not measure. Each sees what the other cannot: only a pointer check refuses 05, whose store lands in valid
-memory; only ASan, with its default options, reported 09, the buffer of a function that has returned. ASan tells you
+tutorial did not measure. Each sees what the other cannot: only a pointer check refuses 04, whose store lands in valid
+memory; only ASan, with its default options, reported 07, the buffer of a function that has returned. ASan tells you
 where the bug is in the source; Capstone tells you which check failed and at which instruction.</p></details></div>

@@ -26,8 +26,8 @@ name the mechanism that decides each.</li>
 <div class="table-scroll"><table class="plan">
 <tr><th>Plan</th><th>Segment</th><th>Time</th><th>Objectives</th></tr>
 <tr><td rowspan="4">One 50-minute class</td><td>Chapters 0 and 1: what memory safety is; predict each bug on x86-64, then fill in the prediction grid</td><td>12 min</td><td>4</td></tr>
-<tr><td>Chapter 3: replays of 01, 02, 05; decode one fault line</td><td>18 min</td><td>1, 3</td></tr>
-<tr><td>Chapter 5: program 05 in the bounds lab; the matrix</td><td>12 min</td><td>4</td></tr>
+<tr><td>Chapter 3: replays of 01, 04, 05; decode one fault line</td><td>18 min</td><td>1, 3</td></tr>
+<tr><td>Chapter 5: program 04 in the bounds lab; the matrix</td><td>12 min</td><td>4</td></tr>
 <tr><td>Chapter 4: one limit, discussed</td><td>8 min</td><td>5</td></tr>
 <tr><td rowspan="4">Two 50-minute classes</td><td>Class 1: Chapters 0 to 2 (why it matters; bounds, shrink, revocation)</td><td>50 min</td><td>1, 2</td></tr>
 <tr><td>Class 2: Chapter 3 and the decoder</td><td>20 min</td><td>1, 3</td></tr>
@@ -43,27 +43,27 @@ means "killed by signal 11, SIGSEGV".</p>
 <p>Every quiz explains its answer once it is answered, and every checkpoint, the Chapter 5 "Think it through" box and
 Exercises 3 and 4 have a folded answer on the page. The open questions:</p>
 <ul>
-<li><b>Chapter 1, "which need a check on pointers?"</b> An address check (is this byte allowed?) can catch 01, 04, 06
-and the stale accesses while the memory is still marked as poisoned; only a pointer check catches 05 (valid memory,
-wrong pointer). 08 is not a bug on x86-64, but only a pointer check can tell a number from a pointer, which is why
+<li><b>Chapter 1, "which need a check on pointers?"</b> An address check (is this byte allowed?) can catch 01, 02, 03
+and the stale accesses while the memory is still marked as poisoned; only a pointer check catches 04 (valid memory,
+wrong pointer). 09 is not a bug on x86-64, but only a pointer check can tell a number from a pointer, which is why
 Capstone refuses it.</li>
-<li><b>Chapter 2, "is narrowing the stack buffer enough?"</b> Partly recorded (07's main), partly reasoned from the
+<li><b>Chapter 2, "is narrowing the stack buffer enough?"</b> Partly recorded (08's main), partly reasoned from the
 compiler's source at the recorded version, not run: the compiler narrows a stack object's capability whenever it takes
 its address, including for its own loads and stores, not only where the address leaves the function. So C code inside
 <code>greet</code> reaches <code>buf</code> only through a capability narrowed to <code>buf</code>; the stack pointer's
 wider capability is used only for the compiler's own slots, such as saved registers and stack-passed arguments (and by
-hand-written assembly). What narrowing does not cover is an error inside one object's bounds (as 07) and a frame whose
-function has returned (as 09).</li>
+hand-written assembly). What narrowing does not cover is an error inside one object's bounds (as 08) and a frame whose
+function has returned (as 07).</li>
 <li><b>Chapter 5, "which would you use when?"</b> (also folded under the box). ASan while developing: it names the
 bug and the line, and runs on ordinary machines. Capability hardware in deployment: it checks bounds, and the
 lifetimes of heap objects, on every access of the recompiled program, and also refuses forged pointers. Each misses
-cases the other catches: 05 only a pointer check refuses; 09 only ASan reported, with its default
+cases the other catches: 04 only a pointer check refuses; 07 only ASan reported, with its default
 <code>detect_stack_use_after_return</code>.</li>
 <li><b>Exercise 3 (prediction).</b> The Capstone answer under the exercise is reasoned, not recorded; the x86-64 runs are
 recorded. A good student answer names the rule for each machine and what a run would have to show, including the load
 itself in the disassembly: a list of calls cannot show that a read was kept.</li>
-<li><b>Exercise 4.</b> Accept any error inside one object's bounds (as 07, or the worked answer's overflow from one
-array element into the next), any stale pointer into a stack frame (as 09), or an argued case such as bounds rounded
+<li><b>Exercise 4.</b> Accept any error inside one object's bounds (as 08, or the worked answer's overflow from one
+array element into the next), any stale pointer into a stack frame (as 07), or an argued case such as bounds rounded
 up for a very large allocation, provided the student says which check should fire and why it does not. The worked
 answer on the page is reasoned, not run.</li>
 </ul>
@@ -80,16 +80,16 @@ answer on the page is reasoned, not run.</li>
 the bug. Before trusting a "survived", check that the bug is still in the compiled program. When the bug is a call
 (<code>strcpy</code>, <code>free</code>), list the functions <code>main</code> calls: resolve each call's target, do not
 just count call instructions. When it is a load or a store, find that instruction in the disassembly: a list of calls
-cannot show it. It happened to us four times with calls: 02 and 03 lost a <code>malloc</code> or a <code>free</code> in
-the first run, 06 and 07 lost their <code>strcpy</code> in the second. Loads and stores can go too: Exercise 3 shows
-a read the compiler deleted, and Ubuntu's gcc at <code>-O2</code> printed <code>balance=0</code> for program 02, but <code>balance=1000000</code>
-with dead-store elimination turned off (records <code>02-use-after-free.gcc</code> and <code>.gcc-no-dse</code> in
-<code>runs/2026-12-14/x86-variants/</code>). The 09 image that ran on Capstone does contain its stale store
-(<code>runs/2026-12-10/disasm/09-main.capstone.txt</code>).</li>
+cannot show it. It happened to us four times with calls: 05 and 06 lost a <code>malloc</code> or a <code>free</code> in
+the first run, 03 and 08 lost their <code>strcpy</code> in the second. Loads and stores can go too: Exercise 3 shows
+a read the compiler deleted, and Ubuntu's gcc at <code>-O2</code> printed <code>balance=0</code> for program 05, but <code>balance=1000000</code>
+with dead-store elimination turned off (records <code>05-use-after-free.gcc</code> and <code>.gcc-no-dse</code> in
+<code>runs/2026-12-15/x86-variants/</code>). The 07 image that ran on Capstone does contain its stale store
+(<code>runs/2026-12-15/disasm/07-main.capstone.txt</code>).</li>
 <li><b>"Caught" is not "all memory errors".</b> Chapter 4 is not optional: it is where students learn what the model
 is.</li>
-<li><b>The cause names the check, not the bug.</b> Students often map 28 to "heap overflow". Program 04 is a stack
-overflow and program 05 lands in valid memory; both are 28.</li>
+<li><b>The cause names the check, not the bug.</b> Students often map 28 to "heap overflow". Program 02 is a stack
+overflow and program 04 lands in valid memory; both are 28.</li>
 <li><b>Bounds are exact for these sizes.</b> Every bound in the records is exact. Very large objects can get slightly
 larger bounds, because bounds are stored compactly; the tutorial does not measure that.</li>
 </ul>
@@ -103,8 +103,8 @@ real costs that are not measured here: 16-byte pointers, extra instructions wher
 work <code>free</code> does to revoke.</p></details>
 <details><summary>Does existing C code run unchanged?</summary><p>This tutorial cannot answer that: nine small
 programs are not evidence about real code bases. What it shows is one pattern that does break, keeping pointers in
-integers (program 08), and that the compiler warns about that one.</p></details>
-<details><summary>Can an attacker forge a capability?</summary><p>Not from data: program 08 shows that a number
+integers (program 09), and that the compiler warns about that one.</p></details>
+<details><summary>Can an attacker forge a capability?</summary><p>Not from data: program 09 shows that a number
 with the right address is refused. In the architecture's design, user code can only derive a capability from another
 one it already holds, never with wider bounds; the tutorial's records show the refusal, not the design.</p></details>
 
@@ -145,5 +145,5 @@ was loaded.</li>
 <li><b>Exit status 139</b> = killed by SIGSEGV (128 + 11).</li>
 <li><b>Not caught by these capabilities</b>: an overflow inside one object, and a pointer into the frame of a
 function that has returned; see Chapter 4. (On x86-64, gcc's default <code>_FORTIFY_SOURCE</code> caught the first
-(program 07), and ASan's default options reported the second.)</li>
+(program 08), and ASan's default options reported the second.)</li>
 </ul></div>

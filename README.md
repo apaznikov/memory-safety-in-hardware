@@ -19,7 +19,7 @@ records by hand.
 
 | Path | Contents |
 |---|---|
-| `programs/` | The bug programs and their fixed versions; `catalog.tsv` names and classifies them (08 is legal C, not a memory error). `expected.tsv` is run 1's table (kept for its records). Formatted by clang-format in LLVM style (`.clang-format`); the reformatting and the proof that it left the compiled code unchanged are in `runs/2026-12-14/README.md`. |
+| `programs/` | The bug programs and their fixed versions; `catalog.tsv` names and classifies them (09 is legal C, not a memory error). `expected.tsv` is run 1's table (kept for its records). Formatted by clang-format in LLVM style (`.clang-format`); the reformatting and the proof that it left the compiled code unchanged are in `runs/2026-12-14/README.md`. |
 | `grader/grade.py` | The auto-grader (Python 3, no dependencies). `test_parity.py` checks that the browser grader prints exactly the same. |
 | `runs/2026-12-10/` | Run 2, which the site shows: the QEMU and FPGA result lines, the boot script, the pre-registration, image checksums, the functions each `main` calls, the x86-64 and ASan records, the ASan cost measurement, and the disassembly the pages quote. Its own `expected.tsv`. |
 | `runs/2026-12-09/` | Run 1 (programs 01-05), the record behind version 1. |
@@ -33,7 +33,7 @@ records by hand.
 Grade a recorded run (Python 3 only):
 
 ```sh
-python3 grader/grade.py runs/2026-12-10/qemu.result-lines.txt  runs/2026-12-10/expected.tsv
+python3 grader/grade.py runs/2026-12-15/qemu.result-lines.txt  runs/2026-12-15/expected.tsv
 python3 grader/grade.py runs/2026-12-10/board.result-lines.txt runs/2026-12-10/expected.tsv
 python3 grader/grade.py runs/2026-12-09/qemu-twin.result-lines.txt programs/expected.tsv     # run 1
 ```
@@ -77,9 +77,9 @@ trees and messages; the commits map as follows (earlier hash → hash here):
 | Capstone LLVM | here | change |
 |---|---|---|
 | `8c4b0d8f0fcc` | `9f0ed4ca6d9b` | programs, grader, pre-registered board boot |
-| `eaa92e7ab755` | `c3d764875cb9` | the website, the ASan comparison, program 05 |
+| `eaa92e7ab755` | `c3d764875cb9` | the website, the ASan comparison, program 04 |
 | `1e5cbc7febcd` | `8bcd202b0240` | kernel fault prefix shown as `capstone:` |
-| `e38a902fcecf` | `1bbdb7abde68` | program 02 rebuilt, audit corrections |
+| `e38a902fcecf` | `1bbdb7abde68` | program 05 rebuilt, audit corrections |
 | `5cd0acefbdd0` | `33560fbc8180` | the FPGA board run and the splice-tolerant grader |
 
 Paths recorded inside run 1 (ASan traces, the IR's module ids) still read `capstone/edu/memsafety/…`, the directory

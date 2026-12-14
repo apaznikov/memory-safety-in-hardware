@@ -52,9 +52,9 @@ def cases():
             out.append((f'{log.name} control 1', t.replace('EDU_EXIT:control-smoke:7', 'EDU_EXIT:control-smoke:1'), exp_used, True))
             out.append((f'{log.name} no DONE', t.replace('EDU_DONE', 'EDU_D0NE'), exp_used, True))
             # a learner's own program, e.g. Exercise 3's over-read, pasted in with a fault: listed, never graded
-            extra = ('EDU_BEGIN:10-over-read\nEDU_READY:10-over-read reading p[16]\n'
-                     f'EDU_FAULT:10-over-read: [    3.000000] {KP}fault cause=28 pc=0x3ff7fe1a00\n'
-                     'EDU_EXIT:10-over-read:139\nEDU_DONE')
+            extra = ('EDU_BEGIN:11-over-read\nEDU_READY:11-over-read reading p[16]\n'
+                     f'EDU_FAULT:11-over-read: [    3.000000] {KP}fault cause=28 pc=0x3ff7fe1a00\n'
+                     'EDU_EXIT:11-over-read:139\nEDU_DONE')
             if 'EDU_DONE' in t:
                 out.append((f'{log.name} unknown program', t.replace('EDU_DONE', extra, 1), exp_used, 'extra'))
                 if bug:   # and beside a real failure: listed, and the FAIL must survive it
@@ -68,7 +68,7 @@ def cases():
 
 
 def extra_block(text):
-    i = text.index('EDU_BEGIN:10-over-read')
+    i = text.index('EDU_BEGIN:11-over-read')
     return text[i:text.index('EDU_DONE', i) + len('EDU_DONE')]
 
 
@@ -98,11 +98,11 @@ def main():
             if must_fail == 'extra':
                 # listed, and the verdict unchanged: the same text without the extra program grades the same
                 base_lines, base_rc = py_grade(text.replace(extra_block(text), 'EDU_DONE'), exp)
-                fired = ('NOT GRADED\t10-over-read\tno expectation in the table (rc=139 faults=[28])' in py_lines
+                fired = ('NOT GRADED\t11-over-read\tno expectation in the table (rc=139 faults=[28])' in py_lines
                          and py_rc == base_rc and py_lines[-1].startswith(base_lines[-1].split(' (')[0])
                          and py_lines[-1].endswith(', 1 not graded)'))
             elif must_fail == 'extra-fail':
-                fired = py_rc != 0 and any(l.startswith('NOT GRADED\t10-over-read') for l in py_lines)
+                fired = py_rc != 0 and any(l.startswith('NOT GRADED\t11-over-read') for l in py_lines)
             else:
                 fired = py_rc != 0 if must_fail else True     # a doctored control that still reads ALL PASS tests nothing
             bad += not (same and fired)

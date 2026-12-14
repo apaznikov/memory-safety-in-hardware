@@ -94,7 +94,7 @@ def main():
                     check(fl['objdump'] in math and site in math, f'decoder {prog}: pc -> {fl["objdump"]} in {site}')
             if name == 'asan.html':
                 lab = pg.locator('[data-widget=lab]')
-                sc = E['scenarios']['05-overflow-into-neighbour']
+                sc = E['scenarios']['04-overflow-into-neighbour']
                 dist = sc['objects'][2]['lo'] - sc['objects'][0]['lo']
                 for idx, cap_refused in [(0, False), (15, False), (16, True), (dist, True)]:
                     lab.locator('input[type=range]').fill(str(idx))
@@ -119,7 +119,7 @@ def main():
                     if show.count():
                         check(pg.locator('.sheet .svg-stamp .st-num').text_content() == '?', f'hero access {k} asks before it shows')
                         show.click()
-                last = E['qemu']['programs']['08-forged-pointer']['faults'][0]['cause']
+                last = E['qemu']['programs']['09-forged-pointer']['faults'][0]['cause']
                 check(pg.locator('.sheet .svg-stamp .st-num').count() == 1 and pg.locator('.sheet .svg-stamp .st-num').text_content() == str(last), f'hero ends on a refusal stamp, cause {last}')
             if name == 'under-the-hood.html':
                 tl = pg.locator('[data-widget=timeline]')

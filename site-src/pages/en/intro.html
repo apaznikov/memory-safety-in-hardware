@@ -21,24 +21,24 @@ or changed.</p>
 <p>Three kinds matter here. Each has one line of C that shows it, and each gives an attacker something different.</p>
 <div class="table-scroll"><table class="stack">
 <tr><th>Kind</th><th>One line of C</th><th>What an attacker gets</th></tr>
-<tr><td data-col="Kind"><b>Spatial</b>: out of bounds<br><small>programs 01, 04, 05, 06, 07</small></td><td data-col="One line of C"><code style="white-space:nowrap">char buf[16];</code><br><code style="white-space:nowrap">buf[16] = 'A';</code></td><td data-col="What an attacker gets">Writes into the
+<tr><td data-col="Kind"><b>Spatial</b>: out of bounds<br><small>programs 01, 02, 03, 04, 08</small></td><td data-col="One line of C"><code style="white-space:nowrap">char buf[16];</code><br><code style="white-space:nowrap">buf[16] = 'A';</code></td><td data-col="What an attacker gets">Writes into the
 neighbouring data, such as a length, a flag or a saved return address; a read past the end leaks what lies
 there.</td></tr>
-<tr><td data-col="Kind"><b>Temporal</b>: use after free<br><small>program 02</small></td><td data-col="One line of C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">p-&gt;balance = 0;</code></td><td data-col="What an attacker gets">The memory is handed
+<tr><td data-col="Kind"><b>Temporal</b>: use after free<br><small>program 05</small></td><td data-col="One line of C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">p-&gt;balance = 0;</code></td><td data-col="What an attacker gets">The memory is handed
 out again, so the stale pointer now writes into a new object the attacker can often choose.</td></tr>
-<tr><td data-col="Kind"><b>Temporal</b>: double free<br><small>program 03</small></td><td data-col="One line of C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">free(p);</code></td><td data-col="What an attacker gets">The allocator's lists of free memory
+<tr><td data-col="Kind"><b>Temporal</b>: double free<br><small>program 06</small></td><td data-col="One line of C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">free(p);</code></td><td data-col="What an attacker gets">The allocator's lists of free memory
 are corrupted, which can be turned into a write to an address the attacker picks.</td></tr>
-<tr><td data-col="Kind"><b>Temporal</b>: use after return<br><small>program 09</small></td><td data-col="One line of C"><code style="white-space:nowrap">char b[16];</code><br><code style="white-space:nowrap">return b;</code></td><td data-col="What an attacker gets">The caller keeps a pointer
+<tr><td data-col="Kind"><b>Temporal</b>: use after return<br><small>program 07</small></td><td data-col="One line of C"><code style="white-space:nowrap">char b[16];</code><br><code style="white-space:nowrap">return b;</code></td><td data-col="What an attacker gets">The caller keeps a pointer
 into a stack frame that later calls reuse, so through it the caller can read or overwrite their data.</td></tr>
-<tr><td data-col="Kind"><b>Provenance</b>: a pointer forged from an integer<br><small>program 08</small></td><td data-col="One line of C"><code style="white-space:nowrap">char *p = (char *)addr;</code></td><td data-col="What an attacker gets">If the
+<tr><td data-col="Kind"><b>Provenance</b>: a pointer forged from an integer<br><small>program 09</small></td><td data-col="One line of C"><code style="white-space:nowrap">char *p = (char *)addr;</code></td><td data-col="What an attacker gets">If the
 attacker can write a number into memory and the program uses it as a pointer, they choose the address it
 reaches.</td></tr>
 </table></div>
 <p><em>Spatial</em> errors are about where: the address is outside the object, or outside the part of it the code
-meant, as when one field of a struct overflows into the next (program 07). <em>Temporal</em> errors are about when:
+meant, as when one field of a struct overflows into the next (program 08). <em>Temporal</em> errors are about when:
 the address is right, but the object's lifetime has ended. <em>Provenance</em> is about where a pointer came from. On an
 ordinary machine an integer that holds an address works as a pointer; converting one into the other is allowed C, and
-program 08 does exactly that. The danger is an integer the attacker controls.</p>
+program 09 does exactly that. The danger is an integer the attacker controls.</p>
 
 <h2 id="why">Why it matters</h2>
 <p>Several security teams have counted how many of their security bugs are memory-safety errors. Each figure below
@@ -75,7 +75,7 @@ globals, use after free, use after return and double free.</td><td data-col="Whe
 so it is used for testing. Chapter 5 runs it on this tutorial's programs.</td></tr>
 <tr><td data-col="Layer">Allocator checks</td><td data-col="Example">glibc's <code>malloc</code> and <code>free</code></td><td data-col="What it does">Checks of the allocator's own
 bookkeeping, cheap enough for every program.</td><td data-col="Where it falls short">Heuristics: they recognise some patterns of misuse
-and not others (Chapter 1, program 03).</td></tr>
+and not others (Chapter 1, program 06).</td></tr>
 <tr><td data-col="Layer">Compiler hardening</td><td data-col="Example"><a href="https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html">stack
 protector</a> (<code style="white-space:nowrap">-fstack-protector</code>)</td><td data-col="What it does">A guard value is placed in the stack frame when a function is
 entered and checked when it exits; if it has changed, the program is stopped.</td><td data-col="Where it falls short">Only an overwrite that reaches

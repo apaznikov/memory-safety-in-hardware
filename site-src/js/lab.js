@@ -1,19 +1,19 @@
-/* lab.js: the bounds lab. Program 05's layout: buffer a, the gap the allocator left, buffer b. Drag the index and
+/* lab.js: the bounds lab. Program 04's layout: buffer a, the gap the allocator left, buffer b. Drag the index and
    see what each machine does. The two endpoints that were run are marked recorded on every lane, and on x86-64 every
-   index in the gap too (runs/2026-12-14/x86-variants, 05-gap.a16..a31); the rest is each machine's rule.
-   With an argument naming a quiz (the page writes "widget lab q-asan-05"), the lab stays folded until that quiz is answered,
+   index in the gap too (runs/2026-12-14/x86-variants, 04-gap.a16..a31); the rest is each machine's rule.
+   With an argument naming a quiz (the page writes "widget lab q-asan-04"), the lab stays folded until that quiz is answered,
    because it shows the quiz's answer. */
 (function () {
   'use strict';
   var W = window.W;
 
   W.register('lab', function (root, quizId) {
-    var E = W.EDU, sc = E.scenarios['05-overflow-into-neighbour'];
-    if (!sc) throw new Error('no 05 scenario');
+    var E = W.EDU, sc = E.scenarios['04-overflow-into-neighbour'];
+    if (!sc) throw new Error('no 04 scenario');
     var a = sc.objects[0], b = sc.objects[2], dist = b.lo - a.lo, size = a.hi - a.lo, n = dist + 16;
     var f = W.shell(root, W.t('lab_title'), W.t('lab_foot'));
     /* glibc gives a 16-byte request 24 usable bytes (usable-size.clang), so a[16..23] are a's own spare bytes;
-       from a[24] on, the 05-gap runs abort in a later free() (05-gap.a24..a31) */
+       from a[24] on, the 04-gap runs abort in a later free() (04-gap.a24..a31) */
     var SPARE = 8;
     var quiz = quizId ? document.querySelector('.quiz[data-quiz="' + quizId + '"]') : null;
     var reveal = quiz && quiz.querySelector('.reveal');
@@ -39,7 +39,7 @@
     var live = W.el('p', { class: 'sr-only', 'aria-live': 'polite' });
     f.body.appendChild(figure); f.body.appendChild(lanes); f.body.appendChild(live);
     var rec = {};
-    rec[size] = '01-heap-overflow'; rec[dist] = '05-overflow-into-neighbour';
+    rec[size] = '01-heap-overflow'; rec[dist] = '04-overflow-into-neighbour';
 
     function draw(i) {
       var CW = 18, PAD = 70, top = 26, Wd = PAD * 2 + n * CW, H = 200;
@@ -75,7 +75,7 @@
         s.appendChild(W.svg('rect', { x: x(i) + 0.5, y: r[1] - 1, width: CW - 1, height: 24, rx: 4, fill: ok ? 'var(--access)' : 'var(--refuse)', opacity: ok ? 0.85 : 0.9 }));
       });
       s.appendChild(W.svg('path', { class: 'probe', d: 'M' + (px - 6) + ' ' + (H - 14) + 'L' + px + ' ' + (H - 24) + 'L' + (px + 6) + ' ' + (H - 14) + 'Z' }));
-      [[size, '01'], [dist, '05']].forEach(function (k) {
+      [[size, '01'], [dist, '04']].forEach(function (k) {
         s.appendChild(W.svg('circle', { cx: x(k[0]) + CW / 2, cy: H - 8, r: 3.5, fill: 'var(--ok)' }));
         s.appendChild(W.svg('text', { class: 'addr', x: x(k[0]) + CW / 2 + 7, y: H - 4, style: 'fill:var(--ok)', text: W.t('lab_run', { p: k[1] }) }));
       });
@@ -87,7 +87,7 @@
       return [
         { ok: true, tag: inA ? ['done', W.t('l_written')] : inB ? ['missed', W.t(i - dist < 7 ? 'l_b_changed' : 'l_b_after')] : gapTag },
         inA ? { ok: true, tag: ['done', W.t('l_written')] } : inB ? { ok: true, tag: ['missed', W.t('l_asan_silent')] } : { ok: false, tag: ['caught', W.t('l_asan_report')] },
-        inA ? { ok: true, tag: ['done', W.t('l_written')] } : { ok: false, tag: ['caught', W.t('l_cap_refused', { c: E.qemu.programs['05-overflow-into-neighbour'].faults[0].cause })] }
+        inA ? { ok: true, tag: ['done', W.t('l_written')] } : { ok: false, tag: ['caught', W.t('l_cap_refused', { c: E.qemu.programs['04-overflow-into-neighbour'].faults[0].cause })] }
       ];
     }
     function render() {

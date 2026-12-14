@@ -9,14 +9,14 @@
   };
   var COLS = ['m_x86', 'm_asan', 'm_qemu', 'm_board'];
   /* cells whose recorded outcome flips under another build or an ASan run-time option, each such configuration run on
-     the same host (runs/2026-12-14/x86-variants): x86-64 04 and 07 (Ubuntu's gcc 13 with its default _FORTIFY_SOURCE
-     aborts both; clang with -fstack-protector-strong or -D_FORTIFY_SOURCE=2 aborts 04), ASan 02 (quarantine_size_mb=0)
-     and ASan 09 (detect_stack_use_after_return=0). They are shown, marked, and not scored. Key: program:column. */
-  var DEPENDS = { '04-stack-overflow:0': 1, '07-intra-object:0': 1, '02-use-after-free:1': 1, '07-intra-object:1': 1, '09-use-after-return:1': 1 };
+     the same host (runs/2026-12-14/x86-variants): x86-64 02 and 08 (Ubuntu's gcc 13 with its default _FORTIFY_SOURCE
+     aborts both; clang with -fstack-protector-strong or -D_FORTIFY_SOURCE=2 aborts 02), ASan 05 (quarantine_size_mb=0)
+     and ASan 07 (detect_stack_use_after_return=0). They are shown, marked, and not scored. Key: program:column. */
+  var DEPENDS = { '02-stack-overflow:0': 1, '08-intra-object:0': 1, '05-use-after-free:1': 1, '08-intra-object:1': 1, '07-use-after-return:1': 1 };
   function depends(prog, j) { return !!DEPENDS[prog + ':' + j]; }
   function depMark() { return W.el('sup', { class: 'dep', title: W.t('dep_title'), style: 'margin-left:3px;font-weight:700;color:var(--warn)', text: '\u2020' }); }
 
-  /* the detection matrix. Memory errors are counted; legal C (program 08) is shown apart and not counted. With
+  /* the detection matrix. Memory errors are counted; legal C (program 09) is shown apart and not counted. With
      opts.predictions it also shows the reader's own predictions next to the records and scores them. */
   function matrixTable(rows, opts) {
     var errs = rows.filter(function (r) { return r.kind === 'memory-error'; });

@@ -16,7 +16,7 @@
 <code>pc</code>, чтобы проверить вычисления, увидеть функцию и саму инструкцию.</li>
 <li>Была ли отклонённая инструкция в собственном коде программы или в библиотеке C? О чём это говорит: где
 выполняется проверка?</li>
-<li>Это загрузка или запись? В каком регистре был мандат, через который шло обращение к памяти? В 08 в этом регистре
+<li>Это загрузка или запись? В каком регистре был мандат, через который шло обращение к памяти? В 09 в этом регистре
 было другое — что именно? Диагностика QEMU называет регистр по номеру (<code>rs1 = x12</code>), дизассемблированный
 код — по имени в ABI (<code>a2</code>); соответствие приведено в <a href="under-the-hood.html#asm-primer">памятке по
 ассемблеру в главе 2</a>.</li>
@@ -26,24 +26,24 @@
 <p>01: причина <!--@val qemu.programs.01-heap-overflow.faults.0.cause-->, границы, в
 <code><!--@val sites.01-heap-overflow.symbol--></code>: запись <code>buf[i] = 'A'</code> при i = 16
 (<code>sb</code> через <code>a2</code>, <code>rs1 = <!--@val qemu.programs.01-heap-overflow.diag.0.rs1--></code>).
-02: причина <!--@val qemu.programs.02-use-after-free.faults.0.cause-->, время жизни, в
-<code><!--@val sites.02-use-after-free.symbol--></code>: запись <code>alias->balance = 1000000</code>
-(<code>sd</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.02-use-after-free.diag.0.rs1--></code>).
-03: причина <!--@val qemu.programs.03-double-free.faults.0.cause-->, время жизни, в функции библиотеки C
-<code><!--@val sites.03-double-free.symbol--></code>: загрузка одного байта в её начале — загрузка, а не запись
-(<code>lbu</code> через <code>a1</code>, <code>rs1 = <!--@val qemu.programs.03-double-free.diag.0.rs1--></code>).
-04: причина <!--@val qemu.programs.04-stack-overflow.faults.0.cause-->, границы, в функции библиотеки C
-<code><!--@val sites.04-stack-overflow.symbol--></code> (её вызывает <code>strcpy</code>): запись 17-го байта
-(<code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.04-stack-overflow.diag.0.rs1--></code>).
-05: причина <!--@val qemu.programs.05-overflow-into-neighbour.faults.0.cause-->, границы, в
-<code><!--@val sites.05-overflow-into-neighbour.symbol--></code>: запись <code>a[distance] = 'X'</code>
-(<code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.05-overflow-into-neighbour.diag.0.rs1--></code>).
-06: причина <!--@val qemu.programs.06-off-by-one.faults.0.cause-->, границы, в функции библиотеки C
-<code><!--@val sites.06-off-by-one.symbol--></code>: запись завершающего NUL, на той же инструкции, что и в 04
-(<code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.06-off-by-one.diag.0.rs1--></code>).
-08: причина <!--@val qemu.programs.08-forged-pointer.faults.0.cause-->, не мандат, в
-<code><!--@val sites.08-forged-pointer.symbol--></code>: запись через указатель, восстановленный из целого числа
-(<code>sb</code> через <code>s3</code>, <code>rs1 = <!--@val qemu.programs.08-forged-pointer.diag.0.rs1--></code>).
+02: причина <!--@val qemu.programs.05-use-after-free.faults.0.cause-->, время жизни, в
+<code><!--@val sites.05-use-after-free.symbol--></code>: запись <code>alias->balance = 1000000</code>
+(<code>sd</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.05-use-after-free.diag.0.rs1--></code>).
+03: причина <!--@val qemu.programs.06-double-free.faults.0.cause-->, время жизни, в функции библиотеки C
+<code><!--@val sites.06-double-free.symbol--></code>: загрузка одного байта в её начале — загрузка, а не запись
+(<code>lbu</code> через <code>a1</code>, <code>rs1 = <!--@val qemu.programs.06-double-free.diag.0.rs1--></code>).
+04: причина <!--@val qemu.programs.02-stack-overflow.faults.0.cause-->, границы, в функции библиотеки C
+<code><!--@val sites.02-stack-overflow.symbol--></code> (её вызывает <code>strcpy</code>): запись 17-го байта
+(<code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.02-stack-overflow.diag.0.rs1--></code>).
+05: причина <!--@val qemu.programs.04-overflow-into-neighbour.faults.0.cause-->, границы, в
+<code><!--@val sites.04-overflow-into-neighbour.symbol--></code>: запись <code>a[distance] = 'X'</code>
+(<code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.04-overflow-into-neighbour.diag.0.rs1--></code>).
+06: причина <!--@val qemu.programs.03-off-by-one.faults.0.cause-->, границы, в функции библиотеки C
+<code><!--@val sites.03-off-by-one.symbol--></code>: запись завершающего NUL, на той же инструкции, что и в 02
+(<code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.03-off-by-one.diag.0.rs1--></code>).
+08: причина <!--@val qemu.programs.09-forged-pointer.faults.0.cause-->, не мандат, в
+<code><!--@val sites.09-forged-pointer.symbol--></code>: запись через указатель, восстановленный из целого числа
+(<code>sb</code> через <code>s3</code>, <code>rs1 = <!--@val qemu.programs.09-forged-pointer.diag.0.rs1--></code>).
 Здесь в <code>s3</code> не было мандата вовсе, только целочисленный адрес: строка QEMU печатает его как
 <code>value</code>, без границ.
 Смысл вопроса 3: проверка происходит везде, где используется мандат. Библиотеку C перекомпилировали для Capstone,
@@ -51,35 +51,35 @@
 библиотеки защищён так же, как код программы.</p></details>
 
 <h2 id="ex2">Упражнение 2: исправьте ошибки</h2>
-<p>Напишите собственную исправленную версию каждой программы с ошибкой, кроме 05 (эта программа нужна только для
+<p>Напишите собственную исправленную версию каждой программы с ошибкой, кроме 04 (эта программа нужна только для
 сравнения с ASan), не заглядывая в готовые исправления. Исправленная программа должна сохранить своё назначение:
-программа 01 по-прежнему заполняет буфер, программа 04 по-прежнему печатает приветствие, а программа 08 по-прежнему
+программа 01 по-прежнему заполняет буфер, программа 02 по-прежнему печатает приветствие, а программа 09 по-прежнему
 меняет первую букву секрета через вторую переменную — только теперь это указатель, а не целое число. Кроме того, она
 должна напечатать <code>EDU_OK:&lt;name&gt;-fixed</code> и завершиться с кодом 0. Затем сравните.</p>
 <details><summary>Готовые исправления (спойлеры)</summary>
 <!--@src 01-heap-overflow-fixed-->
-<!--@src 02-use-after-free-fixed-->
-<!--@src 03-double-free-fixed-->
-<!--@src 04-stack-overflow-fixed-->
-<!--@src 06-off-by-one-fixed-->
-<!--@src 07-intra-object-fixed-->
-<!--@src 08-forged-pointer-fixed-->
-<!--@src 09-use-after-return-fixed-->
+<!--@src 05-use-after-free-fixed-->
+<!--@src 06-double-free-fixed-->
+<!--@src 02-stack-overflow-fixed-->
+<!--@src 03-off-by-one-fixed-->
+<!--@src 08-intra-object-fixed-->
+<!--@src 09-forged-pointer-fixed-->
+<!--@src 07-use-after-return-fixed-->
 </details>
 <div class="box check"><span class="label">Контрольный вопрос</span>
-<p>Существует ли для 03 больше одного правильного исправления? А для 07?</p>
+<p>Существует ли для 06 больше одного правильного исправления? А для 08?</p>
 <details><summary>Ответ</summary><p>Для 03: освободить один раз и присвоить всем остальным владельцам
 <code>NULL</code> (освобождать <code>NULL</code> разрешено) или оставить у объекта ровно одного владельца. Для 07:
 ограничить копирование (как делает готовое исправление), отвергать имена, которые не помещаются, или хранить флаг там,
 куда имя не может попасть. Только последний вариант защищает и от следующей ошибки того же рода.</p></details></div>
 <p>Чтобы запустить свои исправления, нужны инструменты Capstone и QEMU; см. раздел
 <a href="instructors.html">для преподавателей</a>. Без них проверьте исправления на x86-64 с
-<code>clang -fsanitize=address</code>: ASan поймает большую часть того, что вы упустили, но не в 07 и 08. Об исходных
-07 (переполнение внутри одного объекта) и 08 (корректный C, и на x86-64 программа правильная) ASan не сообщил, так что
-чистый прогон под ASan ничего не говорит об этих двух исправлениях. Проверьте их иначе. Для 07 напечатайте
+<code>clang -fsanitize=address</code>: ASan поймает большую часть того, что вы упустили, но не в 08 и 08. Об исходных
+08 (переполнение внутри одного объекта) и 09 (корректный C, и на x86-64 программа правильная) ASan не сообщил, так что
+чистый прогон под ASan ничего не говорит об этих двух исправлениях. Проверьте их иначе. Для 08 напечатайте
 <code>is_admin</code> после копирования и убедитесь, что значение остаётся 0, когда имя длиннее поля; gcc из Ubuntu с
-его <code>_FORTIFY_SOURCE</code> по умолчанию, который аварийно завершил исходную 07 (глава 4), тоже проверяет этот
-вызов, но не записи в память вообще. Для 08 перечитайте исправление: ни один указатель не должен восстанавливаться из
+его <code>_FORTIFY_SOURCE</code> по умолчанию, который аварийно завершил исходную 08 (глава 4), тоже проверяет этот
+вызов, но не записи в память вообще. Для 09 перечитайте исправление: ни один указатель не должен восстанавливаться из
 целого числа. Компилятор Capstone предупреждает о каждом таком преобразовании (предупреждения — в
 <a href="limits.html#forged">главе 4</a>); на x86-64 компилятор не предупредит.</p>
 
@@ -87,9 +87,9 @@
 <p>Эта программа не записывает, а читает один байт за концом буфера. На Capstone она <b>не</b> запускалась.
 Предскажите, что сделает каждая машина, назовите правило, которым воспользовались, и скажите, что нужно увидеть в
 записанном прогоне, чтобы убедиться в прогнозе.</p>
-<!--@excerpt runs/2026-12-10/x86-overread/overread-volatile.c 6-15 hl=12-->
+<!--@excerpt runs/2026-12-15/x86-overread/overread-volatile.c 6-15 hl=12-->
 <details><summary>Рассуждение для Capstone и протоколы x86-64</summary>
-<p>Capstone (рассуждение, не протокол): загрузка проверяется по границам так же, как запись (в 03 исключение вызывает
+<p>Capstone (рассуждение, не протокол): загрузка проверяется по границам так же, как запись (в 06 исключение вызывает
 именно загрузка), а мандат p охватывает байты с 0 по 15, поэтому загрузка p[16] должна быть отклонена с причиной 28.
 Чтобы убедиться, нужны строка <code>EDU_READY</code> из прогона, отсутствие строки <code>EDU_SURVIVED</code>, код
 завершения 139, одна строка исключения с причиной 28 по адресу, равному концу p, и сама загрузка в
@@ -98,8 +98,8 @@
 <p>x86-64 (протокол): программа в обычной сборке прочитала байт за концом и продолжила работу (<code>c=0</code>, код
 завершения 0 — скрипт прогона печатает его как <code>EXIT_STATUS:0</code>); сборка с ASan сообщила о
 heap-buffer-overflow — чтении (READ) размером 1.</p>
-<!--@excerpt runs/2026-12-10/x86-overread/volatile.plain.txt 1-3-->
-<!--@excerpt runs/2026-12-10/x86-overread/volatile.asan.txt 3-4-->
+<!--@excerpt runs/2026-12-15/x86-overread/volatile.plain.txt 1-3-->
+<!--@excerpt runs/2026-12-15/x86-overread/volatile.asan.txt 3-4-->
 <p>Зачем <code>volatile</code>? В сборке без него с <code>-O2</code> функция <code>main</code> обычной программы вообще
 перестала вызывать <code>malloc</code>: компилятор удалил буфер, <code>memset</code> и чтение, а программа всё равно
 напечатала <code>EDU_SURVIVED</code>. Того, что значение <code>c</code> печатается, оказалось недостаточно, чтобы
@@ -107,10 +107,10 @@ heap-buffer-overflow — чтении (READ) размером 1.</p>
 С <code>volatile</code> функция <code>main</code> обычной сборки загружает один байт по смещению 16 от p
 (<code>movsx esi,BYTE PTR [rax+0x10]</code>); без него такой загрузки нет, и <code>c</code> — просто константа 0
 (<code>xor esi,esi</code>):</p>
-<!--@excerpt runs/2026-12-10/x86-overread/plain.plain.calls.txt 1-1-->
-<!--@excerpt runs/2026-12-10/x86-overread/volatile.plain.calls.txt 1-1-->
-<!--@excerpt runs/2026-12-10/x86-overread/volatile.plain.main.txt 17-18 hl=18-->
-<!--@excerpt runs/2026-12-10/x86-overread/plain.plain.main.txt 8-11 hl=9-->
+<!--@excerpt runs/2026-12-15/x86-overread/plain.plain.calls.txt 1-1-->
+<!--@excerpt runs/2026-12-15/x86-overread/volatile.plain.calls.txt 1-1-->
+<!--@excerpt runs/2026-12-15/x86-overread/volatile.plain.main.txt 17-18 hl=18-->
+<!--@excerpt runs/2026-12-15/x86-overread/plain.plain.main.txt 8-11 hl=9-->
 </details>
 
 <h2 id="ex4">Упражнение 4: обманите детектор</h2>
@@ -121,7 +121,7 @@ heap-buffer-overflow — чтении (READ) размером 1.</p>
 не сработала, говорит, что нужно программе, чтобы компилятор не мог удалить ошибку (см. «Ошибка точно есть в
 программе?» в главе 1), и что должен показать прогон, чтобы это подтвердить.</p>
 <details><summary>Разобранный ответ (рассуждение, не прогон)</summary>
-<p>Пример помимо 07 и 09: переполнение из одного элемента массива в куче в следующий. Каждый записанный байт лежит
+<p>Пример помимо 08 и 09: переполнение из одного элемента массива в куче в следующий. Каждый записанный байт лежит
 внутри одного выделенного блока, так что проверке границ отклонять нечего.</p>
 <pre><code>#include &lt;stdio.h&gt;
 #include &lt;stdlib.h&gt;
@@ -147,7 +147,7 @@ int main(void) {
   return 0;
 }</code></pre>
 <p>Должна была сработать проверка границ. <code>calloc</code> даёт массиву один мандат на все 24 байта, а
-указатель на поле, как показывает скомпилированный вызов в программе 07, передаётся с границами объекта, в который это
+указатель на поле, как показывает скомпилированный вызов в программе 08, передаётся с границами объекта, в который это
 поле входит. Копирование записывает байты с 0 по 19 — все внутри этих 24, поэтому записи в <code>stpcpy</code>
 разрешены, и <code>users[1].name</code> становится <code>mallory</code>. Указатели с <code>volatile</code> не дают
 компилятору вычислить копирование заранее. Чтобы это подтвердить, прогон должен показать строки
@@ -169,7 +169,7 @@ int main(void) {
 VOID, а не FAIL: если заведомо исправная программа повела себя не так, ничему другому в этой загрузке Linux доверять
 нельзя — ни успеху, ни провалу. Прогон получает VOID и без последней строки <code>EDU_DONE</code>, которую
 загрузочный скрипт печатает после последней программы (у проверяющей программы это <code>done=False</code>). В
-записанных прогонах 07 и 09 получают PASS, потому что дошли до конца ровно так, как предсказано для
+записанных прогонах 07 и 08 получают PASS, потому что дошли до конца ровно так, как предсказано для
 задокументированного ограничения; PASS значит «как предсказано», а не «защищено».</p></details>
 <p>Из командной строки — та же проверка записанного прогона:</p>
-<pre>python3 grader/grade.py runs/2026-12-10/qemu.result-lines.txt runs/2026-12-10/expected.tsv</pre>
+<pre>python3 grader/grade.py runs/2026-12-15/qemu.result-lines.txt runs/2026-12-10/expected.tsv</pre>

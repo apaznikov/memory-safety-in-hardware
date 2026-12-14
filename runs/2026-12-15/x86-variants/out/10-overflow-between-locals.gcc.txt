@@ -1,0 +1,3 @@
+EDU_READY:10-overflow-between-locals writing a[16], which is b[0]
+EDU_SURVIVED:10-overflow-between-locals b[0] is now 'X'
+EXIT_STATUS:0

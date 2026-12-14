@@ -1,0 +1,21 @@
+using session token
+EDU_READY:06-double-free freeing the same pointer again
+=================================================================
+==PID==ERROR: AddressSanitizer: attempting free on address which was not malloc()-ed: 0x… in thread T0
+    #0 0x… in free (06-double-free.asan+0xc5efa) (BuildId: 8ea934facafdb1b20448bac630faed5921f60300)
+    #1 0x… in main programs/06-double-free.c:18:3
+    #2 0x…  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x… in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #4 0x… in _start (06-double-free.asan+0x2b344) (BuildId: 8ea934facafdb1b20448bac630faed5921f60300)
+
+0x… is located 24 bytes after 24-byte region [0x…,0x…)
+allocated by thread T0 here:
+    #0 0x… in malloc (06-double-free.asan+0xc6193) (BuildId: 8ea934facafdb1b20448bac630faed5921f60300)
+    #1 0x…  (/lib/x86_64-linux-gnu/libc.so.6+0x97d8b) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #2 0x… in dlsym (/lib/x86_64-linux-gnu/libc.so.6+0x98423) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x… in __sanitizer::Symbolizer::LateInitialize() (06-double-free.asan+0xf7af7) (BuildId: 8ea934facafdb1b20448bac630faed5921f60300)
+    #4 0x…  (/lib64/ld-linux-x86-64.so.2+0x1f59f) (BuildId: 0d77dbd4379bf0b5af3e05be7fb6af1e4cea7c96)
+
+SUMMARY: AddressSanitizer: bad-free (06-double-free.asan+0xc5efa) (BuildId: 8ea934facafdb1b20448bac630faed5921f60300) in free
+==PID==ABORTING
+EXIT_STATUS:1

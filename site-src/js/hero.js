@@ -2,7 +2,7 @@
    accesses through it. Each outcome is one a recorded run produced; where the access drawn here differs in detail from
    the recorded one, the caption says so (tagged model). Only the in-bounds access is shown with its outcome on load.
    The other three (past the end, after free, through a forged pointer) are questions the reader predicts for programs
-   01, 02 and 08 at the end of Chapter 1: each is drawn as the plain access with a "?", without the revocation or the
+   01, 05 and 09 at the end of Chapter 1: each is drawn as the plain access with a "?", without the revocation or the
    missing bounds that would answer it, until the reader asks for the recorded outcome. */
 (function () {
   'use strict';
@@ -17,8 +17,8 @@
       { id: 'in', code: "p[15] = 'A'", idx: n - 1, ok: true, prov: 'model', say: W.t('hero_in'), from: '01-heap-overflow' },
       { id: 'out', code: "p[16] = 'A'", idx: n, ok: false, cause: cause('01-heap-overflow'), ask: true, prov: 'rec', say: W.t('hero_out'), from: '01-heap-overflow' }
     ];
-    if (cause('02-use-after-free')) acts.push({ id: 'free', code: "free(p); p[0] = 'A'", idx: 0, ok: false, cause: cause('02-use-after-free'), revoked: true, ask: true, prov: 'model', say: W.t('hero_free'), from: '02-use-after-free' });
-    if (cause('08-forged-pointer')) acts.push({ id: 'forge', code: "p = (char *)addr; p[0] = 'A'", idx: 0, ok: false, cause: cause('08-forged-pointer'), forged: true, ask: true, prov: 'rec', say: W.t('hero_forge'), from: '08-forged-pointer' });
+    if (cause('05-use-after-free')) acts.push({ id: 'free', code: "free(p); p[0] = 'A'", idx: 0, ok: false, cause: cause('05-use-after-free'), revoked: true, ask: true, prov: 'model', say: W.t('hero_free'), from: '05-use-after-free' });
+    if (cause('09-forged-pointer')) acts.push({ id: 'forge', code: "p = (char *)addr; p[0] = 'A'", idx: 0, ok: false, cause: cause('09-forged-pointer'), forged: true, ask: true, prov: 'rec', say: W.t('hero_forge'), from: '09-forged-pointer' });
     var revealed = {};
     function hidden(a) { return a.ask && !revealed[a.id]; }
 

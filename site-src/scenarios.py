@@ -117,15 +117,15 @@ def build(D, lang='en'):
         ]}
 
     # 02: use after free
-    p = need('02-use-after-free'); s = src['02-use-after-free']
+    p = need('05-use-after-free'); s = src['05-use-after-free']
     d = diag(p, 'revoked'); f = fault(p)
     if not d or not f:
-        raise ScenarioError('02: no revoked line or no fault')
+        raise ScenarioError('05: no revoked line or no fault')
     lo, hi = bounds_of(d)
     same = 'the same address' in (p['ready'] or '')
     fields = [{'label': 'owner[16]', 'lo': lo, 'hi': lo + 16}, {'label': 'balance', 'lo': lo + 16, 'hi': hi}]
     obj_a = {'label': 'a: struct account', 'lo': lo, 'hi': hi, 'prov': 'rec', 'fields': fields}
-    S['02-use-after-free'] = {
+    S['05-use-after-free'] = {
         'view': [lo, hi + 8], 'objects': [obj_a],
         'steps': [
             {'line': [line_of(s, 'struct account *a = malloc')], 'caps': [cap('a', lo, hi, 'rec')],
@@ -160,13 +160,13 @@ def build(D, lang='en'):
         ]}
 
     # 03: double free
-    p = need('03-double-free'); s = src['03-double-free']
+    p = need('06-double-free'); s = src['06-double-free']
     d = diag(p, 'revoked'); f = fault(p)
     if not d or not f:
-        raise ScenarioError('03: no revoked line or no fault')
+        raise ScenarioError('06: no revoked line or no fault')
     lo, hi = bounds_of(d)
-    site = D['sites'].get('03-double-free', {}).get('symbol', 'free')
-    S['03-double-free'] = {
+    site = D['sites'].get('06-double-free', {}).get('symbol', 'free')
+    S['06-double-free'] = {
         'view': [lo, hi], 'objects': [{'label': 'p: malloc(32)', 'lo': lo, 'hi': hi, 'prov': 'rec'}],
         'steps': [
             {'line': [line_of(s, 'malloc(32)'), line_of(s, 'strcpy(p')], 'caps': [cap('p', lo, hi, 'rec')],
@@ -192,13 +192,13 @@ def build(D, lang='en'):
         ]}
 
     # 04: stack overflow
-    p = need('04-stack-overflow'); s = src['04-stack-overflow']
+    p = need('02-stack-overflow'); s = src['02-stack-overflow']
     d = diag(p, 'OOB'); f = fault(p)
     if not d or not f:
-        raise ScenarioError('04: no bounds line or no fault')
+        raise ScenarioError('02: no bounds line or no fault')
     lo, hi = bounds_of(d)
-    site = D['sites'].get('04-stack-overflow', {}).get('symbol', 'strcpy')
-    S['04-stack-overflow'] = {
+    site = D['sites'].get('02-stack-overflow', {}).get('symbol', 'strcpy')
+    S['02-stack-overflow'] = {
         'view': [lo, hi + 16],
         'objects': [{'label': tx('buf[16] on the stack', 'buf[16] на стеке'), 'lo': lo, 'hi': hi, 'prov': 'rec'},
                     {'label': tx('whatever the frame keeps next to buf', 'то, что кадр хранит рядом с buf'), 'lo': hi, 'hi': hi + 16, 'prov': 'model', 'other': True}],
@@ -223,14 +223,14 @@ def build(D, lang='en'):
         ]}
 
     # 05: overflow into a neighbour
-    if '05-overflow-into-neighbour' in q:
-        p = q['05-overflow-into-neighbour']; s = src['05-overflow-into-neighbour']
+    if '04-overflow-into-neighbour' in q:
+        p = q['04-overflow-into-neighbour']; s = src['04-overflow-into-neighbour']
         d = diag(p, 'OOB'); f = fault(p)
         m = re.search(r'writing a\[(\d+)\]', p['ready'] or '')
         if not d or not f or not m:
-            raise ScenarioError('05: no bounds line, fault or distance')
+            raise ScenarioError('04: no bounds line, fault or distance')
         lo, hi = bounds_of(d); dist = int(m[1])
-        S['05-overflow-into-neighbour'] = {
+        S['04-overflow-into-neighbour'] = {
             'view': [lo, lo + dist + 16],
             'objects': [{'label': 'a: malloc(16)', 'lo': lo, 'hi': hi, 'prov': 'rec'},
                         {'label': tx('between a and b', 'между a и b'), 'lo': hi, 'hi': lo + dist, 'prov': 'model', 'other': True},
@@ -251,7 +251,7 @@ def build(D, lang='en'):
                             f'[{h(lo)}, {h(hi)}): причина {f["cause"]}. Запись не выполняется.')},
             ]}
 
-    for prog in ('06-off-by-one', '07-intra-object', '08-forged-pointer', '09-use-after-return'):
+    for prog in ('03-off-by-one', '08-intra-object', '09-forged-pointer', '07-use-after-return'):
         if prog in q:
             S[prog] = generic(D, prog, q[prog], src[prog])
 
@@ -272,7 +272,7 @@ def generic(D, prog, p, s):
     ds = p['diag']
     d = ds[0] if ds else None
     steps = []
-    if prog == '06-off-by-one':
+    if prog == '03-off-by-one':
         if d and 'bounds' in d:
             lo, hi = bounds_of(d); prov = 'rec'
         else:
@@ -296,7 +296,7 @@ def generic(D, prog, p, s):
                                 'Затем завершающий NUL, 11-й байт. Программа продолжила работу: см. протокол.'))
         steps.append(last)
         view, objects = [lo, lo + 16], [{'label': 'copy: malloc(10)', 'lo': lo, 'hi': lo + 10, 'prov': 'model'}]
-    elif prog == '07-intra-object':
+    elif prog == '08-intra-object':
         base = 0
         objects = [{'label': 'u: struct user', 'lo': 0, 'hi': 12, 'prov': 'model',
                     'fields': [{'label': 'name[8]', 'lo': 0, 'hi': 8}, {'label': 'is_admin', 'lo': 8, 'hi': 12}]}]
@@ -313,11 +313,11 @@ def generic(D, prog, p, s):
                         'структуры, а значит, внутри границ u.')},
         ]
         surv = p['survived'] or ''
-        steps.append({'line': [line_of(s, 'printf("EDU_SURVIVED:07')], 'caps': [cap('u', 0, 12, 'model')],
+        steps.append({'line': [line_of(s, 'printf("EDU_SURVIVED:08')], 'caps': [cap('u', 0, 12, 'model')],
                       'written': [[0, 10, 'mallory!!␀']], 'corrupt': [[8, 12]], 'final_ok': p['survived'] is not None,
                       'text': tx(f'Nothing was refused. The record: {surv or "no survival line"} (rc {p["rc"]}).',
                                  f'Отказа не было. Протокол: {surv or "строки о продолжении работы нет"} (код {p["rc"]}).')})
-    elif prog == '08-forged-pointer':
+    elif prog == '09-forged-pointer':
         objects = [{'label': 'secret: malloc(16)', 'lo': 0, 'hi': 16, 'prov': 'model'}]
         view = [0, 16]
         steps = [
@@ -346,7 +346,7 @@ def generic(D, prog, p, s):
             last.update(probe={'addr': 0, 'ok': True, 'prov': 'model'}, text=tx('The write was not refused: see the record.',
                                                                                  'Запись не получила отказа: см. протокол.'))
         steps.append(last)
-    elif prog == '09-use-after-return':
+    elif prog == '07-use-after-return':
         objects = [{'label': tx('local[16] in remember()', 'local[16] в remember()'), 'lo': 0, 'hi': 16, 'prov': 'model'}]
         view = [0, 16]
         steps = [
@@ -376,4 +376,4 @@ def generic(D, prog, p, s):
                                 'Запись через saved разрешена: когда remember() вернула управление, ничто не завершило время жизни '
                                 'буфера, так что суженный мандат всё ещё действителен. Протокол показывает, что программа дошла до конца.'))
         steps.append(last)
-    return {'view': view, 'objects': objects, 'steps': steps, 'relative': prog in ('07-intra-object', '08-forged-pointer', '09-use-after-return') or not (d and 'bounds' in d)}
+    return {'view': view, 'objects': objects, 'steps': steps, 'relative': prog in ('08-intra-object', '09-forged-pointer', '07-use-after-return') or not (d and 'bounds' in d)}

@@ -163,7 +163,7 @@
 
   window.W = { EDU: EDU, el: el, svg: svg, t: t, hex: hex, store: store, reduced: reduced, tip: tip, hideTip: hideTip,
     shell: shell, seg: seg, nextId: nextId, mount: mount, focusScroll: focusScroll, replayHref: replayHref, prov: prov, logPre: logPre, stamp: stamp, causeName: causeName, register: register };
-  /* "program 06" in text a widget draws links to that program, as the build does for the page text */
+  /* "program 03" in text a widget draws links to that program, as the build does for the page text */
   var PROG_RE = /(\b[Pp]rograms?|(?:^|[^\wа-яё])[Пп]рограмм[а-яё]*)((?:\s| )+0[1-9](?:(?:,\s*|,?\s+and\s+|\s+or\s+|\s+и\s+|\s+или\s+)0[1-9])*)\b/;
   var NO_LINK = /^(A|CODE|PRE|BUTTON|SELECT|OPTION|TEXTAREA|LABEL|SUMMARY|H1|H2|H3|SCRIPT|STYLE)$/;
   var progTitle = {};

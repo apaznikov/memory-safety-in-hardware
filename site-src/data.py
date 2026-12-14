@@ -182,12 +182,12 @@ def load(run):
     board = rd / 'board.result-lines.txt'
     d['board'] = parse_capstone_run(f'{run}/board.result-lines.txt', board=True) if board.exists() else None
     d['board_raw'] = display(board.read_text(errors='replace').replace('\r', '')) if board.exists() else None
-    x86 = ROOT / 'runs/2026-12-10'
+    x86 = rd if (rd / 'x86-plain').exists() else ROOT / 'runs/2026-12-10'   # a run with its own x86 records uses them
     d['x86'] = {p.stem: parse_x86(rel(p)) for p in sorted((x86 / 'x86-plain').glob('*.txt'))}
     d['asan'] = {p.stem: parse_x86(rel(p)) for p in sorted((x86 / 'asan-x86').glob('*.txt'))}
     d['x86_env'] = (x86 / 'x86-env.txt').read_text().strip()
     d['cost'] = cost_table('runs/2026-12-10/asan-cost.tsv')
-    d['cost_env'] = (x86 / 'asan-cost-env.txt').read_text().strip()
+    d['cost_env'] = (ROOT / 'runs/2026-12-10/asan-cost-env.txt').read_text().strip()   # the cost benchmark ran once, in run 2
     sites = rd / 'fault-sites.tsv'
     d['sites'] = fault_sites(rel(sites)) if sites.exists() else {}
     for name, p in d['qemu']['programs'].items():
@@ -198,9 +198,9 @@ def load(run):
                                 'src': rel(symf)}
     exp = rd / 'expected.tsv' if (rd / 'expected.tsv').exists() else ROOT / 'programs/expected.tsv'
     d['expected'] = list(csv.DictReader(exp.open(), delimiter='\t'))
-    dis = 'runs/2026-12-10/disasm'
+    dis = f'{run}/disasm' if (rd / 'disasm').exists() else 'runs/2026-12-10/disasm'
     d['fault_insns'] = {f.name[:-len('.fault.txt')]: {'lines': f.read_text().splitlines(), 'src': rel(f)}
-                        for f in sorted((ROOT / dis).glob('*.fault.txt'))} if run.endswith('2026-12-10') else {}
+                        for f in sorted((ROOT / dis).glob('*.fault.txt'))} if (rd / 'disasm').exists() else {}
     d['asm'] = {m: hot_loop(f'{dis}/01-main.{m}.txt') for m in ('x86', 'asan', 'capstone')}
     check(d)
     return d

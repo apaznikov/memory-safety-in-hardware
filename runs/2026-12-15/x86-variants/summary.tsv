@@ -1,0 +1,81 @@
+01-heap-overflow.clang	EDU_SURVIVED:01-heap-overflow EXIT_STATUS:0 
+01-heap-overflow.gcc	EDU_SURVIVED:01-heap-overflow EXIT_STATUS:0 
+01-heap-overflow.clang-ssp	EDU_SURVIVED:01-heap-overflow EXIT_STATUS:0 
+01-heap-overflow.clang-fortify2	EDU_SURVIVED:01-heap-overflow EXIT_STATUS:0 
+01-heap-overflow.gcc-asan	==PID==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x… at pc 0x… bp 0x… sp 0x… EXIT_STATUS:1 
+02-stack-overflow.clang	EDU_SURVIVED:02-stack-overflow EXIT_STATUS:0 
+02-stack-overflow.gcc	*** buffer overflow detected ***: terminated EXIT_STATUS:134 
+02-stack-overflow.clang-ssp	*** stack smashing detected ***: terminated EXIT_STATUS:134 
+02-stack-overflow.clang-fortify2	*** buffer overflow detected ***: terminated EXIT_STATUS:134 
+02-stack-overflow.gcc-asan	*** buffer overflow detected ***: terminated EXIT_STATUS:134 
+03-off-by-one.clang	EDU_SURVIVED:03-off-by-one copy=capability EXIT_STATUS:0 
+03-off-by-one.gcc	EDU_SURVIVED:03-off-by-one copy=capability EXIT_STATUS:0 
+03-off-by-one.clang-ssp	EDU_SURVIVED:03-off-by-one copy=capability EXIT_STATUS:0 
+03-off-by-one.clang-fortify2	EDU_SURVIVED:03-off-by-one copy=capability EXIT_STATUS:0 
+03-off-by-one.gcc-asan	==PID==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x… at pc 0x… bp 0x… sp 0x… EXIT_STATUS:1 
+04-overflow-into-neighbour.clang	EDU_SURVIVED:04-overflow-into-neighbour b is now "Xecret" EXIT_STATUS:0 
+04-overflow-into-neighbour.gcc	EDU_SURVIVED:04-overflow-into-neighbour b is now "Xecret" EXIT_STATUS:0 
+04-overflow-into-neighbour.clang-ssp	EDU_SURVIVED:04-overflow-into-neighbour b is now "Xecret" EXIT_STATUS:0 
+04-overflow-into-neighbour.clang-fortify2	EDU_SURVIVED:04-overflow-into-neighbour b is now "Xecret" EXIT_STATUS:0 
+04-overflow-into-neighbour.gcc-asan	EDU_SURVIVED:04-overflow-into-neighbour b is now "Xecret" EXIT_STATUS:0 
+05-use-after-free.clang	EDU_SURVIVED:05-use-after-free bob's balance=1000000 EXIT_STATUS:0 
+05-use-after-free.gcc	EDU_SURVIVED:05-use-after-free bob's balance=0 EXIT_STATUS:0 
+05-use-after-free.clang-ssp	EDU_SURVIVED:05-use-after-free bob's balance=1000000 EXIT_STATUS:0 
+05-use-after-free.clang-fortify2	EDU_SURVIVED:05-use-after-free bob's balance=1000000 EXIT_STATUS:0 
+05-use-after-free.gcc-asan	EDU_SURVIVED:05-use-after-free bob's balance=0 EXIT_STATUS:0 
+06-double-free.clang	free(): double free detected in tcache 2 EXIT_STATUS:134 
+06-double-free.gcc	free(): double free detected in tcache 2 EXIT_STATUS:134 
+06-double-free.clang-ssp	free(): double free detected in tcache 2 EXIT_STATUS:134 
+06-double-free.clang-fortify2	free(): double free detected in tcache 2 EXIT_STATUS:134 
+06-double-free.gcc-asan	==PID==ERROR: AddressSanitizer: attempting double-free on 0x… in thread T0: EXIT_STATUS:1 
+07-use-after-return.clang	EDU_SURVIVED:07-use-after-return EXIT_STATUS:0 
+07-use-after-return.gcc	EDU_SURVIVED:07-use-after-return EXIT_STATUS:0 
+07-use-after-return.clang-ssp	EDU_SURVIVED:07-use-after-return EXIT_STATUS:0 
+07-use-after-return.clang-fortify2	EDU_SURVIVED:07-use-after-return EXIT_STATUS:0 
+07-use-after-return.gcc-asan	==PID==ERROR: AddressSanitizer: stack-use-after-return on address 0x… at pc 0x… bp 0x… sp 0x… EXIT_STATUS:1 
+08-intra-object.clang	EDU_SURVIVED:08-intra-object is_admin=33 EXIT_STATUS:0 
+08-intra-object.gcc	*** buffer overflow detected ***: terminated EXIT_STATUS:134 
+08-intra-object.clang-ssp	EDU_SURVIVED:08-intra-object is_admin=33 EXIT_STATUS:0 
+08-intra-object.clang-fortify2	EDU_SURVIVED:08-intra-object is_admin=33 EXIT_STATUS:0 
+08-intra-object.gcc-asan	*** buffer overflow detected ***: terminated EXIT_STATUS:134 
+09-forged-pointer.clang	EDU_SURVIVED:09-forged-pointer secret is now "Xecret" EXIT_STATUS:0 
+09-forged-pointer.gcc	EDU_SURVIVED:09-forged-pointer secret is now "Xecret" EXIT_STATUS:0 
+09-forged-pointer.clang-ssp	EDU_SURVIVED:09-forged-pointer secret is now "Xecret" EXIT_STATUS:0 
+09-forged-pointer.clang-fortify2	EDU_SURVIVED:09-forged-pointer secret is now "Xecret" EXIT_STATUS:0 
+09-forged-pointer.gcc-asan	EDU_SURVIVED:09-forged-pointer secret is now "Xecret" EXIT_STATUS:0 
+10-overflow-between-locals.clang	EDU_SURVIVED:10-overflow-between-locals b[0] is now 'X' EXIT_STATUS:0 
+10-overflow-between-locals.gcc	EDU_SURVIVED:10-overflow-between-locals b[0] is now 'X' EXIT_STATUS:0 
+10-overflow-between-locals.clang-ssp	EDU_SURVIVED:10-overflow-between-locals b[0] is now 'X' EXIT_STATUS:0 
+10-overflow-between-locals.clang-fortify2	EDU_SURVIVED:10-overflow-between-locals b[0] is now 'X' EXIT_STATUS:0 
+10-overflow-between-locals.gcc-asan	EDU_SURVIVED:10-overflow-between-locals b[0] is now 'X' EXIT_STATUS:0 
+02-stack-overflow.gcc-nofortify	EDU_SURVIVED:02-stack-overflow EXIT_STATUS:0 
+03-off-by-one.gcc-nofortify	EDU_SURVIVED:03-off-by-one copy=capability EXIT_STATUS:0 
+08-intra-object.gcc-nofortify	EDU_SURVIVED:08-intra-object is_admin=33 EXIT_STATUS:0 
+05-use-after-free.gcc-no-dse	EDU_SURVIVED:05-use-after-free bob's balance=1000000 EXIT_STATUS:0 
+07-use-after-return.asan-no-uar	EDU_SURVIVED:07-use-after-return EXIT_STATUS:0 
+05-use-after-free.asan-no-quarantine	EDU_SURVIVED:05-use-after-free bob's balance=1000000 EXIT_STATUS:0 
+06-double-free.asan-no-quarantine	==PID==ERROR: AddressSanitizer: attempting free on address which was not malloc()-ed: 0x… in thread T0 EXIT_STATUS:1 
+04-overflow-into-neighbour.asan-pointer-pairs	==PID==ERROR: AddressSanitizer: invalid-pointer-pair: 0x… 0x… SUMMARY: AddressSanitizer: invalid-pointer-pair programs/04-overflow-into-neighbour.c:16:32 in
+04-reversed.clang	EDU_SURVIVED:04-reversed b is now "Xecret" EXIT_STATUS:0 
+03-word24.clang	SURVIVED copy=abcdefghijklmnopqrstuvwx EXIT_STATUS:0 
+usable-size.clang	EXIT_STATUS:0 
+04-reversed.asan	EDU_SURVIVED:04-reversed b is now "Xecret" EXIT_STATUS:0 
+04-gap.a16	SURVIVED EXIT_STATUS:0 
+04-gap.a17	SURVIVED EXIT_STATUS:0 
+04-gap.a18	SURVIVED EXIT_STATUS:0 
+04-gap.a19	SURVIVED EXIT_STATUS:0 
+04-gap.a20	SURVIVED EXIT_STATUS:0 
+04-gap.a21	SURVIVED EXIT_STATUS:0 
+04-gap.a22	SURVIVED EXIT_STATUS:0 
+04-gap.a23	SURVIVED EXIT_STATUS:0 
+04-gap.a24	free(): invalid size EXIT_STATUS:134 
+04-gap.a25	double free or corruption (!prev) EXIT_STATUS:134 
+04-gap.a26	double free or corruption (out) EXIT_STATUS:134 
+04-gap.a27	double free or corruption (out) EXIT_STATUS:134 
+04-gap.a28	double free or corruption (out) EXIT_STATUS:134 
+04-gap.a29	double free or corruption (out) EXIT_STATUS:134 
+04-gap.a30	double free or corruption (out) EXIT_STATUS:134 
+04-gap.a31	double free or corruption (out) EXIT_STATUS:134 
+double-free.1	free(): double free detected in tcache 2 EXIT_STATUS:134 
+double-free.2	SURVIVED EXIT_STATUS:0 
+double-free.3	malloc_consolidate(): invalid chunk size EXIT_STATUS:134 

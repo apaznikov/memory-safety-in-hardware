@@ -1,0 +1,3 @@
+copying 25 bytes into a 24-byte buffer
+SURVIVED copy=abcdefghijklmnopqrstuvwx
+EXIT_STATUS:0

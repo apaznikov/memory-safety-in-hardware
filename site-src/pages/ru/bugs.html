@@ -18,8 +18,8 @@
 которые другие компиляторы включают по умолчанию (о них рассказывает глава 0). Некоторые исходы ниже меняются при другом
 компиляторе или других флагах; там, где это так, об этом сказано в ответе, и другую сборку мы тоже запускали.</p>
 <details><summary>Записанная конфигурация и то, что каждый компилятор включает по умолчанию</summary>
-<!--@file runs/2026-12-10/x86-env.txt-->
-<!--@file runs/2026-12-14/x86-variants/env.txt--></details>
+<!--@file runs/2026-12-15/x86-env.txt-->
+<!--@file runs/2026-12-15/x86-variants/env.txt--></details>
 <p>В нескольких листингах встречается <code>volatile</code>. Это слово говорит компилятору, что обращения к такой
 переменной или через указатель на <code>volatile</code> должны выполняться в точности так, как написано: компилятор не
 вправе удалить такое обращение или слить его с другим. Компилятору разрешено удалить запись, которую никто не читает, а
@@ -45,52 +45,52 @@ A: 17-й байт записывается, и никто этого не про
 <!--@end-->
 <details><summary>Записанный прогон на x86-64 и пригодные размеры блоков glibc</summary><!--@log x86 01-heap-overflow-->
 <p class="cite"><code>malloc_usable_size</code> для нескольких запросов и расстояние между двумя 16-байтовыми блоками
-(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-14/x86-variants/src/usable-size.c">исходный код</a>):</p>
-<!--@file runs/2026-12-14/x86-variants/out/usable-size.clang.txt--></details>
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/usable-size.c">исходный код</a>):</p>
+<!--@file runs/2026-12-15/x86-variants/out/usable-size.clang.txt--></details>
 
-<h3 id="p04"><span class="pnum">04</span>Переполнение буфера на стеке</h3>
+<h3 id="p02"><span class="pnum">02</span>Переполнение буфера на стеке</h3>
 <p><code>strcpy</code> копирует 24-байтовую строку в 16-байтовый буфер на стеке. Именно эта ошибка лежит в основе
 классического «срыва стека» (stack smashing): байты за концом буфера затирают то, что лежит в кадре стека дальше.</p>
-<!--@src 04-stack-overflow mark=strcpy(buf,~name)-->
-<!--@quiz q04-x86
+<!--@src 02-stack-overflow mark=strcpy(buf,~name)-->
+<!--@quiz q02-x86
 Q: Обнаружит ли что-нибудь на x86-64 в описанной выше сборке (clang -O2, без защиты стека, без _FORTIFY_SOURCE) лишние 8 байт?
 * Нет: приветствие напечатано, и программа завершается нормально.
 - Да: защита стека печатает «stack smashing detected».
 - Да: программа падает, когда greet возвращает управление в main.
 A: Программа напечатала приветствие целиком и завершилась с кодом 0. В этой сборке копирование никак не проверяется, а компилятор отвёл под кадр 24 байта: лишние 8 байт попали в байты выравнивания (padding). Более длинное имя дотянулось бы до сохранённых регистров и адреса возврата. При другой сборке на той же машине ответ другой. С ключом clang <code>-fstack-protector-strong</code> программа аварийно завершается с сообщением «stack smashing detected» — это второй вариант. С <code>-D_FORTIFY_SOURCE=2</code> или с gcc 13 из Ubuntu, который определяет <code>_FORTIFY_SOURCE</code> по умолчанию, срабатывает проверяющая версия <code>strcpy</code>: «buffer overflow detected». Собственная защита стека gcc с выключенным <code>_FORTIFY_SOURCE</code> ошибку пропустила. Все четыре прогона — ниже.
 <!--@end-->
-<details><summary>Записанный прогон на x86-64, скомпилированный кадр и другие сборки</summary><!--@log x86 04-stack-overflow-->
-<!--@excerpt runs/2026-12-10/disasm/04-main.x86.txt 4-4 19-22 hl=4,19-->
+<details><summary>Записанный прогон на x86-64, скомпилированный кадр и другие сборки</summary><!--@log x86 02-stack-overflow-->
+<!--@excerpt runs/2026-12-15/disasm/02-main.x86.txt 4-4 19-22 hl=4,19-->
 <p class="cite"><code>sub rsp,0x18</code> отводит 24 байта, и <code>buf</code> начинается по адресу <code>rsp</code>;
 вызова проверки защиты стека нигде в <code>main</code> нет.</p>
 <p class="cite">clang -O2 -fstack-protector-strong:</p>
-<!--@file runs/2026-12-14/x86-variants/out/04-stack-overflow.clang-ssp.txt-->
+<!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.clang-ssp.txt-->
 <p class="cite">clang -O2 -D_FORTIFY_SOURCE=2:</p>
-<!--@file runs/2026-12-14/x86-variants/out/04-stack-overflow.clang-fortify2.txt-->
+<!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.clang-fortify2.txt-->
 <p class="cite">gcc 13 -O2 с настройками Ubuntu по умолчанию (<code>_FORTIFY_SOURCE=3</code>, <code>-fstack-protector-strong</code>):</p>
-<!--@file runs/2026-12-14/x86-variants/out/04-stack-overflow.gcc.txt-->
+<!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc.txt-->
 <p class="cite">gcc 13 -O2 -U_FORTIFY_SOURCE (защита стека по-прежнему включена):</p>
-<!--@file runs/2026-12-14/x86-variants/out/04-stack-overflow.gcc-nofortify.txt--></details>
+<!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc-nofortify.txt--></details>
 
-<h3 id="p06"><span class="pnum">06</span>Ошибка на единицу</h3>
+<h3 id="p03"><span class="pnum">03</span>Ошибка на единицу</h3>
 <p>Размер буфера взят из <code>strlen</code>, а она не считает завершающий байт NUL. Десять букв помещаются; NUL
 попадает на один байт за конец. Ошибки на единицу — одни из самых частых переполнений в реальном коде, потому что на
 первый взгляд код выглядит правильным.</p>
-<!--@src 06-off-by-one mark=malloc(strlen(word))|strcpy(copy,~word)-->
+<!--@src 03-off-by-one mark=malloc(strlen(word))|strcpy(copy,~word)-->
 <p>На x86-64 программа дошла до конца. glibc округляет запрос в 10 байт до 24 пригодных байт (таблица под программой
 01), так что NUL попал в запасные байты самого блока. Со словом из 24 букв та же ошибка кладёт NUL за эти 24 байта, туда,
 где glibc держит заголовок следующего блока (так мы читаем раскладку glibc; прогон показывает только исход). Мы запустили и этот вариант, и программа снова завершилась нормально: заметит ли это
 библиотека C когда-нибудь, зависит от того, что там лежит.</p>
-<details><summary>Записанный прогон на x86-64 и вариант со словом из 24 букв</summary><!--@log x86 06-off-by-one-->
-<p class="cite">Программа 06 со словом <code>"abcdefghijklmnopqrstuvwx"</code>
-(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-14/x86-variants/src/06-word24.c">исходный код</a>):</p>
-<!--@file runs/2026-12-14/x86-variants/out/06-word24.clang.txt--></details>
+<details><summary>Записанный прогон на x86-64 и вариант со словом из 24 букв</summary><!--@log x86 03-off-by-one-->
+<p class="cite">Программа 03 со словом <code>"abcdefghijklmnopqrstuvwx"</code>
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/03-word24.c">исходный код</a>):</p>
+<!--@file runs/2026-12-15/x86-variants/out/03-word24.clang.txt--></details>
 
-<h3 id="p05"><span class="pnum">05</span>Переполнение в соседний объект</h3>
+<h3 id="p04"><span class="pnum">04</span>Переполнение в соседний объект</h3>
 <p>Два 16-байтовых буфера, <code>a</code> и <code>b</code>. Программа пишет в <code>a</code> по индексу, который
 перепрыгивает промежуток между ними прямо в <code>b</code>, где лежит секрет. Каждый затронутый адрес лежит в обычной
 выделенной памяти.</p>
-<!--@src 05-overflow-into-neighbour mark=[distance]~=~'X' hide-for-grid=The~index~jumps|bytes~between~them|so~a~checker|A~pointer~that~carries-->
+<!--@src 04-overflow-into-neighbour mark=[distance]~=~'X' hide-for-grid=The~index~jumps|bytes~between~them|so~a~checker|A~pointer~that~carries-->
 <p>Зачем вычислять индекс по двум адресам? Только затем, чтобы на каждой машине запись попала ровно в
 <code>b[0]</code>, какой бы промежуток ни оставил аллокатор. Настоящие программы так не делают. В ISO C вычитание
 указателей на два разных объекта — неопределённое поведение, и ничто не гарантирует, что <code>b</code> лежит после
@@ -100,17 +100,17 @@ A: Программа напечатала приветствие целиком
 <p>В настоящей атаке индекс или длину задаёт атакующий — программа читает их из сетевого пакета или файла и никак не
 проверяет. Такой индекс может перепрыгнуть любой промежуток и попасть в другой живой объект, как здесь. Что с ним сделает
 Capstone — один из прогнозов в конце этой главы.</p>
-<details><summary>Записанный прогон на x86-64 и прогон с b, выделенным первым</summary><!--@log x86 05-overflow-into-neighbour-->
-<p class="cite">Программа 05, в которой два вызова <code>malloc</code> переставлены местами
-(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-14/x86-variants/src/05-reversed.c">исходный код</a>):</p>
-<!--@file runs/2026-12-14/x86-variants/out/05-reversed.clang.txt--></details>
+<details><summary>Записанный прогон на x86-64 и прогон с b, выделенным первым</summary><!--@log x86 04-overflow-into-neighbour-->
+<p class="cite">Программа 04, в которой два вызова <code>malloc</code> переставлены местами
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/04-reversed.c">исходный код</a>):</p>
+<!--@file runs/2026-12-15/x86-variants/out/04-reversed.clang.txt--></details>
 
 <h2 id="after-gone">Использование памяти, которой уже нет</h2>
 
-<h3 id="p02"><span class="pnum">02</span>Использование после освобождения</h3>
+<h3 id="p05"><span class="pnum">05</span>Использование после освобождения</h3>
 <p>Программа освобождает счёт alice, выделяет счёт bob, а затем пишет через сохранённый указатель на счёт alice.</p>
-<!--@src 02-use-after-free mark=alias->balance~=~1000000 hide-comment=hand~the~same~memory-->
-<!--@quiz q02-x86
+<!--@src 05-use-after-free mark=alias->balance~=~1000000 hide-comment=hand~the~same~memory-->
+<!--@quiz q05-x86
 Q: Каков баланс bob на x86-64 в описанной выше сборке, когда программа его печатает?
 - 0: запись через устаревший указатель ушла в освобождённую память, которой никто не пользуется.
 - Программа его не печатает: запись через устаревший указатель её роняет.
@@ -123,70 +123,70 @@ A: Аллокатор выдал счёту bob тот же адрес, что �
 она напечатала <code>bob's balance=0</code>. С ключом <code>-fno-tree-dse</code>, который отключает удаление записей,
 сочтённых gcc бесполезными, та же программа снова напечатала 1000000. Если вы пересобираете программу, проверьте, что
 ошибка осталась в скомпилированном коде (см. врезку в конце главы).</p>
-<details><summary>Записанный прогон на x86-64 и две сборки gcc</summary><!--@log x86 02-use-after-free-->
+<details><summary>Записанный прогон на x86-64 и две сборки gcc</summary><!--@log x86 05-use-after-free-->
 <p class="cite">gcc 13 -O2:</p>
-<!--@file runs/2026-12-14/x86-variants/out/02-use-after-free.gcc.txt-->
+<!--@file runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.txt-->
 <p class="cite">gcc 13 -O2 -fno-tree-dse:</p>
-<!--@file runs/2026-12-14/x86-variants/out/02-use-after-free.gcc-no-dse.txt-->
+<!--@file runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.txt-->
 <p class="cite">Там, где должна быть запись через устаревший указатель, gcc 13 -O2 загружает <code>alias</code> (он
 volatile) и идёт дальше; с -fno-tree-dse запись 1000000 (0xf4240) на месте:</p>
-<!--@excerpt runs/2026-12-14/x86-variants/out/02-use-after-free.gcc.main.txt 32-34 hl=33-->
-<!--@excerpt runs/2026-12-14/x86-variants/out/02-use-after-free.gcc-no-dse.main.txt 36-40 hl=40--></details>
+<!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.main.txt 32-34 hl=33-->
+<!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt 36-40 hl=40--></details>
 
-<h3 id="p03"><span class="pnum">03</span>Двойное освобождение</h3>
+<h3 id="p06"><span class="pnum">06</span>Двойное освобождение</h3>
 <p>Две части программы считают себя владельцами одного и того же объекта, и обе его освобождают. Двойное освобождение
 портит списки свободной памяти аллокатора; умелый атакующий превращает это в запись по выбранному им адресу.</p>
-<!--@src 03-double-free mark=free(owner2);-->
-<!--@quiz q03-x86
+<!--@src 06-double-free mark=free(owner2);-->
+<!--@quiz q06-x86
 Q: Что происходит на x86-64 в описанной выше сборке при втором free?
 - Ничего видимого: программа доходит до конца.
 * Библиотека C это обнаруживает и аварийно завершает программу.
 - Процессор возбуждает исключение.
 A: В аллокаторе glibc (здесь версии 2.39) есть дешёвая проверка именно на такой случай, и аллокатор аварийно завершает программу с сообщением «free(): double free detected in tcache 2» (код завершения 134). Это не полная проверка, а эвристика, которая позволяет free оставаться быстрым, и двойные освобождения другого вида она пропускает. Мы запустили три варианта на той же машине (ниже). Освобождение p, затем q, затем снова p поймано так же. Когда память между двумя освобождениями успели выдать заново, второе освобождение прошло незамеченным: программа дошла до конца, а этот free освободил объект, который уже принадлежал другому владельцу. Когда кэш аллокатора для этого размера уже был заполнен, проверка двойного освобождения не сработала; glibc аварийно завершил программу сообщением другой своей процедуры — о найденном повреждении: «malloc_consolidate(): invalid chunk size».
 <!--@end-->
-<details><summary>Записанный прогон на x86-64 и три варианта двойного освобождения</summary><!--@log x86 03-double-free-->
+<details><summary>Записанный прогон на x86-64 и три варианта двойного освобождения</summary><!--@log x86 06-double-free-->
 <p class="cite">Три варианта
-(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-14/x86-variants/src/double-free.c">исходный код</a>):
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/double-free.c">исходный код</a>):
 1 — <code>free(p); free(q); free(p)</code>; 2 — память между освобождениями выдана заново; 3 — сначала заполнен кэш.</p>
-<!--@file runs/2026-12-14/x86-variants/out/double-free.1.txt-->
-<!--@file runs/2026-12-14/x86-variants/out/double-free.2.txt-->
-<!--@file runs/2026-12-14/x86-variants/out/double-free.3.txt--></details>
+<!--@file runs/2026-12-15/x86-variants/out/double-free.1.txt-->
+<!--@file runs/2026-12-15/x86-variants/out/double-free.2.txt-->
+<!--@file runs/2026-12-15/x86-variants/out/double-free.3.txt--></details>
 
-<h3 id="p09"><span class="pnum">09</span>Использование после возврата</h3>
+<h3 id="p07"><span class="pnum">07</span>Использование после возврата</h3>
 <p>Функция сохраняет адрес своего локального буфера в глобальной переменной и возвращает управление. Последующие
 вызовы переиспользуют эту память стека, но глобальная переменная по-прежнему указывает туда. <code>strcpy</code> в
 <code>local</code> — мёртвый код: <code>local</code> никто не читает до возврата из функции, и в скомпилированной
 функции <code>remember</code>, которая выполнялась на Capstone, копирования нет (глава 4 это показывает). Важен только
 адрес, который уходит из функции.</p>
-<!--@src 09-use-after-return mark=saved~=~local;|saved[0]~=~'X'-->
-<details><summary>Записанный прогон на x86-64</summary><!--@log x86 09-use-after-return--></details>
+<!--@src 07-use-after-return mark=saved~=~local;|saved[0]~=~'X'-->
+<details><summary>Записанный прогон на x86-64</summary><!--@log x86 07-use-after-return--></details>
 
 <h2 id="pointer-rules">Ошибка внутри объекта и указатель из числа</h2>
 
-<h3 id="p07"><span class="pnum">07</span>Переполнение внутри структуры</h3>
+<h3 id="p08"><span class="pnum">08</span>Переполнение внутри структуры</h3>
 <p>Структура с данными пользователя содержит 8-байтовое имя, за которым идёт флаг <code>is_admin</code>. Программа
 копирует в неё имя из 9 букв. Память за пределами структуры не затрагивается.</p>
-<!--@src 07-intra-object mark=strcpy(u->name,~input); hide-comment=strcpy(u->name,~input); hide-for-grid=field~of~the~same~struct|every~byte~written-->
-<!--@quiz q07-x86
+<!--@src 08-intra-object mark=strcpy(u->name,~input); hide-comment=strcpy(u->name,~input); hide-for-grid=field~of~the~same~struct|every~byte~written-->
+<!--@quiz q08-x86
 Q: Какое значение is_admin программа печатает на x86-64 в описанной выше сборке (без _FORTIFY_SOURCE) после копирования?
 * Ненулевое число: пользователь теперь администратор.
 - 0: копирование останавливается на конце поля имени.
 - Ничего: программа падает ещё во время копирования.
 A: Программа напечатала <code>is_admin=33</code>: второй восклицательный знак (33 в ASCII) и завершающий NUL попали во флаг — в два байта за 8-байтовым полем. Собранная gcc 13 из Ubuntu, который определяет <code>_FORTIFY_SOURCE</code> по умолчанию, программа до этого не доходит: проверяющая версия <code>strcpy</code> аварийно завершает её с сообщением «buffer overflow detected», так что эта сборка даёт третий вариант. clang с <code>-D_FORTIFY_SOURCE=2</code> по-прежнему напечатал <code>is_admin=33</code>.
 <!--@end-->
-<details><summary>Записанный прогон на x86-64 и две сборки с _FORTIFY_SOURCE</summary><!--@log x86 07-intra-object-->
+<details><summary>Записанный прогон на x86-64 и две сборки с _FORTIFY_SOURCE</summary><!--@log x86 08-intra-object-->
 <p class="cite">gcc 13 -O2 с настройками Ubuntu по умолчанию:</p>
-<!--@file runs/2026-12-14/x86-variants/out/07-intra-object.gcc.txt-->
+<!--@file runs/2026-12-15/x86-variants/out/08-intra-object.gcc.txt-->
 <p class="cite">clang -O2 -D_FORTIFY_SOURCE=2:</p>
-<!--@file runs/2026-12-14/x86-variants/out/07-intra-object.clang-fortify2.txt--></details>
+<!--@file runs/2026-12-15/x86-variants/out/08-intra-object.clang-fortify2.txt--></details>
 
-<h3 id="p08"><span class="pnum">08</span>Указатель, восстановленный из целого числа <span class="tag legal">корректный C</span></h3>
+<h3 id="p09"><span class="pnum">09</span>Указатель, восстановленный из целого числа <span class="tag legal">корректный C</span></h3>
 <p>Особый случай. Программа превращает указатель в обычное целое число и обратно, а затем пишет через полученный
 указатель в тот самый объект, откуда он взят. Это корректный C, и код, хранящий указатели в целых числах, встречается
 часто. Но именно так действует атакующий, получив возможность записать в память число: он придумывает адрес и
 пользуется им. Поэтому вопрос здесь не «поймана ли ошибка?», а «позволяет ли машина числу служить указателем?»</p>
-<!--@src 08-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
-<details><summary>Записанный прогон на x86-64</summary><!--@log x86 08-forged-pointer--></details>
+<!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
+<details><summary>Записанный прогон на x86-64</summary><!--@log x86 09-forged-pointer--></details>
 
 <div class="box think"><span class="label">Подумайте</span>
 <p>Большинство этих программ дошло на x86-64 до конца. Что атакующий стал бы перезаписывать дальше в каждой из них?
@@ -194,23 +194,23 @@ A: Программа напечатала <code>is_admin=33</code>: второ�
 
 <div class="box note"><span class="label">Ошибка точно есть в программе?</span>
 <p>Компилятор может удалить код, результат которого нигде не используется, и ошибка может исчезнуть вместе с ним. Так и
-произошло, пока эти программы готовились: в ранних сборках 02 и 03 пропал <code>malloc</code> или <code>free</code>, а
-в 06 и 07 — вызов <code>strcpy</code>. Ошибка, которую компилятор выбросил, «выживает» под любой проверкой. Поэтому в
+произошло, пока эти программы готовились: в ранних сборках 05 и 06 пропал <code>malloc</code> или <code>free</code>, а
+в 03 и 08 — вызов <code>strcpy</code>. Ошибка, которую компилятор выбросил, «выживает» под любой проверкой. Поэтому в
 нескольких программах используется <code>volatile</code>, а перед каждым прогоном мы выписываем из скомпилированного
 кода функции, которые на самом деле вызывает функция <code>main</code> каждой программы:</p>
-<!--@excerpt runs/2026-12-10/main-calls.txt 1-1 3-3 5-5 10-10 12-12 16-16-->
+<!--@excerpt runs/2026-12-15/main-calls.txt 1-1 5-5 8-8 10-10 12-12 14-14-->
 <p>Список вызовов показывает, что вызов вроде <code>strcpy</code> или <code>free</code> на месте. Загрузку или запись он
-показать не может: для программы 02, собранной gcc, список был бы тем же и без записи через устаревший указатель.
-Доказательство здесь — дизассемблированный код. Например, в функции <code>main</code> программы 09 на Capstone запись
+показать не может: для программы 05, собранной gcc, список был бы тем же и без записи через устаревший указатель.
+Доказательство здесь — дизассемблированный код. Например, в функции <code>main</code> программы 07 на Capstone запись
 через <code>saved</code> есть: 'X' (0x58) помещается в <code>s1</code>, указатель загружается из <code>saved</code>, затем
 идёт запись байта.</p>
-<!--@excerpt runs/2026-12-10/disasm/09-main.capstone.txt 18-18 51-51 57-57 hl=57-->
+<!--@excerpt runs/2026-12-15/disasm/07-main.capstone.txt 18-18 51-51 57-57 hl=57-->
 </div>
 
 <h2 id="predict">Ваш прогноз</h2>
 <p>Вы увидели все девять программ и то, что каждая сделала на x86-64. Прежде чем читать дальше, предскажите, что каждая
 ошибка работы с памятью делает на трёх машинах: на x86-64 в описанной выше сборке; на x86-64 с AddressSanitizer —
 параметром компилятора, который добавляет программные проверки (о нём рассказывают глава 0 и, подробнее, глава 5); и на
-Capstone. Программа 08 — корректный C, поэтому в сетке её нет. Что считается остановкой, сказано под сеткой. В главе 5
+Capstone. Программа 09 — корректный C, поэтому в сетке её нет. Что считается остановкой, сказано под сеткой. В главе 5
 вы сверите свой прогноз с записанными прогонами.</p>
 <!--@widget predict-->
