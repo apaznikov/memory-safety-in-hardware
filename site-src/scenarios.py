@@ -107,13 +107,13 @@ def build(D, lang='en'):
              'written': [[lo, hi, 'A']], 'probe': {'addr': hi - 1, 'ok': True, 'prov': 'model'},
              'text': tx('The loop stores ‘A’ into bytes 0 to 15. Every store is checked against buf’s bounds, '
                         'and every one is inside them.',
-                        'Цикл записывает «A» в байты с 0 по 15. Каждая запись проверяется по границам buf, и все они внутри.')},
+                        'Цикл записывает «A» в байты с 0 по 15. Каждая запись проверяется по границам buf, и все укладываются в них.')},
             {'line': [line_of(s, "= 'A'")], 'caps': [cap('buf', lo, hi, 'rec')], 'written': [[lo, hi, 'A']],
              'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
              'text': tx(f'i = 16: the store’s address {f["address"]} is buf’s end, the first byte it may not reach. '
                         f'The processor refuses the store: cause {f["cause"]}, out of bounds. The 17th byte is never written.',
-                        f'i = 16: адрес записи {f["address"]} — конец buf, первый байт, до которого мандат уже не достаёт. '
-                        f'Процессор отказывает в записи: причина {f["cause"]}, выход за границы. 17-й байт так и не записан.')},
+                        f'i = 16: адрес записи {f["address"]} — конец buf, первый байт, который мандат уже не охватывает. '
+                        f'Процессор отклоняет запись: причина {f["cause"]}, выход за границы. 17-й байт так и не записывается.')},
         ]}
 
     # 02: use after free
@@ -146,16 +146,16 @@ def build(D, lang='en'):
              'written': [[lo, lo + 3, 'bob'], [lo + 16, hi, '0']],
              'text': (tx('The next malloc returns the same address for bob’s account (the program printed “the same '
                          'address”). b is a new capability for a new object.',
-                         'Следующий malloc возвращает тот же адрес для счёта bob (программа напечатала «the same '
+                         'Следующий вызов malloc возвращает тот же адрес для счёта bob (программа напечатала «the same '
                          'address»). b — новый мандат на новый объект.') if same else
-                      tx('The next malloc returns a new object for bob.', 'Следующий malloc возвращает новый объект для bob.'))},
+                      tx('The next malloc returns a new object for bob.', 'Следующий вызов malloc возвращает новый объект для bob.'))},
             {'line': [line_of(s, 'alias->balance = 1000000')], 'caps': [cap('alias', lo, hi, 'rec', 'revoked'), cap('b', lo, hi, 'model')],
              'written': [[lo, lo + 3, 'bob'], [lo + 16, hi, '0']],
              'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
              'text': tx(f'The write through alias goes to {f["address"]}, inside alias’s bounds, so no bounds check would '
                         f'object. But alias belongs to a lifetime that has ended: cause {f["cause"]}, revoked. The store is never '
                         'performed.',
-                        f'Запись через alias идёт по адресу {f["address"]}, внутри границ alias, так что проверка границ не возразила бы. '
+                        f'Запись через alias идёт по адресу {f["address"]}, внутри границ alias, так что одна проверка границ её бы пропустила. '
                         f'Но alias относится к завершившемуся времени жизни: причина {f["cause"]}, мандат отозван. Запись не выполняется.')},
         ]}
 
@@ -172,23 +172,23 @@ def build(D, lang='en'):
             {'line': [line_of(s, 'malloc(32)'), line_of(s, 'strcpy(p')], 'caps': [cap('p', lo, hi, 'rec')],
              'written': [[lo, lo + 14, 'session token␀']],
              'text': tx(f'p is a capability for 32 bytes at {h(lo)}, holding “session token”.',
-                        f'p — мандат на 32 байта по адресу {h(lo)}, в них строка «session token».')},
+                        f'p — мандат на 32 байта по адресу {h(lo)}, в них лежит строка «session token».')},
             {'line': [line_of(s, 'owner2 = p;')], 'caps': [cap('p', lo, hi, 'rec'), cap('owner2', lo, hi, 'rec')],
              'written': [[lo, lo + 14, 'session token␀']], 'text': tx('owner2 is a second copy of the same capability.',
                                                                    'owner2 — вторая копия того же мандата.')},
             {'line': [line_of(s, 'free(p);')], 'caps': [cap('p', lo, hi, 'rec', 'revoked'), cap('owner2', lo, hi, 'rec', 'revoked')],
              'written': [[lo, lo + 14, 'session token␀']], 'objstate': 'freed',
              'text': tx('The first free ends the lifetime: both copies are revoked.',
-                        'Первый free завершает время жизни: обе копии отозваны.')},
+                        'Первый вызов free завершает время жизни: обе копии отозваны.')},
             {'line': [line_of(s, 'free(owner2);')], 'caps': [cap('owner2', lo, hi, 'rec', 'revoked')],
              'written': [[lo, lo + 14, 'session token␀']], 'objstate': 'freed',
              'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
              'text': tx(f'The second free starts by reading one byte through the pointer it was given (inside {site}). '
                         f'That load, free’s third instruction, uses a revoked capability and is refused: cause {f["cause"]}, '
                         'before free has updated anything.',
-                        f'Второй free начинает с чтения одного байта через переданный ему указатель (внутри {site}). '
-                        f'Эта загрузка, третья инструкция free, использует отозванный мандат и получает отказ: причина {f["cause"]}, '
-                        'ещё до того, как free что-либо изменил.')},
+                        f'Второй вызов free начинает с чтения одного байта через переданный ему указатель (внутри {site}). '
+                        f'Эта загрузка, третья инструкция free, использует отозванный мандат и получает отказ (причина {f["cause"]}) '
+                        'ещё до того, как free успеет что-либо изменить.')},
         ]}
 
     # 04: stack overflow
@@ -201,7 +201,7 @@ def build(D, lang='en'):
     S['04-stack-overflow'] = {
         'view': [lo, hi + 16],
         'objects': [{'label': tx('buf[16] on the stack', 'buf[16] на стеке'), 'lo': lo, 'hi': hi, 'prov': 'rec'},
-                    {'label': tx('next on the stack: a saved register', 'дальше на стеке: сохранённый регистр'), 'lo': hi, 'hi': hi + 16, 'prov': 'model', 'other': True}],
+                    {'label': tx('whatever the frame keeps next to buf', 'то, что кадр хранит рядом с buf'), 'lo': hi, 'hi': hi + 16, 'prov': 'model', 'other': True}],
         'steps': [
             {'line': [line_of(s, 'char buf[16];')], 'caps': [cap(tx('sp (stack)', 'sp (стек)'), None, None, 'model', 'wide')],
              'text': tx('buf lives on the stack (greet is inlined into main). The stack pointer’s capability reaches the '
@@ -217,9 +217,9 @@ def build(D, lang='en'):
             {'line': [line_of(s, 'strcpy(buf, name);')], 'caps': [cap('buf', lo, hi, 'rec')], 'written': [[lo, hi, 'A']],
              'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
              'text': tx(f'The 17th byte would go to {f["address"]}, buf’s end. The store, inside {site}, is refused: '
-                        f'cause {f["cause"]}. The saved register next to buf is never touched.',
+                        f'cause {f["cause"]}. Whatever the frame keeps next to buf is never touched.',
                         f'17-й байт пошёл бы по адресу {f["address"]} — это конец buf, первый байт за его границами. Запись внутри {site} получает отказ: '
-                        f'причина {f["cause"]}. Сохранённый регистр рядом с buf не затронут.')},
+                        f'причина {f["cause"]}. То, что кадр хранит рядом с buf, не затронуто.')},
         ]}
 
     # 05: overflow into a neighbour
@@ -247,7 +247,7 @@ def build(D, lang='en'):
                  'probe': {'addr': int(f['address'], 16), 'ok': False, 'cause': f['cause'], 'prov': 'rec'},
                  'text': tx(f'a[{dist}] is b[0]: real, allocated memory. But the store goes through a, and a reaches only '
                             f'[{h(lo)}, {h(hi)}): cause {f["cause"]}. The store is never performed.',
-                            f'a[{dist}] — это b[0]: настоящая, выделенная память. Но запись идёт через a, а a достаёт только до '
+                            f'a[{dist}] — это b[0]: настоящая выделенная память. Но запись идёт через a, а a охватывает только '
                             f'[{h(lo)}, {h(hi)}): причина {f["cause"]}. Запись не выполняется.')},
             ]}
 
@@ -281,7 +281,7 @@ def generic(D, prog, p, s):
         steps = [
             {'line': [line_of(s, 'malloc(strlen(word))')], 'caps': [cap('copy', lo, hi, prov)],
              'text': tx(f'malloc(strlen(word)) asks for 10 bytes; the capability covers {n} bytes.',
-                        f'malloc(strlen(word)) запрашивает 10 байт; мандат покрывает {n} байт.')},
+                        f'malloc(strlen(word)) запрашивает 10 байт; мандат охватывает {n} {bytes_ru(n)}.')},
             {'line': [line_of(s, 'strcpy(copy, word);')], 'caps': [cap('copy', lo, hi, prov)], 'written': [[lo, lo + 10, 'capability']],
              'text': tx('strcpy copies the ten letters.', 'strcpy копирует десять букв.')},
         ]
@@ -304,7 +304,7 @@ def generic(D, prog, p, s):
         steps = [
             {'line': [line_of(s, 'struct user *volatile u = malloc')], 'caps': [cap('u', 0, 12, 'model')], 'written': [[8, 12, '0']],
              'text': tx('u points to a 12-byte struct: an 8-byte name, then is_admin = 0. The capability covers the whole struct.',
-                        'u указывает на 12-байтовую структуру: 8-байтовое имя, затем is_admin = 0. Мандат покрывает всю структуру.')},
+                        'u указывает на 12-байтовую структуру: 8-байтовое имя, затем is_admin = 0. Мандат охватывает всю структуру.')},
             {'line': [line_of(s, 'strcpy(u->name, input);')], 'caps': [cap('u', 0, 12, 'model')], 'written': [[0, 10, 'mallory!!␀']],
              'probe': {'addr': 9, 'ok': f is None, 'prov': 'model'},
              'text': tx('strcpy writes 10 bytes into the 8-byte name. Bytes 8 and 9 land in is_admin, but they are still inside '
@@ -316,7 +316,7 @@ def generic(D, prog, p, s):
         steps.append({'line': [line_of(s, 'printf("EDU_SURVIVED:07')], 'caps': [cap('u', 0, 12, 'model')],
                       'written': [[0, 10, 'mallory!!␀']], 'corrupt': [[8, 12]], 'final_ok': p['survived'] is not None,
                       'text': tx(f'Nothing was refused. The record: {surv or "no survival line"} (rc {p["rc"]}).',
-                                 f'Отказа не было. Протокол: {surv or "строки о продолжении работы нет"} (rc {p["rc"]}).')})
+                                 f'Отказа не было. Протокол: {surv or "строки о продолжении работы нет"} (код {p["rc"]}).')})
     elif prog == '08-forged-pointer':
         objects = [{'label': 'secret: malloc(16)', 'lo': 0, 'hi': 16, 'prov': 'model'}]
         view = [0, 16]
@@ -357,7 +357,7 @@ def generic(D, prog, p, s):
              'text': tx('Its address escapes into a global, as a capability the compiler narrowed to the 16 bytes '
                         '(shrink, then a capability store, in the recorded disassembly of remember).',
                         'Его адрес утекает в глобальную переменную — как мандат, который компилятор сузил до этих 16 байт '
-                        '(shrink, затем сохранение мандата, в записанном дизассемблированном коде remember).')},
+                        '(в дизассемблированном коде remember видно: shrink, затем сохранение мандата).')},
             {'line': [line_of(s, 'reuse_stack();')], 'caps': [cap('saved', 0, 16, 'model')],
              'objstate': 'dead', 'text': tx('remember() has returned. Later calls reuse that stack memory; what it holds now '
                                             'is not recorded.',

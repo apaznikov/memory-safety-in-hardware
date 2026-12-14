@@ -49,6 +49,8 @@ def main():
                     continue
                 w = pg.locator(f'#replay-{arg}')
                 n = len(E['scenarios'][arg]['steps'])
+                first = I['step_n'].replace('{n}', '1').replace('{of}', str(n)).upper()
+                check(first in w.locator('.narr').inner_text().upper(), f'{name}: replay {arg} opens on step 1')
                 for _ in range(n):
                     w.locator('.controls .btn').nth(2).click(force=True)
                 f = E['qemu']['programs'][arg]['faults']
@@ -66,6 +68,11 @@ def main():
                 q = qs.nth(i)
                 q.locator('.opt').first.click()
                 check(q.locator('.reveal').is_visible(), f'{name}: quiz {q.get_attribute("data-quiz")} reveals')
+                if i == 0:
+                    q.locator('.quiz-retry').click()
+                    check(q.locator('.reveal').is_hidden() and q.locator('.opt[aria-disabled=true]').count() == 0,
+                          f'{name}: quiz {q.get_attribute("data-quiz")} can be tried again')
+                    q.locator('.opt').first.click()
             if name == 'exercises.html':
                 sel = pg.locator('#grader-pick')
                 want = {'qemu': 'ALL PASS', 'board': 'ALL PASS', 'noready': 'FAIL', 'cause': 'FAIL', 'control': 'VOID'}
@@ -104,6 +111,9 @@ def main():
                 check(pg.locator('.sheet .svg-stamp .st-num').count() == 1, 'hero ends on a refusal stamp')
             if name == 'under-the-hood.html':
                 tl = pg.locator('[data-widget=timeline]')
+                first = I['step_n'].replace('{n}', '1').replace('{of}', '5').upper()
+                check(first in tl.locator('.narr').inner_text().upper(), 'timeline opens on event 1')
+                tl.locator('input[type=range]').fill('4')
                 for label, needle in [('Capstone · QEMU', I['revoked_word']), ('x86-64', 'balance=1000000'), ('x86-64 + ASan', 'heap-use-after-free')]:
                     tl.get_by_role('tab', name=label, exact=True).click()
                     check(needle in tl.locator('.narr').inner_text(), f'timeline on {label}: {needle}')

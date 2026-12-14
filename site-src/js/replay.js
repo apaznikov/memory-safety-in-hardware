@@ -32,7 +32,9 @@
     var cards = W.el('div');
     var narr = W.el('div', { class: 'narr', 'aria-live': 'polite' });
     var verdict = W.el('div', { class: 'verdict' });
-    f.body.appendChild(W.el('div', { class: 'replay-mem' }, mem));
+    var hint = W.el('p', { class: 'scroll-hint', 'aria-hidden': 'true', text: W.t('scroll_hint'), hidden: true });
+    var memBox = W.el('div', { class: 'replay-mem' }, [mem, hint]);
+    f.body.appendChild(memBox);
     grid.appendChild(pre); grid.appendChild(right);
     f.body.appendChild(grid);
 
@@ -41,6 +43,7 @@
     var next = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('next_step'), text: W.t('step') + ' →' });
     var range = W.el('input', { type: 'range', min: 0, max: steps.length - 1, value: 0, 'aria-label': W.t('scrub') });
     var count = W.el('span', { class: 'mono', style: 'font-size:.8rem;color:var(--muted)' });
+    right.appendChild(W.el('p', { class: 'replay-cap-note', text: W.t('replay_steps_note') }));
     right.appendChild(narr);
     right.appendChild(W.el('div', { class: 'controls' }, [prev, play, next, range, count]));
     right.appendChild(verdict); right.appendChild(cards);
@@ -64,6 +67,8 @@
     function render(anim) {
       var st = steps[i];
       mem.innerHTML = ''; mem.appendChild(M.draw(sc, st, { anim: anim })); W.focusScroll(mem);
+      /* on a narrow screen the strip is wider than its box: say so, rather than let it look cut off */
+      fitHint();
       cards.innerHTML = ''; cards.appendChild(M.capCards(sc, st));
       narr.innerHTML = '';
       narr.appendChild(W.el('span', { class: 'stepno', text: W.t('step_n', { n: i + 1, of: steps.length }) }));
@@ -84,6 +89,11 @@
       range.setAttribute('aria-valuetext', W.t('step_n', { n: i + 1, of: steps.length }));
       prev.disabled = i === 0; next.disabled = i === steps.length - 1;
     }
+    function fitHint() {
+      var wide = mem.scrollWidth > mem.clientWidth + 2;
+      hint.hidden = !wide; memBox.classList.toggle('scrolls', wide);
+    }
+    window.addEventListener('resize', fitHint);
     function go(n, anim) { i = Math.max(0, Math.min(steps.length - 1, n)); render(anim); }
     function stop() { if (timer) { clearInterval(timer); timer = null; play.textContent = '▶ ' + W.t('play'); } }
     prev.addEventListener('click', function () { stop(); go(i - 1); });
@@ -100,7 +110,6 @@
       if (e.key === 'ArrowRight') { stop(); go(i + 1, true); e.preventDefault(); }
       if (e.key === 'ArrowLeft') { stop(); go(i - 1); e.preventDefault(); }
     });
-    if (root.getAttribute('data-start') === 'last') i = steps.length - 1;
     render(false);
   });
 })();

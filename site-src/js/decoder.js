@@ -63,7 +63,7 @@
         math.innerHTML = '';
         [['pc', q.pc], [W.t('code start'), q.code_lo], [W.t('offset = pc − code start'), q.offset], [W.t('+ link address'), E.link_address],
           [W.t('= address in llvm-objdump'), q.objdump], [W.t('function'), site ? site.symbol : W.t('dec_nosite')]].forEach(function (r) {
-          math.appendChild(W.el('div', null, [W.el('span', { style: 'display:inline-block;min-width:16em', text: r[0] }), W.el('b', { style: 'color:var(--ink)', text: r[1] })]));
+          math.appendChild(W.el('div', { class: 'math-row' }, [W.el('span', { class: 'math-k', text: r[0] }), W.el('b', { class: 'math-v', text: r[1] })]));
         });
       }
       if (current === 'address' && it.diag && it.diag.bounds) {

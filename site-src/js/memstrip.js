@@ -55,7 +55,9 @@
     lay.cols.forEach(function (c) {
       if (c.kind === 'block') {
         s.appendChild(W.svg('rect', { class: 'cell other', x: c.x + 2, y: cy, width: c.w - 4, height: CELLH, rx: 5 }));
-        s.appendChild(W.svg('text', { class: 'cell-txt', x: c.x + c.w / 2, y: cy + CELLH / 2, style: 'font-weight:400;fill:var(--muted)', text: W.t('{n} bytes', { n: c.hi - c.lo }) }));
+        /* a refused access into the block puts the cross and the stamp on it: the size label would show through */
+        var hit = st.probe && !st.probe.ok && st.probe.addr >= c.lo && st.probe.addr < c.hi;
+        if (!hit) s.appendChild(W.svg('text', { class: 'cell-txt', x: c.x + c.w / 2, y: cy + CELLH / 2, style: 'font-weight:400;fill:var(--muted)', text: W.t('{n} bytes', { n: c.hi - c.lo }) }));
         return;
       }
       var a = c.lo, cls = 'cell';
@@ -104,12 +106,14 @@
       s.appendChild(W.svg('rect', { class: 'bracket-fill', x: x0, y: y + 8, width: Math.max(0, x1 - x0), height: ROWH - 8 + (cy - y - ROWH), opacity: i === caps.length - 1 ? 0.22 : 0.12 }));
       s.appendChild(W.svg('path', { class: 'bracket' + (rev ? ' revoked' : ''), d: 'M' + x0 + ' ' + (cy - 2) + 'V' + (y + 8) + 'H' + x1 + 'V' + (cy - 2) }));
       s.appendChild(W.svg('text', { class: 'cap-lbl' + (rev ? ' revoked' : ''), x: x0 + 6, y: y + 4,
-        text: c.name + '  [' + label(sc, c.lo) + ', ' + label(sc, c.hi) + ')' + (rev ? '  revoked' : '') }));
+        text: c.name + '  [' + label(sc, c.lo) + ', ' + label(sc, c.hi) + ')' + (rev ? '  ' + W.t('revoked_word') : '') }));
     });
 
     /* the access */
     if (st.probe) {
-      var px = xOf(lay, st.probe.addr) + (lay.cols.some(function (c) { return c.kind === 'byte' && c.lo === st.probe.addr; }) ? CW / 2 : 0);
+      /* the probe points at the middle of the byte it names. A byte that starts a collapsed block (the frame next to
+         buf in 04) is drawn as the block's first cell-width, so the cross does not straddle the previous byte. */
+      var px = xOf(lay, st.probe.addr) + CW / 2;
       var bad = !st.probe.ok, cls = bad ? ' refused' : '';
       s.setAttribute('data-focus', (px / lay.width).toFixed(4));
       s.appendChild(W.svg('line', { class: 'probe-line' + cls, x1: px, x2: px, y1: cy - PROBE + 2, y2: cy - 12 }));

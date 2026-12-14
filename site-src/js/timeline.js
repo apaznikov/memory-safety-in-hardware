@@ -13,7 +13,7 @@
       asan: E.asan[prog]
     };
     var f = W.shell(root, W.t('tl_title'), W.t('tl_foot'));
-    var machine = 'cap', step = EVENTS.length - 1;
+    var machine = 'cap', step = 0;   /* open on the first event: the outcome is the last one */
     var bar = W.el('div', { class: 'controls', style: 'margin:0 0 10px' });
     var panel = W.el('div');
     bar.appendChild(W.seg([{ id: 'cap', label: W.t('m_qemu') }, { id: 'x86', label: W.t('m_x86') }, { id: 'asan', label: W.t('m_asan') }], machine, function (m) { machine = m; render(); }, W.t('machine'), panel));
