@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why memory safety · Memory safety in hardware</title>
+<meta name="description" content="What a memory-safety error is, why it matters, the defences in use today, and where this tutorial fits.">
+<meta property="og:title" content="Why memory safety · Memory safety in hardware">
+<meta property="og:description" content="What a memory-safety error is, why it matters, the defences in use today, and where this tutorial fits.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
+<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/intro.html">
+<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/intro.html">
+<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/intro.html">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('edu-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body data-page="intro.html">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="bar">
+<a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Memory safety in hardware</span></a>
+<button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Chapters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="chapters" id="chapters" aria-label="Chapters"><a href="intro.html" data-page="intro.html" aria-current="page"><span class="n">0</span>Why<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>The bugs<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Under the hood<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Hardware<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>The edges<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>Software checks<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Exercises<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Instructors<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Glossary<span class="done" aria-hidden="true"></span></a></nav>
+<div class="tools">
+<nav class="lang-slot" aria-label="Language · Язык"><a href="intro.html" lang="en" hreflang="en" title="English" aria-current="true">EN</a><a href="ru/intro.html" lang="ru" hreflang="ru" title="Русский">RU</a></nav>
+<button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme" title="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div></div><div class="progress-line" aria-hidden="true"></div></header>
+<main id="main"><div class="page">
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol><li class="l2"><a href="#what">What a memory-safety error is</a></li><li class="l2"><a href="#why">Why it matters</a></li><li class="l2"><a href="#defences">The layers of defence</a></li><li class="l2"><a href="#fits">Where this tutorial fits</a></li><li class="l2"><a href="#needs">What you need</a></li></ol></details></nav><header class="chapter-head">
+<span class="kicker">Chapter 0</span>
+<h1>Why memory safety</h1>
+<p class="lede">What a memory-safety error is, how often such errors are behind real attacks, what is done about them
+today, and where the hardware in this tutorial fits among those defences.</p>
+</header>
+<style>/* Chapter 0's tables: on a phone each row becomes a card, each cell labelled with its column. */
+@media (max-width: 640px) { table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; }
+  table.stack tr:first-child { display: none; } table.stack tr { padding: 10px 0; border-bottom: 1px solid var(--line-2); }
+  table.stack td { border: 0; padding: 2px 14px; }
+  table.stack td[data-col]::before { content: attr(data-col); display: block; margin-top: 6px; font: 500 .72rem/1.3 "JetBrains Mono", monospace;
+    color: var(--muted); text-transform: uppercase; letter-spacing: .06em; } }</style>
+
+<h2 id="what">What a memory-safety error is</h2>
+<p>In C, a pointer is an address, and nothing in the language stops a program from using it for memory it should not
+touch. A <dfn>memory-safety error</dfn> is an access through a pointer to memory the pointer was never meant to reach:
+outside the object it points to, after that object has ended, or through a "pointer" that never pointed to an object
+at all. The C standard calls these accesses undefined behaviour, which means the language promises nothing about what
+happens next. On an ordinary machine what usually happens is that the access goes through, and some other data is read
+or changed.</p>
+<p>Three kinds matter here. Each has one line of C that shows it, and each gives an attacker something different.</p>
+<div class="table-scroll"><table class="stack">
+<tr><th>Kind</th><th>One line of C</th><th>What an attacker gets</th></tr>
+<tr><td data-col="Kind"><b>Spatial</b>: out of <a class="gl" href="glossary.html#bounds">bounds</a><br><small>programs <a class="prog-ref" href="bugs.html#p01" title="01-heap-overflow · Heap buffer overflow">01</a>, <a class="prog-ref" href="bugs.html#p04" title="04-stack-overflow · Stack buffer overflow">04</a>, <a class="prog-ref" href="bugs.html#p05" title="05-overflow-into-neighbour · Overflow into a neighbour">05</a>, <a class="prog-ref" href="bugs.html#p06" title="06-off-by-one · Off by one">06</a>, <a class="prog-ref" href="bugs.html#p07" title="07-intra-object · Overflow inside a struct">07</a></small></td><td data-col="One line of C"><code style="white-space:nowrap">char buf[16];</code><br><code style="white-space:nowrap">buf[16] = 'A';</code></td><td data-col="What an attacker gets">Writes into the
+neighbouring data, such as a length, a flag or a saved return address; a read past the end leaks what lies
+there.</td></tr>
+<tr><td data-col="Kind"><b>Temporal</b>: use after free<br><small>program <a class="prog-ref" href="bugs.html#p02" title="02-use-after-free · Use after free">02</a></small></td><td data-col="One line of C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">p-&gt;balance = 0;</code></td><td data-col="What an attacker gets">The memory is handed
+out again, so the stale pointer now writes into a new object the attacker can often choose.</td></tr>
+<tr><td data-col="Kind"><b>Temporal</b>: double free<br><small>program <a class="prog-ref" href="bugs.html#p03" title="03-double-free · Double free">03</a></small></td><td data-col="One line of C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">free(p);</code></td><td data-col="What an attacker gets">The allocator's lists of free memory
+are corrupted, which can be turned into a write to an address the attacker picks.</td></tr>
+<tr><td data-col="Kind"><b>Temporal</b>: use after return<br><small>program <a class="prog-ref" href="bugs.html#p09" title="09-use-after-return · Use after return">09</a></small></td><td data-col="One line of C"><code style="white-space:nowrap">char b[16];</code><br><code style="white-space:nowrap">return b;</code></td><td data-col="What an attacker gets">The caller keeps a pointer
+into a stack frame that later calls reuse, so through it the caller can read or overwrite their data.</td></tr>
+<tr><td data-col="Kind"><b><a class="gl" href="glossary.html#provenance">Provenance</a></b>: a pointer forged from an integer<br><small>program <a class="prog-ref" href="bugs.html#p08" title="08-forged-pointer · A pointer rebuilt from an integer (legal C)">08</a></small></td><td data-col="One line of C"><code style="white-space:nowrap">char *p = (char *)addr;</code></td><td data-col="What an attacker gets">If the
+attacker can write a number into memory and the program uses it as a pointer, they choose the address it
+reaches.</td></tr>
+</table></div>
+<p><em>Spatial</em> errors are about where: the address is outside the object, or outside the part of it the code
+meant, as when one field of a struct overflows into the next (program <a class="prog-ref" href="bugs.html#p07" title="07-intra-object · Overflow inside a struct">07</a>). <em>Temporal</em> errors are about when:
+the address is right, but the object's <a class="gl" href="glossary.html#lifetime">lifetime</a> has ended. <em>Provenance</em> is about where a pointer came from. On an
+ordinary machine an integer that holds an address works as a pointer; converting one into the other is allowed C, and
+program <a class="prog-ref" href="bugs.html#p08" title="08-forged-pointer · A pointer rebuilt from an integer (legal C)">08</a> does exactly that. The danger is an integer the attacker controls.</p>
+
+<h2 id="why">Why it matters</h2>
+<p>Several security teams have counted how many of their security bugs are memory-safety errors. Each figure below
+counts its own set in its own way: one vendor's codebase, or the zero-days found being exploited in one year. None is a
+share of all software.</p>
+<div class="table-scroll"><table class="stack">
+<tr><th>Source</th><th>What was counted</th><th>Memory safety</th></tr>
+<tr><td data-col="Source"><a href="https://www.chromium.org/Home/chromium-security/memory-safety/">Chromium security team</a></td><td data-col="What was counted">912
+high or critical severity security bugs affecting the Stable channel, since 2015</td><td data-col="Memory safety">around 70%; half of those are
+use after free</td></tr>
+<tr><td data-col="Source"><a href="https://www.microsoft.com/en-us/msrc/blog/2019/07/a-proactive-approach-to-more-secure-code">Microsoft
+Security Response Center, 2019</a></td><td data-col="What was counted">vulnerabilities Microsoft assigns a CVE, per year</td><td data-col="Memory safety">about 70% each
+year</td></tr>
+<tr><td data-col="Source"><a href="https://security.googleblog.com/2024/09/eliminating-memory-safety-vulnerabilities-Android.html">Google
+security blog on Android, 2024</a></td><td data-col="What was counted">Android vulnerabilities</td><td data-col="Memory safety">76% in 2019, 24% in 2024 (the post is from September 2024)</td></tr>
+<tr><td data-col="Source"><a href="https://projectzero.google/2022/04/the-more-you-know-more-you-know-you.html">Google Project Zero,
+2022</a></td><td data-col="What was counted">the 58 zero-day vulnerabilities found being exploited in the wild and disclosed in 2021</td><td data-col="Memory safety">39 of 58
+(67%) were memory corruption</td></tr>
+</table></div>
+<p>The Android figure is the one that moves, and the same post says why: from about 2019 the Android team began to put new
+development in memory-safe languages first, and the share of memory-safety vulnerabilities fell as the unsafe code aged. The other three
+are snapshots: two of large C and C++ codebases, one of the zero-days attackers were caught using in 2021.</p>
+
+<h2 id="defences">The layers of defence</h2>
+<p>No single defence covers everything, so real systems stack several. From the language down to the hardware:</p>
+<div class="table-scroll"><table class="stack">
+<tr><th>Layer</th><th>Example</th><th>What it does</th><th>Where it falls short</th></tr>
+<tr><td data-col="Layer">Language</td><td data-col="Example">Rust</td><td data-col="What it does">A memory-safe language rules these errors out in ordinary code, by
+design.</td><td data-col="Where it falls short">The existing C and C++ code remains. Android puts new development in memory-safe languages first and works on making
+calls between the languages safe.</td></tr>
+<tr><td data-col="Layer">Sanitizer, in testing</td><td data-col="Example"><a href="https://clang.llvm.org/docs/AddressSanitizer.html">AddressSanitizer</a>
+(ASan)</td><td data-col="What it does">Compiler instrumentation and a run-time library. It detects out-of-bounds accesses to heap, stack and
+globals, use after free, use after return and double free.</td><td data-col="Where it falls short">Its documentation gives a typical slowdown of 2×,
+so it is used for testing. Chapter 5 runs it on this tutorial's programs.</td></tr>
+<tr><td data-col="Layer">Allocator checks</td><td data-col="Example">glibc's <code>malloc</code> and <code>free</code></td><td data-col="What it does">Checks of the allocator's own
+bookkeeping, cheap enough for every program.</td><td data-col="Where it falls short">Heuristics: they recognise some patterns of misuse
+and not others (Chapter 1, program <a class="prog-ref" href="bugs.html#p03" title="03-double-free · Double free">03</a>).</td></tr>
+<tr><td data-col="Layer">Compiler hardening</td><td data-col="Example"><a href="https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html">stack
+protector</a> (<code style="white-space:nowrap">-fstack-protector</code>)</td><td data-col="What it does">A guard value is placed in the stack frame when a function is
+entered and checked when it exits; if it has changed, the program is stopped.</td><td data-col="Where it falls short">Only an overwrite that reaches
+the guard is seen, and only at return.</td></tr>
+<tr><td data-col="Layer">Library hardening</td><td data-col="Example"><a href="https://sourceware.org/glibc/manual/latest/html_node/Source-Fortification.html"><code>_FORTIFY_SOURCE</code></a></td><td data-col="What it does">Some
+C library calls, such as <code>strcpy</code>, are replaced by checked versions when the compiler can tell the size of
+the destination; a failed check aborts the program.</td><td data-col="Where it falls short">Only those calls, and only when the size is known; plain
+loads and stores are not checked.</td></tr>
+<tr><td data-col="Layer">Hardware: <a class="gl" href="glossary.html#capability">capabilities</a></td><td data-col="Example"><a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI</a>, Arm
+Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="What it does">In code compiled for capabilities throughout
+(CHERI calls it pure-capability), every pointer carries bounds and permissions, and the processor checks them on every
+access.</td><td data-col="Where it falls short">What is checked depends on what the compiler
+and allocator put in each pointer: the subject of Chapters 2 to 4.</td></tr>
+<tr><td data-col="Layer">Hardware: memory tagging</td><td data-col="Example">Arm MTE</td><td data-col="What it does">Every 16 bytes of memory get a 4-bit tag, and pointers carry
+a 4-bit tag too; the processor checks that they match on each load and store.</td><td data-col="Where it falls short">In Android's default
+mode adjacent allocations get different tags, so a linear overflow into a neighbour is always caught; otherwise a 4-bit
+tag can match by chance, so detection is probabilistic. An overflow within one 16-byte granule is not seen.</td></tr>
+<tr><td data-col="Layer">Hardware: bounds checking</td><td data-col="Example">Intel MPX</td><td data-col="What it does">Processor features that, together with compiler changes,
+check memory references for buffer overflow and underflow.</td><td data-col="Where it falls short">Removed: GCC 9 dropped support, and so did Linux
+5.6.</td></tr>
+</table></div>
+<p>Sources for the hardware rows. CHERI's description and Morello are from the
+<a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI project page</a>, which calls Morello "an
+experimental superscalar CHERI-ARM processor (based on the Neoverse N1), SoC, and evaluation board". MTE's tag and
+granule sizes are from the <a href="https://llvm.org/docs/MemTagSanitizer.html">LLVM MemTagSanitizer documentation</a>;
+the matching on each load and store, the 16-byte granule limit and a "~93% probability" of detection in one of its
+modes are from <a href="https://source.android.com/docs/security/test/memory-safety/arm-mte">Android's MTE guide</a>.
+MPX is described in the <a href="https://www.kernel.org/doc/html/v5.4/x86/intel_mpx.html">Linux 5.4 documentation</a>,
+and its removal in the <a href="https://gcc.gnu.org/gcc-9/changes.html">GCC 9 release notes</a> and the
+<a href="https://kernelnewbies.org/Linux_5.6">Linux 5.6 changes</a>. The memory-safe language named is the one the
+Android post discusses.</p>
+<p>The <a class="gl" href="glossary.html#stack-protector">stack protector</a> and <code>_FORTIFY_SOURCE</code> come back in Chapter 1: Ubuntu's gcc, for one, turns them
+on by default, and they change what an ordinary machine does with two of the programs.</p>
+
+<h2 id="fits">Where this tutorial fits</h2>
+<p>This tutorial looks closely at one layer: capabilities, on the Capstone processor. It runs the same nine C programs
+on Capstone, on an ordinary x86-64 machine, and on x86-64 with <a class="gl" href="glossary.html#asan">AddressSanitizer</a>, and compares what each one does. It
+does not cover memory-safe languages or memory tagging, and the other hardening appears only where it changes an
+outcome.</p>
+<div class="table-scroll"><table class="stack">
+<tr><th>Chapter</th><th>The question it answers</th></tr>
+<tr><td data-col="Chapter">0 · <a href="intro.html">Why memory safety</a></td><td data-col="The question it answers">What is the problem, how large is it, and what defends
+against it today?</td></tr>
+<tr><td data-col="Chapter">1 · <a href="bugs.html">The bugs</a></td><td data-col="The question it answers">What do eight classic bugs and one legal program do on an ordinary machine, and what do you
+expect the other two machines to do?</td></tr>
+<tr><td data-col="Chapter">2 · <a href="under-the-hood.html">Under the hood</a></td><td data-col="The question it answers">What is a capability, where do its bounds and its
+lifetime come from, and how does the processor check them?</td></tr>
+<tr><td data-col="Chapter">3 · <a href="hardware.html">Hardware</a></td><td data-col="The question it answers">What does Capstone do with each bug it stops, and how do you
+read the fault it raises?</td></tr>
+<tr><td data-col="Chapter">4 · <a href="limits.html">The edges</a></td><td data-col="The question it answers">What do capabilities not catch, what legal code do they refuse,
+and what do they cost?</td></tr>
+<tr><td data-col="Chapter">5 · <a href="asan.html">Software checks</a></td><td data-col="The question it answers">How does AddressSanitizer compare, and how did your
+predictions do?</td></tr>
+<tr><td data-col="Chapter">6 · <a href="exercises.html">Exercises</a></td><td data-col="The question it answers">Can you decode a fault, fix the bugs, predict a new program
+and check a result on your own?</td></tr>
+</table></div>
+
+<h2 id="needs">What you need</h2>
+<ul>
+<li>C: pointers, <code>malloc</code> and <code>free</code>, stack frames.</li>
+<li>Assembly helps but is not required. Some listings are RISC-V or x86-64 assembly; where an instruction matters to the
+argument, the text says what it does, and Chapter 2 has a short guide to reading it.</li>
+<li>Nothing installed: every output shown is a recorded run, and every widget runs in your browser.</li>
+</ul>
+
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="index.html"><small>Previous</small>Memory safety in hardware</a><a class="next" href="bugs.html"><small>Next</small>The bugs</a></nav>
+</div></main>
+<footer><div class="wrap">
+<p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
+<p>Every program, record and tool behind these pages is in
+<a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs are copied from recorded runs, never typed.
+On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
+<code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, and ASan reports are shortened, with
+process ids and local paths replaced. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
+Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code: MIT
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">licence</a>).</p>
+</div></footer>
+<div class="tip" hidden role="tooltip"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

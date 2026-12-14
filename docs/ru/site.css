@@ -377,6 +377,17 @@ input[type="range"] { width: 100%; accent-color: var(--cap); }
 .replay-side .controls { margin-top: 0; }
 .replay-side .verdict { margin: 0; color: var(--ink-2); font-size: .92rem; }
 .replay-mem { padding: 10px 8px 2px; border-radius: var(--r-l); border: 1px solid var(--line-2); background: var(--panel-2); }
+.replay-mem .scroll-hint { margin: 2px 0 6px; font: 600 .78rem/1.3 "IBM Plex Sans", sans-serif; color: var(--muted); text-align: center; }
+.replay-mem.scrolls .mem { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); }
+.replay-cap-note { margin: 0 0 6px; font-size: .8rem; color: var(--muted); }
+.asm-primer td:first-child { white-space: nowrap; }
+.asm-primer td small { display: block; margin-top: 4px; color: var(--muted); }
+@media (max-width: 600px) {
+  .asm-primer tr { display: block; border-bottom: 1px solid var(--line-2); padding: 6px 0; }
+  .asm-primer tr:last-child { border-bottom: 0; }
+  .asm-primer tr:first-child { display: none; }
+  .asm-primer td { display: block; border: 0; padding: 3px 14px; white-space: normal; }
+}
 .narr { min-height: 4.8em; padding: 12px 14px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line-2); font-size: .95rem; }
 .narr .stepno { font: 700 .72rem/1 "JetBrains Mono", monospace; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; display: block; margin-bottom: 6px; }
 .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
@@ -404,7 +415,8 @@ input[type="range"] { width: 100%; accent-color: var(--cap); }
 .quiz .opt { align-items: center; }
 .quiz .opt .key { flex: none; display: grid; place-items: center; width: 1.7em; height: 1.7em; border: 1px solid var(--line); border-radius: var(--r-s); font: 700 .78rem/1 "JetBrains Mono", monospace; color: var(--muted); }
 .quiz .opt.right::after { content: "\2713"; margin-left: auto; color: var(--ok); font-weight: 700; }
-.quiz .opt.wrong::after { content: "\2715"; margin-left: auto; color: var(--refuse); font-weight: 700; }
+.quiz .opt.wrong::after { content: attr(data-mark); margin-left: auto; color: var(--refuse); font-weight: 600; font-size: .8rem; white-space: nowrap; }
+.quiz .quiz-retry { margin-top: 10px; font-size: .85rem; }
 .quiz .opt:disabled { cursor: default; }
 .quiz .reveal > :last-child { margin-bottom: 0; }
 .quiz .opt[aria-pressed="true"] { border-color: var(--cap); background: var(--cap-soft); }
@@ -448,6 +460,10 @@ input[type="range"] { width: 100%; accent-color: var(--cap); }
 .fl .same { box-shadow: inset 0 -6px 0 var(--ok-soft); }
 .explain { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); min-height: 4em; }
 .explain .math { font: 400 .84rem/1.7 "JetBrains Mono", monospace; color: var(--ink-2); }
+.explain .math-row { display: flex; flex-wrap: wrap; column-gap: 1em; }
+.explain .math-k { min-width: 17.5em; }
+.explain .math-v { color: var(--ink); }
+@media (max-width: 600px) { .explain .math-row { margin-bottom: 4px; } .explain .math-k { min-width: 0; flex-basis: 100%; } }
 textarea { width: 100%; min-height: 140px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--code-bg); color: var(--ink); font: 400 .8rem/1.5 "JetBrains Mono", monospace; resize: vertical; }
 select { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: .9rem; max-width: 100%; }
 
@@ -630,3 +646,9 @@ footer .wrap { max-width: 760px; }
 /* the line numbers stay in place while a long line is scrolled sideways */
 pre.src .ln::before { position: sticky; left: 0; z-index: 1; background: var(--code-bg); opacity: 1; }
 pre.src .ln.hl::before { background: linear-gradient(var(--access-soft), var(--access-soft)), var(--code-bg); }
+
+/* the first mention of a glossary term on a page: a quiet dotted link */
+a.gl { color: inherit; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+a.gl:hover { color: var(--cap); text-decoration-style: solid; }
+/* code shows the characters as typed: no ligatures (-> must not become an arrow in a C course) */
+code, pre, kbd, samp, .src, .log { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }

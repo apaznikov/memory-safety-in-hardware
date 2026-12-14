@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Упражнения · Безопасность памяти в аппаратуре</title>
+<title>Упражнения · Безопасность памяти в аппаратуре</title>
 <meta name="description" content="Расшифруйте исключение, исправьте ошибки, обманите детектор и проверьте прогон в браузере.">
 <meta property="og:title" content="Упражнения · Безопасность памяти в аппаратуре">
 <meta property="og:description" content="Расшифруйте исключение, исправьте ошибки, обманите детектор и проверьте прогон в браузере.">
@@ -16,60 +16,72 @@
 <link rel="stylesheet" href="site.css">
 </head>
 <body data-page="exercises.html">
-<a class="skip" href="#main">Перейти к содержанию</a>
+<a class="skip" href="#main">Перейти к содержанию</a>
 <header class="top"><div class="bar">
-<a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти в аппаратуре</span></a>
+<a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти в аппаратуре</span></a>
 <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Главы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<nav class="chapters" id="chapters" aria-label="Главы"><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>Ошибки<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Устройство<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Аппаратура<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>Пределы<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>ASan<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html" aria-current="page"><span class="n">6</span>Упражнения<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
+<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>Ошибки<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Устройство<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Аппаратура<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>Пределы<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>ASan<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html" aria-current="page"><span class="n">6</span>Упражнения<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
 <div class="tools">
 <nav class="lang-slot" aria-label="Language · Язык"><a href="../exercises.html" lang="en" hreflang="en" title="English">EN</a><a href="../ru/exercises.html" lang="ru" hreflang="ru" title="Русский" aria-current="true">RU</a></nav>
 <button class="icon-btn theme-btn" type="button" aria-label="Переключить светлую или тёмную тему" title="Переключить светлую или тёмную тему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 </div></div><div class="progress-line" aria-hidden="true"></div></header>
 <main id="main"><div class="page">
-<nav class="toc" aria-label="На этой странице"><details open><summary>На этой странице</summary><ol><li class="l2"><a href="#ex1">Упражнение 1: от строки исключения к инструкции</a></li><li class="l2"><a href="#ex2">Упражнение 2: исправьте ошибки</a></li><li class="l2"><a href="#ex3">Упражнение 3: программа, которую никто не запускал на Capstone</a></li><li class="l2"><a href="#ex4">Упражнение 4: обманите детектор</a></li><li class="l2"><a href="#ex5">Упражнение 5: результат настоящий?</a></li></ol></details></nav><header class="chapter-head">
+<nav class="toc" aria-label="На этой странице"><details open><summary>На этой странице</summary><ol><li class="l2"><a href="#ex1">Упражнение 1: от строки исключения к инструкции</a></li><li class="l2"><a href="#ex2">Упражнение 2: исправьте ошибки</a></li><li class="l2"><a href="#ex3">Упражнение 3: программа, которую никто не запускал на Capstone</a></li><li class="l2"><a href="#ex4">Упражнение 4: обманите детектор</a></li><li class="l2"><a href="#ex5">Упражнение 5: результат настоящий?</a></li></ol></details></nav><header class="chapter-head">
 <span class="kicker">Глава 6</span>
 <h1>Упражнения</h1>
-<p class="lede">Расшифруйте аппаратное исключение, исправьте ошибки, предскажите программу, которую никто не
-запускал, и проверьте результат так, как учебник проверяет свои. Всё здесь работает на записанных прогонах, в вашем
-браузере.</p>
+<p class="lede">Расшифруйте аппаратное исключение, исправьте ошибки, предскажите поведение программы, которую никто не запускал, и проверьте результат так, как учебник проверяет собственные результаты. Всё здесь построено на записанных
+прогонах и работает прямо в браузере.</p>
 </header>
 
-<h2 id="ex1">Упражнение 1: от строки исключения к инструкции</h2>
-<p>Для каждой программы, которую Capstone остановил или отклонил, воспользуйтесь расшифровщиком и ответьте, прежде
+<h2 id="ex1">Упражнение 1: от строки исключения к инструкции</h2>
+<p>Для каждой программы, которую Capstone остановил или отклонил, воспользуйтесь расшифровщиком и ответьте, прежде
 чем щёлкать:</p>
 <ol>
-<li>Какая проверка не прошла: границ (причина 28), времени жизни (причина 25) или «не мандат» (причина 24)?</li>
-<li>Где отклонённая инструкция в образе программы? Вычислите это по строке сами: <code>pc</code> минус начало кода
-(первое число после <code>code=</code>), плюс адрес компоновки <code>0x10000</code>. Затем щёлкните по
-<code>pc</code>, чтобы проверить арифметику, увидеть функцию и саму инструкцию.</li>
-<li>Была ли отклонённая инструкция в собственном коде программы или в библиотеке C? Что это говорит о том, где
-происходит проверка?</li>
-<li>Это загрузка или запись? В каком регистре был мандат?</li>
+<li>Какая проверка не прошла: границ (причина 28), <a class="gl" href="glossary.html#lifetime">времени жизни</a> (причина 25) или <a class="gl" href="glossary.html#tag">тега</a> («не <a class="gl" href="glossary.html#capability">мандат</a>», причина 24)?</li>
+<li>Где отклонённая инструкция в образе программы? Вычислите это по строке сами: <code>pc</code> минус начало кода
+(первое число после <code>code=</code>), плюс <a class="gl" href="glossary.html#link-address">адрес компоновки</a> <code>0x10000</code>. Затем щёлкните по
+<code>pc</code>, чтобы проверить вычисления, увидеть функцию и саму инструкцию.</li>
+<li>Была ли отклонённая инструкция в собственном коде программы или в библиотеке C? О чём это говорит: где
+выполняется проверка?</li>
+<li>Это загрузка или запись? В каком регистре был мандат, через который шло обращение к памяти? В 08 в этом регистре
+было другое — что именно? Диагностика <a class="gl" href="glossary.html#qemu">QEMU</a> называет регистр по номеру (<code>rs1 = x12</code>), дизассемблированный
+код — по имени в ABI (<code>a2</code>); соответствие приведено в <a href="under-the-hood.html#asm-primer">памятке по ассемблеру в главе 2</a>.</li>
 </ol>
-<div class="w wide" data-widget="decoder" data-arg=""><div class="fallback"><p class="noscript-note">Расшифровщику строки исключения нужен JavaScript. Записанные строки исключений есть на этой странице.</p></div></div>
+<div class="w wide" data-widget="decoder" data-arg=""><div class="fallback"><p class="noscript-note">Расшифровщику строки исключения нужен JavaScript. Записанные строки исключений есть на этой странице.</p></div></div>
 <details><summary>Ответы</summary>
-<p>01: причина 28, границы, в
-<code>main</code>: запись <code>buf[i] = 'A'</code> при i = 16.
+<p>01: причина 28, <a class="gl" href="glossary.html#bounds">границы</a>, в
+<code>main</code>: запись <code>buf[i] = 'A'</code> при i = 16
+(<code>sb</code> через <code>a2</code>, <code>rs1 = x12</code>).
 02: причина 25, время жизни, в
-<code>main</code>: <code>alias->balance = 1000000</code>.
-03: причина 25, время жизни, в функции библиотеки C
-<code>__libc_free</code>: загрузка одного байта в её начале (загрузка, а не запись).
-04: причина 28, границы, в функции библиотеки C
-<code>stpcpy</code> (её вызывает <code>strcpy</code>): 17-й байт.
+<code>main</code>: запись <code>alias->balance = 1000000</code>
+(<code>sd</code> через <code>a0</code>, <code>rs1 = x10</code>).
+03: причина 25, время жизни, в функции библиотеки C
+<code>__libc_free</code>: загрузка одного байта в её начале — загрузка, а не запись
+(<code>lbu</code> через <code>a1</code>, <code>rs1 = x11</code>).
+04: причина 28, границы, в функции библиотеки C
+<code>stpcpy</code> (её вызывает <code>strcpy</code>): запись 17-го байта
+(<code>sb</code> через <code>a0</code>, <code>rs1 = x10</code>).
 05: причина 28, границы, в
-<code>main</code>: <code>a[distance] = 'X'</code>.
-06: причина 28, границы, в функции библиотеки C
-<code>stpcpy</code>: завершающий NUL, на той же инструкции, что и в 04.
-08: причина 24, не мандат, в
-<code>main</code>: запись через указатель, восстановленный из целого числа.
-Смысл вопроса 3: проверка происходит везде, где используется мандат, поэтому библиотечный код, который ничего не
-знает о Capstone, защищён точно так же.</p></details>
+<code>main</code>: запись <code>a[distance] = 'X'</code>
+(<code>sb</code> через <code>a0</code>, <code>rs1 = x10</code>).
+06: причина 28, границы, в функции библиотеки C
+<code>stpcpy</code>: запись завершающего NUL, на той же инструкции, что и в 04
+(<code>sb</code> через <code>a0</code>, <code>rs1 = x10</code>).
+08: причина 24, не мандат, в
+<code>main</code>: запись через указатель, восстановленный из целого числа
+(<code>sb</code> через <code>s3</code>, <code>rs1 = x19</code>).
+Здесь в <code>s3</code> не было мандата вовсе, только целочисленный адрес: строка QEMU печатает его как
+<code>value</code>, без границ.
+Смысл вопроса 3: проверка происходит везде, где используется мандат. Библиотеку C перекомпилировали для Capstone,
+но в её процедуре копирования нет собственной проверки границ: отказ исходит от самой инструкции записи, поэтому код
+библиотеки защищён так же, как код программы.</p></details>
 
 <h2 id="ex2">Упражнение 2: исправьте ошибки</h2>
-<p>Напишите собственную исправленную версию каждой программы с ошибкой (у 05 её нет: эта программа нужна только для
-сравнения с ASan), не заглядывая в готовые. Исправленная программа должна сохранить своё назначение (программа с кучей
-по-прежнему заполняет буфер, программа со стеком по-прежнему здоровается), напечатать
-<code>EDU_OK:&lt;name&gt;-fixed</code> и завершиться с кодом 0. Затем сравните.</p>
+<p>Напишите собственную исправленную версию каждой программы с ошибкой, кроме 05 (эта программа нужна только для
+сравнения с ASan), не заглядывая в готовые исправления. Исправленная программа должна сохранить своё назначение:
+программа <a class="prog-ref" href="bugs.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a> по-прежнему заполняет буфер, программа <a class="prog-ref" href="bugs.html#p04" title="04-stack-overflow · Переполнение буфера на стеке">04</a> по-прежнему печатает приветствие, а программа <a class="prog-ref" href="bugs.html#p08" title="08-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">08</a> по-прежнему
+меняет первую букву секрета через вторую переменную — только теперь это указатель, а не целое число. Кроме того, она
+должна напечатать <code>EDU_OK:&lt;name&gt;-fixed</code> и завершиться с кодом 0. Затем сравните.</p>
 <details><summary>Готовые исправления (спойлеры)</summary>
 <div class="code-title"><span>programs/01-heap-overflow-fixed.c</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/01-heap-overflow-fixed.c">исходный код</a></div><pre class="src" data-src="01-heap-overflow-fixed"><code><span class="ln" data-ln="1"><span class="tok-c">/* 01, fixed: write only what was allocated. */</span></span><span class="ln" data-ln="2"><span class="tok-p">#include &lt;stdio.h&gt;</span></span><span class="ln" data-ln="3"><span class="tok-p">#include &lt;stdlib.h&gt;</span></span><span class="ln" data-ln="4"> </span><span class="ln" data-ln="5"><span class="tok-k">int</span> <span class="tok-f">main</span>(<span class="tok-k">void</span>) {</span><span class="ln" data-ln="6">  <span class="tok-k">size_t</span> n = <span class="tok-n">16</span>;</span><span class="ln" data-ln="7">  <span class="tok-k">char</span> *buf = <span class="tok-f">malloc</span>(n);</span><span class="ln" data-ln="8">  <span class="tok-k">if</span> (!buf)</span><span class="ln" data-ln="9">    <span class="tok-k">return</span> <span class="tok-n">1</span>;</span><span class="ln" data-ln="10">  <span class="tok-k">for</span> (<span class="tok-k">size_t</span> i = <span class="tok-n">0</span>; i &lt; n; i++)</span><span class="ln" data-ln="11">    ((<span class="tok-k">volatile</span> <span class="tok-k">char</span> *)buf)[i] = <span class="tok-s">'A'</span>;</span><span class="ln" data-ln="12">  <span class="tok-f">puts</span>(<span class="tok-s">"EDU_OK:01-heap-overflow-fixed"</span>);</span><span class="ln" data-ln="13">  <span class="tok-f">free</span>(buf);</span><span class="ln" data-ln="14">  <span class="tok-k">return</span> <span class="tok-n">0</span>;</span><span class="ln" data-ln="15">}</span></code></pre>
 <div class="code-title"><span>programs/02-use-after-free-fixed.c</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/02-use-after-free-fixed.c">исходный код</a></div><pre class="src" data-src="02-use-after-free-fixed"><code><span class="ln" data-ln="1"><span class="tok-c">/* 02, fixed: finish using the object before freeing it, and drop every copy</span></span><span class="ln" data-ln="2"><span class="tok-c"> * of the pointer. */</span></span><span class="ln" data-ln="3"><span class="tok-p">#include &lt;stdio.h&gt;</span></span><span class="ln" data-ln="4"><span class="tok-p">#include &lt;stdlib.h&gt;</span></span><span class="ln" data-ln="5"><span class="tok-p">#include &lt;string.h&gt;</span></span><span class="ln" data-ln="6"> </span><span class="ln" data-ln="7"><span class="tok-k">struct</span> account {</span><span class="ln" data-ln="8">  <span class="tok-k">char</span> owner[<span class="tok-n">16</span>];</span><span class="ln" data-ln="9">  <span class="tok-k">long</span> balance;</span><span class="ln" data-ln="10">};</span><span class="ln" data-ln="11"> </span><span class="ln" data-ln="12"><span class="tok-k">int</span> <span class="tok-f">main</span>(<span class="tok-k">void</span>) {</span><span class="ln" data-ln="13">  <span class="tok-k">struct</span> account *<span class="tok-k">volatile</span> a = <span class="tok-f">malloc</span>(<span class="tok-k">sizeof</span> *a);</span><span class="ln" data-ln="14">  <span class="tok-k">if</span> (!a)</span><span class="ln" data-ln="15">    <span class="tok-k">return</span> <span class="tok-n">1</span>;</span><span class="ln" data-ln="16">  <span class="tok-f">strcpy</span>(a-&gt;owner, <span class="tok-s">"alice"</span>);</span><span class="ln" data-ln="17">  a-&gt;balance = <span class="tok-n">100</span>;</span><span class="ln" data-ln="18">  a-&gt;balance += <span class="tok-n">50</span>; <span class="tok-c">/* all uses happen before free */</span></span><span class="ln" data-ln="19">  <span class="tok-f">free</span>(a);</span><span class="ln" data-ln="20">  a = <span class="tok-k">NULL</span>;</span><span class="ln" data-ln="21">  <span class="tok-k">struct</span> account *<span class="tok-k">volatile</span> b = <span class="tok-f">malloc</span>(<span class="tok-k">sizeof</span> *b);</span><span class="ln" data-ln="22">  <span class="tok-k">if</span> (!b)</span><span class="ln" data-ln="23">    <span class="tok-k">return</span> <span class="tok-n">1</span>;</span><span class="ln" data-ln="24">  <span class="tok-f">strcpy</span>(b-&gt;owner, <span class="tok-s">"bob"</span>);</span><span class="ln" data-ln="25">  b-&gt;balance = <span class="tok-n">0</span>;</span><span class="ln" data-ln="26">  <span class="tok-f">printf</span>(<span class="tok-s">"EDU_OK:02-use-after-free-fixed %s's balance=%ld\n"</span>, b-&gt;owner,</span><span class="ln" data-ln="27">         b-&gt;balance);</span><span class="ln" data-ln="28">  <span class="tok-f">free</span>(b);</span><span class="ln" data-ln="29">  <span class="tok-k">return</span> <span class="tok-n">0</span>;</span><span class="ln" data-ln="30">}</span></code></pre>
@@ -81,72 +93,113 @@
 <div class="code-title"><span>programs/09-use-after-return-fixed.c</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/09-use-after-return-fixed.c">исходный код</a></div><pre class="src" data-src="09-use-after-return-fixed"><code><span class="ln" data-ln="1"><span class="tok-c">/* 09, fixed: the caller owns the buffer, so it lives as long as the caller</span></span><span class="ln" data-ln="2"><span class="tok-c"> * needs it. */</span></span><span class="ln" data-ln="3"><span class="tok-p">#include &lt;stdio.h&gt;</span></span><span class="ln" data-ln="4"><span class="tok-p">#include &lt;string.h&gt;</span></span><span class="ln" data-ln="5"> </span><span class="ln" data-ln="6"><span class="tok-k">__attribute__</span>((noinline)) <span class="tok-k">static</span> <span class="tok-k">void</span> <span class="tok-f">remember</span>(<span class="tok-k">char</span> *out, <span class="tok-k">size_t</span> n) {</span><span class="ln" data-ln="7">  <span class="tok-f">snprintf</span>(out, n, <span class="tok-s">"%s"</span>, <span class="tok-s">"temporary"</span>);</span><span class="ln" data-ln="8">}</span><span class="ln" data-ln="9"> </span><span class="ln" data-ln="10"><span class="tok-k">int</span> <span class="tok-f">main</span>(<span class="tok-k">void</span>) {</span><span class="ln" data-ln="11">  <span class="tok-k">char</span> buf[<span class="tok-n">16</span>];</span><span class="ln" data-ln="12">  <span class="tok-f">remember</span>(buf, <span class="tok-k">sizeof</span> buf);</span><span class="ln" data-ln="13">  buf[<span class="tok-n">0</span>] = <span class="tok-s">'X'</span>;</span><span class="ln" data-ln="14">  <span class="tok-f">printf</span>(<span class="tok-s">"EDU_OK:09-use-after-return-fixed buf=%s\n"</span>, buf);</span><span class="ln" data-ln="15">  <span class="tok-k">return</span> <span class="tok-n">0</span>;</span><span class="ln" data-ln="16">}</span></code></pre>
 </details>
 <div class="box check"><span class="label">Контрольный вопрос</span>
-<p>Есть ли больше одного правильного исправления для 03? А для 07?</p>
-<details><summary>Ответ</summary><p>Для 03: освободить один раз и присвоить всем остальным владельцам
-<code>NULL</code> (освобождать <code>NULL</code> разрешено) или оставить у объекта ровно одного владельца. Для 07:
-ограничить копирование (как делает готовое исправление), отвергать имена, которые не помещаются, или хранить флаг там,
-куда имя не может дотянуться. Только последний вариант защищает и от следующей ошибки того же рода.</p></details></div>
-<p>Чтобы запустить свои исправления, нужны инструменты Capstone и QEMU; см. раздел
-<a href="instructors.html">для преподавателей</a>. Без них проверьте исправление на x86-64 с
-<code>clang -fsanitize=address</code>: он поймает большую часть того, что вы упустили.</p>
+<p>Существует ли для 03 больше одного правильного исправления? А для 07?</p>
+<details><summary>Ответ</summary><p>Для 03: освободить один раз и присвоить всем остальным владельцам
+<code>NULL</code> (освобождать <code>NULL</code> разрешено) или оставить у объекта ровно одного владельца. Для 07:
+ограничить копирование (как делает готовое исправление), отвергать имена, которые не помещаются, или хранить флаг там,
+куда имя не может попасть. Только последний вариант защищает и от следующей ошибки того же рода.</p></details></div>
+<p>Чтобы запустить свои исправления, нужны инструменты Capstone и QEMU; см. раздел
+<a href="instructors.html">для преподавателей</a>. Без них проверьте исправления на x86-64 с
+<code>clang -fsanitize=address</code>: ASan поймает большую часть того, что вы упустили, но не в 07 и 08. Об исходных
+07 (переполнение внутри одного объекта) и 08 (корректный C, и на x86-64 программа правильная) ASan не сообщил, так что
+чистый прогон под ASan ничего не говорит об этих двух исправлениях. Проверьте их иначе. Для 07 напечатайте
+<code>is_admin</code> после копирования и убедитесь, что значение остаётся 0, когда имя длиннее поля; gcc из Ubuntu с его <code>_FORTIFY_SOURCE</code> по умолчанию, который аварийно завершил исходную 07 (глава 4), тоже проверяет этот
+вызов, но не записи в память вообще. Для 08 перечитайте исправление: ни один указатель не должен восстанавливаться из целого числа. Компилятор Capstone предупреждает о каждом таком преобразовании (предупреждения — в
+<a href="limits.html#forged">главе 4</a>); на x86-64 компилятор не предупредит.</p>
 
-<h2 id="ex3">Упражнение 3: программа, которую никто не запускал на Capstone</h2>
-<p>Эта программа не записывает, а читает один байт за концом буфера. На Capstone она <b>не</b> запускалась.
-Предскажите, что сделает каждая машина, назовите правило, которым воспользовались, и скажите, что нужно увидеть в
-записанном прогоне, чтобы быть уверенным.</p>
+<h2 id="ex3">Упражнение 3: программа, которую никто не запускал на Capstone</h2>
+<p>Эта программа не записывает, а читает один байт за концом буфера. На Capstone она <b>не</b> запускалась.
+Предскажите, что сделает каждая машина, назовите правило, которым воспользовались, и скажите, что нужно увидеть в записанном прогоне, чтобы убедиться в прогнозе.</p>
 <div class="code-title"><span>runs/2026-12-10/x86-overread/overread-volatile.c</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/x86-overread/overread-volatile.c#L6">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="6"> </span><span class="ln num" data-n="7"><span class="tok-k">int</span> <span class="tok-f">main</span>(<span class="tok-k">void</span>) {</span><span class="ln num" data-n="8">  <span class="tok-k">char</span> *<span class="tok-k">volatile</span> p = <span class="tok-f">malloc</span>(<span class="tok-n">16</span>);</span><span class="ln num" data-n="9">  <span class="tok-k">if</span> (!p)</span><span class="ln num" data-n="10">    <span class="tok-k">return</span> <span class="tok-n">1</span>;</span><span class="ln num" data-n="11">  <span class="tok-f">memset</span>(p, <span class="tok-s">'A'</span>, <span class="tok-n">16</span>);</span><span class="ln num hl" data-n="12">  <span class="tok-f">printf</span>(<span class="tok-s">"EDU_READY:10-over-read reading p[16]\n"</span>);</span><span class="ln num" data-n="13">  <span class="tok-f">fflush</span>(stdout);</span><span class="ln num" data-n="14">  <span class="tok-k">char</span> c = p[<span class="tok-n">16</span>]; <span class="tok-c">/* one byte past the end: a read */</span></span><span class="ln num" data-n="15">  <span class="tok-f">printf</span>(<span class="tok-s">"EDU_SURVIVED:10-over-read c=%d\n"</span>, c);</span></code></pre>
-<details><summary>Рассуждение для Capstone и протоколы x86-64</summary>
-<p>Capstone (рассуждение, не протокол): загрузка проверяется по границам так же, как запись (исключение в 03 — это
-загрузка), а мандат p заканчивается на байте 16, поэтому загрузка должна быть отклонена с причиной 28. Чтобы быть
-уверенным, нужны строка <code>EDU_READY</code> из прогона, отсутствие строки <code>EDU_SURVIVED</code>, код
-завершения 139, одна строка исключения с причиной 28 по адресу, равному концу p, и список вызовов <code>main</code>,
-показывающий, что компилятор сохранил чтение.</p>
-<p>x86-64 (протокол): обычная сборка прочитала байт за концом и продолжила работу (<code>c=0</code>, код 0); сборка с
-ASan сообщила о heap-buffer-overflow — чтении (READ) размером 1.</p>
+<details><summary>Рассуждение для Capstone и протоколы x86-64</summary>
+<p>Capstone (рассуждение, не протокол): загрузка проверяется по границам так же, как запись (в 03 исключение вызывает
+именно загрузка), а мандат p охватывает байты с 0 по 15, поэтому загрузка p[16] должна быть отклонена с причиной 28.
+Чтобы убедиться, нужны строка <code>EDU_READY</code> из прогона, отсутствие строки <code>EDU_SURVIVED</code>, код
+завершения 139, одна строка исключения с причиной 28 по адресу, равному концу p, и сама загрузка в дизассемблированном коде <code>main</code> — она показывает, что компилятор сохранил чтение. Список функций, которые
+вызывает <code>main</code>, этого показать не может: чтение — не вызов.</p>
+<p>x86-64 (протокол): программа в обычной сборке прочитала байт за концом и продолжила работу (<code>c=0</code>, код
+завершения 0 — скрипт прогона печатает его как <code>EXIT_STATUS:0</code>); сборка с ASan сообщила о heap-buffer-overflow — чтении (READ) размером 1.</p>
 <div class="code-title"><span>runs/2026-12-10/x86-overread/volatile.plain.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/x86-overread/volatile.plain.txt#L1">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="1">EDU_READY:10-over-read reading p[16]</span><span class="ln num" data-n="2">EDU_SURVIVED:10-over-read c=0</span><span class="ln num" data-n="3">EXIT_STATUS:0</span></code></pre>
 <div class="code-title"><span>runs/2026-12-10/x86-overread/volatile.asan.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/x86-overread/volatile.asan.txt#L3">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="3">==PID==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000000020 at pc 0x5d138c3c57e0 bp 0x7ffc040eb2f0 sp 0x7ffc040eb2e8</span><span class="ln num" data-n="4">READ of size 1 at 0x502000000020 thread T0</span></code></pre>
-<p>Зачем <code>volatile</code>? Если собрать без него с <code>-O2</code>, <code>main</code> обычной программы вообще
-перестаёт вызывать <code>malloc</code>: компилятор удалил буфер, <code>memset</code> и чтение, а программа всё равно
-напечатала <code>EDU_SURVIVED</code>. Печати <code>c</code> оказалось недостаточно, чтобы ошибка сохранилась.</p>
+<p>Зачем <code>volatile</code>? В сборке без него с <code>-O2</code> функция <code>main</code> обычной программы вообще
+перестала вызывать <code>malloc</code>: компилятор удалил буфер, <code>memset</code> и чтение, а программа всё равно
+напечатала <code>EDU_SURVIVED</code>. Того, что значение <code>c</code> печатается, оказалось недостаточно, чтобы
+ошибка сохранилась. Списки вызовов показывают, что исчез буфер; само чтение видно только в дизассемблированном коде.
+С <code>volatile</code> функция <code>main</code> обычной сборки загружает один байт по смещению 16 от p
+(<code>movsx esi,BYTE PTR [rax+0x10]</code>); без него такой загрузки нет, и <code>c</code> — просто константа 0
+(<code>xor esi,esi</code>):</p>
 <div class="code-title"><span>runs/2026-12-10/x86-overread/plain.plain.calls.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/x86-overread/plain.plain.calls.txt#L1">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="1">main calls: puts@plt fflush@plt printf@plt </span></code></pre>
 <div class="code-title"><span>runs/2026-12-10/x86-overread/volatile.plain.calls.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/x86-overread/volatile.plain.calls.txt#L1">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="1">main calls: malloc@plt puts@plt fflush@plt printf@plt free@plt </span></code></pre>
+<div class="code-title"><span>runs/2026-12-10/x86-overread/volatile.plain.main.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/x86-overread/volatile.plain.main.txt#L17">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="17">    11c6:       mov    rax,QWORD PTR [rsp+0x8]</span><span class="ln num hl" data-n="18">    11cb:       movsx  esi,BYTE PTR [rax+0x10]</span></code></pre>
+<div class="code-title"><span>runs/2026-12-10/x86-overread/plain.plain.main.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-10/x86-overread/plain.plain.main.txt#L8">протокол</a></div><pre class="src excerpt"><code><span class="ln num" data-n="8">    117c:       lea    rdi,[rip+0xe81]        # 2004 &lt;_IO_stdin_used+0x4&gt;</span><span class="ln num hl" data-n="9">    1183:       xor    esi,esi</span><span class="ln num" data-n="10">    1185:       xor    eax,eax</span><span class="ln num" data-n="11">    1187:       call   1040 &lt;printf@plt&gt;</span></code></pre>
 </details>
 
 <h2 id="ex4">Упражнение 4: обманите детектор</h2>
-<p>Напишите программу с настоящей ошибкой работы с памятью, которую Capstone не останавливает, и объясните почему,
-исходя из механизма. Первую догадку вы записали в конце главы 3; сравните её с главой 4. Затем сделайте ещё шаг:
-найдите другую.</p>
+<p>Напишите программу с настоящей ошибкой работы с памятью, которую Capstone не пресекает, и объясните почему,
+исходя из механизма. Первую догадку вы записали в конце главы 3; сравните её с тем, что показывает глава 4. Затем
+сделайте ещё шаг: найдите другую такую ошибку.</p>
 <p>Хороший ответ называет проверку, которая должна была сработать (границ или времени жизни), объясняет, почему она
-не сработала, говорит, что нужно программе, чтобы компилятор не мог удалить ошибку (см. «Ошибка точно есть в
-программе?» в главе 1), и что должен показать прогон, чтобы это подтвердить.</p>
+не сработала, говорит, что нужно программе, чтобы компилятор не мог удалить ошибку (см. «Ошибка точно есть в программе?» в главе 1), и что должен показать прогон, чтобы это подтвердить.</p>
+<details><summary>Разобранный ответ (рассуждение, не прогон)</summary>
+<p>Пример помимо 07 и 09: переполнение из одного элемента массива в куче в следующий. Каждый записанный байт лежит
+внутри одного выделенного блока, так что проверке границ отклонять нечего.</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+struct user {
+  char name[8];
+  int is_admin;
+};
+
+int main(void) {
+  struct user *volatile users = calloc(2, sizeof(struct user));
+  if (!users)
+    return 1;
+  /* 19 characters + NUL = 20 bytes for an 8-byte name */
+  const char *volatile input = "AAAAAAAAAAAAmallory";
+  printf("EDU_READY:ex4 copying %zu bytes into users[0].name\n",
+         strlen(input) + 1);
+  fflush(stdout);
+  strcpy(users[0].name, input); /* runs into users[1] */
+  printf("EDU_SURVIVED:ex4 users[1].name=%s\n", users[1].name);
+  free(users);
+  return 0;
+}</code></pre>
+<p>Должна была сработать проверка границ. <code>calloc</code> даёт массиву один мандат на все 24 байта, а указатель на поле, как показывает скомпилированный вызов в программе <a class="prog-ref" href="bugs.html#p07" title="07-intra-object · Переполнение внутри структуры">07</a>, передаётся с границами объекта, в который это
+поле входит. Копирование записывает байты с 0 по 19 — все внутри этих 24, поэтому записи в <code>stpcpy</code>
+разрешены, и <code>users[1].name</code> становится <code>mallory</code>. Указатели с <code>volatile</code> не дают
+компилятору вычислить копирование заранее. Чтобы это подтвердить, прогон должен показать строки
+<code>EDU_READY</code> и <code>EDU_SURVIVED</code>, код завершения 0 и отсутствие строки исключения, а дизассемблированный код — что <code>strcpy</code> получает мандат всего массива. Эта программа не запускалась ни на одной машине.</p></details>
 
 <h2 id="ex5">Упражнение 5: результат настоящий?</h2>
-<p>Проверяющая программа ниже применяет те же правила, что и <code>grader/grade.py</code>. Выбирайте по очереди
-контрольные протоколы. Каждый из них — записанный прогон QEMU, в котором что-то одно сломано. Прежде чем нажать
-«Проверить», предскажите вердикт и скажите, какое правило его определяет.</p>
-<div class="w wide" data-widget="grader" data-arg=""><div class="fallback"><p class="noscript-note">Проверяющей программе в браузере нужен JavaScript. То же самое делает <code>python3 grader/grade.py</code>.</p></div></div>
-<details><summary>Ответ</summary><p>Протокол A: ошибка так и не была достигнута (нет <code>EDU_READY</code>),
-поэтому программа получает FAIL: падение до ошибки могло иметь любую причину. Протокол B: причина исключения
-отличается от той, что указана в таблице ожиданий, поэтому FAIL: прогон не показал проверку, которую предсказывает
-таблица. Протокол C: контрольная программа не вернула 7, поэтому весь прогон — VOID, а не FAIL: если заведомо
-исправная программа повела себя не так, ничему другому в этой загрузке доверять нельзя ни в одну сторону. В
-записанных прогонах 07 и 09 получают PASS, потому что дошли до конца ровно так, как предсказано для
-задокументированного ограничения; PASS значит «как предсказано», а не «защищено».</p></details>
-<p>Из командной строки — та же проверка записанного прогона:</p>
+<p>Проверяющая программа ниже применяет те же правила, что и <code>grader/grade.py</code>. Выбирайте по очереди
+испорченные протоколы. Каждый из них — записанный прогон в QEMU, в котором изменена одна строка, и проверяющая
+программа показывает какая. Прежде чем нажать «Проверить», предскажите вердикт и скажите, какое правило его
+определяет. Чтобы проверить свой протокол, выберите «Вставить свой протокол»: проверяющая программа подскажет, что в нём должно быть.</p>
+<div class="w wide" data-widget="grader" data-arg=""><div class="fallback"><p class="noscript-note">Проверяющей программе в браузере нужен JavaScript. То же самое делает <code>python3 grader/grade.py</code>.</p></div></div>
+<details><summary>Ответ</summary><p>Испорченный протокол А: программа так и не дошла до ошибки (нет
+<code>EDU_READY</code>), поэтому она получает FAIL: падение до ошибки могло иметь любую причину. Испорченный протокол
+Б: причина исключения отличается от той, что указана в таблице ожиданий, поэтому FAIL: прогон не показал проверку,
+которую предсказывает таблица. Испорченный протокол В: <a class="gl" href="glossary.html#control">контрольная программа</a> не вернула 7, поэтому весь прогон —
+VOID, а не FAIL: если заведомо исправная программа повела себя не так, ничему другому в этой загрузке Linux доверять
+нельзя — ни успеху, ни провалу. Прогон получает VOID и без последней строки <code>EDU_DONE</code>, которую
+загрузочный скрипт печатает после последней программы (у проверяющей программы это <code>done=False</code>). В записанных прогонах 07 и 09 получают PASS, потому что дошли до конца ровно так, как предсказано для
+задокументированного ограничения; PASS значит «как предсказано», а не «защищено».</p></details>
+<p>Из командной строки — та же проверка записанного прогона:</p>
 <pre>python3 grader/grade.py runs/2026-12-10/qemu.result-lines.txt runs/2026-12-10/expected.tsv</pre>
 
 <nav class="pager" aria-label="Предыдущая и следующая страницы"><a class="prev" href="asan.html"><small>Назад</small>Программные проверки: AddressSanitizer</a><a class="next" href="instructors.html"><small>Далее</small>Для преподавателей</a></nav>
 </div></main>
 <footer><div class="wrap">
-<p>Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing, NUS за предоставленный к ним доступ.</p>
+<p>Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing, NUS за предоставленный к ним доступ.</p>
 <p lang="en">This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
-<p>Все программы, протоколы и инструменты, стоящие за этими страницами, лежат в
-<a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Выводы скопированы из записанных прогонов, а не набраны вручную.
-На этих страницах префикс журнала ядра показан как <code>capstone:</code>, префикс загрузочного скрипта
-<code>EDU_FAULT:&lt;program&gt;:</code> убран из строк исключений, а отчёты ASan сокращены: идентификаторы процессов и
-локальные пути заменены. Программы, исходные тексты и протоколы приведены в оригинале, на английском.
-<a href="../index.html">Английская версия</a> — основная. <a href="../v1/index.html">Первая версия этого учебника</a> сохранена без изменений.
-Текст и схемы: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; код: MIT
+<p>Все программы, протоколы и инструменты, стоящие за этими страницами, лежат в
+<a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Вывод программ скопирован из записанных прогонов, а не набран вручную.
+На этих страницах префикс журнала ядра показан как <code>capstone:</code>, префикс загрузочного скрипта
+<code>EDU_FAULT:&lt;program&gt;:</code> убран из строк исключений, а отчёты ASan сокращены: идентификаторы процессов и локальные пути заменены. Программы, исходные тексты и протоколы приведены в оригинале, на английском.
+<a href="../index.html">Английская версия</a> — основная. <a href="../v1/index.html">Первая версия этого учебника</a> сохранена без изменений.
+Текст и схемы: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; код: MIT
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">лицензия</a>).</p>
 </div></footer>
 <div class="tip" hidden role="tooltip"></div>

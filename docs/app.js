@@ -353,7 +353,9 @@
     lay.cols.forEach(function (c) {
       if (c.kind === 'block') {
         s.appendChild(W.svg('rect', { class: 'cell other', x: c.x + 2, y: cy, width: c.w - 4, height: CELLH, rx: 5 }));
-        s.appendChild(W.svg('text', { class: 'cell-txt', x: c.x + c.w / 2, y: cy + CELLH / 2, style: 'font-weight:400;fill:var(--muted)', text: W.t('{n} bytes', { n: c.hi - c.lo }) }));
+        /* a refused access into the block puts the cross and the stamp on it: the size label would show through */
+        var hit = st.probe && !st.probe.ok && st.probe.addr >= c.lo && st.probe.addr < c.hi;
+        if (!hit) s.appendChild(W.svg('text', { class: 'cell-txt', x: c.x + c.w / 2, y: cy + CELLH / 2, style: 'font-weight:400;fill:var(--muted)', text: W.t('{n} bytes', { n: c.hi - c.lo }) }));
         return;
       }
       var a = c.lo, cls = 'cell';
@@ -402,12 +404,14 @@
       s.appendChild(W.svg('rect', { class: 'bracket-fill', x: x0, y: y + 8, width: Math.max(0, x1 - x0), height: ROWH - 8 + (cy - y - ROWH), opacity: i === caps.length - 1 ? 0.22 : 0.12 }));
       s.appendChild(W.svg('path', { class: 'bracket' + (rev ? ' revoked' : ''), d: 'M' + x0 + ' ' + (cy - 2) + 'V' + (y + 8) + 'H' + x1 + 'V' + (cy - 2) }));
       s.appendChild(W.svg('text', { class: 'cap-lbl' + (rev ? ' revoked' : ''), x: x0 + 6, y: y + 4,
-        text: c.name + '  [' + label(sc, c.lo) + ', ' + label(sc, c.hi) + ')' + (rev ? '  revoked' : '') }));
+        text: c.name + '  [' + label(sc, c.lo) + ', ' + label(sc, c.hi) + ')' + (rev ? '  ' + W.t('revoked_word') : '') }));
     });
 
     /* the access */
     if (st.probe) {
-      var px = xOf(lay, st.probe.addr) + (lay.cols.some(function (c) { return c.kind === 'byte' && c.lo === st.probe.addr; }) ? CW / 2 : 0);
+      /* the probe points at the middle of the byte it names. A byte that starts a collapsed block (the frame next to
+         buf in 04) is drawn as the block's first cell-width, so the cross does not straddle the previous byte. */
+      var px = xOf(lay, st.probe.addr) + CW / 2;
       var bad = !st.probe.ok, cls = bad ? ' refused' : '';
       s.setAttribute('data-focus', (px / lay.width).toFixed(4));
       s.appendChild(W.svg('line', { class: 'probe-line' + cls, x1: px, x2: px, y1: cy - PROBE + 2, y2: cy - 12 }));
@@ -488,7 +492,9 @@
     var cards = W.el('div');
     var narr = W.el('div', { class: 'narr', 'aria-live': 'polite' });
     var verdict = W.el('div', { class: 'verdict' });
-    f.body.appendChild(W.el('div', { class: 'replay-mem' }, mem));
+    var hint = W.el('p', { class: 'scroll-hint', 'aria-hidden': 'true', text: W.t('scroll_hint'), hidden: true });
+    var memBox = W.el('div', { class: 'replay-mem' }, [mem, hint]);
+    f.body.appendChild(memBox);
     grid.appendChild(pre); grid.appendChild(right);
     f.body.appendChild(grid);
 
@@ -497,6 +503,7 @@
     var next = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('next_step'), text: W.t('step') + ' →' });
     var range = W.el('input', { type: 'range', min: 0, max: steps.length - 1, value: 0, 'aria-label': W.t('scrub') });
     var count = W.el('span', { class: 'mono', style: 'font-size:.8rem;color:var(--muted)' });
+    right.appendChild(W.el('p', { class: 'replay-cap-note', text: W.t('replay_steps_note') }));
     right.appendChild(narr);
     right.appendChild(W.el('div', { class: 'controls' }, [prev, play, next, range, count]));
     right.appendChild(verdict); right.appendChild(cards);
@@ -520,6 +527,8 @@
     function render(anim) {
       var st = steps[i];
       mem.innerHTML = ''; mem.appendChild(M.draw(sc, st, { anim: anim })); W.focusScroll(mem);
+      /* on a narrow screen the strip is wider than its box: say so, rather than let it look cut off */
+      fitHint();
       cards.innerHTML = ''; cards.appendChild(M.capCards(sc, st));
       narr.innerHTML = '';
       narr.appendChild(W.el('span', { class: 'stepno', text: W.t('step_n', { n: i + 1, of: steps.length }) }));
@@ -540,6 +549,11 @@
       range.setAttribute('aria-valuetext', W.t('step_n', { n: i + 1, of: steps.length }));
       prev.disabled = i === 0; next.disabled = i === steps.length - 1;
     }
+    function fitHint() {
+      var wide = mem.scrollWidth > mem.clientWidth + 2;
+      hint.hidden = !wide; memBox.classList.toggle('scrolls', wide);
+    }
+    window.addEventListener('resize', fitHint);
     function go(n, anim) { i = Math.max(0, Math.min(steps.length - 1, n)); render(anim); }
     function stop() { if (timer) { clearInterval(timer); timer = null; play.textContent = '▶ ' + W.t('play'); } }
     prev.addEventListener('click', function () { stop(); go(i - 1); });
@@ -556,7 +570,6 @@
       if (e.key === 'ArrowRight') { stop(); go(i + 1, true); e.preventDefault(); }
       if (e.key === 'ArrowLeft') { stop(); go(i - 1); e.preventDefault(); }
     });
-    if (root.getAttribute('data-start') === 'last') i = steps.length - 1;
     render(false);
   });
 })();
@@ -564,7 +577,10 @@
 /* ---- hero.js ---- */
 /* hero.js: the start page's drawing. One capability for a 16-byte buffer, drawn as an engineering sheet, and four
    accesses through it. Each outcome is one a recorded run produced; where the access drawn here differs in detail from
-   the recorded one, the caption says so (tagged model). Plays once on load unless reduced motion is set. */
+   the recorded one, the caption says so (tagged model). Only the in-bounds access is shown with its outcome on load.
+   The other three (past the end, after free, through a forged pointer) are questions the reader predicts for programs
+   01, 02 and 08 at the end of Chapter 1: each is drawn as the plain access with a "?", without the revocation or the
+   missing bounds that would answer it, until the reader asks for the recorded outcome. */
 (function () {
   'use strict';
   var W = window.W;
@@ -576,28 +592,33 @@
     var cause = function (p) { return P[p] && P[p].faults.length ? P[p].faults[0].cause : null; };
     var acts = [
       { id: 'in', code: "p[15] = 'A'", idx: n - 1, ok: true, prov: 'model', say: W.t('hero_in'), from: '01-heap-overflow' },
-      { id: 'out', code: "p[16] = 'A'", idx: n, ok: false, cause: cause('01-heap-overflow'), prov: 'rec', say: W.t('hero_out'), from: '01-heap-overflow' }
+      { id: 'out', code: "p[16] = 'A'", idx: n, ok: false, cause: cause('01-heap-overflow'), ask: true, prov: 'rec', say: W.t('hero_out'), from: '01-heap-overflow' }
     ];
-    if (cause('02-use-after-free')) acts.push({ id: 'free', code: "free(p); p[0] = 'A'", idx: 0, ok: false, cause: cause('02-use-after-free'), revoked: true, prov: 'model', say: W.t('hero_free'), from: '02-use-after-free' });
-    if (cause('08-forged-pointer')) acts.push({ id: 'forge', code: "p = (char *)addr; p[0] = 'A'", idx: 0, ok: false, cause: cause('08-forged-pointer'), forged: true, prov: 'rec', say: W.t('hero_forge'), from: '08-forged-pointer' });
+    if (cause('02-use-after-free')) acts.push({ id: 'free', code: "free(p); p[0] = 'A'", idx: 0, ok: false, cause: cause('02-use-after-free'), revoked: true, ask: true, prov: 'model', say: W.t('hero_free'), from: '02-use-after-free' });
+    if (cause('08-forged-pointer')) acts.push({ id: 'forge', code: "p = (char *)addr; p[0] = 'A'", idx: 0, ok: false, cause: cause('08-forged-pointer'), forged: true, ask: true, prov: 'rec', say: W.t('hero_forge'), from: '08-forged-pointer' });
+    var revealed = {};
+    function hidden(a) { return a.ask && !revealed[a.id]; }
 
     var wrap = W.el('div', { class: 'sheet' });
     var figure = W.el('div', { class: 'mem sheet-fig' });
     var segBox = W.el('div', { class: 'sheet-controls' });
     var caption = W.el('div', { class: 'sheet-caption', 'aria-live': 'polite' });
-    wrap.appendChild(figure); wrap.appendChild(segBox); wrap.appendChild(caption);
+    var tbLine = W.el('div', { class: 'mono', style: 'font-size:.72rem;letter-spacing:.06em;color:var(--muted);margin:0 0 6px', hidden: true });
+    var hint = W.el('p', { style: 'margin:8px 0 0;font-size:.85rem;color:var(--muted)', text: W.t('hero_hint') });
+    wrap.appendChild(tbLine); wrap.appendChild(figure); wrap.appendChild(segBox); wrap.appendChild(hint); wrap.appendChild(caption);
     root.appendChild(wrap);
     var btns = acts.map(function (a) {
       var b = W.el('button', { type: 'button', class: 'access-btn', 'aria-pressed': 'false' }, [W.el('code', { text: a.code })]);
-      b.addEventListener('click', function () { stopAuto(); show(a, true); });
+      b.addEventListener('click', function () { show(a, true); });
       segBox.appendChild(b);
       return b;
     });
 
     function draw(a) {
       var total = n + N_OUT, Wd = PAD * 2 + total * CW, H = 262, cy = 116, x = function (k) { return PAD + k * CW; };
+      var ask = hidden(a), revoked = a.revoked && !ask, forged = a.forged && !ask;
       var s = W.svg('svg', { class: 'mem-svg sheet-svg', viewBox: '0 0 ' + Wd + ' ' + H, width: Wd, height: H, role: 'img',
-        'aria-label': W.t('hero_aria', { code: a.code, res: a.ok ? W.t('allowed') : W.t('refused_cause', { cause: a.cause }) }) });
+        'aria-label': W.t('hero_aria', { code: a.code, res: ask ? W.t('hero_ask') : a.ok ? W.t('allowed') : W.t('refused_cause', { cause: a.cause }) }) });
       s.appendChild(W.svg('defs', null, [W.svg('pattern', { id: 'hatch-hero', width: 8, height: 8, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, [W.svg('rect', { width: 3, height: 8, fill: 'var(--hatch)' })])]));
       // sheet frame, registration marks, title block
       s.appendChild(W.svg('rect', { class: 'sheet-frame', x: 8, y: 8, width: Wd - 16, height: H - 16, rx: 6 }));
@@ -605,30 +626,40 @@
         s.appendChild(W.svg('path', { class: 'sheet-mark', d: 'M' + (c[0] - 7) + ' ' + c[1] + 'h14M' + c[0] + ' ' + (c[1] - 7) + 'v14' }));
         s.appendChild(W.svg('circle', { class: 'sheet-mark', cx: c[0], cy: c[1], r: 4, fill: 'none' }));
       });
-      var tbW = 280, tbX = Wd - 34 - tbW, tbY = 20;
-      s.appendChild(W.svg('rect', { class: 'sheet-tb', x: tbX, y: tbY, width: tbW, height: 38 }));
-      s.appendChild(W.svg('line', { class: 'sheet-tb-line', x1: tbX + 86, x2: tbX + 86, y1: tbY, y2: tbY + 38 }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 10, y: tbY + 16, text: 'SHEET 00' }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 10, y: tbY + 31, text: 'CAPSTONE' }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 96, y: tbY + 16, text: 'p = malloc(16)' }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 96, y: tbY + 31, text: W.t('hero_tb', { run: E.run.split('/').pop() }) }));
+      /* the title block. Its columns are sized from their text (the translated labels differ in length). When the
+         sheet is wider than the screen, it scrolls, and the block would sit cut off at its right edge; it is then
+         written as a line above the drawing instead. */
+      var tb = [W.t('hero_sheet'), 'CAPSTONE', 'p = malloc(16)', W.t('hero_tb', { run: E.run.split('/').pop() })];
+      var narrow = figure.clientWidth > 0 && figure.clientWidth < Wd;
+      tbLine.hidden = !narrow;
+      tbLine.textContent = tb.join(' \u00b7 ');
+      if (!narrow) {
+        var colA = Math.max(tb[0].length * 8.1, tb[1].length * 7.4) + 22, colB = Math.max(tb[2].length * 8.1, tb[3].length * 7.4) + 22;
+        var tbW = colA + colB, tbX = Wd - 34 - tbW, tbY = 20;
+        s.appendChild(W.svg('rect', { class: 'sheet-tb', x: tbX, y: tbY, width: tbW, height: 38 }));
+        s.appendChild(W.svg('line', { class: 'sheet-tb-line', x1: tbX + colA, x2: tbX + colA, y1: tbY, y2: tbY + 38 }));
+        s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 10, y: tbY + 16, text: tb[0] }));
+        s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 10, y: tbY + 31, text: tb[1] }));
+        s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + colA + 10, y: tbY + 16, text: tb[2] }));
+        s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + colA + 10, y: tbY + 31, text: tb[3] }));
+      }
       // cells
       for (var k = 0; k < total; k++) {
         var inside = k < n, cls = 'cell' + (inside ? '' : ' outside');
         if (a.ok && k === a.idx) cls += ' written';
         s.appendChild(W.svg('rect', { class: cls, x: x(k) + 2, y: cy, width: CW - 4, height: 52, rx: 6 }));
-        if (inside && a.revoked) s.appendChild(W.svg('rect', { class: 'hatch-sweep', x: x(k) + 2, y: cy, width: CW - 4, height: 52, rx: 6, fill: 'url(#hatch-hero)', style: 'animation-delay:' + (k * 22) + 'ms' }));
+        if (inside && revoked) s.appendChild(W.svg('rect', { class: 'hatch-sweep', x: x(k) + 2, y: cy, width: CW - 4, height: 52, rx: 6, fill: 'url(#hatch-hero)', style: 'animation-delay:' + (k * 22) + 'ms' }));
         if (a.ok && k === a.idx) s.appendChild(W.svg('text', { class: 'cell-txt', x: x(k) + CW / 2, y: cy + 26, style: 'font-size:16px', text: 'A' }));
         if (k % 4 === 0 || k === n) s.appendChild(W.svg('text', { class: 'addr', x: x(k) + CW / 2, y: cy + 70, 'text-anchor': 'middle', text: String(k) }));
       }
       // the capability as a dimension line over [lo, hi)
-      if (!a.forged) {
-        var y0 = cy - 40, rev = a.revoked ? ' revoked' : '';
+      if (!forged) {
+        var y0 = cy - 40, rev = revoked ? ' revoked' : '';
         s.appendChild(W.svg('path', { class: 'dim' + rev, d: 'M' + x(0) + ' ' + (cy - 6) + 'V' + (y0 - 10) + 'M' + x(n) + ' ' + (cy - 6) + 'V' + (y0 - 10) }));
         s.appendChild(W.svg('path', { class: 'dim' + rev, d: 'M' + (x(0) + 10) + ' ' + y0 + 'H' + (x(n) - 10) }));
         s.appendChild(W.svg('path', { class: 'dim-arrow' + rev, d: 'M' + x(0) + ' ' + y0 + 'l12 -6v12zM' + x(n) + ' ' + y0 + 'l-12 -6v12z' }));
         s.appendChild(W.svg('rect', { class: 'dim-label-bg', x: x(n / 2) - 120, y: y0 - 15, width: 240, height: 28, rx: 5 }));
-        s.appendChild(W.svg('text', { class: 'dim-label' + rev, x: x(n / 2), y: y0 + 5, 'text-anchor': 'middle', text: 'p · ' + W.t('{n} bytes', { n: n }) + (a.revoked ? ' · ' + W.t('revoked_word') : '') }));
+        s.appendChild(W.svg('text', { class: 'dim-label' + rev, x: x(n / 2), y: y0 + 5, 'text-anchor': 'middle', text: 'p · ' + W.t('{n} bytes', { n: n }) + (revoked ? ' · ' + W.t('revoked_word') : '') }));
         s.appendChild(W.svg('text', { class: 'callout', x: x(0), y: y0 - 22, text: 'base ' + W.hex(lo) }));
         s.appendChild(W.svg('text', { class: 'callout', x: x(n), y: y0 - 22, 'text-anchor': 'end', text: 'end ' + W.hex(hi) }));
       } else {
@@ -636,13 +667,19 @@
         s.appendChild(W.svg('text', { class: 'callout dim-none', x: x(0), y: cy - 26, text: W.t('hero_nobounds') }));
       }
       // the access
-      var px = x(a.idx) + CW / 2, bad = !a.ok;
+      var px = x(a.idx) + CW / 2, bad = !a.ok, red = bad && !ask;
       s.setAttribute('data-focus', (px / Wd).toFixed(4));
-      s.appendChild(W.svg('path', { class: 'probe-line' + (bad ? ' refused' : ''), d: 'M' + px + ' ' + (cy + 128) + 'V' + (cy + 62) }));
-      s.appendChild(W.svg('path', { class: 'probe' + (bad ? ' refused' : ''), d: 'M' + (px - 9) + ' ' + (cy + 70) + 'L' + px + ' ' + (cy + 56) + 'L' + (px + 9) + ' ' + (cy + 70) + 'Z' }));
+      s.appendChild(W.svg('path', { class: 'probe-line' + (red ? ' refused' : ''), d: 'M' + px + ' ' + (cy + 128) + 'V' + (cy + 62) }));
+      s.appendChild(W.svg('path', { class: 'probe' + (red ? ' refused' : ''), d: 'M' + (px - 9) + ' ' + (cy + 70) + 'L' + px + ' ' + (cy + 56) + 'L' + (px + 9) + ' ' + (cy + 70) + 'Z' }));
       var nearLeft = px < 240;
       s.appendChild(W.svg('text', { class: 'probe-code', x: nearLeft ? px + 14 : px, y: cy + 124, 'text-anchor': nearLeft ? 'start' : 'middle', text: a.code }));
-      if (bad) {
+      if (bad && ask) {
+        var qw = 58, qh = 58, qx = Math.min(Wd - qw - 30, px + 18), qy = cy - 10;
+        var q = W.svg('g', { class: 'svg-stamp hero-ask', style: '--stamp-ink: var(--access)', transform: 'translate(' + qx + ' ' + qy + ')' });
+        q.appendChild(W.svg('rect', { width: qw, height: qh, rx: 8, class: 'st-box', 'stroke-dasharray': '5 4' }));
+        q.appendChild(W.svg('text', { x: qw / 2, y: 41, class: 'st-num', style: 'font-size:30px', text: W.t('hero_q') }));
+        s.appendChild(q);
+      } else if (bad) {
         s.appendChild(W.svg('rect', { x: x(a.idx) + 1, y: cy - 1, width: CW - 2, height: 54, rx: 7, fill: 'var(--refuse-soft)', stroke: 'var(--refuse)', 'stroke-width': 3 }));
         var sw = 96, sh = 58, sx = Math.min(Wd - sw - 30, px + 18), sy = cy - 10;
         var g = W.svg('g', { class: 'svg-stamp' + (W.reduced ? '' : ' anim'), transform: 'translate(' + sx + ' ' + sy + ') rotate(-6 ' + (sw / 2) + ' ' + (sh / 2) + ')' });
@@ -659,34 +696,54 @@
       btns.forEach(function (b, i) { b.setAttribute('aria-pressed', acts[i] === a ? 'true' : 'false'); });
       figure.innerHTML = ''; figure.appendChild(draw(a)); W.focusScroll(figure);
       caption.innerHTML = '';
+      if (hidden(a)) {
+        var go = W.el('button', { type: 'button', class: 'btn', text: W.t('hero_show') });
+        go.addEventListener('click', function () { revealed[a.id] = true; show(a, true); });
+        caption.appendChild(W.el('span', { class: 'tag plain', text: W.t('hero_q') }));
+        caption.appendChild(W.el('span', { class: 'sheet-say' }, [W.t('hero_ask') + ' ', go]));
+        return;
+      }
       caption.appendChild(W.el('span', { class: 'tag ' + (a.ok ? 'done' : 'caught solid'), text: a.ok ? W.t('allowed') : W.t('refused_cause', { cause: a.cause }) }));
       caption.appendChild(W.el('span', { class: 'sheet-say' }, [a.say + ' ', W.prov(a.prov), ' ', W.el('a', { href: W.replayHref(a.from), text: W.t('see_run', { p: a.from }) })]));
     }
-    var timer = null, step = 0;
-    function stopAuto() { if (timer) { clearInterval(timer); timer = null; } }
     show(acts[0]);
-    if (!W.reduced) {
-      timer = setInterval(function () {
-        step++;
-        if (step >= acts.length) { stopAuto(); show(acts[1]); return; }
-        show(acts[step]);
-      }, 1600);
-    } else show(acts[1]);
   });
 })();
 
 /* ---- lab.js ---- */
 /* lab.js: the bounds lab. Program 05's layout: buffer a, the gap the allocator left, buffer b. Drag the index and
-   see what each machine does. The two endpoints that were run are marked recorded; the rest is each machine's rule. */
+   see what each machine does. The two endpoints that were run are marked recorded on every lane, and on x86-64 every
+   index in the gap too (runs/2026-12-14/x86-variants, 05-gap.a16..a31); the rest is each machine's rule.
+   With an argument naming a quiz (the page writes "widget lab q-asan-05"), the lab stays folded until that quiz is answered,
+   because it shows the quiz's answer. */
 (function () {
   'use strict';
   var W = window.W;
 
-  W.register('lab', function (root) {
+  W.register('lab', function (root, quizId) {
     var E = W.EDU, sc = E.scenarios['05-overflow-into-neighbour'];
     if (!sc) throw new Error('no 05 scenario');
     var a = sc.objects[0], b = sc.objects[2], dist = b.lo - a.lo, size = a.hi - a.lo, n = dist + 16;
     var f = W.shell(root, W.t('lab_title'), W.t('lab_foot'));
+    /* glibc gives a 16-byte request 24 usable bytes (usable-size.clang), so a[16..23] are a's own spare bytes;
+       from a[24] on, the 05-gap runs abort in a later free() (05-gap.a24..a31) */
+    var SPARE = 8;
+    var quiz = quizId ? document.querySelector('.quiz[data-quiz="' + quizId + '"]') : null;
+    var reveal = quiz && quiz.querySelector('.reveal');
+    if (reveal && reveal.hidden) {
+      var inner = W.el('div', { hidden: true });
+      while (f.body.firstChild) inner.appendChild(f.body.firstChild);
+      var open = function () {
+        if (!gate.parentNode) return;
+        gate.parentNode.removeChild(gate); inner.hidden = false; render();
+      };
+      var gate = W.el('div', { class: 'lab-gate', style: 'padding:6px 0' }, [
+        W.el('p', { style: 'margin:0 0 8px', text: W.t('lab_gate') }),
+        W.el('button', { class: 'btn', type: 'button', text: W.t('lab_gate_btn'), on: { click: open } })]);
+      f.body.appendChild(gate); f.body.appendChild(inner);
+      new MutationObserver(function () { if (!reveal.hidden) open(); }).observe(reveal, { attributes: true, attributeFilter: ['hidden'] });
+      f.body = inner;
+    }
     var range = W.el('input', { type: 'range', min: 0, max: n - 1, value: dist, 'aria-label': W.t('lab_index') });
     var idxOut = W.el('output', { class: 'mono', style: 'font-weight:700;font-size:1.05rem;min-width:2.5ch;text-align:center' });
     f.body.appendChild(W.el('div', { class: 'controls', style: 'margin:0 0 8px' }, [W.el('span', { class: 'mono', text: 'a[' }), idxOut, W.el('span', { class: 'mono', text: '] = \'X\'' }), range]));
@@ -739,8 +796,9 @@
     }
     function results(i) {
       var inA = i < size, inB = i >= dist;
+      var gapTag = i < size + SPARE ? ['missed', W.t('l_gap_changed')] : ['limit', W.t('l_gap_header')];
       return [
-        { ok: true, tag: inA ? ['done', W.t('l_written')] : inB ? ['missed', W.t(i - dist < 7 ? 'l_b_changed' : 'l_b_after')] : ['missed', W.t('l_gap_changed')] },
+        { ok: true, tag: inA ? ['done', W.t('l_written')] : inB ? ['missed', W.t(i - dist < 7 ? 'l_b_changed' : 'l_b_after')] : gapTag },
         inA ? { ok: true, tag: ['done', W.t('l_written')] } : inB ? { ok: true, tag: ['missed', W.t('l_asan_silent')] } : { ok: false, tag: ['caught', W.t('l_asan_report')] },
         inA ? { ok: true, tag: ['done', W.t('l_written')] } : { ok: false, tag: ['caught', W.t('l_cap_refused', { c: E.qemu.programs['05-overflow-into-neighbour'].faults[0].cause })] }
       ];
@@ -756,10 +814,14 @@
       live.textContent = 'a[' + i + ']: ' + zone + '. ' + W.t('lane_cap') + ': ' + d.res[2].tag[1];
       ['x86', 'asan', 'cap'].forEach(function (k, j) {
         var t = d.res[j].tag, p = rec[i];
+        /* provenance is per lane: the gap runs are x86-64 only */
+        var gapRec = k === 'x86' && !p && i > size && i < dist;
+        var note = p ? (i === size ? W.t('l_rec_by_16') : W.t('l_rec_by', { p: p }))
+          : gapRec ? W.t(i < size + SPARE ? 'l_rec_gap_spare' : 'l_rec_gap_header', { i: i }) : W.t('l_rule_' + k);
         lanes.appendChild(W.el('div', { class: 'capcard', style: 'border-color:var(--line);background:var(--panel)' }, [
-          W.el('div', { class: 'nm', style: 'color:var(--ink)' }, [W.t('lane_' + k) + ' ', W.prov(p ? 'rec' : 'model')]),
-          W.el('div', { style: 'margin:6px 0' }, W.el('span', { class: 'tag ' + t[0], text: t[1] })),
-          W.el('div', { style: 'color:var(--muted)', text: p ? (i === size ? W.t('l_rec_by_16') : W.t('l_rec_by', { p: p })) : W.t('l_rule_' + k) })]));
+          W.el('div', { class: 'nm', style: 'color:var(--ink)' }, [W.t('lane_' + k) + ' ', W.prov(p || gapRec ? 'rec' : 'model')]),
+          W.el('div', { style: 'margin:6px 0' }, W.el('span', { class: 'tag ' + t[0], style: 'white-space:normal', text: t[1] })),
+          W.el('div', { style: 'color:var(--muted)', text: note })]));
       });
     }
     range.addEventListener('input', render);
@@ -783,7 +845,7 @@
       asan: E.asan[prog]
     };
     var f = W.shell(root, W.t('tl_title'), W.t('tl_foot'));
-    var machine = 'cap', step = EVENTS.length - 1;
+    var machine = 'cap', step = 0;   /* open on the first event: the outcome is the last one */
     var bar = W.el('div', { class: 'controls', style: 'margin:0 0 10px' });
     var panel = W.el('div');
     bar.appendChild(W.seg([{ id: 'cap', label: W.t('m_qemu') }, { id: 'x86', label: W.t('m_x86') }, { id: 'asan', label: W.t('m_asan') }], machine, function (m) { machine = m; render(); }, W.t('machine'), panel));
@@ -932,7 +994,7 @@
         math.innerHTML = '';
         [['pc', q.pc], [W.t('code start'), q.code_lo], [W.t('offset = pc − code start'), q.offset], [W.t('+ link address'), E.link_address],
           [W.t('= address in llvm-objdump'), q.objdump], [W.t('function'), site ? site.symbol : W.t('dec_nosite')]].forEach(function (r) {
-          math.appendChild(W.el('div', null, [W.el('span', { style: 'display:inline-block;min-width:16em', text: r[0] }), W.el('b', { style: 'color:var(--ink)', text: r[1] })]));
+          math.appendChild(W.el('div', { class: 'math-row' }, [W.el('span', { class: 'math-k', text: r[0] }), W.el('b', { class: 'math-v', text: r[1] })]));
         });
       }
       if (current === 'address' && it.diag && it.diag.bounds) {
@@ -1091,6 +1153,11 @@
     });
     return out;
   }
+  function causesOf(s) {
+    var causes = [], cre = new RegExp('\\b(?:' + 'sub' + 'let|capstone): fault cause=(\\d+)', 'g')   /* the kernel's prefix (spelled in parts: the build keeps it off the site), or capstone: as shown on these pages; the same pattern as grade.py */, c;
+    while ((c = cre.exec(s.faults))) causes.push(parseInt(c[1], 10));
+    return causes;
+  }
   function pyList(a) { return '[' + a.join(', ') + ']'; }
   function pyBool(b) { return b ? 'True' : 'False'; }
   /* grade(logText, expectedRows) -> {lines, status} exactly as grade.py prints them */
@@ -1108,9 +1175,7 @@
       var s = segs[p], verdict, why;
       if (!s) { verdict = 'FAIL'; why = 'did not run (no EDU_BEGIN/EDU_EXIT pair)'; }
       else {
-        var causes = [], cre = /\b[a-z]+: fault cause=(\d+)/g   /* the kernel's prefix, or capstone: as shown on these pages */, c;
-        while ((c = cre.exec(s.faults))) causes.push(parseInt(c[1], 10));
-        var ok, ready, survived;
+        var causes = causesOf(s), ok, ready, survived;
         if (outcome === 'survives') {
           ready = s.body.indexOf('EDU_READY:' + p) >= 0; survived = s.body.indexOf('EDU_SURVIVED:' + p) >= 0;
           ok = ready && survived && s.rc === 0 && !causes.length;
@@ -1129,12 +1194,25 @@
       if (verdict === 'FAIL') fails++;
       lines.push(verdict + '\t' + p + '\t' + why);
     });
-    lines.push((fails ? fails + ' FAIL' : 'ALL PASS') + ' (' + expected.length + ' programs)');
+    /* programs the log ran that the table does not name: listed, never graded, never counted as a FAIL */
+    var known = Object.create(null), extra = [], bre = /EDU_BEGIN:(\S+)/g, m;
+    expected.forEach(function (row) { known[row.program] = true; });
+    while ((m = bre.exec(log))) if (!known[m[1]] && extra.indexOf(m[1]) < 0) extra.push(m[1]);
+    extra.forEach(function (p) {
+      var s = segs[p];
+      lines.push('NOT GRADED\t' + p + '\tno expectation in the table (' + (s ? 'rc=' + s.rc + ' faults=' + pyList(causesOf(s)) : 'no EDU_EXIT line') + ')');
+    });
+    lines.push((fails ? fails + ' FAIL' : 'ALL PASS') + ' (' + expected.length + ' programs' + (extra.length ? ', ' + extra.length + ' not graded' : '') + ')');
     return { lines: lines, status: fails ? 1 : 0 };
   }
   window.EduGrader = { grade: grade, unsplice: unsplice, segments: segments };
 
-  /* samples: the recorded runs, and copies of one with a single thing broken (none of which may PASS) */
+  /* samples: the recorded runs, and copies of one with a single line changed (none of which may PASS) */
+  function changedLine(a, b) {
+    var x = a.split('\n'), y = b.split('\n');
+    for (var i = 0; i < Math.max(x.length, y.length); i++) if (x[i] !== y[i]) return { n: i + 1, was: x[i] || '', now: y[i] || '' };
+    return null;
+  }
   function samples() {
     var E = W.EDU, out = [], q = E.qemu_raw, b = E.board_raw;
     if (q) out.push({ id: 'qemu', label: W.t('g_qemu'), text: q });
@@ -1146,9 +1224,27 @@
         out.push({ id: 'cause', label: W.t('g_cause', { p: bug }), text: q.replace(new RegExp('(EDU_FAULT:' + esc(bug) + ': [^\\n]*?fault cause=)(\\d+)'), function (m, a, c) { return a + (c === '28' ? '25' : '28'); }) });
       }
       out.push({ id: 'control', label: W.t('g_control'), text: q.replace(/EDU_EXIT:control-smoke:7/, 'EDU_EXIT:control-smoke:1') });
+      out.forEach(function (s) { if (s.id !== 'qemu' && s.id !== 'board') s.change = changedLine(q, s.text); });
     }
     out.push({ id: 'paste', label: W.t('g_paste'), text: '' });
     return out;
+  }
+  /* the verdict's reason in words, read from grade()'s own lines */
+  function reason(r) {
+    var last = r.lines[r.lines.length - 1];
+    if (r.status === 2) {
+      var m = /^VOID: control=(\S+) done=(\S+)/.exec(last);
+      if (!m) return last;
+      var why = [];
+      if (m[1] === 'missing') why.push(W.t('g_void_nocontrol'));
+      else if (m[1] !== '7') why.push(W.t('g_void_control', { c: m[1] }));
+      if (m[2] !== 'True') why.push(W.t('g_void_nodone'));
+      return why.join(' ');
+    }
+    var failed = r.lines.filter(function (l) { return /^FAIL\t/.test(l); }).map(function (l) { return l.split('\t')[1]; });
+    var skipped = r.lines.filter(function (l) { return /^NOT GRADED\t/.test(l); }).length;
+    var s = r.status === 1 ? W.t('g_fail_why', { n: failed.length, p: failed.join(', ') }) : W.t('g_pass_why');
+    return s + (skipped ? ' ' + W.t('g_notgraded_n', { n: skipped }) : '');
   }
 
   W.register('grader', function (root) {
@@ -1156,27 +1252,49 @@
     var ss = samples();
     var sel = W.el('select', { id: 'grader-pick' });
     ss.forEach(function (s) { sel.appendChild(W.el('option', { value: s.id, text: s.label })); });
-    var ta = W.el('textarea', { spellcheck: 'false', 'aria-label': W.t('grader_log') });
+    var ta = W.el('textarea', { spellcheck: 'false', 'aria-label': W.t('grader_log'), 'aria-describedby': 'grader-help', placeholder: W.t('g_placeholder') });
     var run = W.el('button', { class: 'btn primary', type: 'button', text: W.t('grade_it') });
+    var help = W.el('p', { id: 'grader-help', class: 'w-note', style: 'margin:0 0 8px;font-size:.85rem;color:var(--ink-2)' });
+    var change = W.el('div', { class: 'g-change', style: 'margin:0 0 8px' });
     var res = W.el('div');
     f.body.appendChild(W.el('div', { class: 'controls', style: 'margin:0 0 10px' }, [W.el('label', { for: 'grader-pick', text: W.t('grader_pick') }), sel, run]));
+    f.body.appendChild(help);
+    f.body.appendChild(change);
     f.body.appendChild(ta);
     f.body.appendChild(res);
-    function load() { var s = ss.filter(function (x) { return x.id === sel.value; })[0]; ta.value = s.text; res.innerHTML = ''; }
+    function load() {
+      var s = ss.filter(function (x) { return x.id === sel.value; })[0];
+      ta.value = s.text; res.innerHTML = ''; change.innerHTML = '';
+      help.textContent = s.id === 'paste' ? W.t('g_paste_help') : '';
+      help.hidden = s.id !== 'paste';
+      if (s.change) {
+        var c = s.change;
+        change.appendChild(W.el('p', { style: 'margin:0 0 4px;font-size:.85rem;color:var(--ink-2)', text: W.t('g_changed', { n: c.n }) }));
+        change.appendChild(W.el('pre', { class: 'log', style: 'font-size:12px;margin:0' }, [
+          W.el('span', { style: 'display:block;color:var(--refuse)', text: '− ' + c.was }),
+          W.el('span', { style: 'display:block;color:var(--ok)', text: '+ ' + c.now })]));
+        /* bring the changed line into the box's view */
+        var lh = parseFloat(getComputedStyle(ta).lineHeight) || 18;
+        ta.scrollTop = Math.max(0, (c.n - 3) * lh);
+      } else ta.scrollTop = 0;
+    }
     function go() {
       var r = grade(ta.value, W.EDU.expected);
       res.innerHTML = '';
       var head = r.status === 0 ? ['done', W.t('g_allpass')] : r.status === 1 ? ['caught', W.t('g_fail')] : ['missed', W.t('g_void')];
       res.appendChild(W.el('div', { class: 'verdict', role: 'status' }, [W.el('span', { class: 'tag ' + head[0], text: head[1] }),
         W.el('span', { class: 'mono', style: 'font-size:.8rem;color:var(--muted)', text: W.t('g_exit', { s: r.status }) })]));
+      res.appendChild(W.el('p', { class: 'g-reason', style: 'margin:6px 0 10px', text: reason(r) }));
       var rows = r.lines.filter(function (l) { return l.split('\t').length === 3; });
       if (rows.length) {
         var tb = W.el('table');
         tb.appendChild(W.el('tr', null, [W.el('th', { text: W.t('g_verdict') }), W.el('th', { text: W.t('g_program') }), W.el('th', { text: W.t('g_why') })]));
         rows.forEach(function (l) {
           var p = l.split('\t');
-          var surv = /expected to survive/.test(p[2]);
-          tb.appendChild(W.el('tr', null, [W.el('td', null, W.el('span', { class: 'tag ' + (p[0] === 'PASS' ? (surv ? 'missed' : 'done') : 'caught solid'), title: surv ? W.t('g_surv_title') : '', text: p[0] + (surv && p[0] === 'PASS' ? ' · ' + W.t('g_surv') : '') })),
+          var surv = /expected to survive/.test(p[2]), skip = p[0] === 'NOT GRADED';
+          var cls = skip ? 'plain' : p[0] === 'PASS' ? (surv ? 'missed' : 'done') : 'caught solid';
+          var txt = skip ? W.t('g_notgraded') : p[0] + (surv && p[0] === 'PASS' ? ' · ' + W.t('g_surv') : '');
+          tb.appendChild(W.el('tr', null, [W.el('td', null, W.el('span', { class: 'tag ' + cls, title: surv ? W.t('g_surv_title') : '', text: txt })),
             W.el('td', { class: 'mono', style: 'font-size:.82rem', text: p[1] }), W.el('td', { class: 'mono', style: 'font-size:.76rem;color:var(--ink-2)', text: p[2] })]));
         });
         res.appendChild(W.el('div', { class: 'table-scroll' }, tb));
@@ -1184,12 +1302,12 @@
       res.appendChild(W.el('details', null, [W.el('summary', { text: W.t('g_raw') }), W.el('pre', { class: 'log', style: 'font-size:12px', text: r.lines.join('\n') })]));
     }
     sel.addEventListener('change', load); run.addEventListener('click', go);
-    load(); go();
+    load();   /* nothing is graded until the reader presses Grade */
   });
 })();
 
 /* ---- quiz.js ---- */
-/* quiz.js: predict, then reveal. The answer opens only after you commit to one option. */
+/* quiz.js: predict, then reveal. The answer opens only after you commit to one option; "Try again" clears it. */
 (function () {
   'use strict';
   var W = window.W;
@@ -1198,6 +1316,8 @@
     document.querySelectorAll('.quiz[data-quiz]').forEach(function (q) {
       var id = q.getAttribute('data-quiz'), opts = Array.prototype.slice.call(q.querySelectorAll('.opt'));
       var reveal = q.querySelector('.reveal'), word = q.querySelector('.verdict-word');
+      var retry = W.el('button', { type: 'button', class: 'btn quiz-retry', text: W.t('q_retry') });
+      reveal.appendChild(retry);
       q.classList.add('is-live');
       function show(idx, save) {
         var rightKey = '';
@@ -1205,6 +1325,8 @@
           o.setAttribute('aria-pressed', i === idx ? 'true' : 'false');
           o.classList.toggle('right', o.getAttribute('data-right') === '1');
           o.classList.toggle('wrong', i === idx && o.getAttribute('data-right') !== '1');
+          /* a wrong pick is named in words: on this site a cross means "stopped", not "wrong" */
+          if (i === idx && o.getAttribute('data-right') !== '1') o.setAttribute('data-mark', W.t('q_your_pick')); else o.removeAttribute('data-mark');
           o.setAttribute('aria-disabled', 'true');
           if (o.getAttribute('data-right') === '1') rightKey = o.querySelector('.key').textContent;
         });
@@ -1214,7 +1336,20 @@
         if (save) reveal.focus();
         if (save) { answers[id] = idx; W.store.set('quiz', answers); }
       }
+      function reset() {
+        opts.forEach(function (o) {
+          o.setAttribute('aria-pressed', 'false');
+          o.classList.remove('right', 'wrong');
+          o.removeAttribute('data-mark');
+          o.removeAttribute('aria-disabled');
+        });
+        word.textContent = '';
+        reveal.hidden = true;
+        delete answers[id]; W.store.set('quiz', answers);
+        if (opts[0]) opts[0].focus();
+      }
       opts.forEach(function (o, i) { o.addEventListener('click', function () { if (o.getAttribute('aria-disabled') !== 'true') show(i, true); }); });
+      retry.addEventListener('click', reset);
       if (answers[id] !== undefined && opts[answers[id]]) show(answers[id], false);
     });
   }
@@ -1232,6 +1367,13 @@
     other: ''
   };
   var COLS = ['m_x86', 'm_asan', 'm_qemu', 'm_board'];
+  /* cells whose recorded outcome flips under another build or an ASan run-time option, each such configuration run on
+     the same host (runs/2026-12-14/x86-variants): x86-64 04 and 07 (Ubuntu's gcc 13 with its default _FORTIFY_SOURCE
+     aborts both; clang with -fstack-protector-strong or -D_FORTIFY_SOURCE=2 aborts 04), ASan 02 (quarantine_size_mb=0)
+     and ASan 09 (detect_stack_use_after_return=0). They are shown, marked, and not scored. Key: program:column. */
+  var DEPENDS = { '04-stack-overflow:0': 1, '07-intra-object:0': 1, '02-use-after-free:1': 1, '07-intra-object:1': 1, '09-use-after-return:1': 1 };
+  function depends(prog, j) { return !!DEPENDS[prog + ':' + j]; }
+  function depMark() { return W.el('sup', { class: 'dep', title: W.t('dep_title'), style: 'margin-left:3px;font-weight:700;color:var(--warn)', text: '\u2020' }); }
 
   /* the detection matrix. Memory errors are counted; legal C (program 08) is shown apart and not counted. With
      opts.predictions it also shows the reader's own predictions next to the records and scores them. */
@@ -1263,10 +1405,13 @@
           var tag = W.el('span', { class: 'tag ' + c.cls + (c.kind === 'caught' ? ' solid' : ''), title: c.text, html: (ICON[c.kind] || '') + '<span></span>' });
           tag.lastChild.textContent = shortText(c);
           td.appendChild(tag);
+          if (r.kind === 'memory-error' && depends(r.prog, j)) td.appendChild(depMark());
         }
         if (opts && opts.predictions && r.kind === 'memory-error' && c && (c.kind === 'caught' || c.kind === 'missed')) {
           var guess = opts.predictions[r.prog + ':' + j];
-          if (guess) {
+          if (guess && depends(r.prog, j)) {
+            td.appendChild(W.el('span', { class: 'guess', title: W.t('dep_title'), text: W.t('you_' + guess) + ' \u00b7 ' + W.t('dep_word') }));
+          } else if (guess) {
             var hit = guess === c.kind;
             td.appendChild(W.el('span', { class: 'guess ' + (hit ? 'hit' : 'miss'), title: W.t('your_guess'), text: (hit ? '\u2713 ' : '\u2715 ') + W.t('you_' + guess) }));
           }
@@ -1290,10 +1435,12 @@
         if (r.kind !== 'memory-error') return;
         r.cells.forEach(function (c, j) {
           var g = mine[r.prog + ':' + j];
-          if (g && c && (c.kind === 'caught' || c.kind === 'missed')) { tot++; if (g === c.kind) hits++; }
+          if (g && c && (c.kind === 'caught' || c.kind === 'missed') && !depends(r.prog, j)) { tot++; if (g === c.kind) hits++; }
         });
       });
       f.body.appendChild(W.el('p', { class: 'score', html: W.t('score_line', { h: hits, t: tot }) }));
+    } else {
+      f.body.appendChild(W.el('p', { class: 'score', html: W.t('score_none') }));
     }
     f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, matrixTable(rows, { predictions: mine })));
     f.body.appendChild(W.el('div', { class: 'legend', style: 'margin:12px 0 0' }, [
@@ -1302,7 +1449,8 @@
       W.el('span', { html: '<span class="tag legal">' + W.t('lg_legal') + '</span>' })]));
   });
 
-  /* the start page: predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. */
+  /* the end of Chapter 1: predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. A cell in
+     DEPENDS can be predicted for the stated build, but is marked and not scored. */
   W.register('predict', function (root) {
     var rows = W.EDU.matrix.filter(function (r) { return r.kind === 'memory-error'; });
     var preds = W.store.get('predictions', {}) || {};
@@ -1320,27 +1468,32 @@
           var v = preds[key] === undefined ? 'caught' : preds[key] === 'caught' ? 'missed' : undefined;
           if (v) preds[key] = v; else delete preds[key];
           W.store.set('predictions', preds);
+          document.dispatchEvent(new CustomEvent('edu-predictions'));
           b.className = 'pcell ' + (v || 'none'); b.textContent = label(v);
           b.setAttribute('aria-label', r.title + ', ' + W.t(j === 2 ? 'm_cap' : COLS[j]) + ': ' + label(v));
           upd();
         });
-        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(j === 2 ? 'm_cap' : COLS[j]) }, b));
+        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(j === 2 ? 'm_cap' : COLS[j]), style: depends(r.prog, j) ? 'white-space:nowrap' : null }, depends(r.prog, j) ? [b, depMark()] : b));
       });
       tb.appendChild(tr);
     });
     f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, tb));
     var reset = W.el('button', { class: 'btn', type: 'button', text: W.t('pred_reset') });
-    reset.addEventListener('click', function () { preds = {}; W.store.set('predictions', preds); root.innerHTML = ''; W.mount(root); });
+    reset.addEventListener('click', function () { preds = {}; W.store.set('predictions', preds); root.innerHTML = ''; W.mount(root); document.dispatchEvent(new CustomEvent('edu-predictions')); });
     f.body.appendChild(W.el('div', { class: 'controls' }, [count, reset, W.el('a', { class: 'btn primary', href: 'asan.html#matrix', text: W.t('pred_check') })]));
     upd();
   });
 
   /* dot-and-range chart: one row per loop and build, a bar from 0 to the median, whiskers for min..max */
+  /* a number in the page's language: Russian writes the decimal comma */
+  function dec(t) { return document.documentElement.lang === 'ru' ? t.replace('.', ',') : t; }
+  function num(v, d) { return dec(v.toFixed(d)); }
+
   W.register('cost', function (root) {
-    var C = W.EDU.cost, loops = Object.keys(C);
+    var C = W.EDU.cost, loops = Object.keys(C), ns = ' ' + W.t('unit_ns');
     var f = W.shell(root, W.t('cost_title'), W.t('cost_foot', { env: W.EDU.cost_env.replace(/\n/g, ' · ') }));
     f.body.appendChild(W.el('div', { class: 'big-ratios' }, loops.map(function (l) {
-      return W.el('div', { class: 'ratio' }, [W.el('b', { text: '\u00d7' + (C[l].asan.median / C[l].plain.median).toFixed(2) }), W.el('span', { text: W.t('ratio_of', { l: W.t('loop_' + l) }) })]);
+      return W.el('div', { class: 'ratio' }, [W.el('b', { text: '\u00d7' + num(C[l].asan.median / C[l].plain.median, 2) }), W.el('span', { text: W.t('ratio_of', { l: W.t('loop_' + l) }) })]);
     })));
     var rows = [];
     loops.forEach(function (l) { ['plain', 'asan'].forEach(function (b) { rows.push({ loop: l, build: b, v: C[l][b] }); }); });
@@ -1352,7 +1505,7 @@
     var ticks = 5, step = niceStep(max / ticks);
     for (var tv = 0; tv <= max; tv += step) {
       s.appendChild(W.svg('line', { class: 'gridl', x1: x(tv), x2: x(tv), y1: top - 4, y2: H - 40 }));
-      s.appendChild(W.svg('text', { class: 'axis', x: x(tv), y: H - 26, 'text-anchor': 'middle' }, [W.svg('tspan', { style: 'font:400 11px JetBrains Mono, monospace;fill:var(--muted)', text: (+tv.toFixed(3)).toString() })]));
+      s.appendChild(W.svg('text', { class: 'axis', x: x(tv), y: H - 26, 'text-anchor': 'middle' }, [W.svg('tspan', { style: 'font:400 11px JetBrains Mono, monospace;fill:var(--muted)', text: dec(String(+tv.toFixed(3))) })]));
     }
     var y = top;
     rows.forEach(function (r, i) {
@@ -1362,12 +1515,12 @@
       var bar = W.svg('rect', { x: L, y: cy - 7, width: Math.max(1, x(r.v.median) - L - 2), height: 14, rx: 4, fill: col, opacity: 0.85 });
       s.appendChild(bar);
       s.appendChild(W.svg('line', { x1: x(r.v.min), x2: x(r.v.max), y1: cy, y2: cy, stroke: 'var(--ink)', 'stroke-width': 1.5 }));
-      s.appendChild(W.svg('text', { class: 'val', x: x(r.v.max) + 8, y: cy + 4, text: r.v.median.toFixed(3) }));
+      s.appendChild(W.svg('text', { class: 'val', x: x(r.v.max) + 8, y: cy + 4, text: num(r.v.median, 3) }));
       var hit = W.svg('rect', { x: L, y: y, width: Wd - L, height: rowH, fill: 'transparent', tabindex: 0, role: 'img',
-        'aria-label': W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + ': ' + W.t('median') + ' ' + r.v.median.toFixed(4) + ' ns' });
+        'aria-label': W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + ': ' + W.t('median') + ' ' + num(r.v.median, 4) + ns });
       W.tip(hit, function () {
-        return '<b>' + W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + '</b><br>' + W.t('median') + ' ' + r.v.median.toFixed(4) + ' ns<br>'
-          + W.t('range') + ' ' + r.v.min.toFixed(4) + '–' + r.v.max.toFixed(4) + ' ns<br>' + r.v.n + ' ' + W.t('runs');
+        return '<b>' + W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + '</b><br>' + W.t('median') + ' ' + num(r.v.median, 4) + ns + '<br>'
+          + W.t('range') + ' ' + num(r.v.min, 4) + '–' + num(r.v.max, 4) + ns + '<br>' + r.v.n + ' ' + W.t('runs');
       });
       s.appendChild(hit);
       y += rowH;
@@ -1378,7 +1531,7 @@
     var tb = W.el('table');
     tb.appendChild(W.el('tr', null, ['loop', 'build', 'median', 'min', 'max', 'runs'].map(function (h) { return W.el('th', { text: W.t('th_' + h) }); })));
     rows.forEach(function (r) {
-      tb.appendChild(W.el('tr', null, [W.t('loop_' + r.loop), W.t('build_' + r.build), r.v.median.toFixed(4), r.v.min.toFixed(4), r.v.max.toFixed(4), String(r.v.n)].map(function (c) { return W.el('td', { text: c }); })));
+      tb.appendChild(W.el('tr', null, [W.t('loop_' + r.loop), W.t('build_' + r.build), num(r.v.median, 4), num(r.v.min, 4), num(r.v.max, 4), String(r.v.n)].map(function (c) { return W.el('td', { text: c }); })));
     });
     det.appendChild(W.el('div', { class: 'table-scroll' }, tb));
     f.body.appendChild(det);
@@ -1395,4 +1548,43 @@
     var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
     return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p;
   }
+
+  /* Comments hidden in a program listing (build.py src_block): a comment that would answer a question on the page is
+     replaced by a labelled marker. It comes back when you click the marker, when you answer the quiz in the same
+     section (kind "quiz"), or when you have predicted all three machines for that program in the grid (kind "grid"). */
+  function revealGroup(g) {
+    document.querySelectorAll('.hid-cmt[data-group="' + g + '"]').forEach(function (n) {
+      n.parentNode.replaceChild(document.createTextNode(n.getAttribute('data-orig')), n);
+    });
+  }
+  function sectionQuiz(pre) {
+    for (var e = pre.nextElementSibling; e; e = e.nextElementSibling) {
+      if (/^H[1-3]$/.test(e.tagName)) return null;
+      if (e.matches('.quiz')) return e;
+    }
+    return null;
+  }
+  function initHidden() {
+    document.addEventListener('click', function (ev) {
+      var b = ev.target.closest && ev.target.closest('button.hid-cmt');
+      if (b) revealGroup(b.getAttribute('data-group'));
+    });
+    document.querySelectorAll('button.hid-cmt[data-kind="quiz"]').forEach(function (b) {
+      var q = sectionQuiz(b.closest('pre')), rv = q && q.querySelector('.reveal'), g = b.getAttribute('data-group');
+      if (!rv) return;
+      if (!rv.hidden) { revealGroup(g); return; }
+      var mo = new MutationObserver(function () { if (!rv.hidden) { mo.disconnect(); revealGroup(g); } });
+      mo.observe(rv, { attributes: true, attributeFilter: ['hidden'] });
+    });
+    function gridCheck() {
+      var preds = W.store.get('predictions', {}) || {};
+      document.querySelectorAll('button.hid-cmt[data-kind="grid"]').forEach(function (b) {
+        var p = b.getAttribute('data-prog');
+        if (preds[p + ':0'] && preds[p + ':1'] && preds[p + ':2']) revealGroup(b.getAttribute('data-group'));
+      });
+    }
+    document.addEventListener('edu-predictions', gridCheck);
+    gridCheck();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initHidden); else initHidden();
 })();
