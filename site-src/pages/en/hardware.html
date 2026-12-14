@@ -41,8 +41,15 @@ same (reasoned from the bounds check; on Capstone only the order in the listing 
 <h2 id="dfree">06 · Double free: caught inside free</h2>
 <!--@widget replay 06-double-free-->
 
+<h2 id="locals">10 · Between local arrays: narrowed inside the function</h2>
+<p>Program 10's store goes through <code>a</code>'s capability, which the compiler narrowed to <code>a</code>'s 16
+bytes although <code>a</code>'s address never leaves <code>main</code> (Chapter 2). <code>a[distance]</code> is
+<code>b[0]</code>, outside those bounds, so the store is refused with cause 28, at the store itself:</p>
+<!--@excerpt runs/2026-12-15/disasm/10-overflow-between-locals.fault.txt 3-7 hl=7-->
+<details><summary>The recorded QEMU run<!--@ifboard--> and the board's<!--@endif--></summary><!--@log qemu 10-overflow-between-locals--><!--@ifboard--><!--@log board 10-overflow-between-locals--><!--@endif--></details>
+
 <!--@quiz q-hw-cause
-Q: Programs 01, 02, 03 and 04 end with cause 28, programs 05 and 06 with cause 25, and program 09 (Chapter 4) with cause 24. What decides the cause?
+Q: Programs 01, 02, 03, 04 and 10 end with cause 28, programs 05 and 06 with cause 25, and program 09 (Chapter 4) with cause 24. What decides the cause?
 * Which of the processor's checks failed on that access.
 - Whether the bug is on the heap or on the stack, as a rule.
 - Whether the refused instruction is in the program or in the C library.

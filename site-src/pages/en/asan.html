@@ -17,7 +17,7 @@ free is reported while the memory is still in quarantine. A buffer of a function
 the run-time option <code>detect_stack_use_after_return</code>, which is on by default in the ASan used here
 (<a href="limits.html#return">Chapter 4</a>).</li>
 </ul>
-<p>The recorded ASan runs of the nine programs used ASan's default options (only leak checking was off). Two of its
+<p>The recorded ASan runs of the ten programs used ASan's default options (only leak checking was off). Two of its
 catches depend on those defaults, 05 below and 07 (Chapter 4), and the records show it. With the quarantine switched off
 (<code>ASAN_OPTIONS=quarantine_size_mb=0</code>), program 05 got the same address back for bob, wrote through the
 stale pointer and ran to the end, with no report:</p>
@@ -28,7 +28,7 @@ its new owner's object. That case was run only without ASan, where glibc missed 
 run.</p>
 <!--@svg two-questions-->
 
-<h2 id="neighbour">Program 05: an index that jumps</h2>
+<h2 id="neighbour">Program 04: an index that jumps</h2>
 <p>The faulty index jumps from <code>a</code> over the redzone into <code>b</code>.</p>
 <!--@quiz q-asan-04
 Q: In program 04 under ASan, the write through a lands on b[0]. What does ASan report?
@@ -49,7 +49,7 @@ subtraction and would not trip it.</p>
 above, because it shows the answer.)</p>
 <!--@widget lab q-asan-04-->
 
-<h2 id="uaf">Program 02: a different address</h2>
+<h2 id="uaf">Program 05: a different address</h2>
 <p>Under ASan, program 05 printed that bob's account is at <em>a different</em> address from alice's: the freed
 memory was still in quarantine. ASan reported the stale write as heap-use-after-free. On Capstone the allocator reused
 the address at once, and the stale capability was refused all the same, because the lifetime it belongs to has
@@ -62,7 +62,7 @@ quarantine switched off, above, shows exactly that: same address, no report. Wai
 it follows from how the check is defined. A capability's lifetime does not come back when the memory
 does.</p></details></div>
 
-<h2 id="matrix">The nine programs, four machines</h2>
+<h2 id="matrix">The ten programs, four machines</h2>
 <p>Here are the recorded results. If you made predictions at the end of Chapter 1, they are scored below each cell (cells marked † are not scored).</p>
 <!--@widget matrix-->
 <p>ASan reports more of these bugs than glibc's own checks, and its report names the kind of bug, the faulting line
@@ -100,6 +100,6 @@ What does each tell you that the other cannot?</p>
 and it runs on ordinary machines, so every test run can use it. Its cost in time and memory, and its dependence on
 options such as the quarantine, make it a testing tool. Capability hardware in deployment: once the program is
 recompiled, every access is checked by the processor, and a number cannot be used as a pointer; what that costs, this
-tutorial did not measure. Each sees what the other cannot: only a pointer check refuses 04, whose store lands in valid
+tutorial did not measure. Each sees what the other cannot: only a pointer check refuses 04 and 10, whose stores land in valid
 memory; only ASan, with its default options, reported 07, the buffer of a function that has returned. ASan tells you
 where the bug is in the source; Capstone tells you which check failed and at which instruction.</p></details></div>

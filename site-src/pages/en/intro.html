@@ -21,7 +21,7 @@ or changed.</p>
 <p>Three kinds matter here. Each has one line of C that shows it, and each gives an attacker something different.</p>
 <div class="table-scroll"><table class="stack">
 <tr><th>Kind</th><th>One line of C</th><th>What an attacker gets</th></tr>
-<tr><td data-col="Kind"><b>Spatial</b>: out of bounds<br><small>programs 01, 02, 03, 04, 08</small></td><td data-col="One line of C"><code style="white-space:nowrap">char buf[16];</code><br><code style="white-space:nowrap">buf[16] = 'A';</code></td><td data-col="What an attacker gets">Writes into the
+<tr><td data-col="Kind"><b>Spatial</b>: out of bounds<br><small>programs 01, 02, 03, 04, 08, 10</small></td><td data-col="One line of C"><code style="white-space:nowrap">char buf[16];</code><br><code style="white-space:nowrap">buf[16] = 'A';</code></td><td data-col="What an attacker gets">Writes into the
 neighbouring data, such as a length, a flag or a saved return address; a read past the end leaks what lies
 there.</td></tr>
 <tr><td data-col="Kind"><b>Temporal</b>: use after free<br><small>program 05</small></td><td data-col="One line of C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">p-&gt;balance = 0;</code></td><td data-col="What an attacker gets">The memory is handed
@@ -111,7 +111,7 @@ Android post discusses.</p>
 on by default, and they change what an ordinary machine does with two of the programs.</p>
 
 <h2 id="fits">Where this tutorial fits</h2>
-<p>This tutorial looks closely at one layer: capabilities, on the Capstone processor. It runs the same nine C programs
+<p>This tutorial looks closely at one layer: capabilities, on the Capstone processor. It runs the same ten C programs
 on Capstone, on an ordinary x86-64 machine, and on x86-64 with AddressSanitizer, and compares what each one does. It
 does not cover memory-safe languages or memory tagging, and the other hardening appears only where it changes an
 outcome.</p>
@@ -119,7 +119,7 @@ outcome.</p>
 <tr><th>Chapter</th><th>The question it answers</th></tr>
 <tr><td data-col="Chapter">0 · <a href="intro.html">Why memory safety</a></td><td data-col="The question it answers">What is the problem, how large is it, and what defends
 against it today?</td></tr>
-<tr><td data-col="Chapter">1 · <a href="bugs.html">The bugs</a></td><td data-col="The question it answers">What do eight classic bugs and one legal program do on an ordinary machine, and what do you
+<tr><td data-col="Chapter">1 · <a href="bugs.html">The bugs</a></td><td data-col="The question it answers">What do nine classic bugs and one legal program do on an ordinary machine, and what do you
 expect the other two machines to do?</td></tr>
 <tr><td data-col="Chapter">2 · <a href="under-the-hood.html">Under the hood</a></td><td data-col="The question it answers">What is a capability, where do its bounds and its
 lifetime come from, and how does the processor check them?</td></tr>

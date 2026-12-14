@@ -102,7 +102,7 @@ def main():
                     check((I['refused'] in tags[2]) == cap_refused, f'lab a[{idx}]: Capstone {"refuses" if cap_refused else "allows"}')
             if name == 'bugs.html':
                 cells = pg.locator('[data-widget=predict] .pcell')
-                check(cells.count() == 24, f'prediction grid has 24 cells (got {cells.count()})')
+                check(cells.count() == 27, f'prediction grid has 27 cells (got {cells.count()})')
                 cells.first.click()
                 check(pg.evaluate("JSON.parse(localStorage.getItem('edu-predictions'))") is not None, 'a prediction is saved')
                 check(pg.locator('button.hid-cmt[data-kind=quiz]').count() == 0, 'answering a quiz shows the comments hidden for it')

@@ -69,6 +69,24 @@ Running the programs themselves needs the Capstone toolchain
 ([llvm-capstone](https://github.com/project-starch/llvm-capstone), public) and the Capstone QEMU model, which is not
 yet public; see the "For instructors" page.
 
+## Program numbers
+
+Since run 3 (2026-12-15) the programs are numbered in the order the tutorial teaches them. Runs 1 and 2, the
+[first version](https://apaznikov.github.io/memory-safety-in-hardware/v1/) and the tags up to `v2.1` use the old numbers:
+
+| old | new | program |
+|---|---|---|
+| 01 | 01 | Heap buffer overflow |
+| 04 | 02 | Stack buffer overflow |
+| 06 | 03 | Off by one |
+| 05 | 04 | Overflow into a neighbour |
+| 02 | 05 | Use after free |
+| 03 | 06 | Double free |
+| 09 | 07 | Use after return |
+| 07 | 08 | Overflow inside a struct |
+| 08 | 09 | A pointer rebuilt from an integer |
+| — | 10 | Overflow between local arrays (new) |
+
 ## Provenance
 
 The tutorial was first developed in the Capstone LLVM repository. Its history was carried over here with the same

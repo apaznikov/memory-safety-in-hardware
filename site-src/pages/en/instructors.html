@@ -44,12 +44,14 @@ means "killed by signal 11, SIGSEGV".</p>
 Exercises 3 and 4 have a folded answer on the page. The open questions:</p>
 <ul>
 <li><b>Chapter 1, "which need a check on pointers?"</b> An address check (is this byte allowed?) can catch 01, 02, 03
-and the stale accesses while the memory is still marked as poisoned; only a pointer check catches 04 (valid memory,
+and the stale accesses while the memory is still marked as poisoned; only a pointer check catches 04 and 10 (valid memory,
 wrong pointer). 09 is not a bug on x86-64, but only a pointer check can tell a number from a pointer, which is why
 Capstone refuses it.</li>
-<li><b>Chapter 2, "is narrowing the stack buffer enough?"</b> Partly recorded (08's main), partly reasoned from the
-compiler's source at the recorded version, not run: the compiler narrows a stack object's capability whenever it takes
-its address, including for its own loads and stores, not only where the address leaves the function. So C code inside
+<li><b>Chapter 2, "is narrowing the stack buffer enough?"</b> Recorded: program 10
+overflows from one local array into the next without passing either address to any function, and its store was refused
+with cause 28 through the array's narrowed capability (08's main shows the same narrowing for a scalar local). The
+compiler narrows a stack object's capability whenever it takes its address, including for its own loads and stores,
+not only where the address leaves the function. So C code inside
 <code>greet</code> reaches <code>buf</code> only through a capability narrowed to <code>buf</code>; the stack pointer's
 wider capability is used only for the compiler's own slots, such as saved registers and stack-passed arguments (and by
 hand-written assembly). What narrowing does not cover is an error inside one object's bounds (as 08) and a frame whose
@@ -57,7 +59,7 @@ function has returned (as 07).</li>
 <li><b>Chapter 5, "which would you use when?"</b> (also folded under the box). ASan while developing: it names the
 bug and the line, and runs on ordinary machines. Capability hardware in deployment: it checks bounds, and the
 lifetimes of heap objects, on every access of the recompiled program, and also refuses forged pointers. Each misses
-cases the other catches: 04 only a pointer check refuses; 07 only ASan reported, with its default
+cases the other catches: 04 and 10 only a pointer check refuses; 07 only ASan reported, with its default
 <code>detect_stack_use_after_return</code>.</li>
 <li><b>Exercise 3 (prediction).</b> The Capstone answer under the exercise is reasoned, not recorded; the x86-64 runs are
 recorded. A good student answer names the rule for each machine and what a run would have to show, including the load
@@ -94,6 +96,10 @@ overflow and program 04 lands in valid memory; both are 28.</li>
 larger bounds, because bounds are stored compactly; the tutorial does not measure that.</li>
 </ul>
 
+<h2 id="numbers">Program numbers before December 2026</h2>
+<p>The programs are numbered in the order Chapter 1 teaches them. Version 1 of the tutorial, the first two recorded runs and anything written before 16 December 2026 (including reader feedback) use the old numbers:</p>
+<div class="table-scroll"><table><tr><th>old</th><th>new</th><th>program</th></tr><tr><td>01</td><td>01</td><td>Heap buffer overflow</td></tr><tr><td>04</td><td>02</td><td>Stack buffer overflow</td></tr><tr><td>06</td><td>03</td><td>Off by one</td></tr><tr><td>05</td><td>04</td><td>Overflow into a neighbour</td></tr><tr><td>02</td><td>05</td><td>Use after free</td></tr><tr><td>03</td><td>06</td><td>Double free</td></tr><tr><td>09</td><td>07</td><td>Use after return</td></tr><tr><td>07</td><td>08</td><td>Overflow inside a struct</td></tr><tr><td>08</td><td>09</td><td>A pointer rebuilt from an integer</td></tr><tr><td>—</td><td>10</td><td>Overflow between local arrays (new)</td></tr></table></div>
+
 <h2 id="questions">Questions students ask</h2>
 <details><summary>Is a crash really better than corruption?</summary><p>For security, yes: the attacker loses the
 write primitive, and a stopped program cannot be steered. It still costs availability: a remote attacker who can
@@ -101,7 +107,7 @@ trigger the bug can still stop the service.</p></details>
 <details><summary>What does it cost?</summary><p>The tutorial measures only ASan's cost on one host. Capstone has
 real costs that are not measured here: 16-byte pointers, extra instructions where the compiler narrows bounds, and the
 work <code>free</code> does to revoke.</p></details>
-<details><summary>Does existing C code run unchanged?</summary><p>This tutorial cannot answer that: nine small
+<details><summary>Does existing C code run unchanged?</summary><p>This tutorial cannot answer that: ten small
 programs are not evidence about real code bases. What it shows is one pattern that does break, keeping pointers in
 integers (program 09), and that the compiler warns about that one.</p></details>
 <details><summary>Can an attacker forge a capability?</summary><p>Not from data: program 09 shows that a number

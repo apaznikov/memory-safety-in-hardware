@@ -106,8 +106,8 @@ processor's own implementation is on the list too.</p>
 
 <div class="box check"><span class="label">Checkpoint</span>
 <p>For each of 03, 07, 08 and 09, name the property of capabilities that decided the outcome.</p>
-<details><summary>Answer</summary><p>06: bounds are exact to the byte for this size, so the 11th byte lies outside
-them. 07: the capability passed to <code>strcpy</code> covered the whole struct, so a write that runs from one field
-into the next stays inside its bounds. 08: only a valid capability can be used as a pointer, so a number is refused.
-09: only <code>free</code> revokes, so the buffer of a function that has returned stays reachable through its narrowed
-capability.</p></details></div>
+<details><summary>Answer</summary><p>03: bounds are exact to the byte for this size, so the 11th byte lies outside
+them. 07: only <code>free</code> revokes, so the buffer of a function that has returned stays reachable through its
+narrowed capability. 08: the capability passed to <code>strcpy</code> covered the whole struct, so a write that runs
+from one field into the next stays inside its bounds. 09: only a valid capability can be used as a pointer, so a
+number is refused.</p></details></div>

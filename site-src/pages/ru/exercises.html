@@ -26,26 +26,30 @@
 <p>01: причина <!--@val qemu.programs.01-heap-overflow.faults.0.cause-->, границы, в
 <code><!--@val sites.01-heap-overflow.symbol--></code>: запись <code>buf[i] = 'A'</code> при i = 16
 (<code>sb</code> через <code>a2</code>, <code>rs1 = <!--@val qemu.programs.01-heap-overflow.diag.0.rs1--></code>).
-02: причина <!--@val qemu.programs.05-use-after-free.faults.0.cause-->, время жизни, в
-<code><!--@val sites.05-use-after-free.symbol--></code>: запись <code>alias->balance = 1000000</code>
-(<code>sd</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.05-use-after-free.diag.0.rs1--></code>).
-03: причина <!--@val qemu.programs.06-double-free.faults.0.cause-->, время жизни, в функции библиотеки C
-<code><!--@val sites.06-double-free.symbol--></code>: загрузка одного байта в её начале — загрузка, а не запись
-(<code>lbu</code> через <code>a1</code>, <code>rs1 = <!--@val qemu.programs.06-double-free.diag.0.rs1--></code>).
-04: причина <!--@val qemu.programs.02-stack-overflow.faults.0.cause-->, границы, в функции библиотеки C
+02: причина <!--@val qemu.programs.02-stack-overflow.faults.0.cause-->, границы, в функции библиотеки C
 <code><!--@val sites.02-stack-overflow.symbol--></code> (её вызывает <code>strcpy</code>): запись 17-го байта
 (<code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.02-stack-overflow.diag.0.rs1--></code>).
-05: причина <!--@val qemu.programs.04-overflow-into-neighbour.faults.0.cause-->, границы, в
-<code><!--@val sites.04-overflow-into-neighbour.symbol--></code>: запись <code>a[distance] = 'X'</code>
-(<code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.04-overflow-into-neighbour.diag.0.rs1--></code>).
-06: причина <!--@val qemu.programs.03-off-by-one.faults.0.cause-->, границы, в функции библиотеки C
+03: причина <!--@val qemu.programs.03-off-by-one.faults.0.cause-->, границы, в функции библиотеки C
 <code><!--@val sites.03-off-by-one.symbol--></code>: запись завершающего NUL, на той же инструкции, что и в 02
 (<code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.03-off-by-one.diag.0.rs1--></code>).
-08: причина <!--@val qemu.programs.09-forged-pointer.faults.0.cause-->, не мандат, в
+04: причина <!--@val qemu.programs.04-overflow-into-neighbour.faults.0.cause-->, границы, в
+<code><!--@val sites.04-overflow-into-neighbour.symbol--></code>: запись <code>a[distance] = 'X'</code>
+(<code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.04-overflow-into-neighbour.diag.0.rs1--></code>).
+05: причина <!--@val qemu.programs.05-use-after-free.faults.0.cause-->, время жизни, в
+<code><!--@val sites.05-use-after-free.symbol--></code>: запись <code>alias->balance = 1000000</code>
+(<code>sd</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.05-use-after-free.diag.0.rs1--></code>).
+06: причина <!--@val qemu.programs.06-double-free.faults.0.cause-->, время жизни, в функции библиотеки C
+<code><!--@val sites.06-double-free.symbol--></code>: загрузка одного байта в её начале — загрузка, а не запись
+(<code>lbu</code> через <code>a1</code>, <code>rs1 = <!--@val qemu.programs.06-double-free.diag.0.rs1--></code>).
+09: причина <!--@val qemu.programs.09-forged-pointer.faults.0.cause-->, не мандат, в
 <code><!--@val sites.09-forged-pointer.symbol--></code>: запись через указатель, восстановленный из целого числа
 (<code>sb</code> через <code>s3</code>, <code>rs1 = <!--@val qemu.programs.09-forged-pointer.diag.0.rs1--></code>).
 Здесь в <code>s3</code> не было мандата вовсе, только целочисленный адрес: строка QEMU печатает его как
 <code>value</code>, без границ.
+10: причина <!--@val qemu.programs.10-overflow-between-locals.faults.0.cause-->, границы, в
+<code><!--@val sites.10-overflow-between-locals.symbol--></code>: запись <code>a[distance] = 'X'</code> через суженный
+мандат локального массива
+(<code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.10-overflow-between-locals.diag.0.rs1--></code>).
 Смысл вопроса 3: проверка происходит везде, где используется мандат. Библиотеку C перекомпилировали для Capstone,
 но в её процедуре копирования нет собственной проверки границ: отказ исходит от самой инструкции записи, поэтому код
 библиотеки защищён так же, как код программы.</p></details>
@@ -68,13 +72,13 @@
 </details>
 <div class="box check"><span class="label">Контрольный вопрос</span>
 <p>Существует ли для 06 больше одного правильного исправления? А для 08?</p>
-<details><summary>Ответ</summary><p>Для 03: освободить один раз и присвоить всем остальным владельцам
-<code>NULL</code> (освобождать <code>NULL</code> разрешено) или оставить у объекта ровно одного владельца. Для 07:
+<details><summary>Ответ</summary><p>Для 06: освободить один раз и присвоить всем остальным владельцам
+<code>NULL</code> (освобождать <code>NULL</code> разрешено) или оставить у объекта ровно одного владельца. Для 08:
 ограничить копирование (как делает готовое исправление), отвергать имена, которые не помещаются, или хранить флаг там,
 куда имя не может попасть. Только последний вариант защищает и от следующей ошибки того же рода.</p></details></div>
 <p>Чтобы запустить свои исправления, нужны инструменты Capstone и QEMU; см. раздел
 <a href="instructors.html">для преподавателей</a>. Без них проверьте исправления на x86-64 с
-<code>clang -fsanitize=address</code>: ASan поймает большую часть того, что вы упустили, но не в 08 и 08. Об исходных
+<code>clang -fsanitize=address</code>: ASan поймает большую часть того, что вы упустили, но не в 08 и 09. Об исходных
 08 (переполнение внутри одного объекта) и 09 (корректный C, и на x86-64 программа правильная) ASan не сообщил, так что
 чистый прогон под ASan ничего не говорит об этих двух исправлениях. Проверьте их иначе. Для 08 напечатайте
 <code>is_admin</code> после копирования и убедитесь, что значение остаётся 0, когда имя длиннее поля; gcc из Ubuntu с
@@ -121,7 +125,7 @@ heap-buffer-overflow — чтении (READ) размером 1.</p>
 не сработала, говорит, что нужно программе, чтобы компилятор не мог удалить ошибку (см. «Ошибка точно есть в
 программе?» в главе 1), и что должен показать прогон, чтобы это подтвердить.</p>
 <details><summary>Разобранный ответ (рассуждение, не прогон)</summary>
-<p>Пример помимо 08 и 09: переполнение из одного элемента массива в куче в следующий. Каждый записанный байт лежит
+<p>Пример помимо 07 и 08: переполнение из одного элемента массива в куче в следующий. Каждый записанный байт лежит
 внутри одного выделенного блока, так что проверке границ отклонять нечего.</p>
 <pre><code>#include &lt;stdio.h&gt;
 #include &lt;stdlib.h&gt;

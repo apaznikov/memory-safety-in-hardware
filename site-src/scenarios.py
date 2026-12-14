@@ -116,7 +116,7 @@ def build(D, lang='en'):
                         f'Процессор отклоняет запись: причина {f["cause"]}, выход за границы. 17-й байт так и не записывается.')},
         ]}
 
-    # 02: use after free
+    # 05: use after free
     p = need('05-use-after-free'); s = src['05-use-after-free']
     d = diag(p, 'revoked'); f = fault(p)
     if not d or not f:
@@ -159,7 +159,7 @@ def build(D, lang='en'):
                         f'Но alias относится к завершившемуся времени жизни: причина {f["cause"]}, мандат отозван. Запись не выполняется.')},
         ]}
 
-    # 03: double free
+    # 06: double free
     p = need('06-double-free'); s = src['06-double-free']
     d = diag(p, 'revoked'); f = fault(p)
     if not d or not f:
@@ -191,7 +191,7 @@ def build(D, lang='en'):
                         'ещё до того, как free успеет что-либо изменить.')},
         ]}
 
-    # 04: stack overflow
+    # 02: stack overflow
     p = need('02-stack-overflow'); s = src['02-stack-overflow']
     d = diag(p, 'OOB'); f = fault(p)
     if not d or not f:
@@ -222,7 +222,7 @@ def build(D, lang='en'):
                         f'причина {f["cause"]}. То, что кадр хранит рядом с buf, не затронуто.')},
         ]}
 
-    # 05: overflow into a neighbour
+    # 04: overflow into a neighbour
     if '04-overflow-into-neighbour' in q:
         p = q['04-overflow-into-neighbour']; s = src['04-overflow-into-neighbour']
         d = diag(p, 'OOB'); f = fault(p)

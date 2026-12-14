@@ -25,26 +25,30 @@ mapping.</li>
 <p>01: cause <!--@val qemu.programs.01-heap-overflow.faults.0.cause-->, bounds, in
 <code><!--@val sites.01-heap-overflow.symbol--></code>: the store <code>buf[i] = 'A'</code> at i = 16
 (<code>sb</code> through <code>a2</code>, <code>rs1 = <!--@val qemu.programs.01-heap-overflow.diag.0.rs1--></code>).
-02: cause <!--@val qemu.programs.05-use-after-free.faults.0.cause-->, lifetime, in
-<code><!--@val sites.05-use-after-free.symbol--></code>: the store <code>alias->balance = 1000000</code>
-(<code>sd</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.05-use-after-free.diag.0.rs1--></code>).
-03: cause <!--@val qemu.programs.06-double-free.faults.0.cause-->, lifetime, in the C library's
-<code><!--@val sites.06-double-free.symbol--></code>: the one-byte load at its start, a load, not a store
-(<code>lbu</code> through <code>a1</code>, <code>rs1 = <!--@val qemu.programs.06-double-free.diag.0.rs1--></code>).
-04: cause <!--@val qemu.programs.02-stack-overflow.faults.0.cause-->, bounds, in the C library's
+02: cause <!--@val qemu.programs.02-stack-overflow.faults.0.cause-->, bounds, in the C library's
 <code><!--@val sites.02-stack-overflow.symbol--></code> (called by <code>strcpy</code>): the store of the 17th byte
 (<code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.02-stack-overflow.diag.0.rs1--></code>).
-05: cause <!--@val qemu.programs.04-overflow-into-neighbour.faults.0.cause-->, bounds, in
-<code><!--@val sites.04-overflow-into-neighbour.symbol--></code>: the store <code>a[distance] = 'X'</code>
-(<code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.04-overflow-into-neighbour.diag.0.rs1--></code>).
-06: cause <!--@val qemu.programs.03-off-by-one.faults.0.cause-->, bounds, in the C library's
+03: cause <!--@val qemu.programs.03-off-by-one.faults.0.cause-->, bounds, in the C library's
 <code><!--@val sites.03-off-by-one.symbol--></code>: the store of the terminating NUL, at the same instruction as 02
 (<code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.03-off-by-one.diag.0.rs1--></code>).
-08: cause <!--@val qemu.programs.09-forged-pointer.faults.0.cause-->, not a capability, in
+04: cause <!--@val qemu.programs.04-overflow-into-neighbour.faults.0.cause-->, bounds, in
+<code><!--@val sites.04-overflow-into-neighbour.symbol--></code>: the store <code>a[distance] = 'X'</code>
+(<code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.04-overflow-into-neighbour.diag.0.rs1--></code>).
+05: cause <!--@val qemu.programs.05-use-after-free.faults.0.cause-->, lifetime, in
+<code><!--@val sites.05-use-after-free.symbol--></code>: the store <code>alias->balance = 1000000</code>
+(<code>sd</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.05-use-after-free.diag.0.rs1--></code>).
+06: cause <!--@val qemu.programs.06-double-free.faults.0.cause-->, lifetime, in the C library's
+<code><!--@val sites.06-double-free.symbol--></code>: the one-byte load at its start, a load, not a store
+(<code>lbu</code> through <code>a1</code>, <code>rs1 = <!--@val qemu.programs.06-double-free.diag.0.rs1--></code>).
+09: cause <!--@val qemu.programs.09-forged-pointer.faults.0.cause-->, not a capability, in
 <code><!--@val sites.09-forged-pointer.symbol--></code>: the store through the pointer rebuilt from an integer
 (<code>sb</code> through <code>s3</code>, <code>rs1 = <!--@val qemu.programs.09-forged-pointer.diag.0.rs1--></code>).
 Here <code>s3</code> held no capability at all, only the integer address: QEMU's line prints it as
 <code>value</code>, with no bounds.
+10: cause <!--@val qemu.programs.10-overflow-between-locals.faults.0.cause-->, bounds, in
+<code><!--@val sites.10-overflow-between-locals.symbol--></code>: the store <code>a[distance] = 'X'</code>, through the
+local array's narrowed capability
+(<code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.10-overflow-between-locals.diag.0.rs1--></code>).
 The point of question 3: the check happens wherever a capability is used. The C library was recompiled for Capstone,
 but its copy routine contains no bounds test of its own: the refusal came from the store instruction itself, so
 library code is protected the same way as the program's.</p></details>
@@ -66,13 +70,13 @@ also print <code>EDU_OK:&lt;name&gt;-fixed</code> and exit with status 0. Then c
 </details>
 <div class="box check"><span class="label">Checkpoint</span>
 <p>Is there more than one correct fix for 06? For 08?</p>
-<details><summary>Answer</summary><p>For 03: free once and set every other owner to <code>NULL</code> (freeing
-<code>NULL</code> is allowed), or give the object exactly one owner. For 07: bound the copy (as the provided fix
+<details><summary>Answer</summary><p>For 06: free once and set every other owner to <code>NULL</code> (freeing
+<code>NULL</code> is allowed), or give the object exactly one owner. For 08: bound the copy (as the provided fix
 does), reject names that do not fit, or keep the flag somewhere a name cannot reach. Only the last one also protects
 against the next bug of the same kind.</p></details></div>
 <p>Running your fixes needs the Capstone toolchain and QEMU; see <a href="instructors.html">For instructors</a>. Without
 them, check your fixes on x86-64 with <code>clang -fsanitize=address</code>: ASan will catch most of what you missed,
-but not in 08 or 08. ASan never reported the original 08 (an overflow inside one object) or 09 (valid C, and correct on
+but not in 08 or 09. ASan never reported the original 08 (an overflow inside one object) or 09 (valid C, and correct on
 x86-64), so a clean ASan run says nothing about those two fixes. Check them another way. For 08, print
 <code>is_admin</code> after the copy and make sure it stays 0 with a name longer than the field; Ubuntu's gcc with its
 default <code>_FORTIFY_SOURCE</code>, which aborted the original 08 (Chapter 4), checks this one call too, but not
@@ -115,7 +119,7 @@ different one.</p>
 program needs so the compiler cannot delete the bug (see "Is the bug really in the program?" in Chapter 1), and says
 what a run would have to show to confirm it.</p>
 <details><summary>A worked answer (reasoned, not run)</summary>
-<p>One example beyond 08 and 09: an overflow from one element of a heap array into the next. Every byte it writes is
+<p>One example beyond 07 and 08: an overflow from one element of a heap array into the next. Every byte it writes is
 inside the one allocation, so the bounds check has nothing to refuse.</p>
 <pre><code>#include &lt;stdio.h&gt;
 #include &lt;stdlib.h&gt;

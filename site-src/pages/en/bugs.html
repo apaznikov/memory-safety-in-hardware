@@ -1,7 +1,7 @@
 <header class="chapter-head">
 <span class="kicker">Chapter 1</span>
 <h1>The bugs</h1>
-<p class="lede">Eight short C programs, each with one memory error you have probably exploited or at least read about,
+<p class="lede">Nine short C programs, each with one memory error you have probably exploited or at least read about,
 and one program that is perfectly legal C. Before any hardware: what does each one do on an ordinary machine? Predict
 first, then open the recorded run. At the end of the chapter you predict what two other machines do.</p>
 </header>
@@ -184,6 +184,20 @@ not "is the bug caught?" but "does the machine let a number act as a pointer?"</
 <!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
 <details><summary>The recorded x86-64 run</summary><!--@log x86 09-forged-pointer--></details>
 
+<h2 id="locals">One more: between two local arrays</h2>
+
+<h3 id="p10"><span class="pnum">10</span>Overflow between local arrays</h3>
+<p>Program 04's jump once more, now between two arrays on the stack of the same function, <code>a</code> and
+<code>b</code>. Neither array's address is passed to any function: <code>main</code> calls only <code>printf</code>
+and <code>fflush</code>, and only with numbers. Chapter 2 explains why that matters on Capstone; here is what an
+ordinary machine does.</p>
+<!--@src 10-overflow-between-locals mark=a[distance]~=~'X'-->
+<p>On x86-64 the store landed on <code>b[0]</code>, just as 04's did on the heap. In this build <code>b</code> lies
+below <code>a</code> on the stack, so the distance is negative and the printed index wraps around to just under
+2<sup>64</sup>. <code>distance</code> is read through <code>volatile</code> so that the compiler cannot treat the index
+as a constant: the store stays in the compiled program (Chapter 3 shows it).</p>
+<details><summary>The recorded x86-64 run</summary><!--@log x86 10-overflow-between-locals--></details>
+
 <div class="box think"><span class="label">Think it through</span>
 <p>Most of these programs ran to the end on x86-64. For each of them, what would an attacker overwrite next? Which
 would you expect a check on <em>addresses</em> to catch, and which need a check on <em>pointers</em>?</p></div>
@@ -203,7 +217,7 @@ the disassembly. In 07's <code>main</code> on Capstone, for example, the store t
 </div>
 
 <h2 id="predict">Your predictions</h2>
-<p>You have now seen all nine programs and what each one did on x86-64. Before reading on, predict what each memory
+<p>You have now seen all ten programs and what each one did on x86-64. Before reading on, predict what each memory
 error does on three machines: x86-64 built as above; x86-64 with AddressSanitizer, a compiler option that adds checks
 in software (Chapter 0 introduces it, Chapter 5 explains it); and Capstone. Program 09 is legal C, so it is not in the
 grid. The grid's foot says what counts as stopped. Chapter 5 scores your answers against the recorded runs.</p>

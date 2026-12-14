@@ -14,13 +14,13 @@ Below: one pointer and four accesses through it, each tied to a recorded run.</p
 
 <h2 id="question">The question this tutorial answers</h2>
 <p><b>Capstone</b> is an extension of the RISC-V instruction set, and a processor that implements it. On Capstone a pointer is not a bare number. It is a <em>capability</em>: an address together with the range of memory
-it may reach and a link to the lifetime of the object it points to. Eight short C programs with one memory error each,
+it may reach and a link to the lifetime of the object it points to. Nine short C programs with one memory error each,
 and one legal C program, were compiled for Capstone and run in QEMU, an emulator of the processor, and on a Capstone
 processor implemented on an FPGA board. The same programs ran on an ordinary x86-64 machine, with and without
 AddressSanitizer.</p>
 <p>So the question is not "does the hardware catch bugs?" but, for each program: <b>does any check stop it, which
 check, on which machine, and why do the others miss it?</b> The answer differs from program to program, and not every
-bug is stopped. At the end of Chapter 1, once you have seen all nine programs, you predict the answer for each one;
+bug is stopped. At the end of Chapter 1, once you have seen all ten programs, you predict the answer for each one;
 Chapter 5 scores your predictions against the recorded runs.</p>
 
 <section class="objectives">
@@ -54,7 +54,7 @@ similar access, and are drawn to explain it. When a record does not show somethi
 <h2 id="chapter-list">The chapters</h2>
 <div class="cards">
 <a class="card" href="intro.html" data-page="intro.html"><span class="n">00</span><b>Why memory safety</b><span>What a memory-safety error is, how often it is behind real attacks, and the defences in use today.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="bugs.html" data-page="bugs.html"><span class="n">01</span><b>The bugs</b><span>Nine programs, what each one does on an ordinary machine, and your predictions for the others.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="bugs.html" data-page="bugs.html"><span class="n">01</span><b>The bugs</b><span>Ten programs, what each one does on an ordinary machine, and your predictions for the others.</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">02</span><b>Under the hood</b><span>What a capability is, where its bounds come from, and what <code>free</code> does to it.</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="hardware.html" data-page="hardware.html"><span class="n">03</span><b>Hardware</b><span>Step through five of the bugs Capstone stops, on the heap and the stack, and decode the exception each raises.</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="limits.html" data-page="limits.html"><span class="n">04</span><b>The edges</b><span>What capabilities do not catch, what they refuse, and what they cost.</span><span class="check" aria-hidden="true">✓</span></a>

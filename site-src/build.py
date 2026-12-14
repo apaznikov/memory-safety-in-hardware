@@ -49,7 +49,7 @@ PAGES = [  # file, nav label, chapter, title, description
     ('intro.html', 'Why', '0', 'Why memory safety',
      'What a memory-safety error is, why it matters, the defences in use today, and where this tutorial fits.'),
     ('bugs.html', 'The bugs', '1', 'The bugs',
-     'Eight short C programs with classic memory errors and one legal one, what they do on an ordinary machine, and '
+     'Nine short C programs with classic memory errors and one legal one, what they do on an ordinary machine, and '
      'your predictions.'),
     ('under-the-hood.html', 'Under the hood', '2', 'Under the hood',
      'What a capability is, where its bounds come from, and how freeing an object revokes it.'),

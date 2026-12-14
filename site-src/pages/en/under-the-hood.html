@@ -124,7 +124,7 @@ then a <code>shrink</code>):</p>
 <code>strcpy</code>. Is narrowing there enough? Suppose <code>greet</code> had a second local array next to
 <code>buf</code>, and <code>greet</code>'s own code wrote past the end of <code>buf</code> into it, without calling
 anything. Would that store be refused?</p>
-<details><summary>Answer (partly recorded, partly reasoned)</summary>
+<details><summary>Answer (recorded)</summary>
 <p>The records show half of it. In program 08's <code>main</code>, the pointer <code>u</code> lives in a
 <code>volatile</code> local on <code>main</code>'s own stack, and <code>main</code> stores it there and reads it back
 itself, with no call in between. Both accesses go through a capability narrowed to that 16-byte slot
@@ -133,12 +133,16 @@ itself, with no call in between. Both accesses go through a capability narrowed 
 So the compiler narrows a function's own accesses to its stack objects too, not only addresses that leave the
 function. The registers <code>main</code> saves on entry are different: they go through <code>sp</code>, with the
 whole stack's bounds.</p>
-<p>The overflow itself is reasoned, not run: no recorded program writes past one local array into another. The
-compiler's instruction selector narrows every pointer to a local array, and every load or store base derived from one,
-to that object (the <code>-capstone-shrink-stack</code> option, on by default), as 08 shows. A store at an index past the
-end of one local array would then be checked against that array's own bounds and refused with cause 28, as in program
-04. A constant index that is plainly out of range is different: the compiler warns, and as undefined behaviour the store
-may be removed altogether.</p>
+<p>Program 10 is exactly this case, and it was run. Its <code>main</code> has two local arrays and passes neither
+address to any function. Each array gets a capability narrowed to its own 16 bytes, and the store
+<code>a[distance] = 'X'</code> goes through <code>a</code>'s: <code>shrink s3, a2, a3</code> narrows <code>a</code>,
+then <code>cincoffset a0, s3, a0</code> moves the cursor by <code>distance</code> and <code>sb a1, 0x0(a0)</code>
+stores ('X' is 0x58).</p>
+<!--@excerpt runs/2026-12-15/disasm/10-main.capstone.txt 12-12 14-14 20-22 73-77 hl=22,77-->
+<p>The store was refused with cause 28 at exactly that instruction, the same check as program 04's on the heap
+(Chapter 3 decodes it). The compiler narrows every pointer to a local array, and every load or store base derived from
+one, to that object (its <code>-capstone-shrink-stack</code> option, on by default), whether or not the address
+leaves the function.</p>
 <p>What narrowing does not cover: the compiler's own slots, such as saved registers and arguments passed on the stack
 (C code cannot name them); an overflow
 inside one object, such as from one field of a struct into the next (program 08, Chapter 4); and hand-written
