@@ -8,6 +8,13 @@
     other: ''
   };
   var COLS = ['m_x86', 'm_asan', 'm_qemu', 'm_board'];
+  /* cells whose recorded outcome flips under another build or an ASan run-time option, each such configuration run on
+     the same host (runs/2026-12-14/x86-variants): x86-64 04 and 07 (Ubuntu's gcc 13 with its default _FORTIFY_SOURCE
+     aborts both; clang with -fstack-protector-strong or -D_FORTIFY_SOURCE=2 aborts 04), ASan 02 (quarantine_size_mb=0)
+     and ASan 09 (detect_stack_use_after_return=0). They are shown, marked, and not scored. Key: program:column. */
+  var DEPENDS = { '04-stack-overflow:0': 1, '07-intra-object:0': 1, '02-use-after-free:1': 1, '09-use-after-return:1': 1 };
+  function depends(prog, j) { return !!DEPENDS[prog + ':' + j]; }
+  function depMark() { return W.el('sup', { class: 'dep', title: W.t('dep_title'), style: 'margin-left:3px;font-weight:700;color:var(--warn)', text: '\u2020' }); }
 
   /* the detection matrix. Memory errors are counted; legal C (program 08) is shown apart and not counted. With
      opts.predictions it also shows the reader's own predictions next to the records and scores them. */
@@ -39,10 +46,13 @@
           var tag = W.el('span', { class: 'tag ' + c.cls + (c.kind === 'caught' ? ' solid' : ''), title: c.text, html: (ICON[c.kind] || '') + '<span></span>' });
           tag.lastChild.textContent = shortText(c);
           td.appendChild(tag);
+          if (r.kind === 'memory-error' && depends(r.prog, j)) td.appendChild(depMark());
         }
         if (opts && opts.predictions && r.kind === 'memory-error' && c && (c.kind === 'caught' || c.kind === 'missed')) {
           var guess = opts.predictions[r.prog + ':' + j];
-          if (guess) {
+          if (guess && depends(r.prog, j)) {
+            td.appendChild(W.el('span', { class: 'guess', title: W.t('dep_title'), text: W.t('you_' + guess) + ' \u00b7 ' + W.t('dep_word') }));
+          } else if (guess) {
             var hit = guess === c.kind;
             td.appendChild(W.el('span', { class: 'guess ' + (hit ? 'hit' : 'miss'), title: W.t('your_guess'), text: (hit ? '\u2713 ' : '\u2715 ') + W.t('you_' + guess) }));
           }
@@ -66,10 +76,12 @@
         if (r.kind !== 'memory-error') return;
         r.cells.forEach(function (c, j) {
           var g = mine[r.prog + ':' + j];
-          if (g && c && (c.kind === 'caught' || c.kind === 'missed')) { tot++; if (g === c.kind) hits++; }
+          if (g && c && (c.kind === 'caught' || c.kind === 'missed') && !depends(r.prog, j)) { tot++; if (g === c.kind) hits++; }
         });
       });
       f.body.appendChild(W.el('p', { class: 'score', html: W.t('score_line', { h: hits, t: tot }) }));
+    } else {
+      f.body.appendChild(W.el('p', { class: 'score', html: W.t('score_none') }));
     }
     f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, matrixTable(rows, { predictions: mine })));
     f.body.appendChild(W.el('div', { class: 'legend', style: 'margin:12px 0 0' }, [
@@ -78,7 +90,8 @@
       W.el('span', { html: '<span class="tag legal">' + W.t('lg_legal') + '</span>' })]));
   });
 
-  /* the start page: predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. */
+  /* the end of Chapter 1: predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. A cell in
+     DEPENDS can be predicted for the stated build, but is marked and not scored. */
   W.register('predict', function (root) {
     var rows = W.EDU.matrix.filter(function (r) { return r.kind === 'memory-error'; });
     var preds = W.store.get('predictions', {}) || {};
@@ -96,17 +109,18 @@
           var v = preds[key] === undefined ? 'caught' : preds[key] === 'caught' ? 'missed' : undefined;
           if (v) preds[key] = v; else delete preds[key];
           W.store.set('predictions', preds);
+          document.dispatchEvent(new CustomEvent('edu-predictions'));
           b.className = 'pcell ' + (v || 'none'); b.textContent = label(v);
           b.setAttribute('aria-label', r.title + ', ' + W.t(j === 2 ? 'm_cap' : COLS[j]) + ': ' + label(v));
           upd();
         });
-        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(j === 2 ? 'm_cap' : COLS[j]) }, b));
+        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(j === 2 ? 'm_cap' : COLS[j]), style: depends(r.prog, j) ? 'white-space:nowrap' : null }, depends(r.prog, j) ? [b, depMark()] : b));
       });
       tb.appendChild(tr);
     });
     f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, tb));
     var reset = W.el('button', { class: 'btn', type: 'button', text: W.t('pred_reset') });
-    reset.addEventListener('click', function () { preds = {}; W.store.set('predictions', preds); root.innerHTML = ''; W.mount(root); });
+    reset.addEventListener('click', function () { preds = {}; W.store.set('predictions', preds); root.innerHTML = ''; W.mount(root); document.dispatchEvent(new CustomEvent('edu-predictions')); });
     f.body.appendChild(W.el('div', { class: 'controls' }, [count, reset, W.el('a', { class: 'btn primary', href: 'asan.html#matrix', text: W.t('pred_check') })]));
     upd();
   });
@@ -171,4 +185,43 @@
     var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
     return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p;
   }
+
+  /* Comments hidden in a program listing (build.py src_block): a comment that would answer a question on the page is
+     replaced by a labelled marker. It comes back when you click the marker, when you answer the quiz in the same
+     section (kind "quiz"), or when you have predicted all three machines for that program in the grid (kind "grid"). */
+  function revealGroup(g) {
+    document.querySelectorAll('.hid-cmt[data-group="' + g + '"]').forEach(function (n) {
+      n.parentNode.replaceChild(document.createTextNode(n.getAttribute('data-orig')), n);
+    });
+  }
+  function sectionQuiz(pre) {
+    for (var e = pre.nextElementSibling; e; e = e.nextElementSibling) {
+      if (/^H[1-3]$/.test(e.tagName)) return null;
+      if (e.matches('.quiz')) return e;
+    }
+    return null;
+  }
+  function initHidden() {
+    document.addEventListener('click', function (ev) {
+      var b = ev.target.closest && ev.target.closest('button.hid-cmt');
+      if (b) revealGroup(b.getAttribute('data-group'));
+    });
+    document.querySelectorAll('button.hid-cmt[data-kind="quiz"]').forEach(function (b) {
+      var q = sectionQuiz(b.closest('pre')), rv = q && q.querySelector('.reveal'), g = b.getAttribute('data-group');
+      if (!rv) return;
+      if (!rv.hidden) { revealGroup(g); return; }
+      var mo = new MutationObserver(function () { if (!rv.hidden) { mo.disconnect(); revealGroup(g); } });
+      mo.observe(rv, { attributes: true, attributeFilter: ['hidden'] });
+    });
+    function gridCheck() {
+      var preds = W.store.get('predictions', {}) || {};
+      document.querySelectorAll('button.hid-cmt[data-kind="grid"]').forEach(function (b) {
+        var p = b.getAttribute('data-prog');
+        if (preds[p + ':0'] && preds[p + ':1'] && preds[p + ':2']) revealGroup(b.getAttribute('data-group'));
+      });
+    }
+    document.addEventListener('edu-predictions', gridCheck);
+    gridCheck();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initHidden); else initHidden();
 })();

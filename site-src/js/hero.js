@@ -1,6 +1,9 @@
 /* hero.js: the start page's drawing. One capability for a 16-byte buffer, drawn as an engineering sheet, and four
    accesses through it. Each outcome is one a recorded run produced; where the access drawn here differs in detail from
-   the recorded one, the caption says so (tagged model). Plays once on load unless reduced motion is set. */
+   the recorded one, the caption says so (tagged model). Only the in-bounds access is shown with its outcome on load.
+   The other three (past the end, after free, through a forged pointer) are questions the reader predicts for programs
+   01, 02 and 08 at the end of Chapter 1: each is drawn as the plain access with a "?", without the revocation or the
+   missing bounds that would answer it, until the reader asks for the recorded outcome. */
 (function () {
   'use strict';
   var W = window.W;
@@ -12,28 +15,33 @@
     var cause = function (p) { return P[p] && P[p].faults.length ? P[p].faults[0].cause : null; };
     var acts = [
       { id: 'in', code: "p[15] = 'A'", idx: n - 1, ok: true, prov: 'model', say: W.t('hero_in'), from: '01-heap-overflow' },
-      { id: 'out', code: "p[16] = 'A'", idx: n, ok: false, cause: cause('01-heap-overflow'), prov: 'rec', say: W.t('hero_out'), from: '01-heap-overflow' }
+      { id: 'out', code: "p[16] = 'A'", idx: n, ok: false, cause: cause('01-heap-overflow'), ask: true, prov: 'rec', say: W.t('hero_out'), from: '01-heap-overflow' }
     ];
-    if (cause('02-use-after-free')) acts.push({ id: 'free', code: "free(p); p[0] = 'A'", idx: 0, ok: false, cause: cause('02-use-after-free'), revoked: true, prov: 'model', say: W.t('hero_free'), from: '02-use-after-free' });
-    if (cause('08-forged-pointer')) acts.push({ id: 'forge', code: "p = (char *)addr; p[0] = 'A'", idx: 0, ok: false, cause: cause('08-forged-pointer'), forged: true, prov: 'rec', say: W.t('hero_forge'), from: '08-forged-pointer' });
+    if (cause('02-use-after-free')) acts.push({ id: 'free', code: "free(p); p[0] = 'A'", idx: 0, ok: false, cause: cause('02-use-after-free'), revoked: true, ask: true, prov: 'model', say: W.t('hero_free'), from: '02-use-after-free' });
+    if (cause('08-forged-pointer')) acts.push({ id: 'forge', code: "p = (char *)addr; p[0] = 'A'", idx: 0, ok: false, cause: cause('08-forged-pointer'), forged: true, ask: true, prov: 'rec', say: W.t('hero_forge'), from: '08-forged-pointer' });
+    var revealed = {};
+    function hidden(a) { return a.ask && !revealed[a.id]; }
 
     var wrap = W.el('div', { class: 'sheet' });
     var figure = W.el('div', { class: 'mem sheet-fig' });
     var segBox = W.el('div', { class: 'sheet-controls' });
     var caption = W.el('div', { class: 'sheet-caption', 'aria-live': 'polite' });
-    wrap.appendChild(figure); wrap.appendChild(segBox); wrap.appendChild(caption);
+    var tbLine = W.el('div', { class: 'mono', style: 'font-size:.72rem;letter-spacing:.06em;color:var(--muted);margin:0 0 6px', hidden: true });
+    var hint = W.el('p', { style: 'margin:8px 0 0;font-size:.85rem;color:var(--muted)', text: W.t('hero_hint') });
+    wrap.appendChild(tbLine); wrap.appendChild(figure); wrap.appendChild(segBox); wrap.appendChild(hint); wrap.appendChild(caption);
     root.appendChild(wrap);
     var btns = acts.map(function (a) {
       var b = W.el('button', { type: 'button', class: 'access-btn', 'aria-pressed': 'false' }, [W.el('code', { text: a.code })]);
-      b.addEventListener('click', function () { stopAuto(); show(a, true); });
+      b.addEventListener('click', function () { show(a, true); });
       segBox.appendChild(b);
       return b;
     });
 
     function draw(a) {
       var total = n + N_OUT, Wd = PAD * 2 + total * CW, H = 262, cy = 116, x = function (k) { return PAD + k * CW; };
+      var ask = hidden(a), revoked = a.revoked && !ask, forged = a.forged && !ask;
       var s = W.svg('svg', { class: 'mem-svg sheet-svg', viewBox: '0 0 ' + Wd + ' ' + H, width: Wd, height: H, role: 'img',
-        'aria-label': W.t('hero_aria', { code: a.code, res: a.ok ? W.t('allowed') : W.t('refused_cause', { cause: a.cause }) }) });
+        'aria-label': W.t('hero_aria', { code: a.code, res: ask ? W.t('hero_ask') : a.ok ? W.t('allowed') : W.t('refused_cause', { cause: a.cause }) }) });
       s.appendChild(W.svg('defs', null, [W.svg('pattern', { id: 'hatch-hero', width: 8, height: 8, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, [W.svg('rect', { width: 3, height: 8, fill: 'var(--hatch)' })])]));
       // sheet frame, registration marks, title block
       s.appendChild(W.svg('rect', { class: 'sheet-frame', x: 8, y: 8, width: Wd - 16, height: H - 16, rx: 6 }));
@@ -41,30 +49,40 @@
         s.appendChild(W.svg('path', { class: 'sheet-mark', d: 'M' + (c[0] - 7) + ' ' + c[1] + 'h14M' + c[0] + ' ' + (c[1] - 7) + 'v14' }));
         s.appendChild(W.svg('circle', { class: 'sheet-mark', cx: c[0], cy: c[1], r: 4, fill: 'none' }));
       });
-      var tbW = 280, tbX = Wd - 34 - tbW, tbY = 20;
-      s.appendChild(W.svg('rect', { class: 'sheet-tb', x: tbX, y: tbY, width: tbW, height: 38 }));
-      s.appendChild(W.svg('line', { class: 'sheet-tb-line', x1: tbX + 86, x2: tbX + 86, y1: tbY, y2: tbY + 38 }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 10, y: tbY + 16, text: 'SHEET 00' }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 10, y: tbY + 31, text: 'CAPSTONE' }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 96, y: tbY + 16, text: 'p = malloc(16)' }));
-      s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 96, y: tbY + 31, text: W.t('hero_tb', { run: E.run.split('/').pop() }) }));
+      /* the title block. Its columns are sized from their text (the translated labels differ in length). When the
+         sheet is wider than the screen, it scrolls, and the block would sit cut off at its right edge; it is then
+         written as a line above the drawing instead. */
+      var tb = [W.t('hero_sheet'), 'CAPSTONE', 'p = malloc(16)', W.t('hero_tb', { run: E.run.split('/').pop() })];
+      var narrow = figure.clientWidth > 0 && figure.clientWidth < Wd;
+      tbLine.hidden = !narrow;
+      tbLine.textContent = tb.join(' \u00b7 ');
+      if (!narrow) {
+        var colA = Math.max(tb[0].length * 8.1, tb[1].length * 7.4) + 22, colB = Math.max(tb[2].length * 8.1, tb[3].length * 7.4) + 22;
+        var tbW = colA + colB, tbX = Wd - 34 - tbW, tbY = 20;
+        s.appendChild(W.svg('rect', { class: 'sheet-tb', x: tbX, y: tbY, width: tbW, height: 38 }));
+        s.appendChild(W.svg('line', { class: 'sheet-tb-line', x1: tbX + colA, x2: tbX + colA, y1: tbY, y2: tbY + 38 }));
+        s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 10, y: tbY + 16, text: tb[0] }));
+        s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 10, y: tbY + 31, text: tb[1] }));
+        s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + colA + 10, y: tbY + 16, text: tb[2] }));
+        s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + colA + 10, y: tbY + 31, text: tb[3] }));
+      }
       // cells
       for (var k = 0; k < total; k++) {
         var inside = k < n, cls = 'cell' + (inside ? '' : ' outside');
         if (a.ok && k === a.idx) cls += ' written';
         s.appendChild(W.svg('rect', { class: cls, x: x(k) + 2, y: cy, width: CW - 4, height: 52, rx: 6 }));
-        if (inside && a.revoked) s.appendChild(W.svg('rect', { class: 'hatch-sweep', x: x(k) + 2, y: cy, width: CW - 4, height: 52, rx: 6, fill: 'url(#hatch-hero)', style: 'animation-delay:' + (k * 22) + 'ms' }));
+        if (inside && revoked) s.appendChild(W.svg('rect', { class: 'hatch-sweep', x: x(k) + 2, y: cy, width: CW - 4, height: 52, rx: 6, fill: 'url(#hatch-hero)', style: 'animation-delay:' + (k * 22) + 'ms' }));
         if (a.ok && k === a.idx) s.appendChild(W.svg('text', { class: 'cell-txt', x: x(k) + CW / 2, y: cy + 26, style: 'font-size:16px', text: 'A' }));
         if (k % 4 === 0 || k === n) s.appendChild(W.svg('text', { class: 'addr', x: x(k) + CW / 2, y: cy + 70, 'text-anchor': 'middle', text: String(k) }));
       }
       // the capability as a dimension line over [lo, hi)
-      if (!a.forged) {
-        var y0 = cy - 40, rev = a.revoked ? ' revoked' : '';
+      if (!forged) {
+        var y0 = cy - 40, rev = revoked ? ' revoked' : '';
         s.appendChild(W.svg('path', { class: 'dim' + rev, d: 'M' + x(0) + ' ' + (cy - 6) + 'V' + (y0 - 10) + 'M' + x(n) + ' ' + (cy - 6) + 'V' + (y0 - 10) }));
         s.appendChild(W.svg('path', { class: 'dim' + rev, d: 'M' + (x(0) + 10) + ' ' + y0 + 'H' + (x(n) - 10) }));
         s.appendChild(W.svg('path', { class: 'dim-arrow' + rev, d: 'M' + x(0) + ' ' + y0 + 'l12 -6v12zM' + x(n) + ' ' + y0 + 'l-12 -6v12z' }));
         s.appendChild(W.svg('rect', { class: 'dim-label-bg', x: x(n / 2) - 120, y: y0 - 15, width: 240, height: 28, rx: 5 }));
-        s.appendChild(W.svg('text', { class: 'dim-label' + rev, x: x(n / 2), y: y0 + 5, 'text-anchor': 'middle', text: 'p · ' + W.t('{n} bytes', { n: n }) + (a.revoked ? ' · ' + W.t('revoked_word') : '') }));
+        s.appendChild(W.svg('text', { class: 'dim-label' + rev, x: x(n / 2), y: y0 + 5, 'text-anchor': 'middle', text: 'p · ' + W.t('{n} bytes', { n: n }) + (revoked ? ' · ' + W.t('revoked_word') : '') }));
         s.appendChild(W.svg('text', { class: 'callout', x: x(0), y: y0 - 22, text: 'base ' + W.hex(lo) }));
         s.appendChild(W.svg('text', { class: 'callout', x: x(n), y: y0 - 22, 'text-anchor': 'end', text: 'end ' + W.hex(hi) }));
       } else {
@@ -72,13 +90,19 @@
         s.appendChild(W.svg('text', { class: 'callout dim-none', x: x(0), y: cy - 26, text: W.t('hero_nobounds') }));
       }
       // the access
-      var px = x(a.idx) + CW / 2, bad = !a.ok;
+      var px = x(a.idx) + CW / 2, bad = !a.ok, red = bad && !ask;
       s.setAttribute('data-focus', (px / Wd).toFixed(4));
-      s.appendChild(W.svg('path', { class: 'probe-line' + (bad ? ' refused' : ''), d: 'M' + px + ' ' + (cy + 128) + 'V' + (cy + 62) }));
-      s.appendChild(W.svg('path', { class: 'probe' + (bad ? ' refused' : ''), d: 'M' + (px - 9) + ' ' + (cy + 70) + 'L' + px + ' ' + (cy + 56) + 'L' + (px + 9) + ' ' + (cy + 70) + 'Z' }));
+      s.appendChild(W.svg('path', { class: 'probe-line' + (red ? ' refused' : ''), d: 'M' + px + ' ' + (cy + 128) + 'V' + (cy + 62) }));
+      s.appendChild(W.svg('path', { class: 'probe' + (red ? ' refused' : ''), d: 'M' + (px - 9) + ' ' + (cy + 70) + 'L' + px + ' ' + (cy + 56) + 'L' + (px + 9) + ' ' + (cy + 70) + 'Z' }));
       var nearLeft = px < 240;
       s.appendChild(W.svg('text', { class: 'probe-code', x: nearLeft ? px + 14 : px, y: cy + 124, 'text-anchor': nearLeft ? 'start' : 'middle', text: a.code }));
-      if (bad) {
+      if (bad && ask) {
+        var qw = 58, qh = 58, qx = Math.min(Wd - qw - 30, px + 18), qy = cy - 10;
+        var q = W.svg('g', { class: 'svg-stamp hero-ask', style: '--stamp-ink: var(--access)', transform: 'translate(' + qx + ' ' + qy + ')' });
+        q.appendChild(W.svg('rect', { width: qw, height: qh, rx: 8, class: 'st-box', 'stroke-dasharray': '5 4' }));
+        q.appendChild(W.svg('text', { x: qw / 2, y: 41, class: 'st-num', style: 'font-size:30px', text: W.t('hero_q') }));
+        s.appendChild(q);
+      } else if (bad) {
         s.appendChild(W.svg('rect', { x: x(a.idx) + 1, y: cy - 1, width: CW - 2, height: 54, rx: 7, fill: 'var(--refuse-soft)', stroke: 'var(--refuse)', 'stroke-width': 3 }));
         var sw = 96, sh = 58, sx = Math.min(Wd - sw - 30, px + 18), sy = cy - 10;
         var g = W.svg('g', { class: 'svg-stamp' + (W.reduced ? '' : ' anim'), transform: 'translate(' + sx + ' ' + sy + ') rotate(-6 ' + (sw / 2) + ' ' + (sh / 2) + ')' });
@@ -95,18 +119,16 @@
       btns.forEach(function (b, i) { b.setAttribute('aria-pressed', acts[i] === a ? 'true' : 'false'); });
       figure.innerHTML = ''; figure.appendChild(draw(a)); W.focusScroll(figure);
       caption.innerHTML = '';
+      if (hidden(a)) {
+        var go = W.el('button', { type: 'button', class: 'btn', text: W.t('hero_show') });
+        go.addEventListener('click', function () { revealed[a.id] = true; show(a, true); });
+        caption.appendChild(W.el('span', { class: 'tag plain', text: W.t('hero_q') }));
+        caption.appendChild(W.el('span', { class: 'sheet-say' }, [W.t('hero_ask') + ' ', go]));
+        return;
+      }
       caption.appendChild(W.el('span', { class: 'tag ' + (a.ok ? 'done' : 'caught solid'), text: a.ok ? W.t('allowed') : W.t('refused_cause', { cause: a.cause }) }));
       caption.appendChild(W.el('span', { class: 'sheet-say' }, [a.say + ' ', W.prov(a.prov), ' ', W.el('a', { href: W.replayHref(a.from), text: W.t('see_run', { p: a.from }) })]));
     }
-    var timer = null, step = 0;
-    function stopAuto() { if (timer) { clearInterval(timer); timer = null; } }
     show(acts[0]);
-    if (!W.reduced) {
-      timer = setInterval(function () {
-        step++;
-        if (step >= acts.length) { stopAuto(); show(acts[1]); return; }
-        show(acts[step]);
-      }, 1600);
-    } else show(acts[1]);
   });
 })();

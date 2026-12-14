@@ -13,7 +13,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765').rstrip('/')
-PAGES = ['index.html', 'bugs.html', 'under-the-hood.html', 'hardware.html', 'limits.html', 'asan.html',
+PAGES = ['index.html', 'intro.html', 'bugs.html', 'under-the-hood.html', 'hardware.html', 'limits.html', 'asan.html',
          'exercises.html', 'instructors.html', 'glossary.html']
 fails = []
 
@@ -100,15 +100,27 @@ def main():
                     lab.locator('input[type=range]').fill(str(idx))
                     tags = lab.locator('.capcard .tag').all_inner_texts()
                     check((I['refused'] in tags[2]) == cap_refused, f'lab a[{idx}]: Capstone {"refuses" if cap_refused else "allows"}')
-            if name == 'index.html':
+            if name == 'bugs.html':
                 cells = pg.locator('[data-widget=predict] .pcell')
                 check(cells.count() == 24, f'prediction grid has 24 cells (got {cells.count()})')
                 cells.first.click()
                 check(pg.evaluate("JSON.parse(localStorage.getItem('edu-predictions'))") is not None, 'a prediction is saved')
+                check(pg.locator('button.hid-cmt[data-kind=quiz]').count() == 0, 'answering a quiz shows the comments hidden for it')
+                hid = pg.locator('button.hid-cmt')
+                n_hid = hid.count()
+                check(n_hid >= 1, f'bugs.html: {n_hid} hidden comments')
+                hid.first.click()
+                check(pg.locator('button.hid-cmt').count() == n_hid - 1, 'a hidden comment shows on click')
+            if name == 'index.html':
                 btns = pg.locator('.access-btn')
                 for k in range(btns.count()):
                     btns.nth(k).click()
-                check(pg.locator('.sheet .svg-stamp .st-num').count() == 1, 'hero ends on a refusal stamp')
+                    show = pg.locator('.sheet-caption .btn')
+                    if show.count():
+                        check(pg.locator('.sheet .svg-stamp .st-num').text_content() == '?', f'hero access {k} asks before it shows')
+                        show.click()
+                last = E['qemu']['programs']['08-forged-pointer']['faults'][0]['cause']
+                check(pg.locator('.sheet .svg-stamp .st-num').count() == 1 and pg.locator('.sheet .svg-stamp .st-num').text_content() == str(last), f'hero ends on a refusal stamp, cause {last}')
             if name == 'under-the-hood.html':
                 tl = pg.locator('[data-widget=timeline]')
                 first = I['step_n'].replace('{n}', '1').replace('{of}', '5').upper()

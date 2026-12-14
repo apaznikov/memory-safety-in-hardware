@@ -46,12 +46,14 @@ ACK = ('This material was developed with the help of AI tools (Claude); we thank
 PAGES = [  # file, nav label, chapter, title, description
     ('index.html', 'Start', '', 'Memory safety in hardware',
      'An interactive tutorial: C memory errors run on Capstone, a RISC-V processor that checks every pointer in hardware.'),
+    ('intro.html', 'Why', '0', 'Why memory safety',
+     'What a memory-safety error is, why it matters, the defences in use today, and where this tutorial fits.'),
     ('bugs.html', 'The bugs', '1', 'The bugs',
-     'Nine short C programs with classic memory errors, and what they do on an ordinary machine.'),
+     'Nine short C programs with classic memory errors, what they do on an ordinary machine, and your predictions.'),
     ('under-the-hood.html', 'Under the hood', '2', 'Under the hood',
      'What a capability is, where its bounds come from, and how freeing an object revokes it.'),
     ('hardware.html', 'Hardware', '3', 'Hardware',
-     'Step through each bug on Capstone, in QEMU and on an FPGA board, and decode the exception it raises.'),
+     'Step through the five bugs Capstone stops on the heap and the stack, in QEMU and on an FPGA board, and decode the exception each raises.'),
     ('limits.html', 'The edges', '4', 'The edges',
      'What capabilities do not catch, what they refuse that ordinary code relies on, and what they cost.'),
     ('asan.html', 'Software checks', '5', 'Software checks: AddressSanitizer',
@@ -99,18 +101,61 @@ def esc(s):
 
 # ---------- C and log rendering ----------
 def src_block(name, data, hl=(), strip=()):
-    """A program's source, numbered. hl: line numbers to highlight. strip: lines whose trailing comment is hidden
-    behind a marker (so a comment does not give a question's answer away); the full file is one click away."""
+    """A program's source, numbered. hl: line numbers to highlight. strip: (line, kind) pairs whose comment is hidden
+    behind a labelled marker, so it does not give a question's answer away. The comment may be trailing, on a line of
+    its own, or a line of a block comment; consecutive lines of one kind form one group. No line is added or removed, so
+    line numbers stay those of the file. The original text travels in data-orig: charts.js restores it on a click, when
+    the quiz in the same section is answered (kind 'quiz'), or when the reader has predicted that program in the grid
+    (kind 'grid'). Without JavaScript the marker stays, and the full file is behind the "source" link."""
     if name not in data['sources']:
         raise BuildError(f'no source programs/{name}.c')
     lines = data['sources'][name].rstrip('\n').split('\n')
-    for n in strip:
-        if not re.search(r'/\*.*\*/\s*$', lines[n - 1]):
-            raise BuildError(f'{name}: line {n} has no trailing comment to hide')
-        lines[n - 1] = re.sub(r'\s*/\*.*\*/\s*$', '   /* … */', lines[n - 1])
-    out = [f'<span class="ln{" hl" if i + 1 in hl else ""}" data-ln="{i + 1}">{h or " "}</span>'
-           for i, h in enumerate(H.c('\n'.join(lines)))]
+    hidden, groups = {}, []
+    for n, kind in sorted(strip):
+        l = lines[n - 1]
+        st = l.lstrip()
+        if st.startswith('*') and not st.startswith('*/'):
+            a = l.index('*') + 1
+        elif '/*' in l:
+            a = l.index('/*') + 2
+        else:
+            raise BuildError(f'{name}: line {n} has no comment to hide')
+        b = l.rindex('*/') if l.rstrip().endswith('*/') and l.rindex('*/') >= a else len(l)
+        if not l[a:b].strip():
+            raise BuildError(f'{name}: line {n} has an empty comment')
+        if groups and groups[-1][-1][0] == n - 1 and groups[-1][-1][1] == kind:
+            groups[-1].append((n, kind))
+        else:
+            groups.append([(n, kind)])
+        tok = f'HIDCMT{n}X'
+        hidden[tok] = (l[a:b], n)
+        lines[n - 1] = l[:a] + ' ' + tok + (' ' if b < len(l) else '') + l[b:]
+    first = {g[0][0]: (gi, g[0][1]) for gi, g in enumerate(groups)}
+    member = {n: gi for gi, g in enumerate(groups) for n, _ in g}
+    label = {'quiz': bt('hide_quiz', 'comment hidden until you answer'),
+             'grid': bt('hide_grid', 'comment hidden until you predict')}
+    show, why = bt('hide_show', 'show'), bt('hide_title', 'This comment gives away the answer to a question on this page (or to the '
+                                                     'prediction grid at the end of the chapter). It appears when you '
+                                                     'answer; click to show it now. The full file is behind the "source" '
+                                                     'link.')
+    style = ('font:inherit;font-style:italic;color:var(--muted);background:var(--panel-2);border:1px dashed '
+             'var(--cell-line);border-radius:4px;padding:0 5px;cursor:pointer')
+
+    def marker(m):
+        orig, n = hidden[m[0]]
+        g = f'{name}-{member[n]}'
+        if n in first:
+            kind = first[n][1]
+            return (f'<button type="button" class="hid-cmt" data-group="{esc(g)}" data-kind="{kind}" data-prog="{esc(name)}" '
+                    f'data-orig="{esc(orig)}" title="{esc(why)}" style="{style}">{esc(label[kind])} · {esc(show)}</button>')
+        return f'<span class="hid-cmt" data-group="{esc(g)}" data-orig="{esc(orig)}" style="color:var(--muted)">⋯</span>'
+    out = []
+    for i, h in enumerate(H.c('\n'.join(lines))):
+        h = re.sub(r'HIDCMT\d+X', marker, h)
+        out.append(f'<span class="ln{" hl" if i + 1 in hl else ""}" data-ln="{i + 1}">{h or " "}</span>')
     body = ''.join(out)
+    if 'HIDCMT' in body:
+        raise BuildError(f'{name}: a hidden-comment marker was not placed')
     return (f'<div class="code-title"><span>programs/{esc(name)}.c</span>'
             f'<a href="{REPO}/blob/main/programs/{esc(name)}.c">{bt("source", "source")}</a></div>'
             f'<pre class="src" data-src="{esc(name)}"><code>{body}</code></pre>')
@@ -355,14 +400,17 @@ def render_body(text, data, sc):
             lines = data['sources'].get(args[0], '').split('\n')
             for a in args[1:]:
                 key, _, val_ = a.partition('=')
+                if key not in ('mark', 'hide-comment', 'hide-for-grid'):
+                    raise BuildError(f'@src: unknown option {key}')
                 for needle in val_.split('|'):
                     needle = needle.replace('~', ' ')
                     hits = [i + 1 for i, l in enumerate(lines) if needle in l]
                     if len(hits) != 1:
                         raise BuildError(f'@src {args[0]} {key}={needle!r} matches {len(hits)} lines')
-                    (hl if key == 'mark' else strip).append(hits[0])
-                if key not in ('mark', 'hide-comment'):
-                    raise BuildError(f'@src: unknown option {key}')
+                    if key == 'mark':
+                        hl.append(hits[0])
+                    else:
+                        strip.append((hits[0], 'quiz' if key == 'hide-comment' else 'grid'))
             return src_block(args[0], data, hl, strip)
         if kind == 'log':
             return log_block(args[0], args[1], data)
