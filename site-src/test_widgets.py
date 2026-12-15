@@ -98,6 +98,33 @@ def main():
                     site = E['sites'].get(prog, {}).get('symbol', '')
                     check(fl['objdump'] in math and site in math, f'decoder {prog}: pc -> {fl["objdump"]} in {site}')
             if name == 'asan.html':
+                # the matrix: memory errors first, legal C (09) after the band; † on 7 cells; every program link lands
+                progs = pg.eval_on_selector_all('[data-widget=matrix] table.matrix tr', 'trs => trs.map(t => t.classList.contains("group") ? "band" : (t.querySelector("td.prog a") || {}).textContent || "")')
+                progs = [x for x in progs if x]
+                legal = [r['prog'] for r in E['matrix'] if r['kind'] != 'memory-error']
+                check(progs.index('band') == len(progs) - 1 - len(legal) and progs[progs.index('band') + 1:] == legal,
+                      f'matrix: memory errors first, then the band, then {legal} (got {progs})')
+                daggers = pg.locator('[data-widget=matrix] table.matrix sup.dep').count()
+                check(daggers == 7, f'matrix: 7 cells marked † (x86-64 02 08, ASan 04 05 07 08 10; got {daggers})')
+                hrefs = pg.eval_on_selector_all('[data-widget=matrix] td.prog a', 'as => as.map(a => a.getAttribute("href"))')
+                for h in hrefs:
+                    page, _, frag = h.partition('#')
+                    q = ctx.new_page()
+                    q.goto(f'{BASE}/{page or name}')
+                    q.wait_for_timeout(200)
+                    check(q.locator('#' + frag).count() == 1, f'matrix link {h} lands on an element')
+                    q.close()
+                truth = {f"{r['prog']}:{j}": r['cells'][j]['kind'] for r in E['matrix'] if r['kind'] == 'memory-error'
+                         for j in range(3) if r['cells'][j] and r['cells'][j]['kind'] in ('caught', 'missed')}
+                pg.evaluate('t => localStorage.setItem("edu-predictions", JSON.stringify(t))', truth)
+                pg.reload()
+                pg.wait_for_timeout(300)
+                want = len(truth) - pg.locator('[data-widget=matrix] table.matrix tr td:not(.cap-col) sup.dep, [data-widget=matrix] table.matrix tr td.cap-col:nth-child(4) sup.dep').count()
+                score = pg.locator('[data-widget=matrix] .score b').inner_text()
+                check(want == 20 and score.startswith('20') and score.count('20') == 2, f'matrix: the recorded outcomes as predictions score 20 of 20 (got "{score}", {want} scored)')
+                pg.evaluate('() => localStorage.removeItem("edu-predictions")')
+                pg.reload()
+                pg.wait_for_timeout(300)
                 lab = pg.locator('[data-widget=lab]')
                 sc = E['scenarios']['04-overflow-into-neighbour']
                 dist = sc['objects'][2]['lo'] - sc['objects'][0]['lo']

@@ -1,11 +1,12 @@
 # Memory safety in hardware
 
-An interactive tutorial for students. Nine short C programs, each with one classic memory error (heap and stack
+An interactive tutorial for students. Ten short C programs: nine with one classic memory error each (heap and stack
 overflows, an off-by-one, an overflow into a neighbouring object, use after free, double free, use after return, an
-overflow inside a struct, a forged pointer), run on **Capstone**, a RISC-V extension in which every pointer carries
-its own bounds and lifetime and the processor checks every access. The same programs run on an ordinary x86-64 machine,
-with and without AddressSanitizer, so each bug can be compared across four machines. Exercises come with an auto-grader
-that also runs in the browser.
+overflow inside a struct, an overflow between two local arrays) and one legal program that forges a pointer from an
+integer, run on **Capstone**, a RISC-V extension in which every data pointer carries its own bounds, a pointer to a
+heap object also carries a link to that object's lifetime, and the processor checks every access. The same programs
+run on an ordinary x86-64 machine, with and without AddressSanitizer, so each bug can be compared across four machines.
+Exercises come with a grader for boot logs that also runs in the browser.
 
 **Read it at <https://apaznikov.github.io/memory-safety-in-hardware/>**, or in Russian at
 <https://apaznikov.github.io/memory-safety-in-hardware/ru/> (English is the original). The first version is kept at
@@ -20,9 +21,11 @@ records by hand.
 | Path | Contents |
 |---|---|
 | `programs/` | The bug programs and their fixed versions; `catalog.tsv` names and classifies them (09 is legal C, not a memory error). `expected.tsv` is run 1's table (kept for its records). Formatted by clang-format in LLVM style (`.clang-format`); the reformatting and the proof that it left the compiled code unchanged are in `runs/2026-12-14/README.md`. |
-| `grader/grade.py` | The auto-grader (Python 3, no dependencies). `test_parity.py` checks that the browser grader prints exactly the same. |
-| `runs/2026-12-10/` | Run 2, which the site shows: the QEMU and FPGA result lines, the boot script, the pre-registration, image checksums, the functions each `main` calls, the x86-64 and ASan records, the ASan cost measurement, and the disassembly the pages quote. Its own `expected.tsv`. |
-| `runs/2026-12-09/` | Run 1 (programs 01-05), the record behind version 1. |
+| `grader/grade.py` | The grader (Python 3, no dependencies). Without a second argument it grades against `runs/2026-12-15/expected.tsv`. `test_parity.py` checks that the browser grader prints exactly the same. |
+| `runs/2026-12-15/` | Run 3, which the site shows: the QEMU and FPGA result lines, the boot script, the pre-registration, image checksums, the functions each `main` calls, the x86-64 and ASan records (`x86-variants/` holds the other builds and run-time options), and the disassembly the pages quote. Its own `expected.tsv`. |
+| `runs/2026-12-14/` | x86-64 variant builds under the old numbers, and the proof that reformatting the programs left the compiled code unchanged. |
+| `runs/2026-12-10/` | Run 2 (old numbers): its QEMU and FPGA result lines and its own `expected.tsv`, and the ASan cost measurement the site shows (`asan-cost.tsv`; the benchmark ran once). |
+| `runs/2026-12-09/` | Run 1 (programs 01-05, old numbers), the record behind version 1. |
 | `bench/` | The ASan cost benchmark and its runner. |
 | `site-src/` | The generator (`build.py`, `data.py`, `scenarios.py`), page sources (`pages/en/`, `pages/ru/`), widgets (`js/`), styles, fonts (SIL OFL, licences included), diagrams and interface strings (`i18n/en.json`, `i18n/ru.json`). |
 | `docs/` | The generated site, served by GitHub Pages: English in `docs/`, Russian in `docs/ru/`. `docs/v1/` is version 1, unchanged. |
@@ -34,7 +37,8 @@ Grade a recorded run (Python 3 only):
 
 ```sh
 python3 grader/grade.py runs/2026-12-15/qemu.result-lines.txt  runs/2026-12-15/expected.tsv
-python3 grader/grade.py runs/2026-12-10/board.result-lines.txt runs/2026-12-10/expected.tsv
+python3 grader/grade.py runs/2026-12-15/board.result-lines.txt runs/2026-12-15/expected.tsv
+python3 grader/grade.py runs/2026-12-10/board.result-lines.txt runs/2026-12-10/expected.tsv     # run 2
 python3 grader/grade.py runs/2026-12-09/qemu-twin.result-lines.txt programs/expected.tsv     # run 1
 ```
 
@@ -105,7 +109,7 @@ the programs were compiled from.
 
 ## Licence
 
-Code under the MIT License, text, diagrams and recorded runs under CC BY 4.0, fonts under the SIL Open Font License;
+Code under the MIT License; text, diagrams and recorded runs under CC BY 4.0; fonts under the SIL Open Font License;
 see [LICENSE](LICENSE).
 
 ---

@@ -9,16 +9,33 @@
   };
   var COLS = ['m_x86', 'm_asan', 'm_qemu', 'm_board'];
   /* cells whose recorded outcome flips under another build or an ASan run-time option, each such configuration run on
-     the same host (runs/2026-12-14/x86-variants): x86-64 02 and 08 (Ubuntu's gcc 13 with its default _FORTIFY_SOURCE
-     aborts both; clang with -fstack-protector-strong or -D_FORTIFY_SOURCE=2 aborts 02), ASan 05 (quarantine_size_mb=0)
-     and ASan 07 (detect_stack_use_after_return=0). They are shown, marked, and not scored. Key: program:column. */
-  var DEPENDS = { '02-stack-overflow:0': 1, '08-intra-object:0': 1, '05-use-after-free:1': 1, '08-intra-object:1': 1, '07-use-after-return:1': 1 };
+     the same host (runs/2026-12-15/x86-variants): x86-64 02 and 08 (Ubuntu's gcc 13 with its default _FORTIFY_SOURCE
+     aborts both; clang with -fstack-protector-strong or -D_FORTIFY_SOURCE=2 aborts 02), ASan 04 and 10
+     (-fsanitize=address,pointer-subtract with detect_invalid_pointer_pairs=1 stops both at b - a, records
+     *.asan-pointer-pairs), ASan 05 (quarantine_size_mb=0), ASan 07 (detect_stack_use_after_return=0) and ASan 08 (gcc's
+     ASan build is fortified). They are shown, marked, and not scored. Key: program:column. */
+  var DEPENDS = { '02-stack-overflow:0': 1, '08-intra-object:0': 1, '04-overflow-into-neighbour:1': 1, '05-use-after-free:1': 1,
+    '07-use-after-return:1': 1, '08-intra-object:1': 1, '10-overflow-between-locals:1': 1 };
   function depends(prog, j) { return !!DEPENDS[prog + ':' + j]; }
   function depMark() { return W.el('sup', { class: 'dep', title: W.t('dep_title'), style: 'margin-left:3px;font-weight:700;color:var(--warn)', text: '\u2020' }); }
 
-  /* the detection matrix. Memory errors are counted; legal C (program 09) is shown apart and not counted. With
-     opts.predictions it also shows the reader's own predictions next to the records and scores them. */
+  /* where each program's replay is: its own page if the replay is on it, else this map. Program 10 has no replay; its
+     section in Chapter 3 shows the store and the records. */
+  var REPLAY_AT = { '01': 'hardware.html', '02': 'hardware.html', '04': 'hardware.html', '05': 'hardware.html',
+    '06': 'hardware.html', '03': 'limits.html', '07': 'limits.html', '08': 'limits.html', '09': 'limits.html' };
+  function progHref(prog) {
+    if (document.getElementById('replay-' + prog)) return '#replay-' + prog;
+    var at = REPLAY_AT[prog.slice(0, 2)];
+    return at ? at + '#replay-' + prog : 'hardware.html#locals';
+  }
+  W.progHref = progHref;
+
+  /* the detection matrix. Memory errors are counted and come first; legal C (program 09) is shown after them, apart,
+     and not counted. With opts.predictions it also shows the reader's own predictions next to the records and scores
+     them. */
   function matrixTable(rows, opts) {
+    rows = rows.filter(function (r) { return r.kind === 'memory-error'; })
+      .concat(rows.filter(function (r) { return r.kind !== 'memory-error'; }));
     var errs = rows.filter(function (r) { return r.kind === 'memory-error'; });
     var tb = W.el('table', { class: 'matrix' });
     var head = W.el('tr', null, [W.el('th', { scope: 'col', text: W.t('g_program') })]);
@@ -38,7 +55,7 @@
         tb.appendChild(W.el('tr', { class: 'group' }, W.el('td', { colspan: 5, text: W.t('legal_group') })));
       }
       var tr = W.el('tr');
-      tr.appendChild(W.el('td', { class: 'prog' }, [W.el('a', { href: W.replayHref(r.prog), text: r.prog }), W.el('span', { class: 'sub', text: r.title })]));
+      tr.appendChild(W.el('td', { class: 'prog' }, [W.el('a', { href: progHref(r.prog), text: r.prog }), W.el('span', { class: 'sub', text: r.title })]));
       r.cells.forEach(function (c, j) {
         var td = W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(COLS[j]) });
         if (!c) td.appendChild(W.el('span', { class: 'tag plain', text: j === 3 && !W.EDU.board ? W.t('pending') : W.t('not_run') }));
@@ -69,16 +86,17 @@
     var rows = W.EDU.matrix;
     var preds = W.store.get('predictions', null);
     var f = W.shell(root, W.t('matrix_title'), W.t('matrix_foot'));
-    var mine = preds && Object.keys(preds).length ? preds : null;
-    if (mine) {
-      var hits = 0, tot = 0;
-      rows.forEach(function (r) {
-        if (r.kind !== 'memory-error') return;
-        r.cells.forEach(function (c, j) {
-          var g = mine[r.prog + ':' + j];
-          if (g && c && (c.kind === 'caught' || c.kind === 'missed') && !depends(r.prog, j)) { tot++; if (g === c.kind) hits++; }
-        });
+    /* only this matrix's cells count: a key left by an older version of the grid is ignored */
+    var mine = null, hits = 0, tot = 0;
+    if (preds) rows.forEach(function (r) {
+      if (r.kind !== 'memory-error') return;
+      r.cells.forEach(function (c, j) {
+        var g = preds[r.prog + ':' + j];
+        if (g && j < 3) mine = preds;
+        if (g && c && (c.kind === 'caught' || c.kind === 'missed') && !depends(r.prog, j)) { tot++; if (g === c.kind) hits++; }
       });
+    });
+    if (mine) {
       f.body.appendChild(W.el('p', { class: 'score', html: W.t('score_line', { h: hits, t: tot }) }));
     } else {
       f.body.appendChild(W.el('p', { class: 'score', html: W.t('score_none') }));

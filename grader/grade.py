@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """grade.py LOG [EXPECTED.tsv]: grade one tutorial boot log (QEMU or board console).
 
+Without EXPECTED.tsv the table is runs/2026-12-15/expected.tsv, run 3's. Every row of the table is graded: a program
+the log does not contain FAILs ("did not run"), so a log with only some of the programs FAILs the others.
+
 A bug program PASSES only if all of these hold:
   - it printed EDU_READY:<name> (it reached the dangerous line: a crash earlier is not "caught");
   - it did not print EDU_SURVIVED:<name>;

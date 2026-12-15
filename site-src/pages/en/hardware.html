@@ -2,22 +2,26 @@
 <span class="kicker">Chapter 3</span>
 <h1>Hardware</h1>
 <p class="lede">The same programs on Capstone: in QEMU, and on a Capstone processor built on an FPGA board. Step
-through each bug, watch the access that is refused, and read the exception the processor raised.</p>
+through each bug, watch the access that is refused, and read the exception the processor raises.</p>
 </header>
 
 <p>All programs ran in one boot of Linux. A small script ran a known-good control program first, then the fixed
 programs, then the bug programs, and after each one printed its exit status and the kernel's line for its fault, if
 there was one:</p>
 <!--@svg run-pipeline-->
-<p>The kernel also logs one line as each program starts, for example
-<code>capstone: 01-heap-overflo[60] enters 0x3ff7fe0000, table 0x…</code>. It gives the program's name cut to 15
-characters, its process id in brackets, and the address where its code starts: the same address as
-<code>entry=</code> in that program's fault line. The table address is the kernel's own bookkeeping; this tutorial does
-not use it.</p>
+<!--@ifboard--><p>The board's console also shows a kernel line as each program starts. Program 01's, from the record:</p>
+<!--@excerpt runs/2026-12-15/board.result-lines.txt 44-44-->
+<p>It gives the program's name truncated to 15 characters, its process id in brackets, and the address where its code
+starts: the same address as <code>entry=</code> in that program's fault line. The table address is the kernel's own
+bookkeeping; this tutorial does not use it.</p><!--@endif-->
+<p>In QEMU each refusal also prints a <code>[CAPSTONE]</code> line: the emulator's own diagnostic, which names the
+register the access went through (as <code>rs1</code>) and the capability's bounds. You will find it in the QEMU tab
+under each replay. The board prints no such line: its fault line comes from the kernel, as QEMU's does. The bounds
+quoted in this tutorial come from QEMU's diagnostic.</p>
 
 <h2 id="heap">01 · Heap overflow: the 17th byte</h2>
 <p>Step through the program. The capability <code>malloc</code> returned covers 16 bytes; the loop's 17th store is the
-first one outside it. The steps show Capstone; the tabs under each replay show what every machine printed.</p>
+first one outside it.</p>
 <!--@widget replay 01-heap-overflow-->
 
 <h2 id="stack">02 · Stack overflow: inside strcpy</h2>
@@ -29,9 +33,9 @@ ending where <code>buf</code> ends.</p>
 <h2 id="neighbour">04 · Into a neighbour: valid memory, wrong pointer</h2>
 <p>The write lands on allocated memory, inside <code>b</code>. It is refused anyway, because it goes through
 <code>a</code>, and <code>a</code>'s capability does not reach <code>b</code>. What matters is not where
-<code>b</code> is but the bounds of the pointer the store goes through: an index outside <code>a</code>'s 16 bytes is
-outside them wherever <code>b</code> lies, so with <code>b</code> allocated first the store would be refused just the
-same (reasoned from the bounds check; on Capstone only the order in the listing was run).</p>
+<code>b</code> is but the bounds of the pointer the store goes through. An index outside <code>a</code>'s 16 bytes is
+outside them wherever <code>b</code> lies. So with <code>b</code> allocated first the store would be refused just the
+same (reasoned from the bounds check, not run: on Capstone only the order in the listing was run).</p>
 <!--@widget replay 04-overflow-into-neighbour-->
 
 <h2 id="uaf">05 · Use after free: right bounds, ended lifetime</h2>
@@ -39,6 +43,8 @@ same (reasoned from the bounds check; on Capstone only the order in the listing 
 <!--@widget replay 05-use-after-free-->
 
 <h2 id="dfree">06 · Double free: caught inside free</h2>
+<p>The second <code>free</code> stops inside the C library's own code: its first access to the object is refused,
+before it has changed anything. Chapter 2 explains why a double free is caught at all.</p>
 <!--@widget replay 06-double-free-->
 
 <h2 id="locals">10 · Between local arrays: narrowed inside the function</h2>
@@ -50,29 +56,35 @@ bytes although <code>a</code>'s address never leaves <code>main</code> (Chapter 
 
 <!--@quiz q-hw-cause
 Q: Programs 01, 02, 03, 04 and 10 end with cause 28, programs 05 and 06 with cause 25, and program 09 (Chapter 4) with cause 24. What decides the cause?
-* Which of the processor's checks failed on that access.
-- Whether the bug is on the heap or on the stack, as a rule.
-- Whether the refused instruction is in the program or in the C library.
-A: 02 is on the stack and faults in the C library; 01 is on the heap and faults in <code>main</code>: both are 28. The cause names the check, not the kind of bug. A double free gives 25 only because <code>free</code> touches the object first (Chapter 2).
+- Where the memory is: on the heap or on the stack.
+* Which of the processor's checks refused the access.
+- Which kind of instruction was refused: a load or a store.
+A: 02 is on the stack and 01 on the heap: both are 28. 06's refused instruction is a load and 05's a store: both are 25. The cause names the check, not where the memory is, the kind of instruction or the kind of bug. A double free gives 25 only because <code>free</code> touches the object first (Chapter 2).
 <!--@end-->
 
 <h2 id="decode">Reading a fault line</h2>
-<p>Every bug that was stopped left one line in the kernel log. Take it apart: click a field. Switch on the comparison
-to put the FPGA board's line under QEMU's; identical fields are underlined in green. The register names and the
-<code>0x10000</code> in the sum are explained in <a href="under-the-hood.html#asm-primer">Reading the assembly</a>
-(Chapter 2).</p>
+<p>Every program that Capstone stopped or refused left one fault line in the kernel log. Take it apart: click a field.
+Switch on the comparison to put the FPGA board's line under QEMU's; identical fields are underlined in green.</p>
+<p><b>Why the decoder adds 0x10000.</b> Each image is linked to start at <code>0x10000</code>: its first loadable
+segment begins at that address (the first <code>LOAD</code> line of its header:
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/01-heap-overflow.symbols.txt">record</a>),
+and the disassembly numbers its instructions from there. The kernel loads the code somewhere else: a fault line's
+<code>code=</code> says where. So <code>pc</code> minus the start of the code is the position inside the image, and
+adding <code>0x10000</code> gives the address to look up in the disassembly.</p>
 <!--@widget decoder-->
-<!--@ifboard--><p>On the FPGA board, <!--@val board_summary.same--> of <!--@val board_summary.total--> programs ended exactly as in
-QEMU: the same exit status and, for every fault, the same cause, instruction offset and address. Even the process ids
-match in these two runs. Our reading is that the same script started the same programs in the same order after a fresh
-boot, so the kernel handed out the same numbers; nothing guarantees that, so the comparison does not count them. The
-site generator refuses to publish this page if any program ends differently.</p><!--@else-->
+<!--@ifboard--><p>On the FPGA board, <!--@val board_summary.same--> of <!--@val board_summary.total--> programs (the ten programs of
+Chapter 1 and their <!--@val fixed_summary.total--> fixed versions) ended exactly as in QEMU: the same exit status and,
+for every fault, the same cause, instruction offset and address. Even the process ids match in these two runs. Our
+reading is that the same script started the same programs in the same order after a fresh boot, so the kernel handed
+out the same numbers; nothing guarantees that, so the comparison does not count them. The timestamps at the start of
+the kernel's lines do differ: boot timing differs between the machines, and only the order and the outcomes are
+compared. The site generator refuses to publish this page if any program ends differently.</p><!--@else-->
 <p class="box note"><span class="label">FPGA run pending</span> This version's programs are pre-registered for a run
 on the FPGA board; until it lands, the comparison shows QEMU only. In this tutorial's first version, every program that
 ran on both machines ended exactly as in QEMU (<a href="v1/hardware.html">version 1</a>).</p><!--@endif-->
 
 <div class="box note"><span class="label">Optional: reading the board's console</span>
-<p>Why care: you will meet this if you read a board log yourself, as in Exercise 5. On the FPGA board the kernel
+<p>You will meet this if you read a board log yourself, as in Exercise 5. On the FPGA board the kernel
 writes to the same serial port as the programs, so a kernel line can land in the middle of a program's line: the
 program printed its whole line, and only the two streams are interleaved on the wire. The grader untangles them with one rule: kernel text that starts in the
 middle of a line is dropped, and faults are read from the script's own <code>EDU_FAULT</code> lines.</p>
@@ -83,22 +95,24 @@ appear here when the FPGA run lands.</p><!--@endif-->
 </div>
 
 <h2 id="fixed">The fixed programs</h2>
-<p>Protection that also broke correct programs would be useless. Of the <!--@val fixed_summary.total--> fixed versions,
-<!--@val fixed_summary.qemu_ok--> ran to completion with no fault in QEMU<!--@ifboard--> and <!--@val fixed_summary.board_ok--> on the
-board; the grader checks both<!--@else-->; the FPGA run is pending<!--@endif-->.</p>
+<p>Protection that also broke correct programs would be useless. Every program but 04 has a fixed version. Fixed
+versions that ran to completion with no fault: <!--@val fixed_summary.qemu_ok--> of <!--@val fixed_summary.total--> in
+QEMU<!--@ifboard-->, <!--@val fixed_summary.board_ok--> of <!--@val fixed_summary.total--> on the board; the grader
+checks both<!--@else-->; the FPGA run is pending<!--@endif-->.</p>
 
 <h2 id="what-ran">What exactly ran</h2>
 <ul>
-<li>Programs: compiled with the Capstone LLVM toolchain at <code>-O2</code> and linked with its C library (musl).</li>
+<li>Programs: compiled with the Capstone LLVM toolchain at <code>-O2</code> and linked with its C library, musl (a small C library for Linux).</li>
 <li>QEMU: the Capstone QEMU model, booting the same Linux image as the board.</li>
 <li>FPGA: a Capstone processor on an FPGA board, booting the same Linux image with the same program files, byte for
 byte. The checksums of every image are in the repository.</li>
 <li>The records: <a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs">runs/</a> holds each
-run's result lines, its boot script, its pre-registration and the grader's output.</li>
+run's result lines, its boot script, its pre-registration (the outcome expected of every program, committed before the
+board run) and the grader's output.</li>
 </ul>
 
 <div class="box try" id="break-it"><span class="label">Before Chapter 4: break the detector</span>
-<p>You have now seen every check fire. Before turning the page, write down a memory error that you think Capstone
+<p>You have now seen the bounds and lifetime checks fire. Before turning the page, write down a memory error that you think Capstone
 would <em>not</em> stop, and the reason: which check should fire, and why would it not? Chapter 4 shows the ones we
-found; Exercise 4 asks you to compare yours with them. You can try your candidate first in
+found; Exercise 4 asks you to compare yours with them. After Chapter 5 you can also test it in
 <a href="machine.html">the capability machine</a>; it is a model, so compare what it says with Chapter 4.</p></div>

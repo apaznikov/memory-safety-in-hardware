@@ -9,33 +9,33 @@ you are most likely to use. It asks a different question from Capstone, so it ha
 <ul>
 <li>The compiler inserts a check before every load and store whose safety it cannot prove, and ASan replaces library
 functions such as <code>strcpy</code> with checking versions. The check looks the address up in <em>shadow
-memory</em>: one shadow byte records which of 8 bytes of memory may be accessed.</li>
+memory</em>: one shadow byte records which of the 8 bytes it covers may be accessed.</li>
 <li>The allocator surrounds each heap object with <em>redzones</em>, bytes marked as not accessible; the compiler does
 the same for stack buffers. An overflow that runs into a redzone is reported.</li>
-<li>Freed memory is marked inaccessible and is not handed out again for a while (the <em>quarantine</em>). A use after
-free is reported while the memory is still in quarantine. A buffer of a function that has returned is caught only with
-the run-time option <code>detect_stack_use_after_return</code>, which is on by default in the ASan used here
+<li>Freed memory stays marked inaccessible, and the allocator does not hand it out again for a while: this is the
+<em>quarantine</em>. A use after free is reported while the memory is still in quarantine. An access to a buffer whose
+function has returned is caught only with the run-time option <code>detect_stack_use_after_return</code>, which is on by default in the ASan used here
 (<a href="limits.html#return">Chapter 4</a>).</li>
 </ul>
-<p>The recorded ASan runs of the ten programs used ASan's default options (only leak checking was off). Two of its
-catches depend on those defaults, 05 below and 07 (Chapter 4), and the records show it. With the quarantine switched off
+<p>The recorded ASan runs of the ten programs used ASan's default options, except that leak checking was off. Two of its
+catches depend on those defaults: 05 (below) and 07 (Chapter 4). The records show both. With the quarantine switched off
 (<code>ASAN_OPTIONS=quarantine_size_mb=0</code>), program 05 got the same address back for bob, wrote through the
 stale pointer and ran to the end, with no report:</p>
 <!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.asan-no-quarantine.txt 1-2-->
 <p>Program 06's double free was still reported with the quarantine off, though under another name ("attempting free
 on address which was not malloc()-ed"). A double free that comes after the memory was handed out again would release
-its new owner's object. That case was run only without ASan, where glibc missed it; under ASan it is reasoned, not
-run.</p>
-<!--@svg two-questions-->
+its new owner's object instead (reasoned). We ran that case only without ASan, where glibc did not catch it and the
+program ran to the end (Chapter 1). Under ASan it was not run.</p>
 
 <h2 id="neighbour">Program 04: an index that jumps</h2>
-<p>The faulty index jumps from <code>a</code> over the redzone into <code>b</code>.</p>
-<!--@quiz q-asan-04
-Q: In program 04 under ASan, the write through a lands on b[0]. What does ASan report?
-- heap-buffer-overflow: the index is past the end of a.
-- heap-buffer-overflow: the write crossed a redzone.
-* Nothing: b[0] is a byte that may be written.
-A: ASan's question is "may this byte be accessed?", and b[0] may. The program in the recorded run printed <code>b is now "Xecret"</code> and exited with status 0. On Capstone the same store goes through a's capability, whose bounds cover only a's 16 bytes (a[0] to a[15]), and is refused.
+<p>Under ASan, program 04's store <code>a[distance] = 'X'</code> lands on <code>b[0]</code>, and nothing is reported:
+the program printed <code>b is now "Xecret"</code> and exited with status 0 (Chapter 3 shows the run).</p>
+<!--@quiz q-asan-store
+Q: With ASan's default options, which of these stores would ASan report?
+* a[16] = 'X': the byte just past a.
+- a[distance] = 'X' as in 04, but with b allocated before a.
+- The same jump from one local array into the next on the stack, as program 10 makes.
+A: ASan's question is "may this byte be accessed?". a[16] is the first byte after a, in a redzone: program 01 makes exactly this store, its 17th byte, and ASan reported it as heap-buffer-overflow. With b allocated first, the index still lands on b[0], a byte that may be accessed: that run ended normally (record <code>04-reversed.asan</code> in <code>runs/2026-12-15/x86-variants/</code>). Program 10's arrays lie 32 bytes apart with a redzone between them (the frame layout in its <code>asan-pointer-pairs</code> record), and its index jumps over it the same way: not reported (record <code>asan-x86/10-overflow-between-locals</code>). On Capstone all three stores go through a's capability, which ends at a[15]: 01's and 10's were refused in the recorded runs, and the reversed layout would be refused too (reasoned, not run on Capstone). ASan's pointer-pair check, off by default, stops 04 and 10 at <code>b - a</code>, before the store, not at the store itself (below).
 <!--@end-->
 <details><summary>The recorded ASan run of 04, and Capstone's</summary><!--@log asan 04-overflow-into-neighbour--><!--@log qemu 04-overflow-into-neighbour--></details>
 <details><summary>After you answer: an ASan check that is off by default</summary>
@@ -45,17 +45,17 @@ A: ASan's question is "may this byte be accessed?", and b[0] may. The program in
 demonstration's own trick (Chapter 1 explains it), not the bug: an index that came from an attacker involves no such
 subtraction and would not trip it.</p>
 <!--@file runs/2026-12-15/x86-variants/out/04-overflow-into-neighbour.asan-pointer-pairs.txt--></details>
-<p>Now move the index and watch where the three machines disagree. (The lab opens once you have answered the question
-above, because it shows the answer.)</p>
-<!--@widget lab q-asan-04-->
+<p>Now move the index and watch where the three machines disagree.</p>
+<!--@widget lab q-asan-store-->
+<!--@svg two-questions-->
 
 <h2 id="uaf">Program 05: a different address</h2>
-<p>Under ASan, program 05 printed that bob's account is at <em>a different</em> address from alice's: the freed
+<p>Under ASan, program 05 printed that bob's account was at <em>a different</em> address from alice's: the freed
 memory was still in quarantine. ASan reported the stale write as heap-use-after-free. On Capstone the allocator reused
-the address at once, and the stale capability was refused all the same, because the lifetime it belongs to has
-ended.</p>
+the address at once, and the write through the stale capability was refused all the same, because the lifetime it
+belongs to has ended.</p>
 <div class="box check"><span class="label">Checkpoint</span>
-<p>Name a way to defeat a check that only asks "is this address valid?" for a use after free.</p>
+<p>For a use after free, name a way to get past a check that only asks "may this byte be accessed?".</p>
 <details><summary>Answer</summary><p>Wait until the freed memory leaves quarantine and is handed out again: the stale
 pointer then leads into valid, newly allocated memory, and the check has nothing to object to. The run with the
 quarantine switched off, above, shows exactly that: same address, no report. Waiting the quarantine out was not run;
@@ -67,10 +67,7 @@ does.</p></details></div>
 <!--@widget matrix-->
 <p>ASan reports more of these bugs than glibc's own checks, and its report names the kind of bug, the faulting line
 and a stack trace: that is what makes it the right tool while you develop. Look at the rows where it says
-<span class="tag missed">not stopped</span>, and ask why. Some cells hold only for the build and options that were
-run: under ASan, 05 is caught only while the freed block is in quarantine, and 07 only with
-<code>detect_stack_use_after_return</code> on (with it off, the same binary ran to the end: record
-<code>07-use-after-return.asan-no-uar</code> in <code>runs/2026-12-15/x86-variants/</code>).</p>
+<span class="tag missed">not stopped</span>, and ask why.</p>
 
 <h2 id="cost">What the checks cost</h2>
 <p>ASan pays for its checks in software: extra instructions before each access (Chapter 2 shows them), shadow memory,
@@ -78,14 +75,13 @@ redzones and quarantine. We measured two simple loops on this x86-64 host, each 
 <!--@widget cost-->
 <p>These are two streaming loops over 64 MiB, on one core of one host; other code will see other ratios. ASan also
 needs extra memory for shadow memory, redzones and quarantine, which we did not measure. Costs like these are why ASan
-is usually a testing tool. We did not measure Capstone's costs either, so this page shows none. They are not zero:
-every data pointer is 16 bytes instead of 8 (the compiled code saves them to memory 16 bytes at a time), the compiler
-adds <code>shrink</code> instructions for stack objects and global addresses, and <code>free</code> has to revoke.</p>
+is usually a testing tool. We did not measure Capstone's costs; <a href="limits.html#cost">Chapter 4</a> lists where
+they come from.</p>
 
 <h2 id="side-by-side">Side by side</h2>
 <div class="table-scroll"><table>
 <tr><th></th><th>AddressSanitizer</th><th>Capstone</th></tr>
-<tr><td>asks</td><td>may this byte of memory be accessed?</td><td>may this pointer reach this address, and is its object alive?</td></tr>
+<tr><td>asks</td><td>may this byte of memory be accessed?</td><td>may this pointer reach this byte, and is its object alive?</td></tr>
 <tr><td>stopped here</td><td><!--@set asan caught--></td><td><!--@set qemu caught--></td></tr>
 <tr><td>not stopped here</td><td><!--@set asan missed--></td><td><!--@set qemu missed--> (<a href="limits.html">Chapter 4</a>)</td></tr>
 <tr><td>tells you</td><td>the kind of bug, the line, a stack trace</td><td>the check that failed, the instruction, the address</td></tr>
@@ -99,7 +95,7 @@ What does each tell you that the other cannot?</p>
 <details><summary>A reasoned answer</summary><p>ASan while developing: it names the kind of bug and the source line,
 and it runs on ordinary machines, so every test run can use it. Its cost in time and memory, and its dependence on
 options such as the quarantine, make it a testing tool. Capability hardware in deployment: once the program is
-recompiled, every access is checked by the processor, and a number cannot be used as a pointer; what that costs, this
-tutorial did not measure. Each sees what the other cannot: only a pointer check refuses 04 and 10, whose stores land in valid
+recompiled, every access is checked by the processor, and a number cannot be used as a pointer to data (Chapter 4
+says what that does not cover); this tutorial did not measure what it costs. Each sees what the other cannot: only a pointer check refuses 04 and 10, whose stores land in valid
 memory; only ASan, with its default options, reported 07, the buffer of a function that has returned. ASan tells you
 where the bug is in the source; Capstone tells you which check failed and at which instruction.</p></details></div>
