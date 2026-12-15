@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory Safety with Hardware Capabilities</title>
+<meta name="description" content="An interactive tutorial: ten short C programs run on Capstone, a RISC-V processor that checks every data pointer in hardware, on x86-64 and under AddressSanitizer: which bugs each check stops, which it misses, and why.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
+<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/index.html">
+<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/index.html">
+<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/index.html">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preload" href="fonts/ebgaramond-12-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/ebgaramond-12-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jbmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="evidence.css">
+</head>
+<body>
+<a class="skip" href="#title">Skip to the content</a>
+
+<header class="mast">
+  <div class="mast-in">
+    <a class="mark" href="../../index.html" aria-label="Memory Safety with Hardware Capabilities, the tutorial's start page">
+      <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M9 5H5v18h4"/><path d="M19 5h4v18h-4" stroke-dasharray="2.4 2.6"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>
+      <span>Memory Safety with Hardware Capabilities</span>
+    </a>
+    <nav class="mast-nav" aria-label="On this page and in the course">
+      <a href="#contents">Contents</a>
+      <a href="#labs">Labs</a>
+      <a href="#author">Author</a>
+      <a href="../../glossary.html">Glossary</a>
+      <a href="../../instructors.html">Instructors</a>
+    </nav>
+    <div class="mast-tools">
+      <nav class="lang" aria-label="Language · Язык"><a href="index.html" lang="en" hreflang="en" title="English" aria-label="English" aria-current="true">EN</a><a href="../../ru/index.html" lang="ru" hreflang="ru" title="Русский" aria-label="Русский">RU</a></nav>
+      <button class="theme" type="button" aria-label="Switch to the dark theme"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 0 0 14z"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero" aria-labelledby="title">
+  <div class="hero-text">
+    <p class="kicker">An interactive tutorial</p>
+    <h1 id="title" tabindex="-1">Memory safety <em>with hardware capabilities</em></h1>
+    <p class="lede">Ten short C programs, nine with a classic memory error and one legal one, run on an ordinary machine and
+    on a processor where every data pointer carries its own <a href="../../glossary.html#bounds">bounds</a> and a pointer to a
+    <a href="../../glossary.html#heap">heap</a> object also carries that object's <a href="../../glossary.html#lifetime">lifetime</a>.
+    The hardware refuses any access outside them. Some of the bugs break neither rule, and the chapters show which.</p>
+    <p class="facts"><span>For readers comfortable with C</span><span>six chapters, about 155 min</span><span>five exercises, about 90 min</span><span>three labs, optional</span></p>
+    <div class="start">
+      <a class="go primary" href="../../intro.html"><span class="go-k">Chapter 0</span><span class="nw">Start with why it matters&nbsp;<span aria-hidden="true">→</span></span></a>
+      <a class="go" href="../../bugs.html"><span class="go-k">Chapter 1</span>Go straight to the bugs</a>
+    </div>
+    <a class="byline" href="#author"><img src="author.webp" alt="" width="48" height="64"><span><small>Author</small>Alexey Paznikov</span></a>
+    <p class="capstone"><b>Capstone</b> is an extension of the RISC-V instruction set, and a processor that implements it. On Capstone
+    a pointer to data is a <em>hardware <a href="../../glossary.html#capability">capability</a></em> (not a Linux capability such as
+    <code>CAP_NET_ADMIN</code>). The programs ran in <a href="../../glossary.html#qemu">QEMU</a>, an emulator of the processor, on a
+    Capstone processor implemented on an <a href="../../glossary.html#fpga">FPGA board</a>, and on an ordinary x86-64 machine with
+    and without <a href="../../glossary.html#asan">AddressSanitizer</a> (ASan).</p>
+  </div>
+
+  <figure class="exhibit" aria-labelledby="exA-cap">
+    <div class="ex-head">
+      <span class="ex-id">Exhibit A</span>
+      <span class="ex-src"><span class="ex-prog">01-heap-overflow</span> · program 01's run in QEMU · <span class="nw">run 2026-12-15</span></span>
+      <span class="stamp rec">Recorded</span>
+    </div>
+    <pre class="log" tabindex="0" aria-label="QEMU run log of program 01, four lines; the numbered marks are explained below"><span class="ln"><mark data-k="1">EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer</mark></span><span class="ln">[CAPSTONE] Cap mem access OOB: insn = 00b60023, pc = 3ff7fe1a44, rs1 = x12, cursor = 3ff7fdb050, imm = 0, addr = 3ff7fdb050, size = 1, <mark data-k="2">bounds = (3ff7fdb040, 3ff7fdb050)</mark></span><span class="ln"><mark data-k="3">exit status 139</mark></span><span class="ln fault">[    2.292735] capstone: fault <mark data-k="4">cause=28</mark> <mark data-k="5">pc=0x3ff7fe1a44</mark> <mark data-k="6">address=0x3ff7fdb050</mark> pid=64 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 <mark data-k="7">code=0x3ff7fe0000-0x3ff7fec000</mark></span></pre>
+    <figcaption id="exA-cap" class="ex-cap">The 17th store of a loop over a 16-byte buffer, refused. Line 2 is QEMU's own diagnostic; the last line
+    is the kernel's <a href="../../glossary.html#fault-line">fault line</a>. Shown as Chapter 3 shows it: the run script's
+    <code>EDU_EXIT:01-heap-overflow:139</code> reads <i>exit status 139</i>, its <code>EDU_BEGIN</code> line is omitted, and the
+    log prefixes are rewritten as the footer says.</figcaption>
+    <ol class="key" aria-label="Reading the marks; focus or tap one to find it in the log">
+      <li data-k="1" tabindex="0"><b>EDU_READY</b><span>The program printed this just before its loop, so it reached the bug.</span></li>
+      <li data-k="2" tabindex="0"><b>bounds</b><span>The capability <code>malloc(16)</code> returned: base <code>0x3ff7fdb040</code>, end <code>0x3ff7fdb050</code>, 16 bytes. QEMU's diagnostic only; the board prints no such line.</span></li>
+      <li data-k="3" tabindex="0"><b>139</b><span>The exit status: 128 + signal 11, <abbr title="segmentation fault">SIGSEGV</abbr>.</span></li>
+      <li data-k="4" tabindex="0" class="hot"><b>cause=28</b><span>Out of bounds: the bounds check failed.</span></li>
+      <li data-k="5" tabindex="0" class="hot"><b>pc</b><span>The refused instruction. pc − code start + <code>0x10000</code> = <code>0x11a44</code> in the image: <code>sb a1, 0x0(a2)</code>, the loop's one-byte store, in <code>main</code>.</span></li>
+      <li data-k="6" tabindex="0" class="hot"><b>address</b><span>The byte it tried to write: exactly the end of the bounds, the 17th byte, the first outside them.</span></li>
+      <li data-k="7" tabindex="0"><b>code</b><span>Where the kernel loaded the program's code. Its start is what you subtract from pc.</span></li>
+    </ol>
+    <p class="collate"><span class="stamp twin">FPGA</span>
+      <span>The same image (sha256 <code title="sha256 2173467cd7750890e9549dea64919707c8ef765a85742ae247eaaf4db8346406">2173467c…</code>) on the FPGA board: <code>cause=28</code>, <code>pc=0x3ff7fe1a44</code>,
+      <code>address=0x3ff7fdb050</code>, as in QEMU. Its raw console is in <a href="../../machine.html#lab3">Lab 3</a>; Chapter 3 <a href="../../hardware.html#decode">decodes every fault line</a>.</span></p>
+  </figure>
+</section>
+
+<section class="tray" aria-labelledby="tray-h">
+  <header class="sec-head">
+    <p class="sec-n">§ 1</p>
+    <h2 id="tray-h">One pointer, four accesses</h2>
+    <p class="sec-sub">Each access is tied to a recorded program. Three of them are questions: what Capstone does with each stays
+    hidden until you ask, so you can predict it first. In the last one, <code>addr</code> is a plain integer that holds p's address.</p>
+  </header>
+
+  <div class="tray-legend" aria-hidden="true">
+    <code class="decl">p = malloc(16)</code>
+    <span class="lg"><i class="sw cap"></i>the bytes p's capability may reach</span>
+    <span class="lg"><i class="sw outb"></i>outside p's bounds</span>
+    <span class="lg"><i class="sw acc"></i>the access</span>
+  </div>
+
+  <ol class="slides">
+    <li class="slide">
+      <code class="acc-code">p[15] = 'A'</code>
+      <div class="strip " role="img" aria-label="Byte 15 of 16, inside p's bounds, is the access">
+        <div class="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="hit"></i><i class="out"></i></div>
+        <div class="ticks" aria-hidden="true"><span>0</span><span class="t15">15</span><span class="t16">16</span></div>
+      </div>
+      <div class="verdict"><span class="stamp ok">Allowed</span></div>
+      <p class="why">Byte 15 is the last byte inside p's bounds. Program 01 wrote bytes 0 to 15 before its fault.</p>
+      <p class="prov"><span class="stamp model sm">model</span><a href="../../bugs.html#p01">see 01-heap-overflow</a></p>
+    </li>
+    <li class="slide q" data-row="oob">
+      <code class="acc-code">p[16] = 'A'</code>
+      <div class="strip oob" role="img" aria-label="Byte 16, one past the end of p's bounds, is the access">
+        <div class="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="hit out"></i></div>
+        <div class="ticks" aria-hidden="true"><span>0</span><span class="t15">15</span><span class="t16">16</span></div>
+      </div>
+      <div class="verdict"><button type="button" class="ask" aria-expanded="false" aria-controls="out-16"><span class="chev" aria-hidden="true"></span>Recorded outcome</button><div class="res" id="out-16"><span class="stamp ref">Refused · cause 28</span><span class="vnote">out of bounds <i class="sw oobx" aria-hidden="true"></i></span></div></div>
+      <p class="why"><span class="res">One byte past the end. This is the store in program 01's run, Exhibit A.</span><span class="qq">One byte past the end of p.</span></p>
+      <p class="prov"><span class="stamp rec sm">recorded</span><a href="../../bugs.html#p01">01-heap-overflow</a></p>
+    </li>
+    <li class="slide q" data-row="rev">
+      <code class="acc-code">free(p); p[0] = 'A'</code>
+      <div class="strip rev" role="img" aria-label="The 16 bytes p pointed to, after free(p); byte 0 is the access">
+        <div class="cells"><i class="hit"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="out"></i></div>
+        <div class="ticks" aria-hidden="true"><span>0</span><span class="t15">15</span><span class="t16">16</span></div>
+      </div>
+      <div class="verdict"><button type="button" class="ask" aria-expanded="false" aria-controls="out-25"><span class="chev" aria-hidden="true"></span>Recorded outcome</button><div class="res" id="out-25"><span class="stamp ref">Refused · cause 25</span><span class="vnote">revoked <i class="sw rev" aria-hidden="true"></i></span></div></div>
+      <p class="why"><span class="res">The lifetime of p's object ended at <code>free</code>, and a capability's lifetime does not come back.</span><span class="qq">The same pointer, after <code>free</code>.</span></p>
+      <p class="prov"><span class="stamp model sm">model</span><a href="../../bugs.html#p05">see 05-use-after-free</a></p>
+    </li>
+    <li class="slide q" data-row="forged">
+      <code class="acc-code">p = (char *)addr; p[0] = 'A'</code>
+      <div class="strip forged" role="img" aria-label="The bytes at p's address, reached through addr; byte 0 is the access">
+        <div class="cells"><i class="hit"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="out"></i></div>
+        <div class="ticks" aria-hidden="true"><span>0</span><span class="t15">15</span><span class="t16">16</span></div>
+      </div>
+      <div class="verdict"><button type="button" class="ask" aria-expanded="false" aria-controls="out-24"><span class="chev" aria-hidden="true"></span>Recorded outcome</button><div class="res" id="out-24"><span class="stamp ref">Refused · cause 24</span><span class="vnote">not a capability</span></div></div>
+      <p class="why"><code>addr</code> is a plain integer that holds p's address.<span class="res"> It has no tag, so to the hardware it is not a pointer.</span></p>
+      <p class="prov"><span class="stamp rec sm">recorded</span><a href="../../bugs.html#p09">09-forged-pointer</a></p>
+    </li>
+  </ol>
+  <p class="tray-foot"><span>base <code>0x3ff7fdb040</code></span><span>end <code>0x3ff7fdb050</code></span><span>16 bytes, recorded in program 01's run</span></p>
+</section>
+
+<section class="terms" aria-labelledby="obj-h">
+  <header class="sec-head">
+    <p class="sec-n">§ 2</p>
+    <h2 id="obj-h">Learning objectives</h2>
+    <p class="sec-sub sub-tight">By the end you can</p>
+  </header>
+  <ol class="objectives">
+    <li>tell spatial, temporal and pointer-integrity errors apart, and name the Capstone check that covers each: the
+    bounds, the lifetime or the tag;</li>
+    <li>read a capability: its address, its bounds, and whether the lifetime of its object has ended;</li>
+    <li>say where a pointer's bounds come from: the <a href="../../glossary.html#allocator">allocator</a> for heap objects, the compiler for stack buffers;</li>
+    <li>turn a hardware <a href="../../glossary.html#fault-line">fault line</a> into the instruction and the function that caused it;</li>
+    <li>predict, for a small new program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the
+    check that decides each;</li>
+    <li>write a program with a memory error that capabilities do not catch, and explain why;</li>
+    <li>check that a "stopped" or "not stopped" result is real, by showing that the program reached the bug, the compiler
+    kept it, and the known-good <a href="../../glossary.html#control">control program</a> behaved as expected.</li>
+  </ol>
+</section>
+
+<section class="index" id="contents" aria-labelledby="idx-h">
+  <header class="sec-head">
+    <p class="sec-n">§ 3</p>
+    <h2 id="idx-h">Contents</h2>
+    <p class="sec-sub">The six chapters take about 155 minutes and the exercises about 90 minutes. The three labs take from 20 minutes
+    to several hours.</p>
+  </header>
+
+  <ol class="toc" style="--max:65">
+    <li style="--m:10"><a href="../../intro.html"><span class="no">00</span><span class="ttl">Why memory safety</span><span class="scope">What a memory-safety error is, how often such errors are behind real attacks, and the defences in use today.</span><span class="min"><b>10</b> min</span><span class="bar" aria-hidden="true"></span><span class="cum" aria-hidden="true">10</span></a></li>
+    <li style="--m:65"><a href="../../bugs.html"><span class="no">01</span><span class="ttl">The bugs</span><span class="scope">Ten programs, what each one does on an ordinary machine, and your predictions for the others.</span><span class="min"><b>65</b> min</span><span class="bar" aria-hidden="true"></span><span class="cum" aria-hidden="true">75</span></a></li>
+    <li style="--m:20"><a href="../../under-the-hood.html"><span class="no">02</span><span class="ttl">Under the hood</span><span class="scope">What a capability is, where its bounds come from, and what <code>free</code> does to it.</span><span class="min"><b>20</b> min</span><span class="bar" aria-hidden="true"></span><span class="cum" aria-hidden="true">95</span></a></li>
+    <li style="--m:20"><a href="../../hardware.html"><span class="no">03</span><span class="ttl">Capstone</span><span class="scope">Five of the bugs Capstone stops, step by step, the exception each one raises, and program 10's store refused inside one function.</span><span class="min"><b>20</b> min</span><span class="bar" aria-hidden="true"></span><span class="cum" aria-hidden="true">115</span></a></li>
+    <li style="--m:25"><a href="../../limits.html"><span class="no">04</span><span class="ttl">The edges</span><span class="scope">What capabilities do not catch, what legal code they refuse, and what they cost.</span><span class="min"><b>25</b> min</span><span class="bar" aria-hidden="true"></span><span class="cum" aria-hidden="true">140</span></a></li>
+    <li style="--m:15"><a href="../../asan.html"><span class="no">05</span><span class="ttl">Software checks</span><span class="scope">AddressSanitizer on the same programs, and your predictions scored.</span><span class="min"><b>15</b> min</span><span class="bar" aria-hidden="true"></span><span class="cum" aria-hidden="true">155</span></a></li>
+  </ol>
+  <p class="toc-sum" aria-hidden="true"><span>bar: minutes per chapter</span><span>right: running total</span></p>
+
+  <div class="annex">
+    <div class="annex-block">
+      <h3><a href="../../exercises.html"><span class="no">06</span> Exercises</a> <span class="min"><b>5</b> exercises, about <b>90</b> min</span></h3>
+      <ol class="ex-list">
+        <li><a href="../../exercises.html#ex1">From fault line to instruction</a></li>
+        <li><a href="../../exercises.html#ex2">Fix the bugs</a></li>
+        <li><a href="../../exercises.html#ex3">A read past the end</a></li>
+        <li><a href="../../exercises.html#ex4">Break the detector</a></li>
+        <li><a href="../../exercises.html#ex5">Is the result real?</a></li>
+      </ol>
+    </div>
+    <div class="annex-block labs" id="labs">
+      <h3><a href="../../machine.html">Labs</a> <span class="min"><b>3</b> labs</span></h3>
+      <table class="lab-table">
+        <caption class="vh">The three labs, with level and time</caption>
+        <thead><tr><th scope="col">Lab</th><th scope="col">Level</th><th scope="col">Time</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><a href="../../machine.html#lab1"><span class="no">1</span> The capability machine</a><span class="cls">a model of three machines</span></th><td><span class="lvl"><i></i><i class="e"></i><i class="e"></i>easy</span></td><td class="t">about 20 min</td></tr>
+          <tr><th scope="row"><a href="../../machine.html#lab2"><span class="no">2</span> The in-browser emulator</a><span class="cls">the recorded program images</span></th><td><span class="lvl"><i></i><i></i><i class="e"></i>medium</span></td><td class="t">about 30 min</td></tr>
+          <tr><th scope="row"><a href="../../machine.html#lab3"><span class="no">3</span> QEMU or the FPGA board</a><span class="cls">the real toolchain and hardware</span></th><td><span class="lvl"><i></i><i></i><i></i>advanced</span></td><td class="t">several hours</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <p class="prov-line"><span class="stamp rec sm">recorded</span> copied from a run
+    <span class="stamp model sm">model</span> follows from the rule, the source or a similar recorded access
+    <span class="stamp emu sm">emulated</span> the recorded image, run in your browser
+    <span class="stamp reason sm">reasoned</span> follows from the mechanism, and was not run.
+    <a href="../../glossary.html#recorded-model">The four badges, in the glossary.</a></p>
+</section>
+
+<section class="holdings" aria-labelledby="hold-h">
+  <header class="sec-head">
+    <p class="sec-n">§ 4</p>
+    <h2 id="hold-h">The ten programs on four machines</h2>
+    <p class="sec-sub">The recorded result of each program, from run 2026-12-15. Each row carries the checksum of the Capstone image
+    that ran; the full list is in <a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/SHA256SUMS.overlay">SHA256SUMS.overlay</a>.</p>
+  </header>
+
+  <div class="seal-bar">
+    <p class="seal-note">At the end of Chapter 1 you predict what each memory error does on x86-64, under AddressSanitizer and on
+    Capstone (09, the legal program, is not in that grid). Chapter 1 shows the x86-64 runs, so the ASan and Capstone results stay
+    hidden here until you show them; program 01's Capstone result is Exhibit A. Chapter 5 scores your predictions against these
+    results, except the cells it marks †.</p>
+    <button type="button" class="seal-btn" aria-controls="ledger" aria-expanded="false"><span class="sb-lab">Recorded results</span><span class="sb-state" aria-hidden="true"></span></button>
+  </div>
+
+  <div class="ledger-wrap">
+  <table class="ledger" id="ledger">
+    <caption class="vh">Recorded outcome of each program on each machine, run 2026-12-15</caption>
+    <colgroup><col class="w-no"><col class="w-prog"><col class="w-x"><col class="w-a"><col class="w-q"><col class="w-f"></colgroup>
+    <thead><tr>
+      <th scope="col" class="c-no">No.</th>
+      <th scope="col" class="c-prog">Program</th>
+      <th scope="col">x86-64</th>
+      <th scope="col">ASan</th>
+      <th scope="col">Capstone, QEMU</th>
+      <th scope="col">Capstone, FPGA</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="c-no" data-l="No."><span class="no-n">01</span><span class="hash" title="sha256 2173467cd7750890e9549dea64919707c8ef765a85742ae247eaaf4db8346406">sha256 2173467c</span></td>
+        <th scope="row" class="c-prog"><a href="../../bugs.html#p01">Heap buffer overflow</a><span class="cls">spatial: past the end</span></th>
+        <td data-l="x86-64"><span class="v miss"><b>not stopped</b></span></td>
+        <td data-l="ASan" class="s" data-what="the ASan result for 01, Heap buffer overflow"><span class="v rep"><b>reported</b><span class="vh">: </span><span class="d">heap-buffer-overflow</span></span></td>
+        <td data-l="Capstone, QEMU"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 28</span></span></td>
+        <td data-l="Capstone, FPGA"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 28</span></span></td>
+      </tr>
+      <tr>
+        <td class="c-no" data-l="No."><span class="no-n">02</span><span class="hash" title="sha256 b490b707b73ddf6ac95d82b85a6323d1ef444e93eca0cb33d55be7ae7c89eb3c">sha256 b490b707</span></td>
+        <th scope="row" class="c-prog"><a href="../../bugs.html#p02">Stack buffer overflow</a><span class="cls">spatial: past the end</span></th>
+        <td data-l="x86-64"><span class="v miss"><b>not stopped</b></span></td>
+        <td data-l="ASan" class="s" data-what="the ASan result for 02, Stack buffer overflow"><span class="v rep"><b>reported</b><span class="vh">: </span><span class="d">stack-buffer-overflow</span></span></td>
+        <td data-l="Capstone, QEMU" class="s" data-what="the Capstone, QEMU result for 02, Stack buffer overflow"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 28</span></span></td>
+        <td data-l="Capstone, FPGA" class="s" data-what="the Capstone, FPGA result for 02, Stack buffer overflow"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 28</span></span></td>
+      </tr>
+      <tr>
+        <td class="c-no" data-l="No."><span class="no-n">03</span><span class="hash" title="sha256 aa8c003be06ae12b86539146aa9b90f27d98ebd919d725524b06125eab03e129">sha256 aa8c003b</span></td>
+        <th scope="row" class="c-prog"><a href="../../bugs.html#p03">Off-by-one error</a><span class="cls">spatial: past the end</span></th>
+        <td data-l="x86-64"><span class="v miss"><b>not stopped</b><span class="vh">: </span><span class="d">copy=capability</span></span></td>
+        <td data-l="ASan" class="s" data-what="the ASan result for 03, Off-by-one error"><span class="v rep"><b>reported</b><span class="vh">: </span><span class="d">heap-buffer-overflow</span></span></td>
+        <td data-l="Capstone, QEMU" class="s" data-what="the Capstone, QEMU result for 03, Off-by-one error"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 28</span></span></td>
+        <td data-l="Capstone, FPGA" class="s" data-what="the Capstone, FPGA result for 03, Off-by-one error"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 28</span></span></td>
+      </tr>
+      <tr>
+        <td class="c-no" data-l="No."><span class="no-n">04</span><span class="hash" title="sha256 a9181ddf33c5feefe44cc1908294fb091c75b4e49e3f5185169614f0e2c4f78e">sha256 a9181ddf</span></td>
+        <th scope="row" class="c-prog"><a href="../../bugs.html#p04">Non-linear overflow into another heap object</a><span class="cls">spatial: past the end</span></th>
+        <td data-l="x86-64"><span class="v miss"><b>not stopped</b><span class="vh">: </span><span class="d">b is now &quot;Xecret&quot;</span></span></td>
+        <td data-l="ASan" class="s" data-what="the ASan result for 04, Non-linear overflow into another heap object"><span class="v miss"><b>not stopped</b><span class="vh">: </span><span class="d">b is now &quot;Xecret&quot;</span></span></td>
+        <td data-l="Capstone, QEMU" class="s" data-what="the Capstone, QEMU result for 04, Non-linear overflow into another heap object"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 28</span></span></td>
+        <td data-l="Capstone, FPGA" class="s" data-what="the Capstone, FPGA result for 04, Non-linear overflow into another heap object"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 28</span></span></td>
+      </tr>
+      <tr>
+        <td class="c-no" data-l="No."><span class="no-n">05</span><span class="hash" title="sha256 41b6f00752590c3d92a832b2da900ef26ad20b637ca4b0d26854c89538caba72">sha256 41b6f007</span></td>
+        <th scope="row" class="c-prog"><a href="../../bugs.html#p05">Use after free</a><span class="cls">temporal</span></th>
+        <td data-l="x86-64"><span class="v miss"><b>not stopped</b><span class="vh">: </span><span class="d">bob&#x27;s balance=1000000</span></span></td>
+        <td data-l="ASan" class="s" data-what="the ASan result for 05, Use after free"><span class="v rep"><b>reported</b><span class="vh">: </span><span class="d">heap-use-after-free</span></span></td>
+        <td data-l="Capstone, QEMU" class="s" data-what="the Capstone, QEMU result for 05, Use after free"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 25</span></span></td>
+        <td data-l="Capstone, FPGA" class="s" data-what="the Capstone, FPGA result for 05, Use after free"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 25</span></span></td>
+      </tr>
+      <tr>
+        <td class="c-no" data-l="No."><span class="no-n">06</span><span class="hash" title="sha256 3fc0d7077ea7257648e98d8c48116da41e831d78ed9df6a5272a9fb94219df44">sha256 3fc0d707</span></td>
+        <th scope="row" class="c-prog"><a href="../../bugs.html#p06">Double free</a><span class="cls">temporal</span></th>
+        <td data-l="x86-64"><span class="v abrt"><b>aborted by glibc</b></span></td>
+        <td data-l="ASan" class="s" data-what="the ASan result for 06, Double free"><span class="v rep"><b>reported</b><span class="vh">: </span><span class="d">attempting double-free</span></span></td>
+        <td data-l="Capstone, QEMU" class="s" data-what="the Capstone, QEMU result for 06, Double free"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 25</span></span></td>
+        <td data-l="Capstone, FPGA" class="s" data-what="the Capstone, FPGA result for 06, Double free"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 25</span></span></td>
+      </tr>
+      <tr>
+        <td class="c-no" data-l="No."><span class="no-n">07</span><span class="hash" title="sha256 b08df32bd7dbb1e6d717d06a63204676d32247c4c43fd858724f677588e33b71">sha256 b08df32b</span></td>
+        <th scope="row" class="c-prog"><a href="../../bugs.html#p07">Use after return</a><span class="cls">temporal</span></th>
+        <td data-l="x86-64"><span class="v miss"><b>not stopped</b></span></td>
+        <td data-l="ASan" class="s" data-what="the ASan result for 07, Use after return"><span class="v rep"><b>reported</b><span class="vh">: </span><span class="d">stack-use-after-return</span></span></td>
+        <td data-l="Capstone, QEMU" class="s" data-what="the Capstone, QEMU result for 07, Use after return"><span class="v miss"><b>not stopped</b></span></td>
+        <td data-l="Capstone, FPGA" class="s" data-what="the Capstone, FPGA result for 07, Use after return"><span class="v miss"><b>not stopped</b></span></td>
+      </tr>
+      <tr>
+        <td class="c-no" data-l="No."><span class="no-n">08</span><span class="hash" title="sha256 ccf0121d6e790a43f8d4e420ae5444221eed84aa3c063c403b7896e109e9ca77">sha256 ccf0121d</span></td>
+        <th scope="row" class="c-prog"><a href="../../bugs.html#p08">Intra-object overflow</a><span class="cls">spatial: inside one object</span></th>
+        <td data-l="x86-64"><span class="v miss"><b>not stopped</b><span class="vh">: </span><span class="d">is_admin=33</span></span></td>
+        <td data-l="ASan" class="s" data-what="the ASan result for 08, Intra-object overflow"><span class="v miss"><b>not stopped</b><span class="vh">: </span><span class="d">is_admin=33</span></span></td>
+        <td data-l="Capstone, QEMU" class="s" data-what="the Capstone, QEMU result for 08, Intra-object overflow"><span class="v miss"><b>not stopped</b><span class="vh">: </span><span class="d">is_admin=33</span></span></td>
+        <td data-l="Capstone, FPGA" class="s" data-what="the Capstone, FPGA result for 08, Intra-object overflow"><span class="v miss"><b>not stopped</b><span class="vh">: </span><span class="d">is_admin=33</span></span></td>
+      </tr>
+      <tr class="legal">
+        <td class="c-no" data-l="No."><span class="no-n">09</span><span class="hash" title="sha256 3ffd9febc0e2732d6131ea7b83d3151c0b4c4646e399b1e94a9d9821d51c2842">sha256 3ffd9feb</span></td>
+        <th scope="row" class="c-prog"><a href="../../bugs.html#p09">A pointer rebuilt from an integer</a><span class="cls">pointer integrity · <em>legal C</em></span></th>
+        <td data-l="x86-64"><span class="v run"><b>runs, as C allows</b></span></td>
+        <td data-l="ASan" class="s" data-what="the ASan result for 09, A pointer rebuilt from an integer"><span class="v run"><b>runs, as C allows</b></span></td>
+        <td data-l="Capstone, QEMU" class="s" data-what="the Capstone, QEMU result for 09, A pointer rebuilt from an integer"><span class="v refl"><b>refused</b><span class="vh">: </span><span class="d">cause 24</span></span></td>
+        <td data-l="Capstone, FPGA" class="s" data-what="the Capstone, FPGA result for 09, A pointer rebuilt from an integer"><span class="v refl"><b>refused</b><span class="vh">: </span><span class="d">cause 24</span></span></td>
+      </tr>
+      <tr>
+        <td class="c-no" data-l="No."><span class="no-n">10</span><span class="hash" title="sha256 1322544507c117e06f612c9638825ea9548ea9d33b9d8a0bb132e27198207cf8">sha256 13225445</span></td>
+        <th scope="row" class="c-prog"><a href="../../bugs.html#p10">Non-linear overflow into another local array</a><span class="cls">spatial: between two local arrays</span></th>
+        <td data-l="x86-64"><span class="v miss"><b>not stopped</b><span class="vh">: </span><span class="d">b[0] is now &#x27;X&#x27;</span></span></td>
+        <td data-l="ASan" class="s" data-what="the ASan result for 10, Non-linear overflow into another local array"><span class="v miss"><b>not stopped</b><span class="vh">: </span><span class="d">b[0] is now &#x27;X&#x27;</span></span></td>
+        <td data-l="Capstone, QEMU" class="s" data-what="the Capstone, QEMU result for 10, Non-linear overflow into another local array"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 28</span></span></td>
+        <td data-l="Capstone, FPGA" class="s" data-what="the Capstone, FPGA result for 10, Non-linear overflow into another local array"><span class="v stop"><b>stopped</b><span class="vh">: </span><span class="d">cause 28</span></span></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="tally">
+    <p class="vkey" aria-label="Kinds of result"><span class="v stop"><b>stopped by the hardware</b></span><span class="v refl"><b>refused, though legal C</b></span><span class="v rep"><b>reported by ASan</b></span><span class="v abrt"><b>aborted by glibc</b></span><span class="v miss"><b>not stopped</b></span><span class="v run"><b>runs, as C allows</b></span></p>
+    <p class="grade"><span class="stamp rec sm">recorded</span> The board run was pre-registered: the outcome expected of every program
+    was committed before it ran. The grader's last line for it: <code>ALL PASS (19 programs)</code>, the ten above and nine fixed
+    versions (04 has none). The records, the boot script and the checksums are in <a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs">runs/</a>.</p>
+  </div>
+</section>
+
+<section class="before" aria-labelledby="before-h">
+  <header class="sec-head">
+    <p class="sec-n">§ 5</p>
+    <h2 id="before-h">Before you start</h2>
+  </header>
+  <ul class="before-list">
+    <li>You should read C comfortably and know what <code>malloc</code>, <code>free</code>, a pointer cast and a <a href="../../glossary.html#stack-frame">stack frame</a> are.</li>
+    <li>Some listings are RISC-V or x86-64 assembly. You only need to read them. Where an instruction matters to the
+    argument, the text says what it does. Chapter 2 has a short guide to reading the assembly, and the
+    <a href="../../glossary.html">glossary</a> lists the main Capstone instructions.</li>
+    <li>Exercise 1 asks for a little hexadecimal arithmetic: subtracting and adding addresses.</li>
+    <li>You need nothing installed. Every program output shown is a recorded one, every widget runs in your browser, and the grader
+    checks the recorded logs. To run the programs yourself, see <a href="../../machine.html#lab3">Lab 3</a>; the x86-64 runs need only
+    Linux and clang.</li>
+  </ul>
+  <p class="aside">Program sources appear as they are in the repository, except where a comment would give away the answer to a
+  question or a prediction on the same page. Such a comment is replaced by a marked placeholder (<i>comment hidden until…</i>) and
+  appears when you answer, or at once if you choose the placeholder. The "source" link above each listing opens the full file.</p>
+  <p class="aside"><a href="../../instructors.html">For instructors</a> has learning objectives, two lesson plans, an answer key and a
+  printable handout. The <a href="../../glossary.html">glossary</a> explains the terms.</p>
+</section>
+
+<section class="author" id="author" aria-labelledby="author-h">
+  <header class="sec-head">
+    <p class="sec-n">§ 6</p>
+    <h2 id="author-h">Author</h2>
+  </header>
+  <div class="author-card">
+    <figure class="portrait">
+      <img src="author.webp" alt="Alexey Paznikov" width="480" height="640" decoding="async">
+    </figure>
+    <div class="author-text">
+      <p class="author-name">Alexey Paznikov</p>
+      <p>Author of this tutorial: its programs, recorded runs, text and widgets.</p>
+      <p><a href="https://apaznikov.github.io/">apaznikov.github.io</a></p>
+    </div>
+    <div class="thanks">
+      <h3 id="thanks">Acknowledgements</h3>
+      <p>This tutorial was developed with the help of AI tools (Claude). We thank the NUS School of Computing for access to
+      them through its educational grants.</p>
+    </div>
+  </div>
+</section>
+
+<nav class="next" aria-label="Next"><a href="../../intro.html"><small>Next · Chapter 0</small><span class="nw">Why memory safety&nbsp;<span aria-hidden="true">→</span></span></a></nav>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <p>Every program, record and tool behind these pages is in
+    <a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs are copied
+    from recorded runs, never typed. On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
+    <code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, and ASan reports are shortened, with process ids and
+    local paths replaced. In the run logs shown on this page and in Chapter 3, the script's <code>EDU_EXIT:&lt;program&gt;:&lt;status&gt;</code> line is shown as
+    <i>exit status &lt;status&gt;</i>, and its <code>EDU_BEGIN</code> lines are omitted. <a href="../../v1/index.html">The first version of this
+    tutorial</a> is kept as it was.</p>
+    <p>Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code: MIT
+    (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">licence</a>). Fonts: EB Garamond and
+    JetBrains Mono, SIL Open Font License (<a href="fonts/OFL-eb-garamond.txt">1</a>, <a href="fonts/OFL-jetbrains-mono.txt">2</a>).</p>
+  </div>
+</footer>
+
+<script src="evidence.js"></script>
+</body>
+</html>
