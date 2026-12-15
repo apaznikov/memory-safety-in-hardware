@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Безопасность памяти в аппаратуре</title>
+<title>Безопасность памяти с аппаратными мандатами</title>
 <meta name="description" content="Интерактивный учебник: ошибки работы с памятью в C на Capstone — процессоре RISC-V, который аппаратно проверяет каждый указатель на данные.">
-<meta property="og:title" content="Безопасность памяти в аппаратуре">
+<meta property="og:title" content="Безопасность памяти с аппаратными мандатами">
 <meta property="og:description" content="Интерактивный учебник: ошибки работы с памятью в C на Capstone — процессоре RISC-V, который аппаратно проверяет каждый указатель на данные.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
 <link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/index.html">
@@ -18,7 +18,7 @@
 <body data-page="index.html">
 <a class="skip" href="#page-title">Перейти к содержанию</a>
 <header class="top"><div class="bar">
-<a class="brand" href="index.html" aria-label="Безопасность памяти в аппаратуре"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти в аппаратуре</span></a>
+<a class="brand" href="index.html" aria-label="Безопасность памяти с аппаратными мандатами"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти с аппаратными мандатами</span></a>
 <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Главы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>Ошибки<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Устройство<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Capstone<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>Пределы<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>ASan<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Упражнения<span class="done" aria-hidden="true"></span></a><a href="machine.html" data-page="machine.html">Лабораторные<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
 <div class="tools">
@@ -28,7 +28,7 @@
 <main id="main"><div class="page">
 <section class="hero-v2 wide" style="max-width:1120px">
 <span class="kicker">Интерактивный учебник</span>
-<h1 id="page-title" tabindex="-1">Безопасность памяти <span class="glow">в&nbsp;аппаратуре</span></h1>
+<h1 id="page-title" tabindex="-1">Безопасность памяти <span class="glow">с&nbsp;аппаратными мандатами</span></h1>
 <p class="lede">Десять коротких программ на C, девять с классической ошибкой работы с памятью и одна корректная, выполняются на обычной машине
 и на процессоре, где каждый указатель на данные хранит свои <a class="gl" href="glossary.html#bounds">границы</a>, а указатель на объект в <a class="gl" href="glossary.html#heap">куче</a> хранит ещё и <a class="gl" href="glossary.html#lifetime">время
 жизни</a> этого объекта. Обращение к памяти за их пределами аппаратура отклоняет. Некоторые ошибки не нарушают ни одного из этих правил, и главы показывают, какие. Ниже на схеме один указатель и четыре обращения через него; за каждым стоит
@@ -108,16 +108,26 @@
 <li>Хорошо, если вы уже встречали эти ошибки со стороны атакующего и видели, как из них делают <a class="gl" href="glossary.html#exploit">эксплойт</a>: переполнение, которое затирает соседний объект,
 или <a class="gl" href="glossary.html#dangling">висячий указатель</a>, который в итоге указывает на новый объект. Если нет, о них рассказывает
 <a href="intro.html">глава 0</a>.</li>
-<li>Ничего устанавливать не нужно. Весь показанный вывод программ взят из записанных прогонов, все виджеты работают в браузере, а проверяющая программа разбирает готовые протоколы. Чтобы запускать программы самостоятельно, нужны
-набор инструментов Capstone и эмулятор (см. раздел <a href="instructors.html">для преподавателей</a>); для прогонов на x86-64
-достаточно Linux и clang.</li>
+<li>Ничего устанавливать не нужно. Весь показанный вывод программ взят из записанных прогонов, все виджеты работают в браузере, а проверяющая программа разбирает готовые протоколы. Как запустить программы самостоятельно, описано в <a
+href="machine.html#lab3">лабораторной работе 3</a>; для прогонов на x86-64 достаточно Linux и clang.</li>
 </ul>
+
+<h2 id="author">Автор</h2>
+<div class="author-card">
+<img src="img/author.webp" alt="Алексей Пазников" width="120" height="160" loading="lazy">
+<div><p class="author-name">Алексей Пазников</p>
+<p>Автор учебника: программ, записанных прогонов, текста и виджетов.
+<a href="https://apaznikov.github.io/">apaznikov.github.io</a></p></div>
+</div>
+
+<h2 id="thanks">Благодарности</h2>
+<p>Учебник подготовлен с помощью инструментов ИИ (Claude). Мы благодарим School of Computing, NUS за доступ к ним по образовательным грантам.</p>
 
 <nav class="pager" aria-label="Предыдущая и следующая страницы"><span></span><a class="next" href="intro.html"><small>Далее</small>Зачем нужна безопасность памяти</a></nav>
 </div></main>
 <footer><div class="wrap">
-<p>Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing, NUS за предоставленный к ним доступ.</p>
-<p lang="en">This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
+<p>Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing, NUS за доступ к ним по образовательным грантам.</p>
+<p lang="en">This material was developed with the help of AI tools (Claude); we thank the NUS School of Computing for access to them through its educational grants.</p>
 <p>Все программы, протоколы и инструменты, стоящие за этими страницами, лежат в <a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Вывод программ скопирован из записанных прогонов, а не набран вручную.
 На этих страницах префикс журнала ядра показан как <code lang="en">capstone:</code>, префикс скрипта запуска
 <code lang="en">EDU_FAULT:&lt;program&gt;:</code> убран из строк исключений, а отчёты ASan сокращены: идентификаторы процессов и локальные пути заменены. Программы, исходные тексты и протоколы приведены в оригинале, на английском.

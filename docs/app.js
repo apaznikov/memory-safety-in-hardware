@@ -1817,7 +1817,7 @@
     rows.forEach(function (r) {
       var tr = W.el('tr', null, W.el('th', { class: 'prog', scope: 'row' }, [W.el('span', { text: r.prog.slice(0, 2) + ' \u00b7 ' + r.title })]));
       [0, 1, 2].forEach(function (j) {
-        var key = r.prog + ':' + j, b = W.el('button', { type: 'button' });
+        var key = r.prog + ':' + j, b = W.el('button', { type: 'button', 'data-key': key });   /* the memory scenes jump here */
         paint(b, r, j, preds[key]);
         b.addEventListener('click', function () {
           var v = preds[key] === undefined ? 'caught' : preds[key] === 'caught' ? 'missed' : undefined;
@@ -3689,6 +3689,7 @@
     var backBtn = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('prev_step') }, ['← ', W.el('span', { class: 'sc-word', text: W.t('back') })]);
     var stepBtn = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('next_step') }, [W.el('span', { class: 'sc-word', text: W.t('step') }), ' →']);
     var endBtn = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('mc_to_end') }, [W.el('span', { class: 'sc-word', text: W.t('mc_to_end') }), ' ⇥']);
+    var resetBtn = W.el('button', { class: 'btn sc-reset', type: 'button', 'aria-label': W.t('sc_reset_aria') }, [W.el('span', { 'aria-hidden': 'true', text: '↺ ' }), W.t('sc_reset')]);
     var narr = W.el('div', { class: 'narr sc-narr' });
     var figure = W.el('div', { class: 'mem sc-fig', 'data-label': W.t('sc_title') });
     var ptrs = W.el('p', { class: 'sc-ptrs' });
@@ -3734,7 +3735,7 @@
     }
     function build() {
       var cbox = buildControl();
-      var left = W.el('div', { class: 'sc-left' }, [code, cbox, W.el('div', { class: 'controls sc-transport' }, [playBtn, backBtn, stepBtn, endBtn]), narr]);
+      var left = W.el('div', { class: 'sc-left' }, [code, cbox, W.el('div', { class: 'controls sc-transport' }, [playBtn, backBtn, stepBtn, endBtn, resetBtn]), narr]);
       var right = W.el('div', { class: 'sc-right' }, [figure, ptrs, rows, cover]);
       body.appendChild(W.el('div', { class: 'sc-grid' }, [left, right]));
       body.appendChild(live);
@@ -3743,13 +3744,14 @@
       backBtn.addEventListener('click', function () { if (off(backBtn)) return; stop(); go(state.frame - 1); say(); });
       stepBtn.addEventListener('click', function () { if (off(stepBtn)) return; stop(); go(state.frame + 1); say(); });
       endBtn.addEventListener('click', function () { if (off(endBtn)) return; stop(); go(last()); say(); });
+      resetBtn.addEventListener('click', startOver);
       document.addEventListener('edu-predictions', function () { if (!state.shown && predicted()) { state.shown = true; draw(); ensureEmu(); } });
       window.addEventListener('beforeprint', function () { stop(); go(last()); });
       var rt = null;
       window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 120); });
       /* a scene inside a closed fold has no width yet: draw again when it opens */
       for (var d = root.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.addEventListener('toggle', function () { draw(); });
-      state.shown = predicted();
+      state.shown = predicted() || shownStored();
       state.data = compute(state.v);
       ensureEmu();
       if (ctl && ctl.type === 'range') ctl.value = state.v;
@@ -3763,6 +3765,34 @@
           io.observe(figure);
         } else go(last());
       }
+    }
+    /* Start over: step 0, the recorded value, the first machine drawn. What the reader has opened (the scene, the
+       machines shown) stays open. */
+    function startOver() {
+      stop();
+      state.v = recV.x86;
+      if (ctl && ctl.type === 'range') ctl.value = state.v;
+      state.sel = 'x86';
+      state.data = compute(state.v);
+      go(0);
+      ensureEmu();
+      say();
+      resetBtn.focus();
+    }
+    /* "Show anyway", remembered per program on this device */
+    function shownStored() { return !!(W.store.get('scene-shown', {}) || {})[P]; }
+    function showAnyway(focusK) {
+      var m = W.store.get('scene-shown', {}) || {};
+      m[P] = true; W.store.set('scene-shown', m);
+      state.shown = true; draw(); ensureEmu(); say();
+      var r = rows.querySelector('[data-m="' + (focusK || 'asan') + '"]'); if (r) r.focus();
+    }
+    /* "Predict now": the program's cell for this machine in the chapter's grid */
+    function predictNow(k) {
+      var cell = document.querySelector('[data-widget=predict] [data-key="' + P + ':' + MCOL[k] + '"]');
+      if (!cell) { var g = document.getElementById('predict'); if (g) g.scrollIntoView(); return; }
+      cell.scrollIntoView({ block: 'center', behavior: W.reduced ? 'auto' : 'smooth' });
+      cell.focus({ preventScroll: true });
     }
     function predicted() {
       if (!SP.grid) return false;
@@ -4064,8 +4094,12 @@
       KINDS.forEach(function (k) {
         var on = visible().indexOf(k) >= 0, sel = state.sel === k;
         if (!on) {
-          rows.appendChild(W.el('div', { class: 'sc-row covered' }, [W.el('span', { class: 'sc-rname', text: W.t(MS[k]) }),
-            W.el('span', { class: 'sc-mini sc-mini-q', 'aria-hidden': 'true', text: '?' }), W.el('span', { class: 'tag plain', text: W.t('sc_covered') })]));
+          var acts = W.el('span', { class: 'sc-unlock' }, [W.el('span', { text: W.t(SP.grid ? 'sc_covered' : 'sc_covered_ask') })]);
+          if (SP.grid) acts.appendChild(W.el('button', { type: 'button', class: 'btn sc-predict', 'aria-label': W.t('sc_predict_aria', { m: W.t(MS[k]) }),
+            on: { click: function () { predictNow(k); } } }, [W.t('sc_predict'), W.el('span', { 'aria-hidden': 'true', text: ' ↓' })]));
+          acts.appendChild(W.el('button', { type: 'button', class: 'btn sc-show', on: { click: function () { showAnyway(k); } } }, [W.t('sc_show')]));
+          rows.appendChild(W.el('div', { class: 'sc-row covered', role: 'group', 'aria-label': W.t(MS[k]) }, [W.el('span', { class: 'sc-rname', text: W.t(MS[k]) }),
+            W.el('span', { class: 'sc-mini sc-mini-q', 'aria-hidden': 'true', text: '?' }), acts]));
           return;
         }
         /* the provenance belongs to the outcome: it shows once this machine's outcome is drawn */
@@ -4098,13 +4132,7 @@
       if (V[0] < 0) s.appendChild(W.svg('line', { class: 'sc-m-zero', x1: -V[0] * CWm, x2: -V[0] * CWm, y1: 0, y2: Hm }));
       return s;
     }
-    function drawCover() {
-      cover.innerHTML = '';
-      if (state.shown) return;
-      var btn = W.el('button', { class: 'btn', type: 'button', text: W.t('sc_show') });
-      btn.addEventListener('click', function () { state.shown = true; draw(); ensureEmu(); say(); var r = rows.querySelector('[data-m="asan"]'); if (r) r.focus(); });
-      cover.appendChild(W.el('p', null, [W.t(SP.grid ? 'sc_cover' : 'sc_cover_ask') + ' ', btn]));
-    }
+    function drawCover() { cover.innerHTML = ''; }   /* the covered rows say what unlocks them */
     /* the live region: the outcomes, said once per reader action */
     function say() {
       var fr = state.frame, out = [VALUED ? W.t('sc_c_' + P.slice(0, 2)) + ': ' + state.v + '.' : ''];

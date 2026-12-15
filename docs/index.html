@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Memory safety in hardware</title>
+<title>Memory Safety with Hardware Capabilities</title>
 <meta name="description" content="An interactive tutorial: C memory errors run on Capstone, a RISC-V processor that checks every data pointer in hardware.">
-<meta property="og:title" content="Memory safety in hardware">
+<meta property="og:title" content="Memory Safety with Hardware Capabilities">
 <meta property="og:description" content="An interactive tutorial: C memory errors run on Capstone, a RISC-V processor that checks every data pointer in hardware.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
 <link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/index.html">
@@ -18,7 +18,7 @@
 <body data-page="index.html">
 <a class="skip" href="#page-title">Skip to the content</a>
 <header class="top"><div class="bar">
-<a class="brand" href="index.html" aria-label="Memory safety in hardware"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Memory safety in hardware</span></a>
+<a class="brand" href="index.html" aria-label="Memory Safety with Hardware Capabilities"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Memory Safety with Hardware Capabilities</span></a>
 <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Chapters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <nav class="chapters" id="chapters" aria-label="Chapters"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Why<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>The bugs<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Under the hood<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Capstone<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>The edges<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>ASan<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Exercises<span class="done" aria-hidden="true"></span></a><a href="machine.html" data-page="machine.html">Labs<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Instructors<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Glossary<span class="done" aria-hidden="true"></span></a></nav>
 <div class="tools">
@@ -28,7 +28,7 @@
 <main id="main"><div class="page">
 <section class="hero-v2 wide" style="max-width:1120px">
 <span class="kicker">An interactive tutorial</span>
-<h1 id="page-title" tabindex="-1">Memory safety <span class="glow">in&nbsp;hardware</span></h1>
+<h1 id="page-title" tabindex="-1">Memory safety <span class="glow">with hardware capabilities</span></h1>
 <p class="lede">Ten short C programs, nine with a classic memory error and one legal one, run on an ordinary machine and on a processor where
 every data pointer carries its own <a class="gl" href="glossary.html#bounds">bounds</a> and a pointer to a <a class="gl" href="glossary.html#heap">heap</a> object also carries that object's <a class="gl" href="glossary.html#lifetime">lifetime</a>. The
 hardware refuses any access outside them. Some of the bugs break neither rule, and the chapters show which.
@@ -114,14 +114,26 @@ argument, the text says what it does. Chapter 2 has a short guide to reading the
 <li>It helps if you have seen how these bugs become an <a class="gl" href="glossary.html#exploit">exploit</a>: an overflow that overwrites a neighbouring object, a
 <a class="gl" href="glossary.html#dangling">dangling pointer</a> that ends up pointing at a new object. If not, <a href="intro.html">Chapter 0</a> introduces them.</li>
 <li>You need nothing installed. Every program output shown is a recorded one, every widget runs in your browser, and
-the grader checks the recorded logs. To run the programs yourself you need the Capstone toolchain and emulator (see
-<a href="instructors.html">For instructors</a>); the x86-64 runs need only Linux and clang.</li>
+the grader checks the recorded logs. To run the programs yourself, see <a href="machine.html#lab3">Lab 3</a>; the x86-64 runs need only
+Linux and clang.</li>
 </ul>
+
+<h2 id="author">Author</h2>
+<div class="author-card">
+<img src="img/author.webp" alt="Alexey Paznikov" width="120" height="160" loading="lazy">
+<div><p class="author-name">Alexey Paznikov</p>
+<p>Author of this tutorial: its programs, recorded runs, text and widgets.
+<a href="https://apaznikov.github.io/">apaznikov.github.io</a></p></div>
+</div>
+
+<h2 id="thanks">Acknowledgements</h2>
+<p>This tutorial was developed with the help of AI tools (Claude). We thank the NUS School of Computing for access to
+them through its educational grants.</p>
 
 <nav class="pager" aria-label="Previous and next"><span></span><a class="next" href="intro.html"><small>Next</small>Why memory safety</a></nav>
 </div></main>
 <footer><div class="wrap">
-<p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
+<p>This material was developed with the help of AI tools (Claude); we thank the NUS School of Computing for access to them through its educational grants.</p>
 <p>Every program, record and tool behind these pages is in
 <a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs are copied from recorded runs, never typed.
 On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's

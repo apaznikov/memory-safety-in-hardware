@@ -862,7 +862,7 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 .tag.missed { color: color-mix(in srgb, var(--access) 85%, var(--ink)); }
 
 /* the lab in the header bar: the Russian brand text gives way to it at desktop widths (the bar is at most 1240px) */
-@media (min-width: 1081px) { html[lang="ru"] .brand span { display: none; } }
+@media (min-width: 1081px) { .brand span { display: none; } }
 /* the capability machine */
 .mc-verdicts[hidden] { display: none; }
 @media (max-width: 700px) { .mc-code { font-size: 16px; } }
@@ -974,9 +974,13 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 .sc-row .sc-rname { font: 600 .85rem "Space Grotesk", sans-serif; }
 .sc-row .tag { white-space: normal; font-size: .72rem; grid-column: 2 / 4; grid-row: 2; justify-self: start; }
 .sc-row .prov { justify-self: end; }
-.sc-row.covered .tag { grid-column: 3; grid-row: 1; justify-self: end; }
-.sc-row.covered { cursor: default; opacity: .8; grid-template-columns: 8.5em minmax(60px, 1fr) auto; }
-.sc-row.covered .tag { white-space: nowrap; }
+.sc-row.covered { cursor: default; grid-template-columns: 8.5em minmax(60px, 1fr); border-style: dashed; }
+.sc-row.covered .sc-rname { color: var(--ink-2); }
+.sc-unlock { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: .84rem; color: var(--ink-2); }
+.sc-unlock .btn { padding: 4px 11px; font-size: .82rem; }
+.sc-unlock .sc-predict { background: var(--ui); color: var(--bg); border-color: var(--ui); }
+.sc-transport { flex-wrap: wrap; }
+.sc-reset { margin-left: auto; }
 .sc-mini { width: 100%; height: 14px; display: block; }
 .sc-mini-q { font: 700 .9rem "JetBrains Mono", monospace; color: var(--muted); text-align: center; border: 1px dashed var(--line); border-radius: 4px; height: auto; }
 .sc-m { fill: var(--panel); stroke: var(--cell-line); stroke-width: .6; }
@@ -1004,9 +1008,10 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
   .sc-row .sc-mini { grid-column: 1 / -1; grid-row: 2; }
   .sc-row .tag { grid-column: 1 / -1; grid-row: 3; justify-self: start; }
   .sc-row .prov { grid-column: 2; grid-row: 1; }
-  .sc-row.covered { grid-template-columns: 1fr auto; }
-  .sc-row.covered .sc-mini-q { grid-column: 1 / -1; grid-row: 2; }
-  .sc-row.covered .tag { grid-column: 2; grid-row: 1; }
+  .sc-row.covered { grid-template-columns: 1fr; }
+  .sc-row.covered .sc-mini-q { grid-column: 1; grid-row: 2; }
+  .sc-row.covered .sc-unlock { grid-row: 3; }
+  .sc-reset { margin-left: 0; }
   .sc-code { font-size: 11.5px; }
   .sc-code .sc-chip:not(.hot) { display: none; }
   .sc-transport .sc-word { display: none; }
@@ -1015,7 +1020,7 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 @media print {
   .w.scene-closed { display: none !important; }
   .js .w[data-widget="scene"].is-live > .fallback { display: none !important; }
-  .sc-ticks, .sc-slider, .sc-cover { display: none !important; }
+  .sc-ticks, .sc-slider, .sc-cover, .sc-unlock .btn { display: none !important; }
   .sc-grid { grid-template-columns: 1fr; gap: 10px; }
   .sc-left { display: contents; }
   .sc-code { order: 1; } .sc-n { order: 2; } .sc-right { order: 3; } .sc-narr { order: 4; }
@@ -1023,3 +1028,10 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 .sc-emu { margin: -2px 0 8px 10px; font-size: .8rem; color: var(--ink-2); }
 .sc-emu.sc-emu-differs { color: var(--refuse); font-weight: 600; }
 .sc-emu.sc-emu-error { color: var(--warn); }
+
+/* the start page's author card */
+.author-card { display: flex; gap: 20px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); max-width: 640px; }
+.author-card img { width: 120px; height: 160px; object-fit: cover; border-radius: 10px; flex: none; }
+.author-card .author-name { font: 700 1.15rem/1.2 "Space Grotesk", "IBM Plex Sans", sans-serif; margin: 0 0 6px; }
+.author-card p { margin: 0 0 4px; }
+@media (max-width: 480px) { .author-card { flex-direction: column; align-items: flex-start; } }
