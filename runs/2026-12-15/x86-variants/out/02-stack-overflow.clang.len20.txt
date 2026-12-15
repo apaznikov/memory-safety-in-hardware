@@ -1,0 +1,4 @@
+EDU_READY:02-stack-overflow copying 21 bytes into a 16-byte buffer
+Hello, AAAAAAAAAAAAAAAAAAAA
+EDU_SURVIVED:02-stack-overflow
+EXIT_STATUS:0

@@ -1,0 +1,3 @@
+a[33] written (b - a = 32), b is "sXcret"
+SURVIVED
+EXIT_STATUS:0

@@ -7,7 +7,7 @@
   'use strict';
   var MACHINES = ['x86', 'asan', 'cap'];
   var MAX_SIZE = 128, MAX_LINES = 60, MAX_CALLS = 4, MAX_INT = 9007199254740991;
-  var HEAP0 = 0x1000, STACK_TOP = 0x8000, FAKE0 = 0x6000, TAIL = 32, CAP_STACK = 0x1000, TCACHE = 7;
+  var HEAP0 = 0x1000, STACK_TOP = 0x8000, FAKE0 = 0x6000, TAIL = 32, CAP_STACK = 0x1000, TCACHE = 7, X86_FRAME = 32;
   var ASAN_CLASSES = [16, 32, 48];
   var ID = '[A-Za-z_]\\w*';
   var CHAR = "'(?:\\\\0|[^'\\\\])'|\\d+";
@@ -275,10 +275,12 @@
       this.addSeg(f.lo, f.hi, 'rz', null, uid);
       this.fakeTop = f.hi;
     } else {
-      var top = this.frames.length ? this.frames[this.frames.length - 1].sp : STACK_TOP;
-      f = { name: name, top: top, sp: top - 16, dead: false, objs: [], uid: uid, saved: {} };
-      this.addSeg(top - 16, top, 'frame', null, uid);
-      this.minSp = Math.min(this.minSp, top - 16);
+      /* x86: the return address and 24 untracked bytes, as clang -O2 built 02's frame (see machine_model.py) */
+      var top = this.frames.length ? this.frames[this.frames.length - 1].sp : STACK_TOP, head = this.kind === 'x86' ? X86_FRAME : 16;
+      f = { name: name, top: top, sp: top - head, dead: false, objs: [], uid: uid, saved: {} };
+      if (this.kind === 'x86') { this.addSeg(top - 8, top, 'ret', null, uid); this.addSeg(top - head, top - 8, 'frame', null, uid); }
+      else this.addSeg(top - head, top, 'frame', null, uid);
+      this.minSp = Math.min(this.minSp, top - head);
     }
     this.framesAll.push(f);
     this.frames.push(f);
@@ -350,6 +352,7 @@
     }
     var o = s.obj !== null ? this.objs[s.obj] : null;
     if (k === 'x86') {
+      if (write && s.kind === 'ret') this.stop('unknown', 'ret', line);   /* a saved return address (02 with 40 letters) */
       if (write && o !== null && o.state === 'freed' && o.tc && a - o.lo >= 0 && a - o.lo < 16) this.stop('unknown', 'link', line);
       return;
     }
@@ -380,7 +383,7 @@
       else if (!write && hasOwn(this.stale, String(a))) { code = 'stale'; obj = o.id; }
       else return;
     } else {
-      code = { spare: 'spare', hdr: 'meta', rz: 'meta', frame: 'frame' }[s.kind];
+      code = { spare: 'spare', hdr: 'meta', rz: 'meta', frame: 'frame', ret: 'frame' }[s.kind];
       obj = s.obj; off = null;
       if (code === 'spare') off = a - this.objs[obj].lo;
       if (s.kind === 'hdr' && write && this.kind === 'x86') this.sizeField(s, a, val);
@@ -790,7 +793,8 @@
     });
     var acc = sn.access || [], ok = acc.filter(function (a) { return a.ok; }), bad = acc.filter(function (a) { return !a.ok; });
     if (ok.length) parts.push(W.t(ok[0].write ? 'mc_t_writes' : 'mc_t_reads', { n: ok.length, at: where(sn, kind, ok[0].addr) }).replace(/\.$/, ''));
-    if (bad.length) parts.push(W.t('mc_d_refused', { at: where(sn, kind, bad[0].addr) }));
+    /* a stop "outside the model" is not a refusal: nothing refused that access, the model stops following there */
+    if (bad.length) parts.push(W.t(sn.status && sn.status.kind === 'unknown' ? 'mc_d_unknown' : 'mc_d_refused', { at: where(sn, kind, bad[0].addr) }));
     var pv = ptrName ? sn.vars[ptrName] : null;
     if (kind === 'cap' && pv && pv.t === 'ptr') parts.push(ptrName + ': ' + capText(sn, pv));
     return W.t('mc_strip_aria', { m: W.t(LANE[kind]) }) + (parts.length ? ': ' + parts.join('; ') : '') + '.';
@@ -816,6 +820,9 @@
     }
     var acc = {};
     (sn.access || []).forEach(function (a) { acc[a.addr] = a.ok ? (acc[a.addr] === 'bad' ? 'bad' : 'ok') : 'bad'; });
+    /* where the model stops following ("outside the model"), the access was not refused: drawn as the memory scenes
+       draw it, an amber outline and a "?", never the red cross of a refusal */
+    if (sn.status && sn.status.kind === 'unknown') Object.keys(acc).forEach(function (a) { if (acc[a] === 'bad') acc[a] = 'stop'; });
     regs.forEach(function (r) {
       s.appendChild(W.svg('text', { class: 'lbl', x: r.x - 6, y: top + CH / 2 + 4, 'text-anchor': 'end', style: 'font-size:10.5px', text: W.t('mc_' + r.name) }));
       var runs = [], cur = null;
@@ -825,17 +832,18 @@
         var cls = 'cell', hatch = false;
         if (k === 'obj') { if (o.state === 'freed') hatch = true; if (o.state === 'dead') cls += ' mc-dead'; }
         else if (k === 'rz' || (k === 'tail' && kind === 'asan')) cls += ' mc-rz';
-        else if (k === 'hdr' || k === 'frame') cls += ' other';
+        else if (k === 'hdr' || k === 'frame' || k === 'ret') cls += ' other';
         else cls += ' outside';
         s.appendChild(W.svg('rect', { class: cls, x: cx + 1, y: top, width: CW - 2, height: CH, rx: 3 }));
         if (hatch) s.appendChild(W.svg('rect', { fill: 'url(#' + hid + ')', x: cx + 1, y: top, width: CW - 2, height: CH, rx: 3 }));
         if (acc[a]) s.appendChild(W.svg('rect', { class: 'mc-acc ' + acc[a], x: cx + 1, y: top, width: CW - 2, height: CH, rx: 3 }));
         var v = sn.mem[a];
-        if (v !== undefined && acc[a] !== 'bad') {
+        if (v !== undefined && acc[a] !== 'bad' && acc[a] !== 'stop') {
           var ch = v === null ? '·' : v === 0 ? '∅' : v >= 32 && v < 127 ? String.fromCharCode(v) : '·';
           s.appendChild(W.svg('text', { class: 'cell-txt', x: cx + CW / 2, y: top + CH / 2, style: 'font-size:10.5px', text: ch }));
         }
         if (acc[a] === 'bad') s.appendChild(W.svg('path', { d: 'M' + (cx + 3.5) + ' ' + (top + 8) + 'l8 12m0 -12l-8 12', stroke: 'var(--refuse)', 'stroke-width': 2 }));
+        if (acc[a] === 'stop') s.appendChild(W.svg('text', { class: 'cell-txt mc-stop-txt', x: cx + CW / 2, y: top + CH / 2, style: 'font-size:10.5px', text: '?' }));
         /* a run: consecutive bytes with one label */
         var key, label;
         if (k === 'obj') {
