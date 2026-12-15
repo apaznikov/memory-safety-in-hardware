@@ -1025,6 +1025,11 @@ def publish_emu():
     for name, f in imgs.items():
         shutil.copyfile(f, d / f.name)
     shutil.copyfile(HERE / 'js' / 'emu.js', d / 'emu.js')
+    # the images link musl statically; its MIT licence asks for its notice beside every copy
+    lic = ROOT / EMU_RUNS[0] / 'images' / 'COPYRIGHT-musl'
+    if not lic.is_file():
+        raise BuildError(f'{lic.relative_to(ROOT)} is missing: the images carry musl, whose licence must ship with them')
+    shutil.copyfile(lic, d / 'COPYRIGHT-musl.txt')
     return imgs
 
 
