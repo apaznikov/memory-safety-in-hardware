@@ -14,8 +14,15 @@ run() {  # run <name> <binary> [args]; ASAN_OPTIONS comes from the environment
 export ASAN_OPTIONS=detect_leaks=0
 # 5. the memory scenes' arguments (Chapter 1): the recorded builds (clang 18 -O2, plain and -fsanitize=address, as
 #    runs/2026-12-15/x86.sh builds them) run over each scene's whole range: 01 with n = 1..40 bytes, 02 with a name of
-#    0..47 letters 'A', and 04-gap (section 3) with every index 0..47. Appended by "run.sh <scratch> scene-args".
+#    0..47 letters 'A', and 04-gap (section 3) with every index 0..47. "run.sh <scratch> scene-args" reruns only
+#    this section and replaces its lines in summary.tsv.
 scene_args() {
+  # its own lines out of summary.tsv first (the others keep their order), so a rerun replaces them instead of
+  # appending a second copy; section 3's 04-gap.a16..a31 stay
+  t=$(printf '\t')
+  grep -v -E "^(01-heap-overflow\.(clang|asan)\.n[0-9]+|02-stack-overflow\.(clang|asan)\.len[0-9]+|04-gap\.asan\.a[0-9]+|04-gap\.a([0-9]|1[0-5]|3[2-9]|4[0-7]))$t" \
+    "$D/summary.tsv" > "$D/summary.tsv.tmp" || true
+  mv "$D/summary.tsv.tmp" "$D/summary.tsv"
   for m in clang asan; do
     f=$([ $m = asan ] && echo -fsanitize=address)
     clang -O2 -g $f -o "$BIN/01.$m" programs/01-heap-overflow.c
