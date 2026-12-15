@@ -318,6 +318,15 @@ def test_machine(pg, E, I):
     check(w.locator('.mc-pick').input_value() == '' and w.locator('.mc-agree').count() == 0,
           'machine: a typed program is "your program", with no recorded column')
     check(w.locator('.mc-lane .prov.model').count() == 3, 'machine: every lane is labelled model')
+    # a store x86-64 does not refuse, where the model stops following: an amber "?", never a refusal's red cross
+    w.locator('textarea.mc-code').fill("p = malloc(16)\nfor (i = 0; i < 25; i++) p[i] = 'A'")
+    w.locator('.mc-editor .btn.primary').click()
+    w.locator('.mc-side .btn').nth(2).click()
+    x86 = w.locator('.mc-x86')
+    check(x86.locator('.mc-acc.stop').count() == 1 and x86.locator('.mc-acc.bad').count() == 0
+          and x86.locator('path[stroke="var(--refuse)"]').count() == 0 and I['mc_d_unknown'].split('{')[0] in (x86.locator('svg').get_attribute('aria-label') or ''),
+          'machine: x86-64 outside the model is drawn as a stop to follow, not a refusal')
+    check(w.locator('.mc-cap .mc-acc.bad').count() == 1, 'machine: the same program on Capstone still draws its refusal (control)')
     w.locator('textarea.mc-code').fill('p = malloc(16)\np[0] == 1')
     w.locator('.mc-editor .btn.primary').click()
     check(w.locator('.mc-err').is_visible() and I['mc_err_line'].replace('{line}', '2') in w.locator('.mc-err').inner_text(),

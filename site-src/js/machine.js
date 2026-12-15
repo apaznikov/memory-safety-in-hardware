@@ -790,7 +790,8 @@
     });
     var acc = sn.access || [], ok = acc.filter(function (a) { return a.ok; }), bad = acc.filter(function (a) { return !a.ok; });
     if (ok.length) parts.push(W.t(ok[0].write ? 'mc_t_writes' : 'mc_t_reads', { n: ok.length, at: where(sn, kind, ok[0].addr) }).replace(/\.$/, ''));
-    if (bad.length) parts.push(W.t('mc_d_refused', { at: where(sn, kind, bad[0].addr) }));
+    /* a stop "outside the model" is not a refusal: nothing refused that access, the model stops following there */
+    if (bad.length) parts.push(W.t(sn.status && sn.status.kind === 'unknown' ? 'mc_d_unknown' : 'mc_d_refused', { at: where(sn, kind, bad[0].addr) }));
     var pv = ptrName ? sn.vars[ptrName] : null;
     if (kind === 'cap' && pv && pv.t === 'ptr') parts.push(ptrName + ': ' + capText(sn, pv));
     return W.t('mc_strip_aria', { m: W.t(LANE[kind]) }) + (parts.length ? ': ' + parts.join('; ') : '') + '.';
@@ -816,6 +817,9 @@
     }
     var acc = {};
     (sn.access || []).forEach(function (a) { acc[a.addr] = a.ok ? (acc[a.addr] === 'bad' ? 'bad' : 'ok') : 'bad'; });
+    /* where the model stops following ("outside the model"), the access was not refused: drawn as the memory scenes
+       draw it, an amber outline and a "?", never the red cross of a refusal */
+    if (sn.status && sn.status.kind === 'unknown') Object.keys(acc).forEach(function (a) { if (acc[a] === 'bad') acc[a] = 'stop'; });
     regs.forEach(function (r) {
       s.appendChild(W.svg('text', { class: 'lbl', x: r.x - 6, y: top + CH / 2 + 4, 'text-anchor': 'end', style: 'font-size:10.5px', text: W.t('mc_' + r.name) }));
       var runs = [], cur = null;
@@ -831,11 +835,12 @@
         if (hatch) s.appendChild(W.svg('rect', { fill: 'url(#' + hid + ')', x: cx + 1, y: top, width: CW - 2, height: CH, rx: 3 }));
         if (acc[a]) s.appendChild(W.svg('rect', { class: 'mc-acc ' + acc[a], x: cx + 1, y: top, width: CW - 2, height: CH, rx: 3 }));
         var v = sn.mem[a];
-        if (v !== undefined && acc[a] !== 'bad') {
+        if (v !== undefined && acc[a] !== 'bad' && acc[a] !== 'stop') {
           var ch = v === null ? '·' : v === 0 ? '∅' : v >= 32 && v < 127 ? String.fromCharCode(v) : '·';
           s.appendChild(W.svg('text', { class: 'cell-txt', x: cx + CW / 2, y: top + CH / 2, style: 'font-size:10.5px', text: ch }));
         }
         if (acc[a] === 'bad') s.appendChild(W.svg('path', { d: 'M' + (cx + 3.5) + ' ' + (top + 8) + 'l8 12m0 -12l-8 12', stroke: 'var(--refuse)', 'stroke-width': 2 }));
+        if (acc[a] === 'stop') s.appendChild(W.svg('text', { class: 'cell-txt mc-stop-txt', x: cx + CW / 2, y: top + CH / 2, style: 'font-size:10.5px', text: '?' }));
         /* a run: consecutive bytes with one label */
         var key, label;
         if (k === 'obj') {

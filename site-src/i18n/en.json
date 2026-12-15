@@ -631,5 +631,6 @@
   "sc_emu_other": "stopped: {k}",
   "sc_emu_agrees": "the same as the model",
   "sc_emu_differs": "differs from the model, which says: {m}",
-  "sc_emu_nomodel": "the model does not follow the program this far"
+  "sc_emu_nomodel": "the model does not follow the program this far",
+  "mc_d_unknown": "the model stops following at {at}: nothing refused it"
 }

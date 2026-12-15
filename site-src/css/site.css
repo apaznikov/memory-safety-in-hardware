@@ -468,6 +468,8 @@ input[type="range"] { width: 100%; accent-color: var(--cap); }
 .mem-svg .mc-acc { fill: none; stroke-width: 2.5; }
 .mem-svg .mc-acc.ok { stroke: var(--access); fill: var(--access-soft); }
 .mem-svg .mc-acc.bad { stroke: var(--refuse); fill: var(--refuse-soft); }
+.mem-svg .mc-acc.stop { stroke: var(--warn); fill: color-mix(in srgb, var(--warn) 14%, transparent); }
+.mem-svg .mc-stop-txt { fill: var(--warn); font-weight: 700; }
 .mc-verdicts { margin-top: 16px; }
 .mc-vlist { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .mc-vrow { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px 16px; padding: 10px 14px; border-top: 1px solid var(--line-2); align-items: start; }
