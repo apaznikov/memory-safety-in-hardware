@@ -127,13 +127,13 @@ def main():
                     q.close()
                 truth = {f"{r['prog']}:{j}": r['cells'][j]['kind'] for r in E['matrix'] if r['kind'] == 'memory-error'
                          for j in range(3) if r['cells'][j] and r['cells'][j]['kind'] in ('caught', 'missed')}
-                pg.evaluate('t => localStorage.setItem("edu-predictions", JSON.stringify(t))', truth)
+                pg.evaluate('t => localStorage.setItem("msih-predictions", JSON.stringify(t))', truth)
                 pg.reload()
                 pg.wait_for_timeout(300)
                 want = len(truth) - pg.locator('[data-widget=matrix] table.matrix tr td:not(.cap-col) sup.dep, [data-widget=matrix] table.matrix tr td.cap-col:nth-child(4) sup.dep').count()
                 score = pg.locator('[data-widget=matrix] .score b').inner_text()
                 check(want == 20 and score.startswith('20') and score.count('20') == 2, f'matrix: the recorded outcomes as predictions score 20 of 20 (got "{score}", {want} scored)')
-                pg.evaluate('() => localStorage.removeItem("edu-predictions")')
+                pg.evaluate('() => localStorage.removeItem("msih-predictions")')
                 pg.reload()
                 pg.wait_for_timeout(300)
                 lab = pg.locator('[data-widget=lab]')
@@ -147,7 +147,7 @@ def main():
                 cells = pg.locator('[data-widget=predict] .pcell')
                 check(cells.count() == 27, f'prediction grid has 27 cells (got {cells.count()})')
                 cells.first.click()
-                check(pg.evaluate("JSON.parse(localStorage.getItem('edu-predictions'))") is not None, 'a prediction is saved')
+                check(pg.evaluate("JSON.parse(localStorage.getItem('msih-predictions'))") is not None, 'a prediction is saved')
                 check(pg.locator('button.hid-cmt[data-kind=quiz]').count() == 0, 'answering a quiz shows the comments hidden for it')
                 hid = pg.locator('button.hid-cmt')
                 n_hid = hid.count()
@@ -345,7 +345,7 @@ def test_machine(pg, E, I):
     w = pg.locator('[data-widget=machine]')
     check(w.locator('textarea.mc-code').input_value() == mine and w.locator('.mc-pick').input_value() == '',
           'machine: a typed program is still there after a reload')
-    pg.evaluate("() => localStorage.removeItem('edu-machine-program')")
+    pg.evaluate("() => localStorage.removeItem('msih-machine-program')")
     pg.reload()
     pg.wait_for_timeout(300)
     w = pg.locator('[data-widget=machine]')
@@ -446,7 +446,7 @@ def test_resume(b):
     pg.mouse.wheel(0, 40)
     pg.wait_for_timeout(300)
     on = pg.evaluate("() => (document.querySelector('.toc a.on') || {getAttribute: () => '#'}).getAttribute('href').slice(1)")
-    saved = pg.evaluate("() => JSON.parse(localStorage.getItem('edu-resume') || 'null')")
+    saved = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-resume') || 'null')")
     got = saved and saved['pages'].get('under-the-hood.html', {}).get('id')
     check(on and got == on, f'resume: scrolling records the section the contents list marks ({got} vs {on})')
     pg.goto(f'{BASE}/index.html')
@@ -473,11 +473,11 @@ def test_resume(b):
     check(pg.locator('.resume-bar').count() == 0, 'resume: the bar goes once used')
     # seeded progress survives the migration from an earlier version (no schema yet), and dismissing it sticks
     reset()
-    pg.evaluate("() => { localStorage.setItem('edu-quiz', '{}'); localStorage.setItem('edu-resume', JSON.stringify({pages: {'hardware.html': {id: 'uaf', i: 3, n: 9, done: false, t: Date.now()}}})); }")
+    pg.evaluate("() => { localStorage.setItem('msih-quiz', '{}'); localStorage.setItem('msih-resume', JSON.stringify({pages: {'hardware.html': {id: 'uaf', i: 3, n: 9, done: false, t: Date.now()}}})); }")
     pg.goto(f'{BASE}/hardware.html')
     pg.wait_for_timeout(300)
     bar = pg.locator('.resume-bar')
-    check(bar.count() == 1 and label('hardware.html', 'uaf') in bar.inner_text() and pg.evaluate("localStorage.getItem('edu-schema')") == '3',
+    check(bar.count() == 1 and label('hardware.html', 'uaf') in bar.inner_text() and pg.evaluate("localStorage.getItem('msih-schema')") == '3',
           'resume: progress saved before the migration to schema 3 still offers its bar')
     bar.locator('button.resume-x').click()
     check(pg.locator('.resume-bar').count() == 0 and pg.evaluate("document.activeElement.tagName") == 'H1', 'resume: dismiss removes the bar and focuses the title')
@@ -489,7 +489,7 @@ def test_resume(b):
                              ({'id': 'heap', 'i': 0, 'n': 9, 'done': False}, 'hardware.html', 'the first section'),
                              ({'id': 'uaf', 'i': 3, 'n': 9, 'done': True}, 'hardware.html', 'a page read to the end')]:
         reset()
-        pg.evaluate('e => localStorage.setItem("edu-resume", JSON.stringify({pages: {"hardware.html": Object.assign(e, {t: Date.now()})}}))', entry)
+        pg.evaluate('e => localStorage.setItem("msih-resume", JSON.stringify({pages: {"hardware.html": Object.assign(e, {t: Date.now()})}}))', entry)
         pg.goto(f'{BASE}/{url}')
         pg.wait_for_timeout(200)
         check(pg.locator('.resume-bar').count() == 0, f'resume: no bar for {what}')
@@ -499,9 +499,9 @@ def test_resume(b):
     pg.wait_for_timeout(300)
     pg.mouse.wheel(0, 40)
     pg.wait_for_timeout(300)
-    got = pg.evaluate("() => ((JSON.parse(localStorage.getItem('edu-resume') || 'null') || {pages: {}}).pages['hardware.html'] || {}).id")
+    got = pg.evaluate("() => ((JSON.parse(localStorage.getItem('msih-resume') || 'null') || {pages: {}}).pages['hardware.html'] || {}).id")
     check(got == 'uaf', f'resume: a page opened at #uaf and scrolled within it records uaf (got {got})')
-    pg.evaluate('e => localStorage.setItem("edu-resume", JSON.stringify({pages: {"hardware.html": Object.assign(e, {t: Date.now()})}}))',
+    pg.evaluate('e => localStorage.setItem("msih-resume", JSON.stringify({pages: {"hardware.html": Object.assign(e, {t: Date.now()})}}))',
                 {'id': 'uaf', 'i': 3, 'n': 9, 'done': True})
     pg.goto(f'{BASE}/index.html')
     pg.wait_for_timeout(200)
@@ -514,7 +514,7 @@ def test_resume(b):
     ctx = b.new_context(viewport={'width': 390, 'height': 844})
     pg = ctx.new_page()
     pg.goto(f'{BASE}/index.html')
-    pg.evaluate("() => localStorage.setItem('edu-resume', JSON.stringify({pages: {'limits.html': {id: 'return', i: 2, n: 8, done: false, t: Date.now()}}}))")
+    pg.evaluate("() => localStorage.setItem('msih-resume', JSON.stringify({pages: {'limits.html': {id: 'return', i: 2, n: 8, done: false, t: Date.now()}}}))")
     pg.goto(f'{BASE}/limits.html')
     pg.wait_for_timeout(300)
     box = pg.locator('.resume-bar').bounding_box()
@@ -713,7 +713,7 @@ def test_scene_emu(b):
     E = pg.evaluate('window.EDU')
     SC = E['scenes']['scenes']
     pg.evaluate("""() => { const p = {}; for (const r of window.EDU.matrix) for (let j = 0; j < 3; j++) p[r.prog + ':' + j] = 'caught';
-        localStorage.setItem('edu-predictions', JSON.stringify(p)); }""")
+        localStorage.setItem('msih-predictions', JSON.stringify(p)); }""")
     pg.reload()
     pg.wait_for_timeout(300)
     for q in pg.locator('.quiz[data-quiz] .opt[data-right="1"]').all():
