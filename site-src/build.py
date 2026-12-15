@@ -58,7 +58,7 @@ PAGES = [  # file, nav label, chapter, title, description
      'your predictions.'),
     ('under-the-hood.html', 'Under the hood', '2', 'Under the hood',
      'What a capability is, where its bounds come from, and how freeing an object revokes it.'),
-    ('hardware.html', 'Hardware', '3', 'Hardware',
+    ('hardware.html', 'Capstone', '3', 'Capstone',
      'Step through five of the bugs Capstone stops, on the heap and the stack, in QEMU and on an FPGA board, decode the exception each raises, and see program 10\'s store refused inside one function.'),
     ('limits.html', 'The edges', '4', 'The edges',
      'What capabilities do not catch, what they refuse that ordinary code relies on, and what they cost.'),
@@ -219,7 +219,7 @@ def log_block(machine, name, data):
             return f'<p class="noscript-note">DEV preview: no {machine} record for {esc(name)}.</p>'
         raise BuildError(f'no {machine} record for {name}')
     return (f'<div class="code-title"><span>{bt("machine:" + machine, MACHINE_LABEL[machine])}</span>'
-            f'<a href="{REPO}/blob/main/{esc(o["src"])}" aria-label="{bt("record", "record")}: {esc(o["src"])}">{bt("record", "record")}</a></div>'
+            f'<a href="{REPO}/blob/main/{esc(o["src"])}" aria-label="{bt("record", "run log")}: {esc(o["src"])}">{bt("record", "run log")}</a></div>'
             f'<pre class="log" lang="en">{chr(10).join(log_line(l) for l in o["lines"])}</pre>')
 
 
@@ -438,7 +438,7 @@ def excerpt(args):
             cls = ' hl' if i in hl else ''
             out.append(f'<span class="ln num{cls}" data-n="{i}">{shown[i - 1] or " "}</span>')
     return (f'<div class="code-title"><span>{esc(path)}</span><a href="{REPO}/blob/main/{esc(path)}#L{spans[0][0]}" '
-            f'aria-label="{bt("record", "record")}: {esc(path)}">{bt("record", "record")}</a></div>'
+            f'aria-label="{bt("record", "run log")}: {esc(path)}">{bt("record", "run log")}</a></div>'
             f'<pre class="src excerpt" lang="en"><code>{"".join(out)}</code></pre>')
 
 

@@ -181,6 +181,7 @@ main { display: block; }
 .kicker { display: inline-flex; align-items: center; gap: 10px; font: 500 .8rem/1 "JetBrains Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--cap); }
 .kicker::before { content: ""; width: 28px; height: 1px; background: currentColor; }
 .lede { font-size: 1.18rem; line-height: 1.6; color: var(--ink-2); max-width: 46em; }
+.revisit { color: var(--muted); font-size: .95rem; margin-top: -6px; }
 .objectives { margin: 1.6rem 0 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
 .objectives h2 { margin: 0 0 .5em; font-size: 1rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
 .objectives ul { margin: 0; padding-left: 1.2em; }

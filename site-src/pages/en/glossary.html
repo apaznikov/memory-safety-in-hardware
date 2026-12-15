@@ -17,9 +17,10 @@ memory accesses in software, using shadow memory, redzones and a quarantine for 
 back (<code>free</code>). On Capstone it also sets a heap capability's bounds and ends its object's lifetime.</dd>
 <dt id="bounds">bounds</dt><dd>The range of addresses a capability may reach, written [base, end): base is the first
 byte it may reach, end the first byte it may not.</dd>
-<dt id="capability">capability</dt><dd>A pointer that carries its own bounds and permissions, plus a tag that marks
+<dt id="capability">capability (hardware)</dt><dd>A pointer that carries its own bounds and permissions, plus a tag that marks
 it as a capability rather than plain data. On Capstone every data pointer is one, and a capability for a heap object also carries a link
-to that object's lifetime. That link is Capstone's design; CHERI software such as CheriBSD gets heap temporal
+to that object's lifetime. Not the same thing as a Linux capability (<code>CAP_NET_ADMIN</code> and the like), which
+is a privilege of a process, not a pointer. That link is Capstone's design; CHERI software such as CheriBSD gets heap temporal
 safety from quarantine and revocation sweeps instead (Chapter 2).</dd>
 <dt id="cause">cause</dt><dd>The number in a fault line that says which check failed. In this tutorial: 28, out of
 bounds; 25, revoked; 24, not a capability (the value used as a pointer has no valid tag). The public Capstone ISA
@@ -39,7 +40,7 @@ has ended: after <code>free</code> (program 05) or after its function returned (
 <dt id="edu">EDU_READY, EDU_SURVIVED, EDU_OK</dt><dd>Markers the programs print: just before the bug, after getting past
 it, and at the end of a fixed program. The boot script adds <code>EDU_BEGIN</code>, <code>EDU_EXIT</code>,
 <code>EDU_FAULT</code> and, after the last program, <code>EDU_DONE</code>.</dd>
-<dt id="emulator">emulator (in the browser)</dt><dd>The program behind the "Run it yourself" panel in
+<dt id="emulator">emulator (in the browser)</dt><dd>The program behind the "In-browser Capstone emulator" panel in
 <a href="hardware.html#run">Chapter 3</a>: it executes the recorded program images, instruction by instruction, with
 Capstone's checks, in your browser. Its results are labelled EMULATED. At every build it must reproduce the QEMU
 records of all the images; QEMU (below) is a different emulator, the one the records come from.</dd>

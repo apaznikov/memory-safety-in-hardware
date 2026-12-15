@@ -26,7 +26,22 @@ the bug in the compiled program, so every machine meets the same bug. The cost i
 
 <!--@svg toolchain-->
 
-<h2 id="past-the-end">Writing past the end</h2>
+<h2 id="integrity">Pointer integrity: a number used as a pointer</h2>
+<p>Program 09 is not a bug, and it comes first because the other nine rest on the rule it tests: on
+Capstone a pointer has to come from a pointer. Its number is the one compiled into its recorded image.</p>
+
+<h3 id="p09"><span class="pnum">09</span>A pointer rebuilt from an integer <span class="tag legal">legal C</span></h3>
+<p>The program turns a pointer into a plain integer and back, then writes through the result, into
+the object it came from. This is legal C, and code that keeps pointers in integers is common. It is also exactly what an
+attacker does once they can write a number into memory: make up an address and use it. So the question for this one is
+not "is the bug caught?" but "does the machine let a number act as a pointer?" (The source's comment, "an integer
+is not a capability", describes this toolchain, where <code>uintptr_t</code> is a plain integer; Chapter 4 shows a C
+dialect where it is not.)</p>
+<!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 09-forged-pointer--></details>
+<!--@widget scene 09-forged-pointer-->
+
+<h2 id="past-the-end">Spatial safety: writing past the end</h2>
 
 <h3 id="p01"><span class="pnum">01</span>Heap buffer overflow</h3>
 <p>A 16-byte heap buffer receives 17 bytes. Overflows like this are where heap exploits start: they let an attacker
@@ -106,7 +121,7 @@ one of the predictions at the end of this chapter.</p>
 <!--@file runs/2026-12-15/x86-variants/out/04-reversed.clang.txt--></details>
 <!--@widget scene 04-overflow-into-neighbour-->
 
-<h2 id="after-gone">Using memory after it is gone</h2>
+<h2 id="after-gone">Temporal safety: using memory after it is gone</h2>
 
 <h3 id="p05"><span class="pnum">05</span>Use after free</h3>
 <p>The program frees alice's account, allocates bob's, then writes through a pointer to alice's account that it kept.</p>
@@ -165,7 +180,7 @@ contains no copy (Chapter 4 shows it). Only the address that escapes matters.</p
 <details><summary>The recorded x86-64 run</summary><!--@log x86 07-use-after-return--></details>
 <!--@widget scene 07-use-after-return-->
 
-<h2 id="pointer-rules">Inside one object, and a pointer made from a number</h2>
+<h2 id="inside">Spatial safety inside one object</h2>
 
 <h3 id="p08"><span class="pnum">08</span>Overflow inside a struct</h3>
 <p>A user record holds an 8-byte name followed by an <code>is_admin</code> flag. The program copies a 9-character name
@@ -185,18 +200,7 @@ A: The program printed <code>is_admin=33</code>: the second '!' (33 in ASCII) an
 <!--@file runs/2026-12-15/x86-variants/out/08-intra-object.clang-fortify2.txt--></details>
 <!--@widget scene 08-intra-object q08-x86-->
 
-<h3 id="p09"><span class="pnum">09</span>A pointer rebuilt from an integer <span class="tag legal">legal C</span></h3>
-<p>The odd one out. The program turns a pointer into a plain integer and back, then writes through the result, into
-the object it came from. This is legal C, and code that keeps pointers in integers is common. It is also exactly what an
-attacker does once they can write a number into memory: make up an address and use it. So the question for this one is
-not "is the bug caught?" but "does the machine let a number act as a pointer?" (The source's comment, "an integer
-is not a capability", describes this toolchain, where <code>uintptr_t</code> is a plain integer; Chapter 4 shows a C
-dialect where it is not.)</p>
-<!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
-<details><summary>The recorded x86-64 run</summary><!--@log x86 09-forged-pointer--></details>
-<!--@widget scene 09-forged-pointer-->
-
-<h2 id="locals">One more: between two local arrays</h2>
+<h2 id="locals">Spatial safety on the stack: between two local arrays</h2>
 
 <h3 id="p10"><span class="pnum">10</span>Overflow between local arrays</h3>
 <p>Program 04's jump once more, now between two arrays on the stack of the same function, <code>a</code> and

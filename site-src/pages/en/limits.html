@@ -5,6 +5,7 @@
 decides what they catch, what they miss, and what they refuse that ordinary C code relies on. Every program on this
 page was run.</p>
 </header>
+<p class="revisit">The programs here are the ten from <a href="bugs.html">Chapter 1</a>, run again; their numbers stay the same.</p>
 
 <h2 id="exact">How exact are the bounds?</h2>
 <p>Program 03 allocates <code>strlen("capability")</code> bytes, that is 10, a number that is not a multiple of 8 or
@@ -14,10 +15,8 @@ to <code>0x<!--@val qemu.programs.03-off-by-one.diag.0.bounds.1--></code>: exact
 byte was refused with cause <!--@val qemu.programs.03-off-by-one.faults.0.cause-->, inside the C library's copy
 routine.</p>
 <!--@widget replay 03-off-by-one-->
-<p>Exact for the sizes run here. On CHERI, bounds are stored in a compressed form, so the bounds an allocator returns
-may include some padding beyond the requested size, padding that still reaches no other allocation
-(<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming Guide</a>, §3.2). Whether
-this Capstone implementation ever rounds bounds up was not measured.</p>
+<p>In these runs the bounds were exact to the byte. Whether this Capstone implementation rounds bounds up for
+other sizes was not measured.</p>
 
 <h2 id="inside">An overflow inside one object <span class="tag missed">not stopped</span></h2>
 <p>Program 08 overflows the 8-byte <code>name</code> field into the <code>is_admin</code> flag of the same struct.
@@ -32,7 +31,7 @@ Q: Could the compiler have given u->name its own, narrower capability before pas
 - No: a capability cannot be narrower than the allocation it came from.
 * Yes, with shrink, but here it passed the whole struct's.
 - Yes, but only for a field at a non-zero offset, and name is at offset 0.
-A: Whether to narrow is the compiler's decision, and it would use the same instruction (<code>shrink</code>) it uses for stack buffers. <code>shrink</code> takes any start and end inside the capability it narrows, so a field could have its own bounds wherever it sits; offset 0 only means that the pointer to <code>name</code> has the struct's address. At this call the compiler did not narrow: <code>is_admin=33</code> on Capstone too. Narrowing every field would also break code that legitimately goes from a pointer to a field back to the whole struct, as the <code>container_of</code> pattern does. CHERI C/C++, another C dialect for capability hardware, offers such narrowing as an option: "Subobject bounds are not enabled by default as they may require additional source code changes for compatibility" (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming Guide</a>, 2020, §4.3.3), and it names that pattern as one that needs changes.
+A: Whether to narrow is the compiler's decision, and it would use the same instruction (<code>shrink</code>) it uses for stack buffers. <code>shrink</code> takes any start and end inside the capability it narrows, so a field could have its own bounds wherever it sits; offset 0 only means that the pointer to <code>name</code> has the struct's address. At this call the compiler did not narrow: <code>is_admin=33</code> on Capstone too. Narrowing every field would also break code that legitimately goes from a pointer to a field back to the whole struct, as the <code>container_of</code> pattern does. Another C dialect for capability hardware offers per-field narrowing as an option (see <a href="#cheri">Capstone and CHERI</a> below).
 <!--@end-->
 <p>The compiled call shows it. The pointer <code>u</code> is loaded into <code>a0</code>, the register of the first argument, and
 passed to <code>strcpy</code> as it is; <code>name</code> is at offset 0, so the pointer to the field is the pointer to
@@ -50,12 +49,7 @@ capability to its 16 bytes, and <code>stc</code> stores that capability into <co
 <p>In C the buffer's lifetime ends when the function returns; that is exactly what makes 07 a bug. But nothing revokes
 its capability then. In this toolchain only <code>free</code> revokes, and a returning function frees nothing;
 revoking stack frames on return would be a choice for the compiler and runtime, which this tutorial did not test.
-CHERI has another tool for this case: a capability can be marked local, and a local capability can be stored only
-through a capability that permits storing local ones. That lets software enforce a policy such as "stack capabilities
-cannot be written to global data structures"
-(<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-987.pdf">CHERI ISA, version 9</a>, §2.3.10, which
-describes the feature as still under development, and §2.4.2). Under such a policy, 07's <code>saved = local</code> would be
-refused (reasoned; 07 was not run on CHERI). The
+The
 stale write lands in stack memory that later calls reuse. It is in the compiled program: <code>main</code> loads the
 capability kept in <code>saved</code> (<code>ldc</code>) and stores <code>s1</code>, which holds
 <code>0x58</code>, the letter <code>'X'</code>, through it (<code>sb</code>). So "not stopped" is about the hardware,
@@ -69,7 +63,16 @@ ASan marks memory). With the option off (<code>ASAN_OPTIONS=detect_stack_use_aft
 ran to the end (record <code>07-use-after-return.asan-no-uar</code> in <code>runs/2026-12-15/x86-variants/</code>).
 Neither tool covers everything.</p>
 
-<h2 id="forged">Legal C that Capstone refuses <span class="tag legal">compatibility</span></h2>
+<h2 id="integrity">Pointer integrity</h2>
+<p>Bounds and lifetimes limit where a pointer may reach. Pointer integrity is a different rule: a value can be
+used as a pointer only if it was derived from another pointer, never rebuilt from an integer or from bytes
+written as data. On Capstone the tag enforces it (<a href="under-the-hood.html#capability">Chapter 2</a>); the
+public ISA reference says that each memory location holds either an integer or a capability and that the two
+may not be confused. This is a narrow kind of type safety. The hardware tells a capability from data, but not
+one C type from another: to it, program 08's <code>name</code> field and its <code>is_admin</code> flag are
+both plain bytes, and reading one struct as another of the same size passes every check (reasoned, not
+run).</p>
+<h3 id="forged">Legal C that Capstone refuses <span class="tag legal">compatibility</span></h3>
 <p>Program 09 is legal C. The C standard promises that a valid pointer converted to <code>uintptr_t</code> and back
 compares equal to the original (<a href="https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf">C11 draft
 N1570</a>, §7.20.1.4, which states it for pointers to <code>void</code> and makes the type optional), and on x86-64
@@ -83,16 +86,14 @@ it can no longer be used to access memory. The processor refused to use it as a 
 <p>Cause <!--@val qemu.programs.09-forged-pointer.faults.0.cause-->: the value is not a capability. The compiler saw it
 coming and warned three times, the last time in Capstone's own words:</p>
 <!--@excerpt runs/2026-12-15/compile-warnings.txt 1-3-->
-<p>So the refusal is a choice of this toolchain's C dialect, not a property of capabilities as such. CHERI C/C++
-chose otherwise: there, <code>uintptr_t</code> and <code>intptr_t</code> "are similarly implemented using
-architectural capabilities, so that casts through these types can retain capability properties"
-(<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming Guide</a>, §4.2). Program 09
-was not run on a CHERI system. On this toolchain, the price of the rule that stops forged pointers is that a value
+<p>So the refusal is a choice of this toolchain's C dialect, not a property of capabilities as such (another
+dialect keeps the capability in <code>uintptr_t</code>; see <a href="#cheri">Capstone and CHERI</a>). On this
+toolchain, the price of the rule that stops forged pointers is that a value
 that is only a number cannot become a pointer again. Code that keeps pointers in integers (hash tables keyed by
 address, pointers with flags packed into their low bits, some allocators) must be changed to keep the pointer as a
 pointer. The fixed version of 09 does exactly that.</p>
 
-<h2 id="code-pointers">Code pointers in these programs are plain integers</h2>
+<h3 id="code-pointers">Code pointers in these programs are plain integers</h3>
 <p>Everything above is about pointers to data. In the programs here, calls and returns do not use code capabilities. The compiled
 programs save the return address with <code>sd</code>, an ordinary 8-byte store, next to the 16-byte capability
 stores (<code>stc</code>) of the saved registers, and they call functions through addresses computed as plain integers
@@ -106,9 +107,7 @@ off by default; without it the compiler calls through a code capability (<code>C
 instructions through. So a bug that overwrites a saved return address, or a function
 pointer kept in memory, could send control to any instruction within PCC's bounds, which the records do not show, though
 not outside them. This is reasoned from the listings and the compiler's description, not run: no program
-here overwrites a code pointer, and PCC's bounds are not in the records. CHERI C/C++ differs: there return addresses
-and function pointers are capabilities too
-(<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming Guide</a>, §3).</p>
+here overwrites a code pointer, and PCC's bounds are not in the records.</p>
 
 <h2 id="crash">Stopped is not the same as safe</h2>
 <p>Every bug that Capstone stopped ended the program with a signal. For security that is the point: an attacker who
@@ -146,6 +145,38 @@ lifetime: an overflow from one into the next stays inside the bounds, and the pr
 revokes nothing (reasoned, not run). To give each object its own bounds, such an allocator would have to narrow each
 pointer itself, with <code>shrink</code>; none of this tutorial's programs does. How the hardware keeps track of
 lifetimes is Capstone's design and is not covered here; the records show only its effect, the refusal.</p>
+
+<h2 id="cheri">Capstone and CHERI</h2>
+<p>Capstone belongs to a family of capability architectures; the best known is CHERI (Chapter 0). Both give each
+pointer its bounds. They differ in several places this tutorial touches. None of the ten programs was run on a CHERI
+system: everything in this list comes from CHERI's own documents, and what it would mean for a program here is
+reasoned, not run.</p>
+<ul>
+<li><b>Rounded bounds.</b> CHERI stores bounds in compressed form, so the bounds of an allocation may include padding
+beyond the requested size, padding that still reaches no other allocation; allocations above a few kilobytes may be
+rounded up (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming Guide</a>, §3.2 and §7.5). The bounds in these runs were exact
+(program 03).</li>
+<li><b>Fields.</b> CHERI C/C++ can narrow a pointer to a struct field, as an option: "Subobject bounds are not
+enabled by default as they may require additional source code changes for compatibility" (§4.3.3). The guide names
+the <code>container_of</code> pattern among the code that needs changes. Program 08 is the case this option is
+for.</li>
+<li><b>Stack pointers that escape.</b> A CHERI capability can be marked local, and a local capability can be stored
+only through a capability that permits storing local ones. That lets software enforce a policy such as "stack
+capabilities cannot be written to global data structures" (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-987.pdf">CHERI ISA, version 9</a>, §2.3.10, which
+describes the feature as still under development, and §2.4.2). Under such a policy, program 07's
+<code>saved = local</code> would be refused.</li>
+<li><b>Pointers kept in integers.</b> In CHERI C/C++, <code>uintptr_t</code> and <code>intptr_t</code> "are similarly
+implemented using architectural capabilities, so that casts through these types can retain capability properties"
+(§4.2). Program 09's round trip would keep its capability there.</li>
+<li><b>Code pointers.</b> In CHERI C/C++, return addresses and function pointers are capabilities too (§3); in the
+programs here they are plain integers (<a href="#code-pointers">above</a>).</li>
+<li><b>Heap lifetimes.</b> Capstone ends an object's lifetime at <code>free</code>, and 05's first stale store was
+refused. CheriBSD, a CHERI operating system, instead holds freed memory in quarantine and later sweeps memory to
+invalidate the stale capabilities (a prototype when the guide was written in 2020). A stale pointer never reaches a
+new object, but its first use after <code>free</code> is not necessarily refused: that model "does permit
+non-exploitable use-after-free of heap memory, but prohibits exploitable memory aliasing by disallowing
+use-after-reallocation" (§4.5).</li>
+</ul>
 
 <div class="box check"><span class="label">Checkpoint</span>
 <p>For each of 03, 07, 08 and 09, name the rule that decided the outcome, and whose rule it is: the hardware's, the

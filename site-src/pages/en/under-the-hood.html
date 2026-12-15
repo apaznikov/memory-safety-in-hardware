@@ -4,6 +4,7 @@
 <p class="lede">Nothing in the C source mentions bounds or lifetimes. This chapter shows where they come from: the
 compiler and the allocator decide them, and the processor enforces them on every load and store.</p>
 </header>
+<p class="revisit">The programs here are the ten from <a href="bugs.html">Chapter 1</a>, run again; their numbers stay the same.</p>
 
 <h2 id="capability">A pointer is a capability</h2>
 <!--@quiz q-uth-check
@@ -81,9 +82,8 @@ integers. Program 07's <code>main</code> saves <code>ra</code> with <code>sd</co
 <code>stc</code> of its other registers, and calls functions with <code>jalr</code> on an address built by
 <code>auipc</code> and <code>addi</code>
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/07-main.capstone.txt">record</a>).
-Our reading: the protection this tutorial shows is for data pointers; in CHERI's pure-capability code, return
-addresses and function pointers are capabilities too (Chapter 0). None of the ten programs overwrites a
-return address or a function pointer, so the records do not show what such an overwrite would do here.</p>
+Code pointers are plain integers in these programs; <a href="limits.html#integrity">Chapter 4</a> explains why
+and what that leaves open.</p>
 <p>The disassembly numbers its instructions from the address each image is linked at, <code>0x10000</code>; how to
 find a faulting instruction in it from a fault line is in Chapter 3.</p>
 
@@ -109,10 +109,7 @@ the lines quoted do not depend on them (see the README next to the file).</p>
 <p>Program 01's capability came out of <code>malloc(16)</code>. QEMU's diagnostic line in the recorded run shows its
 bounds: from <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.0--></code> up to, but not including,
 <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.1--></code>. That is 16 bytes, and the refused store's
-address was exactly the end. At sizes like these the bounds are exact. Large objects were not measured here; on CHERI,
-whose bounds are stored compressed, allocations above a few kilobytes may be rounded up, with padding that no other
-object can reach (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming
-Guide</a>, §3.2 and §7.5).</p>
+address was exactly the end. At sizes like these the bounds are exact; large objects were not measured.</p>
 <!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 31-36 68-72 hl=70-->
 
 <h3 id="stack-bounds">Stack: shrink</h3>
@@ -194,13 +191,8 @@ carries a link to its object's lifetime metadata, the check on every access cons
 <code>free</code> marks the lifetime ended there (this is Capstone's design; the records show only its effect, the
 refusal). If the allocator hands out the same memory again, the new object has a new lifetime and new
 capabilities.</p>
-<p>This lifetime link is Capstone's own, not a property of capabilities in general. CheriBSD, a CHERI
-operating system, instead holds freed memory in quarantine (a prototype when the CHERI C/C++ Programming Guide was
-written in 2020) and later sweeps memory to invalidate the stale capabilities, so a stale pointer never reaches a
-new object, but its first use after <code>free</code> is not necessarily refused: that model "does permit
-non-exploitable use-after-free of heap memory, but prohibits exploitable memory aliasing by disallowing
-use-after-reallocation" (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming
-Guide</a>, §4.5). Program 05 was not run on CHERI.</p>
+<p>This lifetime link is Capstone's own design; CHERI systems handle lifetimes differently (<a
+href="limits.html#cheri">Chapter 4</a>).</p>
 <!--@widget timeline-->
 
 
