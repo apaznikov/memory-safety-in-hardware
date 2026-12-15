@@ -28,6 +28,8 @@ x86-64, с AddressSanitizer (ASan) и без него.</p>
 <section class="objectives">
 <h2>Пройдя учебник, вы сможете</h2>
 <ul>
+<li>отличать пространственные и временны́е ошибки от нарушений целостности указателей и называть проверку Capstone,
+которая отвечает за каждый вид: границы, время жизни или тег;</li>
 <li>читать мандат: определять по нему адрес, границы и то, не закончилось ли время жизни объекта;</li>
 <li>объяснить, откуда берутся границы указателя: для объектов в куче их задаёт аллокатор, для буферов на стеке —
 компилятор;</li>
@@ -38,6 +40,8 @@ x86-64, с AddressSanitizer (ASan) и без него.</p>
 <li>проверить, что результат «остановлена» или «не остановлена» достоверен: программа действительно дошла до ошибки,
 компилятор её не удалил, а заведомо исправная контрольная программа повела себя как ожидалось.</li>
 </ul>
+<p class="plan">Время: около <!--@minutes-total--> минут на шесть глав, около 90 минут на упражнения и три
+лабораторные работы — от 20 минут до нескольких часов. На каждой карточке ниже указано её время.</p>
 </section>
 
 <h2 id="vocabulary">Как читать схемы</h2>
@@ -57,14 +61,14 @@ x86-64, с AddressSanitizer (ASan) и без него.</p>
 
 <h2 id="chapter-list">Главы</h2>
 <div class="cards">
-<a class="card" href="intro.html" data-page="intro.html"><span class="n">00</span><b>Зачем нужна безопасность памяти</b><span>Что такое ошибка безопасности памяти, как часто она стоит за реальными атаками и какие защиты применяются сегодня.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="bugs.html" data-page="bugs.html"><span class="n">01</span><b>Ошибки</b><span>Десять программ, то, что каждая делает на обычной машине, и ваш прогноз для остальных машин.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">02</span><b>Как это устроено</b><span>Что такое мандат, откуда берутся его границы и что с ним делает <code>free</code>.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="hardware.html" data-page="hardware.html"><span class="n">03</span><b>Capstone</b><span>Пошаговый разбор пяти ошибок из тех, что Capstone пресекает в куче и на стеке, расшифровка исключения, которое вызывает каждая, и запись программы 10, отклонённая внутри одной функции.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="limits.html" data-page="limits.html"><span class="n">04</span><b>Пределы метода</b><span>Чего мандаты не ловят, что они отклоняют и чего стоят.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="asan.html" data-page="asan.html"><span class="n">05</span><b>Программные проверки</b><span>AddressSanitizer на тех же программах и проверка вашего прогноза.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="machine.html" data-page="machine.html"><span class="n">·</span><b>Мандатная машина</b><span>Программы учебника или ваши собственные сразу на Capstone, ASan и обычной x86-64, по шагам.</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="exercises.html" data-page="exercises.html"><span class="n">06</span><b>Упражнения</b><span>Расшифровать исключение, исправить ошибки, предсказать поведение программы до того, как увидеть её прогон на Capstone, найти ошибку, которую Capstone пропускает, и проверить результат.</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="intro.html" data-page="intro.html"><span class="n">00</span><b>Зачем нужна безопасность памяти</b><span>Что такое ошибка безопасности памяти, как часто она стоит за реальными атаками и какие защиты применяются сегодня.</span><span class="mins"><!--@minutes intro.html--> мин</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="bugs.html" data-page="bugs.html"><span class="n">01</span><b>Ошибки</b><span>Десять программ, то, что каждая делает на обычной машине, и ваш прогноз для остальных машин.</span><span class="mins"><!--@minutes bugs.html--> мин</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">02</span><b>Как это устроено</b><span>Что такое мандат, откуда берутся его границы и что с ним делает <code>free</code>.</span><span class="mins"><!--@minutes under-the-hood.html--> мин</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="hardware.html" data-page="hardware.html"><span class="n">03</span><b>Capstone</b><span>Пошаговый разбор пяти ошибок из тех, что Capstone пресекает в куче и на стеке, расшифровка исключения, которое вызывает каждая, и запись программы 10, отклонённая внутри одной функции.</span><span class="mins"><!--@minutes hardware.html--> мин</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="limits.html" data-page="limits.html"><span class="n">04</span><b>Пределы метода</b><span>Чего мандаты не ловят, что они отклоняют и чего стоят.</span><span class="mins"><!--@minutes limits.html--> мин</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="asan.html" data-page="asan.html"><span class="n">05</span><b>Программные проверки</b><span>AddressSanitizer на тех же программах и проверка вашего прогноза.</span><span class="mins"><!--@minutes asan.html--> мин</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="exercises.html" data-page="exercises.html"><span class="n">06</span><b>Упражнения</b><span>Расшифровать исключение, исправить ошибки, предсказать поведение программы до того, как увидеть её прогон на Capstone, найти ошибку, которую Capstone пропускает, и проверить результат.</span><span class="mins">5 упражнений, около 90 мин</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="machine.html" data-page="machine.html"><span class="n">·</span><b>Лабораторные работы</b><span>Модель трёх машин, записанные образы в эмуляторе в браузере и настоящий процессор.</span><span class="mins">3 работы: 20 мин, 30 мин, несколько часов</span><span class="check" aria-hidden="true">✓</span></a>
 </div>
 <p>Будете преподавать по этому учебнику? В разделе <a href="instructors.html">для преподавателей</a> есть цели обучения,
 два плана занятий, ответы и раздаточный материал для печати. Незнакомое слово? Загляните в

@@ -62,13 +62,13 @@ PAGES = [  # file, nav label, chapter, title, description
      'Step through five of the bugs Capstone stops, on the heap and the stack, in QEMU and on an FPGA board, decode the exception each raises, and see program 10\'s store refused inside one function.'),
     ('limits.html', 'The edges', '4', 'The edges',
      'What capabilities do not catch, what they refuse that ordinary code relies on, and what they cost.'),
-    ('asan.html', 'Software checks', '5', 'Software checks: AddressSanitizer',
+    ('asan.html', 'ASan', '5', 'Software checks: AddressSanitizer',
      'The same programs under AddressSanitizer: what it catches, what it misses, and what it costs.'),
-    ('machine.html', 'Lab', '·', 'The capability machine',
-     'Run a short program on three models side by side, Capstone, AddressSanitizer and plain x86-64, and compare each '
-     'verdict with the recorded runs.'),
     ('exercises.html', 'Exercises', '6', 'Exercises',
      'Decode a fault, fix the bugs, predict a program before you see its Capstone run, find a bug Capstone misses, and check a result.'),
+    ('machine.html', 'Labs', '·', 'Labs',
+     'Three labs: a model of three machines, the recorded images in an in-browser emulator, and the real '
+     'toolchain on QEMU or an FPGA board.'),
     ('instructors.html', 'Instructors', '', 'For instructors',
      'Learning objectives, lesson plans, an answer key and a printable handout.'),
     ('glossary.html', 'Glossary', '', 'Glossary', 'The tutorial\'s terms, in one place.'),
@@ -459,6 +459,28 @@ def val(data, path):
     return esc(cur)
 
 
+# ---------- reading time: measured from the page source, not guessed ----------
+WPM = 200   # prose words per minute
+MIN_PER = {'quiz': 1.5, 'replay': 2, 'scene': 3, 'decoder': 3, 'emu': 3, 'splice': 2, 'timeline': 1, 'predict': 5,
+           'grader': 5, 'lab': 4, 'matrix': 2, 'strips': 1, 'cost': 1, 'hero': 0, 'machine': 0, 'src': 1, 'excerpt': 0.5,
+           'log': 0.5, 'svg': 0.5}
+
+
+def page_minutes(lang, fname):
+    """Minutes to work through a page: its prose at WPM plus a fixed time per listing, widget and question. Rounded
+    up to 5; a page that is mostly a tool (the lab) counts only its prose."""
+    t = (HERE / 'pages' / lang / fname).read_text(encoding='utf-8')
+    quizzes = len(re.findall(r'<!--@quiz ', t))
+    t = re.sub(r'<!--@quiz .*?<!--@end-->', ' ', t, flags=re.S)
+    extra = quizzes * MIN_PER['quiz']
+    for m in re.finditer(r'<!--@(\w+) ?([\w-]*)', t):
+        k = m[2] if m[1] == 'widget' else m[1]
+        extra += MIN_PER.get(k, 0)
+    words = len(re.sub(r'<!--.*?-->|<[^>]+>', ' ', t, flags=re.S).split())
+    m = words / WPM + extra
+    return max(5, int(-(-m // 5) * 5))
+
+
 def render_body(text, data, sc):
     has_board = bool(data['board'])
     text = re.sub(r'<!--@ifboard-->(.*?)(?:<!--@else-->(.*?))?<!--@endif-->',
@@ -502,6 +524,12 @@ def render_body(text, data, sc):
             return f'<pre class="log">{esc(D.display(p.read_text(encoding="utf-8")))}</pre>'
         if kind == 'val':
             return val(data, args[0])
+        if kind == 'minutes-total':   # the chapters' measured time (Chapters 0 to 5), in this language
+            return str(sum(page_minutes(LANG, p[0]) for p in PAGES if p[2] in ('0', '1', '2', '3', '4', '5')))
+        if kind == 'minutes':   # @minutes PAGE: that page's measured time in this language
+            if not (HERE / 'pages' / LANG / args[0]).exists():
+                raise BuildError(f'@minutes: no page {args[0]}')
+            return str(page_minutes(LANG, args[0]))
         if kind == 'excerpt':
             return excerpt(args)
         if kind == 'set':
@@ -512,7 +540,7 @@ def render_body(text, data, sc):
             return esc(', '.join(hits) if hits else bt('none', 'none'))
         raise BuildError(f'unknown directive @{kind}')
 
-    text = re.sub(r'<!--@(\w+) ?(.*?)-->', one, text)
+    text = re.sub(r'<!--@([\w-]+) ?(.*?)-->', one, text)
     if '<!--@' in text:
         raise BuildError('unresolved directive: ' + text[text.index('<!--@'):][:80])
     return text

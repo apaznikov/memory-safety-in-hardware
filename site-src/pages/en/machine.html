@@ -1,12 +1,27 @@
 <header class="chapter-head">
-<span class="kicker">Lab</span>
-<h1>The capability machine</h1>
-<p class="lede">Until now every outcome in this tutorial came from a recorded run. Here you can run something yourself:
-pick one of the tutorial's ten programs or write your own, and step through it on three machines at once. They are
-models, small and explicit, and this page says exactly what each one knows.</p>
+<span class="kicker">Labs</span>
+<h1>Labs</h1>
+<p class="lede">Three labs, from a model you can change freely to the real processor. Do them after the
+chapters and the exercises.</p>
+<div class="table-scroll"><table class="labs">
+<thead><tr><th>Lab</th><th>What you run</th><th>Level</th><th>Time</th></tr></thead>
+<tbody>
+<tr><td><a href="#lab1">1 · The capability machine</a></td><td>A model of three machines, on the ten programs or on code
+you write</td><td>easy</td><td>about 20 min</td></tr>
+<tr><td><a href="#lab2">2 · The in-browser emulator</a></td><td>The recorded program images, with your own
+arguments</td><td>medium</td><td>about 30 min</td></tr>
+<tr><td><a href="#lab3">3 · QEMU or the FPGA board</a></td><td>The same images on the real toolchain and
+hardware</td><td>advanced</td><td>several hours</td></tr>
+</tbody></table></div>
 </header>
 
-<h2 id="what">What the machine models</h2>
+<h2 id="lab1">Lab 1: the capability machine (a model)</h2>
+<p>Until now every outcome in this tutorial came from a recorded run. Here you can run something yourself:
+pick one of the tutorial's ten programs or write your own, and step through it on three machines at once.
+They are models, small and explicit, and this lab says exactly what each one knows. To run the real
+program images instead, use <a href="#lab2">Lab 2</a>.</p>
+
+<h3 id="what">What the machine models</h3>
 <p>A program here is a few lines in a tiny C-like language: allocate an object, take a pointer, compute with it,
 load or store through it, free it, call a function and return. Each line runs on three models. Each model keeps memory
 as bytes and follows a short list of rules, each taken from a record:</p>
@@ -96,7 +111,7 @@ sequence);</li>
 <p>The addresses are the model's, not the recorded ones.</p>
 </details>
 
-<h2 id="run">Run a program</h2>
+<h3 id="run">Run a program</h3>
 <p>Pick a program, then step with the buttons or the arrow keys. Each row is one machine: its memory, a byte per cell,
 and its variables. On Capstone the bracket above the cells is the capability of the pointer the line uses. A cell with a
 red cross is a refused access. Everything the machine shows is labelled <span class="prov model">model</span>; for the
@@ -104,7 +119,7 @@ tutorial's programs, the table at the end puts the <span class="prov rec">record
 The last program you ran or typed is kept in this browser, and only there.</p>
 <!--@widget machine-->
 
-<h2 id="language">The language</h2>
+<h3 id="language">The language</h3>
 <p>One statement per line, in ASCII; a comment, which <code>//</code> starts, may use any letters. A trailing
 semicolon, <code>volatile</code>, <code>const</code> and a type before a new variable (<code>char *p = …</code>) are
 allowed and ignored. The one exception is an unsigned type (<code>size_t</code>, <code>unsigned long</code>,
@@ -126,7 +141,7 @@ to 2<sup>53</sup> − 1 either way.</p>
 <tr><td><code>print(p)</code>, <code>print(u-&gt;is_admin)</code>, <code>print(b[0])</code>, <code>print(d)</code></td><td>prints a string (loading it byte by byte), a field, a byte or a number</td></tr>
 </table></div>
 
-<h2 id="try">Try this</h2>
+<h3 id="try">Try this</h3>
 <div class="box try"><span class="label">Task 1</span>
 <p>Make program 05 safe: change as little as you can, so that all three machines run it to the end with nothing gone
 wrong.</p>
@@ -166,3 +181,41 @@ a local array's pointer is the stack pointer's capability, which reaches the who
 reaches <code>b</code> and the copy in 02 runs into the rest of the frame. The two x86-64 machines do not change. This
 is reasoned, not run: every recorded image was compiled with narrowing on (Chapter 2). It shows that stopping these two
 is the compiler's work as much as the hardware's.</p></details></div>
+
+<h2 id="lab2">Lab 2: the in-browser emulator (the recorded images)</h2>
+<p>This lab runs the program images that ran on the FPGA board, in an emulator of the Capstone processor inside your
+browser (<a href="hardware.html#run">Chapter 3</a> says what it models and how every build checks it against the
+QEMU records). Programs 01 and 02 take an argument: the number of bytes to write, and the name to copy.</p>
+<ol>
+<li>Run 01 with 16, then with 17. Which count is refused, and where is the refused address relative to the
+capability's bounds?</li>
+<li>Run 02 with a name of 15 letters, then 16, then 23. Which names are refused? Compare the refused addresses.</li>
+<li>Run 05 and its fixed version, then 06. Which check refuses 05 and 06, and where does 06 stop?</li>
+</ol>
+<!--@widget emu-->
+<details><summary>Answers</summary>
+<ol>
+<li>17 is refused with cause 28; 16 runs to the end. The refused address is the end of the bounds, the first byte
+the capability does not cover: <code>malloc(16)</code> gave bounds of exactly 16 bytes.</li>
+<li>15 letters run to the end: with the terminating NUL they fill the 16-byte buffer. 16 and 23 letters are refused
+with cause 28 at the same address, the first byte past the buffer: the copy stops at the first byte out of bounds,
+however long the name is.</li>
+<li>Both are refused with cause 25, the lifetime check; 05's fixed version runs to the end. 06 stops inside
+<code>free</code>, at the start of the block it frees a second time (Exercise 1 decodes the same line).</li>
+</ol></details>
+
+<h2 id="lab3">Lab 3: on QEMU or the FPGA board</h2>
+<p>Everything this tutorial shows was run in QEMU and on a Capstone processor on an FPGA board. To run it yourself
+you need:</p>
+<ul>
+<li>the Capstone LLVM toolchain, <a href="https://github.com/project-starch/llvm-capstone/tree/29027126">project-starch/llvm-capstone</a>, at the commit that compiled these
+programs;</li>
+<li>this tutorial's repository: the C sources in <code>programs/</code>, the recorded images in
+<code>runs/2026-12-15/images/</code> with their checksums, and the boot script and expected results of each run
+(<code>runs/2026-12-15/PREREG.md</code>, <code>BOARD-RUN.md</code>);</li>
+<li>the Capstone build of QEMU, or access to a Capstone FPGA board. Neither is public yet; ask the course author.</li>
+</ul>
+<p>Start by checking that your setup reproduces the records: boot, run the control program, then the ten programs,
+and grade the output with <code>grader/grade.py</code> against <code>runs/2026-12-15/expected.tsv</code>
+(<a href="exercises.html#ex5">Exercise 5</a> explains the grader). Then change a program, for example the byte count
+in 01 or the field sizes in 08, and predict the result before you run it.</p>
