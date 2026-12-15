@@ -107,6 +107,7 @@ malloc(25): 40 usable bytes
 two malloc(16) blocks are 32 bytes apart
 EXIT_STATUS:0
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="01-heap-overflow q01-x86"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
 
 <h3 id="p02"><span class="pnum">02</span>Stack buffer overflow</h3>
 <p><code>strcpy</code> copies a 24-byte string into a 16-byte buffer on the stack. This is the bug behind classic stack
@@ -144,6 +145,7 @@ Hello, AAAAAAAAAAAAAAAAAAAAAAA
 EDU_SURVIVED:02-stack-overflow
 EXIT_STATUS:0
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="02-stack-overflow q02-x86"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
 
 <h3 id="p03"><span class="pnum">03</span>Off by one</h3>
 <p>The buffer is sized with <code>strlen</code>, which does not count the terminating NUL byte. Ten letters fit; the NUL
@@ -164,6 +166,7 @@ notices depends on what lies there.</p>
 SURVIVED copy=abcdefghijklmnopqrstuvwx
 EXIT_STATUS:0
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="03-off-by-one"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
 
 <h3 id="p04"><span class="pnum">04</span>Overflow into a neighbour</h3>
 <p>Two 16-byte buffers, <code>a</code> and <code>b</code>. The program writes to <code>a</code> with an index that
@@ -188,6 +191,7 @@ one of the predictions at the end of this chapter.</p>
 EDU_SURVIVED:04-reversed b is now &quot;Xecret&quot;
 EXIT_STATUS:0
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="04-overflow-into-neighbour"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
 
 <h2 id="after-gone">Using memory after it is gone</h2>
 
@@ -219,6 +223,7 @@ EXIT_STATUS:0
 with -fno-tree-dse the store of 1000000 (0xf4240) is there:</p>
 <div class="code-title"><span>runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.main.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.main.txt#L32" aria-label="record: runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.main.txt">record</a></div><pre class="src excerpt" lang="en"><code><span class="ln num" data-n="32">    1154:       call   10a0 &lt;fflush@plt&gt;</span><span class="ln num hl" data-n="33">    1159:       mov    rax,QWORD PTR [rsp]</span><span class="ln num" data-n="34">    115d:       mov    rax,QWORD PTR [rsp+0x8]</span></code></pre>
 <div class="code-title"><span>runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt#L36" aria-label="record: runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt">record</a></div><pre class="src excerpt" lang="en"><code><span class="ln num" data-n="36">    116b:       call   10a0 &lt;fflush@plt&gt;</span><span class="ln num" data-n="37">    1170:       mov    rax,QWORD PTR [rsp]</span><span class="ln num" data-n="38">    1174:       mov    edi,0x2</span><span class="ln num" data-n="39">    1179:       lea    rsi,[rip+0xf00]        # 2080 &lt;_IO_stdin_used+0x80&gt;</span><span class="ln num hl" data-n="40">    1180:       mov    QWORD PTR [rax+0x10],0xf4240</span></code></pre></details>
+<div class="w wide" data-widget="scene" data-arg="05-use-after-free q05-x86"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
 
 <h3 id="p06"><span class="pnum">06</span>Double free</h3>
 <p>Two parts of the program each believe they own an object, and both free it. A double free corrupts the
@@ -245,6 +250,7 @@ EXIT_STATUS:0
 Aborted (core dumped)
 EXIT_STATUS:134
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="06-double-free q06-x86"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
 
 <h3 id="p07"><span class="pnum">07</span>Use after return</h3>
 <p>A function stores the address of its own local buffer in a global, then returns. Later calls reuse that stack
@@ -255,6 +261,7 @@ contains no copy (Chapter 4 shows it). Only the address that escapes matters.</p
 <details><summary>The recorded x86-64 run</summary><div class="code-title"><span>x86-64, no sanitizer</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-plain/07-use-after-return.txt" aria-label="record: runs/2026-12-15/x86-plain/07-use-after-return.txt">record</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:07-use-after-return writing through a pointer to a finished function&#x27;s buffer</span>
 <span class="k-edu">EDU_SURVIVED:07-use-after-return</span>
 <span class="k-ok">exit status 0</span></pre></details>
+<div class="w wide" data-widget="scene" data-arg="07-use-after-return"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
 
 <h2 id="pointer-rules">Inside one object, and a pointer made from a number</h2>
 
@@ -277,6 +284,7 @@ EXIT_STATUS:134
 EDU_SURVIVED:08-intra-object is_admin=33
 EXIT_STATUS:0
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="08-intra-object q08-x86"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
 
 <h3 id="p09"><span class="pnum">09</span>A pointer rebuilt from an integer <span class="tag legal">legal C</span></h3>
 <p>The odd one out. The program turns a pointer into a plain integer and back, then writes through the result, into
@@ -289,6 +297,7 @@ dialect where it is not.)</p>
 <details><summary>The recorded x86-64 run</summary><div class="code-title"><span>x86-64, no sanitizer</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-plain/09-forged-pointer.txt" aria-label="record: runs/2026-12-15/x86-plain/09-forged-pointer.txt">record</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:09-forged-pointer writing through a pointer rebuilt from an integer</span>
 <span class="k-edu">EDU_SURVIVED:09-forged-pointer secret is now &quot;Xecret&quot;</span>
 <span class="k-ok">exit status 0</span></pre></details>
+<div class="w wide" data-widget="scene" data-arg="09-forged-pointer"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
 
 <h2 id="locals">One more: between two local arrays</h2>
 
@@ -305,6 +314,7 @@ as a constant: the store stays in the compiled program (Chapter 3 shows it).</p>
 <details><summary>The recorded x86-64 run</summary><div class="code-title"><span>x86-64, no sanitizer</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-plain/10-overflow-between-locals.txt" aria-label="record: runs/2026-12-15/x86-plain/10-overflow-between-locals.txt">record</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:10-overflow-between-locals writing a[18446744073709551584], which is b[0]</span>
 <span class="k-edu">EDU_SURVIVED:10-overflow-between-locals b[0] is now &#x27;X&#x27;</span>
 <span class="k-ok">exit status 0</span></pre></details>
+<div class="w wide" data-widget="scene" data-arg="10-overflow-between-locals"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
 
 <div class="box note"><span class="label">Is the bug really in the program?</span>
 <p>A compiler may delete code whose result is never used, and a bug can go with it. This happened while these programs

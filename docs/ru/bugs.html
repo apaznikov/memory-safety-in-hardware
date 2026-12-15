@@ -103,6 +103,7 @@ malloc(25): 40 usable bytes
 two malloc(16) blocks are 32 bytes apart
 EXIT_STATUS:0
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="01-heap-overflow q01-x86"><div class="fallback"><p class="noscript-note">Сцене памяти нужен JavaScript. Протокол прогона на x86-64 — в раскрывающемся блоке выше.</p></div></div>
 
 <h3 id="p02"><span class="pnum">02</span>Переполнение буфера на стеке</h3>
 <p><code lang="en">strcpy</code> копирует 24-байтовую строку в 16-байтовый буфер на стеке. Именно эта ошибка лежит в основе
@@ -140,6 +141,7 @@ Hello, AAAAAAAAAAAAAAAAAAAAAAA
 EDU_SURVIVED:02-stack-overflow
 EXIT_STATUS:0
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="02-stack-overflow q02-x86"><div class="fallback"><p class="noscript-note">Сцене памяти нужен JavaScript. Протокол прогона на x86-64 — в раскрывающемся блоке выше.</p></div></div>
 
 <h3 id="p03"><span class="pnum">03</span>Ошибка на единицу</h3>
 <p>Размер буфера взят из <code lang="en">strlen</code>, а она не считает завершающий байт NUL. Десять букв помещаются; NUL
@@ -157,6 +159,7 @@ EXIT_STATUS:0
 SURVIVED copy=abcdefghijklmnopqrstuvwx
 EXIT_STATUS:0
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="03-off-by-one"><div class="fallback"><p class="noscript-note">Сцене памяти нужен JavaScript. Протокол прогона на x86-64 — в раскрывающемся блоке выше.</p></div></div>
 
 <h3 id="p04"><span class="pnum">04</span>Переполнение в соседний объект</h3>
 <p>Два 16-байтовых буфера, <code lang="en">a</code> и <code lang="en">b</code>. Программа пишет в <code lang="en">a</code> по индексу, который
@@ -179,6 +182,7 @@ Capstone — один из прогнозов в конце этой глав
 EDU_SURVIVED:04-reversed b is now &quot;Xecret&quot;
 EXIT_STATUS:0
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="04-overflow-into-neighbour"><div class="fallback"><p class="noscript-note">Сцене памяти нужен JavaScript. Протокол прогона на x86-64 — в раскрывающемся блоке выше.</p></div></div>
 
 <h2 id="after-gone">Использование памяти, которой уже нет</h2>
 
@@ -209,6 +213,7 @@ EXIT_STATUS:0
 volatile) и идёт дальше; с -fno-tree-dse запись 1000000 (0xf4240) на месте:</p>
 <div class="code-title"><span>runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.main.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.main.txt#L32" aria-label="протокол: runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.main.txt">протокол</a></div><pre class="src excerpt" lang="en"><code lang="en"><span class="ln num" data-n="32">    1154:       call   10a0 &lt;fflush@plt&gt;</span><span class="ln num hl" data-n="33">    1159:       mov    rax,QWORD PTR [rsp]</span><span class="ln num" data-n="34">    115d:       mov    rax,QWORD PTR [rsp+0x8]</span></code></pre>
 <div class="code-title"><span>runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt#L36" aria-label="протокол: runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt">протокол</a></div><pre class="src excerpt" lang="en"><code lang="en"><span class="ln num" data-n="36">    116b:       call   10a0 &lt;fflush@plt&gt;</span><span class="ln num" data-n="37">    1170:       mov    rax,QWORD PTR [rsp]</span><span class="ln num" data-n="38">    1174:       mov    edi,0x2</span><span class="ln num" data-n="39">    1179:       lea    rsi,[rip+0xf00]        # 2080 &lt;_IO_stdin_used+0x80&gt;</span><span class="ln num hl" data-n="40">    1180:       mov    QWORD PTR [rax+0x10],0xf4240</span></code></pre></details>
+<div class="w wide" data-widget="scene" data-arg="05-use-after-free q05-x86"><div class="fallback"><p class="noscript-note">Сцене памяти нужен JavaScript. Протокол прогона на x86-64 — в раскрывающемся блоке выше.</p></div></div>
 
 <h3 id="p06"><span class="pnum">06</span>Двойное освобождение</h3>
 <p>Две части программы считают себя владельцами одного и того же объекта, и обе его освобождают. Двойное освобождение
@@ -235,6 +240,7 @@ EXIT_STATUS:0
 Aborted (core dumped)
 EXIT_STATUS:134
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="06-double-free q06-x86"><div class="fallback"><p class="noscript-note">Сцене памяти нужен JavaScript. Протокол прогона на x86-64 — в раскрывающемся блоке выше.</p></div></div>
 
 <h3 id="p07"><span class="pnum">07</span>Использование после возврата</h3>
 <p>Функция сохраняет адрес своего локального буфера в глобальной переменной и возвращает управление. Последующие
@@ -245,6 +251,7 @@ EXIT_STATUS:134
 <details><summary>Записанный прогон на x86-64</summary><div class="code-title"><span>x86-64, без санитайзера</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-plain/07-use-after-return.txt" aria-label="протокол: runs/2026-12-15/x86-plain/07-use-after-return.txt">протокол</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:07-use-after-return writing through a pointer to a finished function&#x27;s buffer</span>
 <span class="k-edu">EDU_SURVIVED:07-use-after-return</span>
 <span class="k-ok">exit status 0</span></pre></details>
+<div class="w wide" data-widget="scene" data-arg="07-use-after-return"><div class="fallback"><p class="noscript-note">Сцене памяти нужен JavaScript. Протокол прогона на x86-64 — в раскрывающемся блоке выше.</p></div></div>
 
 <h2 id="pointer-rules">Ошибка внутри объекта и указатель из числа</h2>
 
@@ -267,6 +274,7 @@ EXIT_STATUS:134
 EDU_SURVIVED:08-intra-object is_admin=33
 EXIT_STATUS:0
 </pre></details>
+<div class="w wide" data-widget="scene" data-arg="08-intra-object q08-x86"><div class="fallback"><p class="noscript-note">Сцене памяти нужен JavaScript. Протокол прогона на x86-64 — в раскрывающемся блоке выше.</p></div></div>
 
 <h3 id="p09"><span class="pnum">09</span>Указатель, восстановленный из целого числа <span class="tag legal">корректный C</span></h3>
 <p>Особый случай. Программа превращает указатель в обычное целое число и обратно, а затем пишет через полученный
@@ -278,6 +286,7 @@ EXIT_STATUS:0
 <details><summary>Записанный прогон на x86-64</summary><div class="code-title"><span>x86-64, без санитайзера</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-plain/09-forged-pointer.txt" aria-label="протокол: runs/2026-12-15/x86-plain/09-forged-pointer.txt">протокол</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:09-forged-pointer writing through a pointer rebuilt from an integer</span>
 <span class="k-edu">EDU_SURVIVED:09-forged-pointer secret is now &quot;Xecret&quot;</span>
 <span class="k-ok">exit status 0</span></pre></details>
+<div class="w wide" data-widget="scene" data-arg="09-forged-pointer"><div class="fallback"><p class="noscript-note">Сцене памяти нужен JavaScript. Протокол прогона на x86-64 — в раскрывающемся блоке выше.</p></div></div>
 
 <h2 id="locals">И ещё одна: между двумя локальными массивами</h2>
 
@@ -293,6 +302,7 @@ EXIT_STATUS:0
 <details><summary>Записанный прогон на x86-64</summary><div class="code-title"><span>x86-64, без санитайзера</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-plain/10-overflow-between-locals.txt" aria-label="протокол: runs/2026-12-15/x86-plain/10-overflow-between-locals.txt">протокол</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:10-overflow-between-locals writing a[18446744073709551584], which is b[0]</span>
 <span class="k-edu">EDU_SURVIVED:10-overflow-between-locals b[0] is now &#x27;X&#x27;</span>
 <span class="k-ok">exit status 0</span></pre></details>
+<div class="w wide" data-widget="scene" data-arg="10-overflow-between-locals"><div class="fallback"><p class="noscript-note">Сцене памяти нужен JavaScript. Протокол прогона на x86-64 — в раскрывающемся блоке выше.</p></div></div>
 
 <div class="box note"><span class="label">Ошибка точно есть в программе?</span>
 <p>Компилятор может удалить код, результат которого нигде не используется, и ошибка может исчезнуть вместе с ним. Так и произошло, пока эти программы готовились: в ранних сборках 05 и 06 пропал <code lang="en">malloc</code> или <code lang="en">free</code>, а в 03 и 08 — вызов <code lang="en">strcpy</code>. Ошибка, которую компилятор выбросил, «выживает» под любой проверкой. Поэтому в нескольких программах используется <code lang="en">volatile</code>, а перед каждым прогоном мы выписываем из скомпилированного
