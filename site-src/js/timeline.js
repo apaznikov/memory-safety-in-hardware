@@ -38,7 +38,10 @@
     }
     function render() {
       var Wd = 760, L = 120, R = 20, top = 30, laneH = 34, H = top + laneH * 5 + 40;
-      var s = W.svg('svg', { class: 'mem-svg', viewBox: '0 0 ' + Wd + ' ' + H, role: 'img', 'aria-label': W.t('tl_aria') });
+      /* drawn at its own size: core.js scales it to fit when the box is a little narrower, and pans it on a phone (scaled
+         to 360px its labels were 4px) with the lane names pinned at the left edge */
+      var s = W.svg('svg', { class: 'mem-svg', viewBox: '0 0 ' + Wd + ' ' + H, width: Wd, height: H, role: 'img', 'aria-label': W.t('tl_aria') });
+      var pinned = W.svg('g', { class: 'pin' }, [W.svg('rect', { class: 'pin-bg', x: 0, y: top, width: L - 6, height: laneH * 5 + 4 })]);
       var hid = W.nextId('hatch');
       s.appendChild(W.svg('defs', null, [W.svg('pattern', { id: hid, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, [W.svg('rect', { width: 3, height: 7, fill: 'var(--hatch)' })])]));
       var X = function (k) { return L + (Wd - L - R) * (k + 0.5) / EVENTS.length; };
@@ -50,7 +53,7 @@
       var lanes = [['obj_alice', 0, 2, 'obj'], ['obj_bob', 3, 4, 'obj'], ['a', 0, 2, 'cap'], ['alias', 1, 4, 'cap'], ['b', 3, 4, 'cap']];
       lanes.forEach(function (ln, i) {
         var y = top + i * laneH + 6;
-        s.appendChild(W.svg('text', { class: 'lbl', x: L - 12, y: y + 15, 'text-anchor': 'end', text: ln[3] === 'obj' ? W.t(ln[0]) : ln[0] }));
+        pinned.appendChild(W.svg('text', { class: 'lbl', x: L - 12, y: y + 15, 'text-anchor': 'end', text: ln[3] === 'obj' ? W.t(ln[0]) : ln[0] }));
         var from = ln[1], to = Math.min(ln[2], step);
         if (from > step) return;
         var x0 = X(from) - 14, x1 = X(to) + 14;
@@ -80,6 +83,7 @@
         var o = outcome(machine), py = top + 3 * laneH + 17;
         s.appendChild(W.svg('circle', { cx: X(4), cy: py, r: 8, fill: o.cls === 'caught' ? 'var(--refuse)' : 'var(--access)' }));
       }
+      s.appendChild(pinned);
       s.setAttribute('data-focus', ((X(step) + 20) / Wd).toFixed(4));
       fig.innerHTML = ''; fig.appendChild(s); W.focusScroll(fig);
       range.setAttribute('aria-valuetext', W.t('tl_valuetext', { n: step + 1, e: W.t(EVENTS[step] + '_s') }));

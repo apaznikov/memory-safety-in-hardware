@@ -99,7 +99,7 @@ def main():
                     check(fl['objdump'] in math and site in math, f'decoder {prog}: pc -> {fl["objdump"]} in {site}')
             if name == 'asan.html':
                 # the matrix: memory errors first, legal C (09) after the band; † on 7 cells; every program link lands
-                progs = pg.eval_on_selector_all('[data-widget=matrix] table.matrix tr', 'trs => trs.map(t => t.classList.contains("group") ? "band" : (t.querySelector("td.prog a") || {}).textContent || "")')
+                progs = pg.eval_on_selector_all('[data-widget=matrix] table.matrix tr', 'trs => trs.map(t => t.classList.contains("group") ? "band" : (t.querySelector(".prog a") || {}).textContent || "")')
                 progs = [x for x in progs if x]
                 legal = [r['prog'] for r in E['matrix'] if r['kind'] != 'memory-error']
                 check(progs.index('band') == len(progs) - 1 - len(legal) and progs[progs.index('band') + 1:] == legal,

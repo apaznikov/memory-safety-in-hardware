@@ -20,8 +20,10 @@
     var cmp = W.el('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', text: W.t('dec_compare') });
     f.body.appendChild(W.el('div', { class: 'controls', style: 'margin:0 0 10px' }, [W.el('label', { for: 'dec-pick', text: W.t('dec_pick') }), sel, cmp]));
     var lineBox = W.el('div');
-    var explain = W.el('div', { class: 'explain', 'aria-live': 'polite' });
-    f.body.appendChild(lineBox); f.body.appendChild(explain);
+    /* the panel is re-read on demand; only its first line (field = value) is announced when a field is picked */
+    var explain = W.el('div', { class: 'explain' });
+    var said = W.el('p', { class: 'sr-only', 'aria-live': 'polite' });
+    f.body.appendChild(lineBox); f.body.appendChild(explain); f.body.appendChild(said);
     var current = 'cause', comparing = false;
 
     function parse(line) {
@@ -32,14 +34,17 @@
     function lineEl(it, which) {
       var f2 = it[which], kv = parse(f2.line), other = comparing && it[which === 'qemu' ? 'board' : 'qemu'];
       var okv = other ? parse(other.line) : null;
-      var box = W.el('div', { class: 'fl' });
-      box.appendChild(W.el('div', { class: 'stepno', style: 'font:700 .7rem/1.6 JetBrains Mono,monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.08em', text: W.t(which === 'qemu' ? 'm_qemu' : 'm_board') }));
+      var box = W.el('div', { class: 'fl', lang: 'en', role: 'group', 'aria-label': W.t('dec_line_of', { m: W.t(which === 'qemu' ? 'm_qemu' : 'm_board') }) });
+      box.appendChild(W.el('div', { class: 'stepno', lang: document.documentElement.lang, style: 'font:700 .7rem/1.6 JetBrains Mono,monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.08em', text: W.t(which === 'qemu' ? 'm_qemu' : 'm_board') }));
       var parts = f2.line.split(/(\w+=\S+)/);
       parts.forEach(function (p) {
         var m = /^(\w+)=(\S+)$/.exec(p);
         if (!m || FIELDS.indexOf(m[1]) < 0) { box.appendChild(document.createTextNode(p)); return; }
         var b = W.el('button', { type: 'button', class: 'k-' + m[1], 'aria-pressed': m[1] === current ? 'true' : 'false', text: p });
-        if (okv && okv[m[1]] === m[2] && m[1] !== 'pid') b.classList.add('same');
+        if (okv && okv[m[1]] === m[2] && m[1] !== 'pid') {   /* marked by a line and an "=", and named in words */
+          b.classList.add('same');
+          b.appendChild(W.el('span', { class: 'sr-only', lang: document.documentElement.lang, text: ' (' + W.t('dec_same') + ')' }));
+        }
         b.addEventListener('click', function () { current = m[1]; render(); var again = lineBox.querySelector('button.k-' + m[1]); if (again) again.focus(); });
         box.appendChild(b);
       });
@@ -54,7 +59,8 @@
       if (comparing && !it.board) lineBox.appendChild(W.el('p', { class: 'noscript-note', text: W.t('dec_no_board') }));
       var q = it.qemu, kv = parse(q.line);
       explain.innerHTML = '';
-      explain.appendChild(W.el('b', { text: current + ' = ' + (kv[current] || '') }));
+      explain.appendChild(W.el('b', { lang: 'en', text: current + ' = ' + (kv[current] || '') }));
+      said.textContent = current + ' = ' + (kv[current] || '') + '. ' + W.t('fd_' + current);
       explain.appendChild(W.el('p', { style: 'margin:.4em 0', text: W.t('fd_' + current) }));
       var math = W.el('div', { class: 'math' });
       if (current === 'cause') math.textContent = W.causeName(q.cause);
@@ -62,7 +68,7 @@
         var site = E.sites[it.prog];
         math.innerHTML = '';
         [['pc', q.pc], [W.t('code start'), q.code_lo], [W.t('offset = pc − code start'), q.offset], [W.t('+ link address'), E.link_address],
-          [W.t('= address in llvm-objdump'), q.objdump], [W.t('function'), site ? site.symbol : W.t('dec_nosite')]].forEach(function (r) {
+          [W.t('= address in the disassembly'), q.objdump], [W.t('function'), site ? site.symbol : W.t('dec_nosite')]].forEach(function (r) {
           math.appendChild(W.el('div', { class: 'math-row' }, [W.el('span', { class: 'math-k', text: r[0] }), W.el('b', { class: 'math-v', text: r[1] })]));
         });
       }
@@ -75,7 +81,7 @@
       explain.appendChild(math);
       var fi = E.fault_insns && E.fault_insns[it.prog];
       if (fi && (current === 'pc' || current === 'code')) {
-        var pre = W.el('pre', { class: 'log', style: 'margin:10px 0 0;font-size:12px' });
+        var pre = W.el('pre', { class: 'log', lang: 'en', style: 'margin:10px 0 0;font-size:12px' });
         fi.lines.forEach(function (l, k) {
           var hit = k > 0 && l.indexOf(q.objdump.replace(/^0x/, '') + ':') >= 0;
           pre.appendChild(W.el('span', { class: hit ? 'k-fault' : (k === 0 ? 'k-dim' : ''), text: l + '\n' }));

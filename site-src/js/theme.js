@@ -42,13 +42,25 @@
         setTimeout(function () { document.body.classList.remove('print-handout'); }, 500);
       });
     });
+    /* a printed page shows what is folded on screen (records, assembly, answers); the folds close again afterwards */
+    var opened = [];
+    window.addEventListener('beforeprint', function () {
+      document.querySelectorAll('main details:not([open])').forEach(function (d) {
+        if (d.closest('.toc')) return;
+        d.open = true; opened.push(d);
+      });
+    });
+    window.addEventListener('afterprint', function () {
+      opened.forEach(function (d) { d.open = false; }); opened = [];
+      document.body.classList.remove('print-handout');
+    });
     var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
     if (tocLinks.length && 'IntersectionObserver' in window) {
       var targets = tocLinks.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
       var spy = function () {
         var cur = 0;
         targets.forEach(function (t, k) { if (t && t.getBoundingClientRect().top < 140) cur = k; });
-        tocLinks.forEach(function (a, k) { a.classList.toggle('on', k === cur); });
+        tocLinks.forEach(function (a, k) { a.classList.toggle('on', k === cur); if (k === cur) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
         var on = tocLinks[cur];
         if (on && on.parentNode && on.parentNode.parentNode) {
           var ol = on.parentNode.parentNode, r = on.getBoundingClientRect(), o = ol.getBoundingClientRect();
@@ -57,6 +69,17 @@
       };
       window.addEventListener('scroll', spy, { passive: true }); spy();
     }
+    /* switching language keeps your place: the other language's page has the same section ids */
+    document.querySelectorAll('.lang-slot a:not([aria-current])').forEach(function (a) {
+      a.addEventListener('click', function () {
+        var id = '';
+        if (window.scrollY > 200) {
+          document.querySelectorAll('main h2[id], main h3[id]').forEach(function (h) { if (h.getBoundingClientRect().top < 160) id = h.id; });
+        }
+        if (!id && location.hash) id = location.hash.slice(1);
+        a.href = a.href.split('#')[0] + (id ? '#' + id : '');
+      });
+    });
     var line = document.querySelector('.progress-line');
     if (line) {
       var upd = function () {
@@ -73,7 +96,9 @@
     };
     var paint = function () {
       document.querySelectorAll('.chapters a[data-page], .card[data-page]').forEach(function (a) {
-        if (seen[a.getAttribute('data-page')]) a.classList.add('is-done');
+        if (!seen[a.getAttribute('data-page')] || a.classList.contains('is-done')) return;
+        a.classList.add('is-done');
+        a.appendChild(W.el('span', { class: 'sr-only', text: W.t('read_mark') }));   /* the dot and the tick are visual only */
       });
     };
     paint();

@@ -31,7 +31,8 @@
     wrap.appendChild(tbLine); wrap.appendChild(figure); wrap.appendChild(segBox); wrap.appendChild(hint); wrap.appendChild(caption);
     root.appendChild(wrap);
     var btns = acts.map(function (a) {
-      var b = W.el('button', { type: 'button', class: 'access-btn', 'aria-pressed': 'false' }, [W.el('code', { text: a.code })]);
+      /* "(char *)" never breaks between its words */
+      var b = W.el('button', { type: 'button', class: 'access-btn', 'aria-pressed': 'false' }, [W.el('code', { lang: 'en', text: a.code.replace('char *', 'char\u00a0*') })]);
       b.addEventListener('click', function () { show(a, true); });
       segBox.appendChild(b);
       return b;
@@ -92,7 +93,7 @@
       // the access
       var px = x(a.idx) + CW / 2, bad = !a.ok, red = bad && !ask;
       s.setAttribute('data-focus', (px / Wd).toFixed(4));
-      s.appendChild(W.svg('path', { class: 'probe-line' + (red ? ' refused' : ''), d: 'M' + px + ' ' + (cy + 128) + 'V' + (cy + 62) }));
+      s.appendChild(W.svg('path', { class: 'probe-line' + (red ? ' refused' : ''), d: 'M' + px + ' ' + (cy + 108) + 'V' + (cy + 62) }));   /* stops above its label */
       s.appendChild(W.svg('path', { class: 'probe' + (red ? ' refused' : ''), d: 'M' + (px - 9) + ' ' + (cy + 70) + 'L' + px + ' ' + (cy + 56) + 'L' + (px + 9) + ' ' + (cy + 70) + 'Z' }));
       var nearLeft = px < 240;
       s.appendChild(W.svg('text', { class: 'probe-code', x: nearLeft ? px + 14 : px, y: cy + 124, 'text-anchor': nearLeft ? 'start' : 'middle', text: a.code }));
@@ -104,10 +105,10 @@
         s.appendChild(q);
       } else if (bad) {
         s.appendChild(W.svg('rect', { x: x(a.idx) + 1, y: cy - 1, width: CW - 2, height: 54, rx: 7, fill: 'var(--refuse-soft)', stroke: 'var(--refuse)', 'stroke-width': 3 }));
-        var sw = 96, sh = 58, sx = Math.min(Wd - sw - 30, px + 18), sy = cy - 10;
+        var word = W.t('refused').toUpperCase(), sw = Math.max(96, word.length * 9 + 24), sh = 58, sx = Math.min(Wd - sw - 30, px + 18), sy = cy - 10;
         var g = W.svg('g', { class: 'svg-stamp' + (W.reduced ? '' : ' anim'), transform: 'translate(' + sx + ' ' + sy + ') rotate(-6 ' + (sw / 2) + ' ' + (sh / 2) + ')' });
         g.appendChild(W.svg('rect', { width: sw, height: sh, rx: 8, class: 'st-box' }));
-        g.appendChild(W.svg('text', { x: sw / 2, y: 20, class: 'st-word', text: W.t('refused').toUpperCase() }));
+        g.appendChild(W.svg('text', { x: sw / 2, y: 20, class: 'st-word', text: word }));
         g.appendChild(W.svg('text', { x: sw / 2, y: 47, class: 'st-num', style: 'font-size:26px', text: String(a.cause) }));
         s.appendChild(g);
       }
@@ -121,7 +122,8 @@
       caption.innerHTML = '';
       if (hidden(a)) {
         var go = W.el('button', { type: 'button', class: 'btn', text: W.t('hero_show') });
-        go.addEventListener('click', function () { revealed[a.id] = true; show(a, true); });
+        /* the button removes itself: focus returns to the access it answers (the caption is live and says the outcome) */
+        go.addEventListener('click', function () { revealed[a.id] = true; show(a, true); btns[acts.indexOf(a)].focus(); });
         caption.appendChild(W.el('span', { class: 'tag plain', text: W.t('hero_q') }));
         caption.appendChild(W.el('span', { class: 'sheet-say' }, [W.t('hero_ask') + ' ', go]));
         return;

@@ -63,7 +63,7 @@ A: 02 is on the stack and 01 on the heap: both are 28. 06's refused instruction 
 <!--@end-->
 
 <h2 id="decode">Reading a fault line</h2>
-<p>Every program that Capstone stopped or refused left one fault line in the kernel log. Take it apart: click a field.
+<p>Every program that Capstone stopped or refused left one fault line in the kernel log. Take it apart: choose a field.
 Switch on the comparison to put the FPGA board's line under QEMU's; identical fields are underlined in green.</p>
 <p><b>Why the decoder adds 0x10000.</b> Each image is linked to start at <code>0x10000</code>: its first loadable
 segment begins at that address (the first <code>LOAD</code> line of its header:

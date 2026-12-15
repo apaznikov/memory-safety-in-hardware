@@ -121,10 +121,11 @@
       if (bad) {
         s.appendChild(W.svg('rect', { x: px - CW / 2 + 1, y: cy - 1, width: CW - 2, height: CELLH + 2, rx: 5, fill: 'var(--refuse-soft)', stroke: 'var(--refuse)', 'stroke-width': 2.5 }));
         s.appendChild(W.svg('path', { d: 'M' + (px - 7) + ' ' + (cy + CELLH / 2 - 7) + 'l14 14m0 -14l-14 14', stroke: 'var(--refuse)', 'stroke-width': 2.5 }));
-        var sw = 74, sh = 44, left = px + CW / 2 + sw + 8 > lay.width, sx = left ? px - CW / 2 - sw - 6 : px + CW / 2 + 6;
+        var word = W.t('refused').toUpperCase(), sw = Math.max(74, word.length * 8.6 + 18), sh = 44;   /* «ОТКЛОНЕНО» touched both edges at 74 */
+        var left = px + CW / 2 + sw + 8 > lay.width, sx = left ? px - CW / 2 - sw - 6 : px + CW / 2 + 6;
         var g = W.svg('g', { class: 'svg-stamp' + (opts && opts.anim && !W.reduced ? ' anim' : ''), transform: 'translate(' + sx + ' ' + (cy - 3) + ') rotate(-5 ' + (sw / 2) + ' ' + (sh / 2) + ')' });
         g.appendChild(W.svg('rect', { width: sw, height: sh, rx: 7, class: 'st-box' }));
-        g.appendChild(W.svg('text', { x: sw / 2, y: 16, class: 'st-word', text: W.t('refused').toUpperCase() }));
+        g.appendChild(W.svg('text', { x: sw / 2, y: 16, class: 'st-word', text: word }));
         g.appendChild(W.svg('text', { x: sw / 2, y: 36, class: 'st-num', text: String(st.probe.cause) }));
         s.appendChild(g);
       }
@@ -138,6 +139,9 @@
     });
     if (st.probe) parts.push(st.probe.ok ? W.t('access at {a} allowed', { a: label(sc, st.probe.addr) })
                                           : W.t('access at {a} refused, cause {c}', { a: label(sc, st.probe.addr), c: st.probe.cause }));
+    if (!parts.length) {   /* nothing to report yet: name the objects, so the label is never empty */
+      sc.objects.forEach(function (o) { if (!o.other) parts.push(o.label + ', ' + W.t('{n} bytes', { n: o.hi - o.lo }) + ', ' + label(sc, o.lo)); });
+    }
     return W.t('Memory: ') + parts.join('; ');
   }
   function capCards(sc, st) {

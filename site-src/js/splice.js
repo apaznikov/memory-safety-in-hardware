@@ -14,12 +14,12 @@
     var list = withSplice.length ? withSplice : progs;
     var f = W.shell(root, W.t('sp_title'), W.t('sp_foot'));
     var mode = 'raw', prog = list[0];
+    var pre = W.el('pre', { class: 'log', lang: 'en' });
     var sel = W.el('select', { id: 'sp-pick' });
     list.forEach(function (p) { sel.appendChild(W.el('option', { value: p, text: p })); });
     f.body.appendChild(W.el('div', { class: 'controls', style: 'margin:0 0 10px' }, [
       W.el('label', { for: 'sp-pick', text: W.t('sp_pick') }), sel,
-      W.seg([{ id: 'raw', label: W.t('sp_raw') }, { id: 'clean', label: W.t('sp_clean') }], mode, function (x) { mode = x; render(); }, W.t('sp_view'))]));
-    var pre = W.el('pre', { class: 'log' });
+      W.seg([{ id: 'raw', label: W.t('sp_raw') }, { id: 'clean', label: W.t('sp_clean') }], mode, function (x) { mode = x; render(); }, W.t('sp_view'), pre)]));
     f.body.appendChild(pre);
     sel.addEventListener('change', function () { prog = sel.value; render(); });
     function segment(p) {
@@ -35,7 +35,12 @@
       while ((k = KLINE.exec(shown))) {
         pre.appendChild(document.createTextNode(shown.slice(last, k.index)));
         var midline = k.index > 0 && shown[k.index - 1] !== '\n';
-        pre.appendChild(W.el('span', { class: midline ? 'k-fault' : 'k-dim', style: midline ? 'background:var(--refuse-soft);border-radius:3px' : '', text: k[0] }));
+        /* the highlight is visual: a screen reader hears where the spliced kernel text starts and ends */
+        var sp = W.el('span', { class: midline ? 'k-fault' : 'k-dim', style: midline ? 'background:var(--refuse-soft);border-radius:3px' : '' });
+        if (midline) sp.appendChild(W.el('span', { class: 'sr-only', lang: document.documentElement.lang, text: W.t('sp_sr_open') }));
+        sp.appendChild(document.createTextNode(k[0]));
+        if (midline) sp.appendChild(W.el('span', { class: 'sr-only', lang: document.documentElement.lang, text: W.t('sp_sr_close') }));
+        pre.appendChild(sp);
         last = k.index + k[0].length;
       }
       pre.appendChild(document.createTextNode(shown.slice(last)));

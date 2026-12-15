@@ -7,12 +7,17 @@
 
   function srcPre(name) {
     var lines = (W.EDU.sources[name] || '').replace(/\n$/, '').split('\n');
-    var pre = W.el('pre', { class: 'src', tabindex: '0', 'aria-label': 'programs/' + name + '.c' });
+    var pre = W.el('pre', { class: 'src', lang: 'en', tabindex: '0', role: 'region', 'aria-label': 'programs/' + name + '.c' });
     var code = W.el('code');
     var hl = (W.EDU.sources_html || {})[name];   /* highlighted at build time, from the same source text */
     lines.forEach(function (l, i) {
-      var s = W.el('span', { class: 'ln', 'data-ln': i + 1 });
-      if (hl && hl.length === lines.length) s.innerHTML = hl[i] || ' '; else s.textContent = l || ' ';
+      /* the same markup as the build's listings (build.py src_block): a long line wraps with a hanging indent of its own
+         indent (--i) plus three columns, the indent itself never wraps, and -> is never split */
+      var ind = l.length - l.replace(/^ +/, '').length;
+      var s = W.el('span', { class: 'ln', 'data-ln': i + 1, style: '--i:' + ind });
+      if (hl && hl.length === lines.length) {
+        s.innerHTML = (hl[i] || ' ').replace(/^((?:<span[^>]*>)?)( +)/, '$1<span class="in">$2</span>').split('-&gt;').join('<span class="nw">-&gt;</span>');
+      } else s.textContent = l || ' ';
       code.appendChild(s);
     });
     pre.appendChild(code);
@@ -32,14 +37,21 @@
     var cards = W.el('div');
     var narr = W.el('div', { class: 'narr', 'aria-live': 'polite' });
     var verdict = W.el('div', { class: 'verdict' });
-    var hint = W.el('p', { class: 'scroll-hint', 'aria-hidden': 'true', text: W.t('scroll_hint'), hidden: true });
-    var memBox = W.el('div', { class: 'replay-mem' }, [mem, hint]);
+    var memBox = W.el('div', { class: 'replay-mem' }, [mem]);
+    root.setAttribute('role', 'region');
+    root.setAttribute('aria-labelledby', f.head.querySelector('.w-title').id);
     f.body.appendChild(memBox);
     grid.appendChild(pre); grid.appendChild(right);
     f.body.appendChild(grid);
 
     var prev = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('prev_step'), text: '← ' + W.t('back') });
-    var play = W.el('button', { class: 'btn primary', type: 'button', text: '▶ ' + W.t('play') });
+    var play = W.el('button', { class: 'btn primary', type: 'button' });
+    function playLabel(on) {   /* the glyph is decoration; the word is the name */
+      play.innerHTML = '';
+      play.appendChild(W.el('span', { 'aria-hidden': 'true', text: on ? '❚❚' : '▶' }));
+      play.appendChild(document.createTextNode(' ' + W.t(on ? 'pause' : 'play')));
+    }
+    playLabel(false);
     var next = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('next_step'), text: W.t('step') + ' →' });
     var range = W.el('input', { type: 'range', min: 0, max: steps.length - 1, value: 0, 'aria-label': W.t('scrub') });
     var count = W.el('span', { class: 'mono', style: 'font-size:.8rem;color:var(--muted)' });
@@ -66,44 +78,44 @@
 
     function render(anim) {
       var st = steps[i];
+      /* focusScroll fits the strip or, on a narrow screen, says that it pans (core.js fitBox) */
       mem.innerHTML = ''; mem.appendChild(M.draw(sc, st, { anim: anim })); W.focusScroll(mem);
-      /* on a narrow screen the strip is wider than its box: say so, rather than let it look cut off */
-      fitHint();
       cards.innerHTML = ''; cards.appendChild(M.capCards(sc, st));
       narr.innerHTML = '';
-      narr.appendChild(W.el('span', { class: 'stepno', text: W.t('step_n', { n: i + 1, of: steps.length }) }));
+      /* the current line is named in words too: the highlight alone is visual */
+      var lines = (st.line || []).length ? ' · ' + W.t('line_n', { n: st.line.length > 1 ? st.line[0] + '–' + st.line[st.line.length - 1] : st.line[0] }) : '';
+      narr.appendChild(W.el('span', { class: 'stepno', text: W.t('step_n', { n: i + 1, of: steps.length }) + lines }));
       narr.appendChild(document.createTextNode(st.text + ' '));
       if (st.probe) narr.appendChild(W.prov(st.probe.prov));
       verdict.innerHTML = '';
       if (st.probe && !st.probe.ok) verdict.appendChild(W.el('span', { text: W.causeName(st.probe.cause) }));
       else if (st.final_ok) verdict.appendChild(W.el('span', { class: 'tag limit', text: W.t('not_stopped') }));
       pre.querySelectorAll('.ln').forEach(function (l) { l.classList.remove('hl', 'hl-bad'); });
-      (st.line || []).forEach(function (n) {
+      (st.line || []).forEach(function (n, k) {
         var l = pre.querySelector('.ln[data-ln="' + n + '"]');
         if (!l) return;
         l.classList.add(st.probe && !st.probe.ok ? 'hl-bad' : 'hl');
-        var lh = l.offsetHeight || 20, top = l.offsetTop - pre.clientHeight / 2;
-        pre.scrollTop = Math.max(0, Math.round(top / lh) * lh);
+        /* wrapped lines differ in height: centre the first highlighted line by its measured position */
+        if (k === 0) pre.scrollTop = Math.max(0, l.getBoundingClientRect().top - pre.getBoundingClientRect().top + pre.scrollTop - (pre.clientHeight - l.offsetHeight) / 2);
       });
       range.value = i; count.textContent = (i + 1) + ' / ' + steps.length;
       range.setAttribute('aria-valuetext', W.t('step_n', { n: i + 1, of: steps.length }));
-      prev.disabled = i === 0; next.disabled = i === steps.length - 1;
+      /* at either end the button stays focusable (aria-disabled): disabling it would drop keyboard focus to the page */
+      prev.setAttribute('aria-disabled', i === 0 ? 'true' : 'false'); next.setAttribute('aria-disabled', i === steps.length - 1 ? 'true' : 'false');
     }
-    function fitHint() {
-      var wide = mem.scrollWidth > mem.clientWidth + 2;
-      hint.hidden = !wide; memBox.classList.toggle('scrolls', wide);
-    }
-    window.addEventListener('resize', fitHint);
     function go(n, anim) { i = Math.max(0, Math.min(steps.length - 1, n)); render(anim); }
-    function stop() { if (timer) { clearInterval(timer); timer = null; play.textContent = '▶ ' + W.t('play'); } }
-    prev.addEventListener('click', function () { stop(); go(i - 1); });
-    next.addEventListener('click', function () { stop(); go(i + 1, true); });
+    function stop() { if (timer) { clearTimeout(timer); timer = null; playLabel(false); } }
+    prev.addEventListener('click', function () { if (i === 0) return; stop(); go(i - 1); });
+    next.addEventListener('click', function () { if (i === steps.length - 1) return; stop(); go(i + 1, true); });
     range.addEventListener('input', function () { stop(); go(+range.value, false); });
+    /* how long a step stays: under reduced motion, long enough to read its narration (about 60 ms a character) */
+    function dwell() { return W.reduced ? Math.max(2600, 60 * (steps[i].text || '').length) : 2200; }
     play.addEventListener('click', function () {
       if (timer) { stop(); return; }
       if (i === steps.length - 1) go(0);
-      play.textContent = '❚❚ ' + W.t('pause');
-      timer = setInterval(function () { if (i >= steps.length - 1) { stop(); return; } go(i + 1, true); }, W.reduced ? 2600 : 2200);
+      playLabel(true);
+      var tick = function () { if (i >= steps.length - 1) { stop(); return; } go(i + 1, true); timer = setTimeout(tick, dwell()); };
+      timer = setTimeout(tick, dwell());
     });
     f.shell.addEventListener('keydown', function (e) {
       if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.target.getAttribute('role') === 'tab') return;

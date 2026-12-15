@@ -17,17 +17,14 @@
   var DEPENDS = { '02-stack-overflow:0': 1, '08-intra-object:0': 1, '04-overflow-into-neighbour:1': 1, '05-use-after-free:1': 1,
     '07-use-after-return:1': 1, '08-intra-object:1': 1, '10-overflow-between-locals:1': 1 };
   function depends(prog, j) { return !!DEPENDS[prog + ':' + j]; }
-  function depMark() { return W.el('sup', { class: 'dep', title: W.t('dep_title'), style: 'margin-left:3px;font-weight:700;color:var(--warn)', text: '\u2020' }); }
-
-  /* where each program's replay is: its own page if the replay is on it, else this map. Program 10 has no replay; its
-     section in Chapter 3 shows the store and the records. */
-  var REPLAY_AT = { '01': 'hardware.html', '02': 'hardware.html', '04': 'hardware.html', '05': 'hardware.html',
-    '06': 'hardware.html', '03': 'limits.html', '07': 'limits.html', '08': 'limits.html', '09': 'limits.html' };
-  function progHref(prog) {
-    if (document.getElementById('replay-' + prog)) return '#replay-' + prog;
-    var at = REPLAY_AT[prog.slice(0, 2)];
-    return at ? at + '#replay-' + prog : 'hardware.html#locals';
+  function depMark() {   /* the dagger is visual; its meaning is read out */
+    return W.el('span', null, [W.el('sup', { class: 'dep', 'aria-hidden': 'true', title: W.t('dep_title'), style: 'margin-left:3px;font-weight:700;color:var(--warn)', text: '\u2020' }),
+      W.el('span', { class: 'sr-only', text: ' (' + W.t('not_scored') + ')' })]);
   }
+
+  /* where each program's replay is: core.js keeps the table (REPLAY_PAGE). Program 10 has no replay; its section in
+     Chapter 3 shows the store and the records. */
+  function progHref(prog) { return W.replayHref(prog); }   /* one table of replay pages, in core.js */
   W.progHref = progHref;
 
   /* the detection matrix. Memory errors are counted and come first; legal C (program 09) is shown after them, apart,
@@ -37,7 +34,7 @@
     rows = rows.filter(function (r) { return r.kind === 'memory-error'; })
       .concat(rows.filter(function (r) { return r.kind !== 'memory-error'; }));
     var errs = rows.filter(function (r) { return r.kind === 'memory-error'; });
-    var tb = W.el('table', { class: 'matrix' });
+    var tb = W.el('table', { class: 'matrix' }, W.el('caption', { class: 'sr-only', text: W.t('matrix_title') }));
     var head = W.el('tr', null, [W.el('th', { scope: 'col', text: W.t('g_program') })]);
     COLS.forEach(function (c, j) {
       var played = errs.filter(function (r) { return r.cells[j]; });
@@ -55,7 +52,7 @@
         tb.appendChild(W.el('tr', { class: 'group' }, W.el('td', { colspan: 5, text: W.t('legal_group') })));
       }
       var tr = W.el('tr');
-      tr.appendChild(W.el('td', { class: 'prog' }, [W.el('a', { href: progHref(r.prog), text: r.prog }), W.el('span', { class: 'sub', text: r.title })]));
+      tr.appendChild(W.el('th', { class: 'prog', scope: 'row' }, [W.el('a', { href: W.replayHref(r.prog), text: r.prog }), W.el('span', { class: 'sub', text: r.title })]));
       r.cells.forEach(function (c, j) {
         var td = W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(COLS[j]) });
         if (!c) td.appendChild(W.el('span', { class: 'tag plain', text: j === 3 && !W.EDU.board ? W.t('pending') : W.t('not_run') }));
@@ -68,10 +65,15 @@
         if (opts && opts.predictions && r.kind === 'memory-error' && c && (c.kind === 'caught' || c.kind === 'missed')) {
           var guess = opts.predictions[r.prog + ':' + j];
           if (guess && depends(r.prog, j)) {
-            td.appendChild(W.el('span', { class: 'guess', title: W.t('dep_title'), text: W.t('you_' + guess) + ' \u00b7 ' + W.t('dep_word') }));
+            td.appendChild(W.el('span', { class: 'guess', title: W.t('dep_title') }, [W.el('span', { class: 'sr-only', text: W.t('your_guess') + ': ' }), W.t('you_' + guess) + ' \u00b7 ' + W.t('dep_word')]));
           } else if (guess) {
+            /* the prediction in words: a cross on this site means "stopped", so a wrong prediction is not marked with one */
             var hit = guess === c.kind;
-            td.appendChild(W.el('span', { class: 'guess ' + (hit ? 'hit' : 'miss'), title: W.t('your_guess'), text: (hit ? '\u2713 ' : '\u2715 ') + W.t('you_' + guess) }));
+            td.appendChild(W.el('span', { class: 'guess ' + (hit ? 'hit' : 'miss'), title: W.t('your_guess') }, [
+              W.el('span', { class: 'sr-only', text: W.t('your_guess') + ': ' }),
+              hit ? W.el('span', { 'aria-hidden': 'true', text: '\u2713 ' }) : null,
+              W.t('you_' + guess),
+              W.el('span', { class: hit ? 'sr-only' : '', text: hit ? ', ' + W.t('guess_right') : ' \u00b7 ' + W.t('guess_wrong') })]));
           }
         }
         tr.appendChild(td);
@@ -113,35 +115,51 @@
   W.register('predict', function (root) {
     var rows = W.EDU.matrix.filter(function (r) { return r.kind === 'memory-error'; });
     var preds = W.store.get('predictions', {}) || {};
-    var f = W.shell(root, W.t('pred_title'), W.t('pred_foot'));
-    var tb = W.el('table', { class: 'matrix predict' });
-    tb.appendChild(W.el('tr', null, [W.el('th', { text: W.t('g_program') })].concat(COLS.slice(0, 3).map(function (c, j) { return W.el('th', { class: j >= 2 ? 'cap-col' : '', text: W.t(j === 2 ? 'm_cap' : c) }); }))));
-    var count = W.el('span', { class: 'mono', style: 'font-size:.85rem;color:var(--muted)' });
+    /* the instructions come before the 27 cells (they were the footer, after them) and describe the table */
+    var f = W.shell(root, W.t('pred_title'));
+    var howId = W.nextId('pred-how');
+    f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_foot') }));
+    var tb = W.el('table', { class: 'matrix predict', 'aria-describedby': howId }, W.el('caption', { class: 'sr-only', text: W.t('pred_title') }));
+    tb.appendChild(W.el('tr', null, [W.el('th', { scope: 'col', text: W.t('g_program') })].concat(COLS.slice(0, 3).map(function (c, j) { return W.el('th', { scope: 'col', class: j >= 2 ? 'cap-col' : '', text: W.t(j === 2 ? 'm_cap' : c) }); }))));
+    var count = W.el('span', { class: 'mono', role: 'status', style: 'font-size:.85rem;color:var(--muted)' });
     function label(v) { return v === 'caught' ? '\u2715 ' + W.t('you_caught') : v === 'missed' ? '\u2192 ' + W.t('you_missed') : '?'; }
+    /* a cell's name has the words, not the glyphs, and says when the cell is not scored */
+    function name(r, j, v) { return r.title + ', ' + W.t(j === 2 ? 'm_cap' : COLS[j]) + ': ' + (v ? W.t('you_' + v) : W.t('pred_none')) + (depends(r.prog, j) ? ' (' + W.t('not_scored') + ')' : ''); }
+    function paint(b, r, j, v) {
+      b.className = 'pcell ' + (v || 'none'); b.textContent = label(v);
+      if (depends(r.prog, j)) b.appendChild(W.el('span', { class: 'dep', 'aria-hidden': 'true', title: W.t('dep_title'), text: ' \u2020' }));
+      b.setAttribute('aria-label', name(r, j, v));
+    }
     function upd() {   /* count only this grid's cells, never a key left over from an older version */
       var n = 0; rows.forEach(function (r) { for (var j = 0; j < 3; j++) if (preds[r.prog + ':' + j] !== undefined) n++; });
       count.textContent = W.t('pred_count', { n: n, of: rows.length * 3 });
     }
     rows.forEach(function (r) {
-      var tr = W.el('tr', null, W.el('td', { class: 'prog' }, [W.el('span', { text: r.prog.slice(0, 2) + ' \u00b7 ' + r.title })]));
+      var tr = W.el('tr', null, W.el('th', { class: 'prog', scope: 'row' }, [W.el('span', { text: r.prog.slice(0, 2) + ' \u00b7 ' + r.title })]));
       [0, 1, 2].forEach(function (j) {
-        var key = r.prog + ':' + j, b = W.el('button', { type: 'button', class: 'pcell ' + (preds[key] || 'none'), 'aria-label': r.title + ', ' + W.t(j === 2 ? 'm_cap' : COLS[j]) + ': ' + label(preds[key]), text: label(preds[key]) });
+        var key = r.prog + ':' + j, b = W.el('button', { type: 'button' });
+        paint(b, r, j, preds[key]);
         b.addEventListener('click', function () {
           var v = preds[key] === undefined ? 'caught' : preds[key] === 'caught' ? 'missed' : undefined;
           if (v) preds[key] = v; else delete preds[key];
           W.store.set('predictions', preds);
           document.dispatchEvent(new CustomEvent('edu-predictions'));
-          b.className = 'pcell ' + (v || 'none'); b.textContent = label(v);
-          b.setAttribute('aria-label', r.title + ', ' + W.t(j === 2 ? 'm_cap' : COLS[j]) + ': ' + label(v));
+          paint(b, r, j, v);
           upd();
         });
-        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(j === 2 ? 'm_cap' : COLS[j]), style: depends(r.prog, j) ? 'white-space:nowrap' : null }, depends(r.prog, j) ? [b, depMark()] : b));
+        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(j === 2 ? 'm_cap' : COLS[j]) }, b));
       });
       tb.appendChild(tr);
     });
     f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, tb));
     var reset = W.el('button', { class: 'btn', type: 'button', text: W.t('pred_reset') });
-    reset.addEventListener('click', function () { preds = {}; W.store.set('predictions', preds); root.innerHTML = ''; W.mount(root); document.dispatchEvent(new CustomEvent('edu-predictions')); });
+    reset.addEventListener('click', function () {
+      preds = {}; W.store.set('predictions', preds); root.innerHTML = ''; W.mount(root); document.dispatchEvent(new CustomEvent('edu-predictions'));
+      /* the grid was rebuilt: focus its first cell (not the page) and say what happened */
+      var first = root.querySelector('.pcell'), st = root.querySelector('[role=status]');
+      if (first) first.focus();
+      if (st) setTimeout(function () { st.textContent = W.t('pred_cleared') + ' \u00b7 ' + st.textContent; }, 60);
+    });
     f.body.appendChild(W.el('div', { class: 'controls' }, [count, reset, W.el('a', { class: 'btn primary', href: 'asan.html#matrix', text: W.t('pred_check') })]));
     upd();
   });
@@ -169,17 +187,18 @@
       s.appendChild(W.svg('line', { class: 'gridl', x1: x(tv), x2: x(tv), y1: top - 4, y2: H - 40 }));
       s.appendChild(W.svg('text', { class: 'axis', x: x(tv), y: H - 26, 'text-anchor': 'middle' }, [W.svg('tspan', { style: 'font:400 11px JetBrains Mono, monospace;fill:var(--muted)', text: dec(String(+tv.toFixed(3))) })]));
     }
-    var y = top;
+    var y = top, pinned = W.svg('g', { class: 'pin' }, [W.svg('rect', { class: 'pin-bg', x: 0, y: 0, width: L - 4, height: H - 30 })]);
     rows.forEach(function (r, i) {
       if (i > 0 && r.loop !== rows[i - 1].loop) y += gap;
       var cy = y + rowH / 2, col = r.build === 'asan' ? 'var(--series-2)' : 'var(--series-1)';
-      s.appendChild(W.svg('text', { class: 'lbl', x: L - 12, y: cy + 4, 'text-anchor': 'end', text: ((W.EDU.i18n || {})['loop_short_' + r.loop] || W.t('loop_' + r.loop)) + ' · ' + W.t('build_' + r.build) }));   /* a language whose loop names are long gives short axis labels */
+      pinned.appendChild(W.svg('text', { class: 'lbl', x: L - 12, y: cy + 4, 'text-anchor': 'end', text: ((W.EDU.i18n || {})['loop_short_' + r.loop] || W.t('loop_' + r.loop)) + ' · ' + W.t('build_' + r.build) }));   /* a language whose loop names are long gives short axis labels */
       var bar = W.svg('rect', { x: L, y: cy - 7, width: Math.max(1, x(r.v.median) - L - 2), height: 14, rx: 4, fill: col, opacity: 0.85 });
       s.appendChild(bar);
       s.appendChild(W.svg('line', { x1: x(r.v.min), x2: x(r.v.max), y1: cy, y2: cy, stroke: 'var(--ink)', 'stroke-width': 1.5 }));
       s.appendChild(W.svg('text', { class: 'val', x: x(r.v.max) + 8, y: cy + 4, text: num(r.v.median, 3) }));
       var hit = W.svg('rect', { x: L, y: y, width: Wd - L, height: rowH, fill: 'transparent', tabindex: 0, role: 'img',
-        'aria-label': W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + ': ' + W.t('median') + ' ' + num(r.v.median, 4) + ns });
+        'aria-label': W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + ': ' + W.t('median') + ' ' + num(r.v.median, 4) + ns + ', '
+          + W.t('range') + ' ' + num(r.v.min, 4) + '–' + num(r.v.max, 4) + ns + ', ' + r.v.n + ' ' + W.t('runs') });
       W.tip(hit, function () {
         return '<b>' + W.t('loop_' + r.loop) + ', ' + W.t('build_' + r.build) + '</b><br>' + W.t('median') + ' ' + num(r.v.median, 4) + ns + '<br>'
           + W.t('range') + ' ' + num(r.v.min, 4) + '–' + num(r.v.max, 4) + ns + '<br>' + r.v.n + ' ' + W.t('runs');
@@ -187,11 +206,12 @@
       s.appendChild(hit);
       y += rowH;
     });
+    s.appendChild(pinned);
     s.appendChild(W.svg('text', { class: 'lbl', x: L + (Wd - L - R) / 2, y: H - 6, 'text-anchor': 'middle', style: 'font-size:11.5px', text: W.t('ns_axis') }));
     f.body.appendChild(W.el('div', { class: 'chart' }, s));
     var det = W.el('details', { style: 'margin-top:10px' }, [W.el('summary', { text: W.t('table_view') })]);
     var tb = W.el('table');
-    tb.appendChild(W.el('tr', null, ['loop', 'build', 'median', 'min', 'max', 'runs'].map(function (h) { return W.el('th', { text: W.t('th_' + h) }); })));
+    tb.appendChild(W.el('tr', null, ['loop', 'build', 'median', 'min', 'max', 'runs'].map(function (h) { return W.el('th', { scope: 'col', text: W.t('th_' + h) }); })));
     rows.forEach(function (r) {
       tb.appendChild(W.el('tr', null, [W.t('loop_' + r.loop), W.t('build_' + r.build), num(r.v.median, 4), num(r.v.min, 4), num(r.v.max, 4), String(r.v.n)].map(function (c) { return W.el('td', { text: c }); })));
     });
@@ -214,9 +234,12 @@
   /* Comments hidden in a program listing (build.py src_block): a comment that would answer a question on the page is
      replaced by a labelled marker. It comes back when you click the marker, when you answer the quiz in the same
      section (kind "quiz"), or when you have predicted all three machines for that program in the grid (kind "grid"). */
-  function revealGroup(g) {
+  function revealGroup(g, focus) {
     document.querySelectorAll('.hid-cmt[data-group="' + g + '"]').forEach(function (n) {
-      n.parentNode.replaceChild(document.createTextNode(n.getAttribute('data-orig')), n);
+      if (focus && n === focus) {   /* the button removes itself: focus moves to the text it revealed, not to the page */
+        var sp = W.el('span', { class: 'revealed-cmt', tabindex: '-1', text: n.getAttribute('data-orig') });
+        n.parentNode.replaceChild(sp, n); sp.focus();
+      } else n.parentNode.replaceChild(document.createTextNode(n.getAttribute('data-orig')), n);
     });
   }
   function sectionQuiz(pre) {
@@ -229,7 +252,7 @@
   function initHidden() {
     document.addEventListener('click', function (ev) {
       var b = ev.target.closest && ev.target.closest('button.hid-cmt');
-      if (b) revealGroup(b.getAttribute('data-group'));
+      if (b) revealGroup(b.getAttribute('data-group'), b);
     });
     document.querySelectorAll('button.hid-cmt[data-kind="quiz"]').forEach(function (b) {
       var q = sectionQuiz(b.closest('pre')), rv = q && q.querySelector('.reveal'), g = b.getAttribute('data-group');

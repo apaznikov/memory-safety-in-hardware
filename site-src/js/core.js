@@ -86,7 +86,7 @@
   /* a widget's frame: title, provenance note, body, footer */
   function shell(root, title, foot) {
     var body = el('div', { class: 'w-body' });
-    var head = el('div', { class: 'w-head' }, [el('div', { class: 'w-title' }, [el('span', { class: 'dot', 'aria-hidden': 'true' }), title])]);
+    var head = el('div', { class: 'w-head' }, [el('div', { class: 'w-title', id: nextId('wt') }, [el('span', { class: 'dot', 'aria-hidden': 'true' }), title])]);
     var s = el('div', { class: 'w-shell' }, [head, body, foot ? el('div', { class: 'w-foot', html: foot }) : null]);
     root.appendChild(s);
     return { shell: s, head: head, body: body };
@@ -127,7 +127,7 @@
   function nextId(p) { return p + '-' + (++uid); }
   function prov(kind) { return el('span', { class: 'prov ' + kind, text: kind === 'rec' ? t('recorded') : t('model') }); }
   function logPre(lines) {
-    var pre = el('pre', { class: 'log' });
+    var pre = el('pre', { class: 'log', lang: 'en' });
     lines.forEach(function (l, i) {
       var cls = /fault cause=/.test(l) ? 'k-fault' : /^\[CAPSTONE\]/.test(l) ? 'k-diag' : /^EDU_OK|^exit status 0/.test(l) ? 'k-ok'
         : /^EDU_/.test(l) ? 'k-edu' : /AddressSanitizer|^free\(\)/.test(l) ? 'k-fault' : '';
@@ -142,16 +142,82 @@
   }
   function causeName(c) { return t('cause_' + c) === 'cause_' + c ? t('cause_other') : t('cause_' + c); }
 
+  /* A box whose drawing is wider than the box. A strip at most FIT times too wide is scaled to fit (its text stays
+     readable); a wider one pans at full size, with a hint, faded edges, its row labels pinned to the left edge (an SVG
+     group .pin), and, while it pans, a name and a Tab stop, so a keyboard can scroll it. Idempotent: widgets redraw
+     their SVG every step, and the page's MutationObserver calls it again. */
+  var FIT = 1.4;
+  function boxLabel(box) {
+    if (box.hasAttribute('data-label')) return box.getAttribute('data-label');
+    var fig = box.closest('figure'), w = box.closest('.w'), ct = box.previousElementSibling;
+    if (fig && fig.querySelector('figcaption')) return fig.querySelector('figcaption').textContent.trim().split(/[.:]/)[0].slice(0, 90);
+    if (w && w.querySelector('.w-title')) return w.querySelector('.w-title').textContent.trim();
+    if (ct && ct.classList.contains('code-title')) return ct.firstChild.textContent.trim();
+    var s = box.querySelector('svg[aria-label]');
+    return s ? s.getAttribute('aria-label').slice(0, 90) : '';
+  }
+  function pin(box) {
+    var s = box.querySelector('svg');
+    if (!s) return;
+    var vb = s.viewBox && s.viewBox.baseVal, rw = s.getBoundingClientRect().width;
+    var k = vb && vb.width && rw ? vb.width / rw : 1;
+    s.querySelectorAll('g.pin').forEach(function (g) { g.setAttribute('transform', 'translate(' + (box.scrollLeft * k).toFixed(1) + ' 0)'); });
+    var end = box.scrollWidth - box.clientWidth;
+    box.classList.toggle('at-start', box.scrollLeft < 4);
+    box.classList.toggle('at-end', box.scrollLeft > end - 4);
+  }
+  function fitBox(box) {
+    if (!box || !box.isConnected) return;
+    var s = box.querySelector(':scope > svg.mem-svg[width]');
+    if (s) {
+      var cs = getComputedStyle(box), inner = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      var w = parseFloat(s.getAttribute('width'));
+      s.classList.toggle('fits', inner > 0 && w > inner && w <= inner * FIT);
+    }
+    var wide = box.scrollWidth > box.clientWidth + 2, hinted = /(^|\s)(mem|fig|chart)(\s|$)/.test(box.className);
+    box.classList.toggle('scrolls', wide);
+    if (hinted) {
+      var h = box.nextElementSibling;
+      if (!h || !h.classList.contains('scroll-hint')) {
+        h = el('p', { class: 'scroll-hint', 'aria-hidden': 'true', text: t(box.classList.contains('mem') ? 'scroll_hint' : 'scroll_hint_fig') });
+        box.parentNode.insertBefore(h, box.nextSibling);
+      }
+      if (h.hidden === wide) h.hidden = !wide;
+    }
+    if (wide && !box.hasAttribute('tabindex')) {
+      box.setAttribute('tabindex', '0'); box.setAttribute('data-fit-tab', '');
+      if (!box.getAttribute('role')) box.setAttribute('role', 'region');
+      var lb = boxLabel(box);
+      if (lb && !box.hasAttribute('aria-label')) box.setAttribute('aria-label', t('scroll_region', { name: lb }));
+    } else if (!wide && box.hasAttribute('data-fit-tab')) {
+      box.removeAttribute('tabindex'); box.removeAttribute('data-fit-tab');
+    }
+    if (!box.hasAttribute('data-fit-scroll')) {
+      box.setAttribute('data-fit-scroll', '');
+      box.addEventListener('scroll', function () { pin(box); }, { passive: true });
+    }
+    pin(box);
+  }
+  var BOXES = '.mem, .fig, .chart, .table-scroll, pre.src, pre.log';
+  function fitAll() { document.querySelectorAll(BOXES).forEach(fitBox); }
   /* keep the interesting part of a sideways-scrolling figure in view (phones) */
   function focusScroll(box) {
+    fitBox(box);
     var s = box.querySelector('svg[data-focus]');
     if (!s || box.scrollWidth <= box.clientWidth + 2) return;
     box.scrollLeft = Math.max(0, parseFloat(s.getAttribute('data-focus')) * box.scrollWidth - box.clientWidth / 2);
+    pin(box);
   }
-  /* where a program's replay lives: this page if it has one, else Chapter 3 (01-05) or Chapter 4 (06-09) */
+  /* where a program's replay lives: this page if it has one, else the chapter that has it. Program 10 has no replay;
+     its section in Chapter 3 shows the refused store. Keep in step with the @widget replay lines in hardware.html and
+     limits.html. */
+  var REPLAY_PAGE = { '01': 'hardware.html', '02': 'hardware.html', '04': 'hardware.html', '05': 'hardware.html', '06': 'hardware.html',
+    '03': 'limits.html', '07': 'limits.html', '08': 'limits.html', '09': 'limits.html' };
   function replayHref(prog) {
     if (document.getElementById('replay-' + prog)) return '#replay-' + prog;
-    return (parseInt(prog, 10) <= 5 ? 'hardware.html' : 'limits.html') + '#replay-' + prog;
+    var n = prog.slice(0, 2);
+    if (!REPLAY_PAGE[n]) return (document.body.getAttribute('data-page') === 'hardware.html' ? '' : 'hardware.html') + '#locals';
+    return REPLAY_PAGE[n] + '#replay-' + prog;
   }
   var widgets = {};
   function register(kind, fn) { widgets[kind] = fn; }
@@ -175,7 +241,7 @@
   }
 
   window.W = { EDU: EDU, el: el, svg: svg, t: t, hex: hex, store: store, reduced: reduced, tip: tip, hideTip: hideTip,
-    shell: shell, seg: seg, nextId: nextId, mount: mount, focusScroll: focusScroll, replayHref: replayHref, prov: prov, logPre: logPre, stamp: stamp, causeName: causeName, register: register };
+    shell: shell, seg: seg, nextId: nextId, mount: mount, focusScroll: focusScroll, fitBox: fitBox, fitAll: fitAll, replayHref: replayHref, prov: prov, logPre: logPre, stamp: stamp, causeName: causeName, register: register };
   /* "program 03" in text a widget draws links to that program, as the build does for the page text */
   var PROG_RE = /(\b[Pp]rograms?|(?:^|[^\wа-яё])[Пп]рограмм[а-яё]*)((?:\s| )+(?:0[1-9]|10)(?:(?:,\s*|,?\s+and\s+|\s+or\s+|\s+и\s+|\s+или\s+)(?:0[1-9]|10))*)\b/;
   var NO_LINK = /^(A|CODE|PRE|BUTTON|SELECT|OPTION|TEXTAREA|LABEL|SUMMARY|H1|H2|H3|SCRIPT|STYLE)$/;
@@ -198,7 +264,7 @@
       frag.appendChild(document.createTextNode(s.slice(0, start)));
       m[2].split(/(0[1-9]|10)/).forEach(function (part) {
         if (/^(0[1-9]|10)$/.test(part) && progTitle[part]) {
-          frag.appendChild(el('a', { class: 'prog-ref', href: here + '#p' + part, title: progTitle[part], text: part }));
+          frag.appendChild(el('a', { class: 'prog-ref', href: here + '#p' + part, title: progTitle[part], 'aria-label': progTitle[part], text: part }));
         } else if (part) frag.appendChild(document.createTextNode(part));
       });
       var rest = document.createTextNode(s.slice(start + m[2].length));
@@ -209,8 +275,16 @@
   }
   function watchWidgets() {
     var pending = false;
-    var run = function () { pending = false; document.querySelectorAll('.w.is-live, .tip').forEach(linkPrograms); };
+    var run = function () { pending = false; document.querySelectorAll('.w.is-live, .tip').forEach(linkPrograms); fitAll(); };
     run();
+    var rt = null;
+    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(fitAll, 120); });
+    document.addEventListener('toggle', function () { fitAll(); }, true);   /* a <details> opened: what it holds is measured now */
+    /* table headers: a header row names columns */
+    document.querySelectorAll('main table').forEach(function (tb) {
+      var r = tb.querySelector('tr');
+      if (r) r.querySelectorAll('th:not([scope])').forEach(function (th) { th.setAttribute('scope', 'col'); });
+    });
     if (window.MutationObserver) new MutationObserver(function () { if (!pending) { pending = true; setTimeout(run, 0); } })
       .observe(document.querySelector('main') || document.body, { childList: true, subtree: true, characterData: true });
   }

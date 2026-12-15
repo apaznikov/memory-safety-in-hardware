@@ -7,6 +7,13 @@
     document.querySelectorAll('.quiz[data-quiz]').forEach(function (q) {
       var id = q.getAttribute('data-quiz'), opts = Array.prototype.slice.call(q.querySelectorAll('.opt'));
       var reveal = q.querySelector('.reveal'), word = q.querySelector('.verdict-word');
+      /* the options are named by their question, not by a generic "Your prediction" */
+      var qText = q.querySelector('.q'), group = q.querySelector('.opts');
+      if (qText && group) {
+        qText.id = qText.id || 'q-' + id;
+        group.setAttribute('aria-labelledby', qText.id);
+        group.removeAttribute('aria-label');
+      }
       var retry = W.el('button', { type: 'button', class: 'btn quiz-retry', text: W.t('q_retry') });
       reveal.appendChild(retry);
       q.classList.add('is-live');

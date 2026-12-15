@@ -159,7 +159,7 @@ def src_block(name, data, hl=(), strip=()):
              'grid': bt('hide_grid', 'comment hidden until you predict')}
     show, why = bt('hide_show', 'show'), bt('hide_title', 'This comment gives away the answer to a question on this page (or to the '
                                                      'prediction grid at the end of the chapter). It appears when you '
-                                                     'answer; click to show it now. The full file is behind the "source" '
+                                                     'answer; choose it to show it now. The full file is behind the "source" '
                                                      'link.')
     style = ('font:inherit;font-style:italic;color:var(--muted);background:var(--panel-2);border:1px dashed '
              'var(--cell-line);border-radius:4px;padding:0 5px;cursor:pointer')
@@ -169,7 +169,7 @@ def src_block(name, data, hl=(), strip=()):
         g = f'{name}-{member[n]}'
         if n in first:
             kind = first[n][1]
-            return (f'<button type="button" class="hid-cmt" data-group="{esc(g)}" data-kind="{kind}" data-prog="{esc(name)}" '
+            return (f'<button type="button" class="hid-cmt"{"" if LANG == "en" else f" lang={chr(34)}{LANG}{chr(34)}"} data-group="{esc(g)}" data-kind="{kind}" data-prog="{esc(name)}" '
                     f'data-orig="{esc(orig)}" title="{esc(why)}" style="{style}">{esc(label[kind])} · {esc(show)}</button>')
         return f'<span class="hid-cmt" data-group="{esc(g)}" data-orig="{esc(orig)}" style="color:var(--muted)">⋯</span>'
     out = []
@@ -185,8 +185,8 @@ def src_block(name, data, hl=(), strip=()):
     if 'HIDCMT' in body:
         raise BuildError(f'{name}: a hidden-comment marker was not placed')
     return (f'<div class="code-title"><span>programs/{esc(name)}.c</span>'
-            f'<a href="{REPO}/blob/main/programs/{esc(name)}.c">{bt("source", "source")}</a></div>'
-            f'<pre class="src" data-src="{esc(name)}"><code>{body}</code></pre>')
+            f'<a href="{REPO}/blob/main/programs/{esc(name)}.c" aria-label="{bt("source", "source")}: programs/{esc(name)}.c">{bt("source", "source")}</a></div>'
+            f'<pre class="src" lang="en" data-src="{esc(name)}"><code>{body}</code></pre>')
 
 
 def log_line(l):
@@ -215,8 +215,8 @@ def log_block(machine, name, data):
             return f'<p class="noscript-note">DEV preview: no {machine} record for {esc(name)}.</p>'
         raise BuildError(f'no {machine} record for {name}')
     return (f'<div class="code-title"><span>{bt("machine:" + machine, MACHINE_LABEL[machine])}</span>'
-            f'<a href="{REPO}/blob/main/{esc(o["src"])}">{bt("record", "record")}</a></div>'
-            f'<pre class="log">{chr(10).join(log_line(l) for l in o["lines"])}</pre>')
+            f'<a href="{REPO}/blob/main/{esc(o["src"])}" aria-label="{bt("record", "record")}: {esc(o["src"])}">{bt("record", "record")}</a></div>'
+            f'<pre class="log" lang="en">{chr(10).join(log_line(l) for l in o["lines"])}</pre>')
 
 
 # ---------- quizzes ----------
@@ -430,8 +430,9 @@ def excerpt(args):
         for i in range(lo, hi + 1):
             cls = ' hl' if i in hl else ''
             out.append(f'<span class="ln num{cls}" data-n="{i}">{shown[i - 1] or " "}</span>')
-    return (f'<div class="code-title"><span>{esc(path)}</span><a href="{REPO}/blob/main/{esc(path)}#L{spans[0][0]}">{bt("record", "record")}</a></div>'
-            f'<pre class="src excerpt"><code>{"".join(out)}</code></pre>')
+    return (f'<div class="code-title"><span>{esc(path)}</span><a href="{REPO}/blob/main/{esc(path)}#L{spans[0][0]}" '
+            f'aria-label="{bt("record", "record")}: {esc(path)}">{bt("record", "record")}</a></div>'
+            f'<pre class="src excerpt" lang="en"><code>{"".join(out)}</code></pre>')
 
 
 # ---------- page assembly ----------
@@ -618,7 +619,7 @@ def lang_links(fname):
     for code, short, name in LANGS:
         href = (up if code == 'en' else up + code + '/') + fname
         cur = ' aria-current="true"' if code == LANG else ''
-        nav.append(f'<a href="{href}" lang="{code}" hreflang="{code}" title="{name}"{cur}>{short}</a>')
+        nav.append(f'<a href="{href}" lang="{code}" hreflang="{code}" title="{name}" aria-label="{name}"{cur}>{short}</a>')
         alt.append(f'<link rel="alternate" hreflang="{code}" href="{SITE}{"" if code == "en" else code + "/"}{fname}">')
     alt.append(f'<link rel="alternate" hreflang="x-default" href="{SITE}{fname}">')
     return ('<nav class="lang-slot" aria-label="Language · Язык">' + ''.join(nav) + '</nav>'), '\n'.join(alt)
@@ -648,6 +649,12 @@ def page_html(i, page, body, lang, strings):
     ack = f'<p>{ACK}</p>' if LANG == 'en' else f'<p>{bt("ack", ACK)}</p>\n<p lang="en">{ACK}</p>'
     foot = bt('footer', FOOTER).format(repo=REPO, v1=up + 'v1/index.html')
     s = {k: esc(v) for k, v in strings.items() if isinstance(v, str)}
+    h1 = re.search(r'<h1\b([^>]*)>', body)
+    target = 'main'
+    if h1:
+        idm = re.search(r'\bid="([^"]+)"', h1[1])
+        target = idm[1] if idm else 'page-title'
+        body = body[:h1.start()] + '<h1' + ('' if idm else f' id="{target}"') + h1[1] + ' tabindex="-1">' + body[h1.end():]
     return f'''<!doctype html>
 <html lang="{lang}">
 <head>
@@ -664,14 +671,14 @@ def page_html(i, page, body, lang, strings):
 <link rel="stylesheet" href="site.css">
 </head>
 <body data-page="{fname}">
-<a class="skip" href="#main">{s["skip"]}</a>
+<a class="skip" href="#{target}">{s["skip"]}</a>
 <header class="top"><div class="bar">
-<a class="brand" href="index.html">{LOGO}<span>{esc(brand)}</span></a>
+<a class="brand" href="index.html" aria-label="{esc(brand)}">{LOGO}<span>{esc(brand)}</span></a>
 <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="{s["menu"]}">{ICONS["menu"]}</button>
 <nav class="chapters" id="chapters" aria-label="{s["chapters"]}">{''.join(links)}</nav>
 <div class="tools">
 {switch}
-<button class="icon-btn theme-btn" type="button" aria-label="{s["theme"]}" title="{s["theme"]}">{ICONS["sun"]}</button>
+<button class="icon-btn theme-btn" type="button" aria-label="{s["theme_dark"]}" title="{s["theme"]}">{ICONS["sun"]}</button>
 </div></div><div class="progress-line" aria-hidden="true"></div></header>
 <main id="main"><div class="page">
 {body}
@@ -819,21 +826,29 @@ def link_glossary(html, lang, fname):
 
 # ---------- Russian typography ----------
 RU_SHORT = r'(?:в|к|с|у|о|и|а|я|но|не|ни|на|по|до|за|из|от|об|во|со|ко|же|ли|бы)'
-RU_UNIT = r'(?:байт(?:а|ов)?|бит(?:а|ов)?|Б|КБ|МБ|ГБ|КиБ|МиБ|ГиБ|нс|мкс|мс|мин|с|ч|%)'
+RU_UNIT = r'(?:байт(?:а|ов)?|бит(?:а|ов)?|Б|КБ|МБ|ГБ|КиБ|МиБ|ГиБ|нс|мкс|мс|минут[аы]?|мин|с|ч|%)'
+RU_NUMBERED = r'(?:глав[а-яё]*|программ[а-яё]*|упражнени[а-яё]*|строк[а-яё]*|шаг[а-яё]*|прогон[а-яё]*)'   # «главе 6», «программы 01»
 RU_SKIP = ('pre', 'code', 'script', 'style', 'textarea', 'kbd', 'samp')
 
 
 def ru_text(t):
     """Non-breaking spaces in Russian running text: after a short preposition or conjunction, before a dash, and between
-    a number and its unit, so a line never ends on «в» or starts with «—» or «байт»."""
-    t = re.sub(rf'(?<![\w\-.])({RU_SHORT})[ \n]+(?=\S)', '\\1\u00a0', t, flags=re.I)
+    a number and its unit, and between a counted word and its number, so a line never ends on «в» or «главе», or starts
+    with «—», «байт» or «6». t is one text node: a short word at its end is followed by an inline tag («в <code>»), so it
+    binds too ($); a placeholder «{n} Б» binds like a number."""
+    t = re.sub(rf'(?<![\w\-.])({RU_SHORT})[ \n]+(?=\S|$)', '\\1\u00a0', t, flags=re.I)
     t = re.sub(r'[ \n]+—', '\u00a0—', t)
-    t = re.sub(rf'(\d)[ \n]+({RU_UNIT})(?![\w])', '\\1\u00a0\\2', t)
+    t = re.sub(rf'(\d|\}})[ \n]+({RU_UNIT})(?![\w])', '\\1\u00a0\\2', t)
+    t = re.sub(rf'(?<![\w\-])({RU_NUMBERED})[ \n]+(?=\d|$)', '\\1\u00a0', t, flags=re.I)
     return t
 
 
 def ru_typography(html):
-    """ru_text on every text node outside code, logs, scripts and form fields; tags and attributes are left alone."""
+    """ru_text on every text node outside code, logs, scripts and form fields; tags and attributes are left alone.
+    Code and logs are English: a <pre>, and a <code> whose text has no Cyrillic, get lang="en", so a Russian voice
+    does not read C with Russian phonetics."""
+    html = re.sub(r'<pre\b(?![^>]*\blang=)', '<pre lang="en"', html)
+    html = re.sub(r'<code\b(?![^>]*\blang=)([^>]*)>(?![^<]*[А-Яа-яЁё])', r'<code lang="en"\1>', html)
     out, skip = [], []
     for part in re.split(r'(<[^>]+>)', html):
         if part.startswith('<'):
@@ -855,6 +870,9 @@ def load_strings(lang):
     build_strings = strings.pop('_build', {})
     svg_t = strings.pop('_svg', {})
     catalog = strings.pop('_catalog', {})
+    if lang == 'ru':   # nested tables: program titles reach the widgets through data.js, labels the diagrams
+        svg_t = {k: ru_text(v) if isinstance(v, str) else v for k, v in svg_t.items()}
+        catalog = {k: ru_typography(v) if isinstance(v, str) else v for k, v in catalog.items()}
     if lang != 'en':
         en = json.loads((HERE / 'i18n' / 'en.json').read_text(encoding='utf-8'))
         missing = [k for k in en if not k.startswith('_') and k not in strings]
@@ -895,6 +913,14 @@ def build(lang, run, dev, pending=False):
             raise BuildError(f'i18n/{lang}.json: _catalog has no title for {gaps}')
         data = dict(data, catalog=[dict(r, title=catalog[r['program']]) for r in data['catalog']])
     sc = scenarios.build(data, lang)
+    if lang == 'ru':   # the replays' narrations and object labels are prose; outcomes, sources and bytes are records
+        for one in sc.values():
+            for st in one.get('steps', []):
+                if isinstance(st.get('text'), str):
+                    st['text'] = ru_typography(st['text'])
+            for o in one.get('objects', []):
+                if isinstance(o.get('label'), str):
+                    o['label'] = ru_text(o['label'])
     out = OUT if lang == 'en' else OUT / lang
     out.mkdir(parents=True, exist_ok=True)
     (out / 'fonts').mkdir(exist_ok=True)
