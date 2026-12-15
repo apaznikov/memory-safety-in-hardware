@@ -30,7 +30,7 @@ first one outside it.</p>
 ending where <code>buf</code> ends.</p>
 <!--@widget replay 02-stack-overflow-->
 
-<h2 id="neighbour">04 · Into a neighbour: valid memory, wrong pointer</h2>
+<h2 id="neighbour">04 · Non-linear overflow: valid memory, wrong pointer</h2>
 <p>The write lands on allocated memory, inside <code>b</code>. It is refused anyway, because it goes through
 <code>a</code>, and <code>a</code>'s capability does not reach <code>b</code>. What matters is not where
 <code>b</code> is but the bounds of the pointer the store goes through. An index outside <code>a</code>'s 16 bytes is

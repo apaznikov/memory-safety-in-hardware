@@ -78,7 +78,7 @@ compares equal to the original (<a href="https://www.open-std.org/jtc1/sc22/wg14
 N1570</a>, §7.20.1.4, which states it for pointers to <code>void</code> and makes the type optional), and on x86-64
 the round trip gives a pointer that works as before. This Capstone toolchain defines <code>uintptr_t</code> anyway, as
 a 64-bit integer, narrower than a capability, and the compiler says so: "cast to smaller integer type". The round trip keeps the address
-and loses everything else: no bounds, and no valid tag. In other words it loses the pointer's <em>provenance</em>:
+and loses everything else: no bounds, and no tag. In other words it loses the pointer's <em>provenance</em>:
 which allocation the pointer was derived from, and with it the bounds and permissions it may use. A capability carries
 its provenance; an integer does not. Whether the result still compares equal was not tested; what the run shows is that
 it can no longer be used to access memory. The processor refused to use it as a pointer:</p>

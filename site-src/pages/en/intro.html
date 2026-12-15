@@ -30,13 +30,13 @@ out again, so the stale pointer now writes into a new object the attacker can of
 are corrupted, which can be turned into a write to an address the attacker picks.</td></tr>
 <tr><td data-col="Kind"><b>Temporal</b>: use after return<br><small>program 07</small></td><td data-col="One line of C"><code style="white-space:nowrap">char b[16];</code><br><code style="white-space:nowrap">return b;</code></td><td data-col="What an attacker gets">The caller keeps a pointer
 into a stack frame that later calls reuse, so the caller can read or overwrite those calls' data through it.</td></tr>
-<tr><td data-col="Kind"><b>Provenance</b>: a pointer forged from an integer<br><small>program 09</small></td><td data-col="One line of C"><code style="white-space:nowrap">char *p = (char *)addr;</code></td><td data-col="What an attacker gets">If the
+<tr><td data-col="Kind"><b>Pointer integrity</b>: a pointer made from an integer<br><small>program 09</small></td><td data-col="One line of C"><code style="white-space:nowrap">char *p = (char *)addr;</code></td><td data-col="What an attacker gets">If the
 attacker can write a number into memory and the program uses it as a pointer, they choose the address it
 reaches.</td></tr>
 </table></div>
 <p><em>Spatial</em> errors are about where: the address is outside the object, or outside the part of it the code
 meant, as when one field of a struct overflows into the next (program 08). <em>Temporal</em> errors are about when:
-the address is right, but the object's lifetime has ended. <em>Provenance</em> is about where a pointer came from. On an
+the address is right, but the object's lifetime has ended. <em>Pointer integrity</em> is about where a pointer came from, its <em>provenance</em>. On an
 ordinary machine an integer that holds an address works as a pointer; converting one into the other is legal C, and
 program 09 does exactly that. The danger is an integer the attacker controls.</p>
 <p>Try the three kinds on four lines that are not one of the ten programs:</p>
@@ -48,7 +48,7 @@ old[0] = 'x';</code></pre>
 Q: Here <code>realloc</code> succeeds but cannot grow the 16-byte block where it is: it copies the contents to a new 64-byte block, releases the old block and returns the new one's address. Which kind of error is the last line?
 - Spatial: <code>old[0]</code> lies outside the 64-byte block that <code>buf</code> now points to.
 * Temporal: <code>old</code> points into the block <code>realloc</code> released, whose lifetime has ended.
-- Provenance: <code>old</code> is a copy made before the call, not the pointer <code>realloc</code> returned.
+- Pointer integrity: <code>old</code> is a copy made before the call, not the pointer <code>realloc</code> returned.
 A: <code>realloc</code> released the old block, as <code>free</code> would. The address in <code>old</code> is still that block's and index 0 is inside it, so the place is right; what has ended is the block's lifetime. It is program 05's use after free in another form. Spatial is wrong: <code>old</code> never pointed to the new block, and a spatial error is an access outside the object its pointer points to; byte 0 of the old block is inside it. Provenance is wrong: <code>old</code> came from <code>malloc</code> through an ordinary copy of a pointer; a provenance error is a pointer made from an integer, as in program 09.
 <!--@end-->
 

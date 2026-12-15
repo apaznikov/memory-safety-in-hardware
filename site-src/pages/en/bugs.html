@@ -85,7 +85,7 @@ no call to a stack-protector check anywhere in <code>main</code>.</p>
 <!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc-nofortify.txt--></details>
 <!--@widget scene 02-stack-overflow q02-x86-->
 
-<h3 id="p03"><span class="pnum">03</span>Off by one</h3>
+<h3 id="p03"><span class="pnum">03</span>Off-by-one error</h3>
 <p>The buffer is sized with <code>strlen</code>, which does not count the terminating NUL byte. Ten letters fit; the NUL
 goes one byte past the end. Off-by-one errors are among the most common overflows in real code because they look right
 at a glance.</p>
@@ -101,10 +101,11 @@ notices depends on what lies there.</p>
 <!--@file runs/2026-12-15/x86-variants/out/03-word24.clang.txt--></details>
 <!--@widget scene 03-off-by-one-->
 
-<h3 id="p04"><span class="pnum">04</span>Overflow into a neighbour</h3>
+<h3 id="p04"><span class="pnum">04</span>Non-linear overflow into another heap object</h3>
 <p>Two 16-byte buffers, <code>a</code> and <code>b</code>. The program writes to <code>a</code> with an index that
 jumps over the gap between them straight into <code>b</code>, which holds a secret. Every address it touches is
-ordinary, allocated memory.</p>
+ordinary, allocated memory. Such an overflow is called non-linear: it skips the bytes between the two objects instead
+of running off the end of one.</p>
 <!--@src 04-overflow-into-neighbour mark=[distance]~=~'X' hide-for-grid=The~index~jumps|bytes~between~them|so~a~checker|A~pointer~that~carries-->
 <p>Why compute the index from the two addresses? Only so that the demonstration lands exactly on <code>b[0]</code> on
 every machine, whatever gap each allocator leaves. No real program does this. In ISO C, subtracting pointers to two
@@ -182,7 +183,7 @@ contains no copy (Chapter 4 shows it). Only the address that escapes matters.</p
 
 <h2 id="inside">Spatial safety inside one object</h2>
 
-<h3 id="p08"><span class="pnum">08</span>Overflow inside a struct</h3>
+<h3 id="p08"><span class="pnum">08</span>Intra-object overflow</h3>
 <p>A user record holds an 8-byte name followed by an <code>is_admin</code> flag. The program copies a 9-character name
 into it. No memory outside the struct is touched.</p>
 <!--@src 08-intra-object mark=strcpy(u->name,~input); hide-comment=strcpy(u->name,~input); hide-for-grid=field~of~the~same~struct|every~byte~written-->
@@ -202,7 +203,7 @@ A: The program printed <code>is_admin=33</code>: the second '!' (33 in ASCII) an
 
 <h2 id="locals">Spatial safety on the stack: between two local arrays</h2>
 
-<h3 id="p10"><span class="pnum">10</span>Overflow between local arrays</h3>
+<h3 id="p10"><span class="pnum">10</span>Non-linear overflow into another local array</h3>
 <p>Program 04's jump once more, now between two arrays on the stack of the same function, <code>a</code> and
 <code>b</code>. Neither array's address is passed to any function: <code>main</code> calls only <code>printf</code>
 and <code>fflush</code>, and never with the address of <code>a</code> or <code>b</code>. Chapter 2 explains why that matters on Capstone; here is what an

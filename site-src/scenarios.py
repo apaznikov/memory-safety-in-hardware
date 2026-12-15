@@ -328,9 +328,9 @@ def generic(D, prog, p, s):
                                                     'addr хранит только адрес, как обычное число. Ни границ, ни тега.')},
             {'line': [line_of(s, 'char *forged = (char *)addr;')], 'caps': [cap('secret', 0, 16, 'model'), cap('forged', None, None, 'model', 'untagged')],
              'written': [[0, 7, 'secret␀']],
-             'text': tx('Casting the number back gives a pointer with the right address but no valid tag. The compiler warns '
+             'text': tx('Casting the number back gives a pointer with the right address but no tag. The compiler warns '
                         'about exactly this.',
-                        'Приведение числа обратно к указателю даёт указатель с правильным адресом, но без действительного тега. '
+                        'Приведение числа обратно к указателю даёт указатель с правильным адресом, но без тега. '
                         'Компилятор предупреждает именно об этом.')},
         ]
         last = {'line': [line_of(s, "= 'X';")], 'caps': [cap('secret', 0, 16, 'model'), cap('forged', None, None, 'model', 'untagged')],
