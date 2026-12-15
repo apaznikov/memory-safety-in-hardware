@@ -199,6 +199,7 @@ def main():
         ctx.close()
         test_nav(b)
         test_resume(b)
+        test_scene(b)
         b.close()
     print(f'{len(fails)} failure(s)')
     return 1 if fails else 0
@@ -510,6 +511,154 @@ def test_resume(b):
     sw = pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')
     check(box is not None and box['x'] >= 0 and box['x'] + box['width'] <= 390 and sw[0] <= sw[1],
           f'resume: at 390 px the bar fits and the page does not scroll sideways ({box}, {sw})')
+    ctx.close()
+
+
+def test_scene(b):
+    """The memory scene in Chapter 1 (program 01): folded until q01-x86 is answered, ASan and Capstone covered until the
+    grid has 01's predictions for them, and then, for every n from 1 to 40, the verdict and the place each machine stops
+    are the Python model's (machine_model.py, which the build checks against the records). At the recorded n every
+    machine is marked recorded and agrees with the record in data.js; anywhere else, model."""
+    P, SEL = '01-heap-overflow', '[data-widget=scene]'
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
+    pg = ctx.new_page()
+    errs = []
+    pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(f'{BASE}/bugs.html')
+    pg.wait_for_timeout(300)
+    E = pg.evaluate('window.EDU')
+    I = E['i18n']
+    w = pg.locator(SEL)
+    leak_js = """w => { const out = [w.textContent];
+        w.querySelectorAll('*').forEach(e => { for (const a of e.attributes) out.push(a.value); }); return out.join(' | '); }"""
+    def leaks():
+        t = w.evaluate(leak_js)
+        words = ['heap-buffer-overflow', I['refused'], I['sc_reported'], I['sc_stamp_cause'].split(' {')[0], I['sc_r_rz'],
+                 I['sc_cap_lbl'].split(' [')[0], I['m_asan'] + ':', I['m_cap'] + ':']
+        return [x for x in words if x in t]
+    check(w.evaluate('w => w.classList.contains("is-live") && w.classList.contains("scene-closed")'), 'scene: folded until q01-x86 is answered')
+    check(w.locator('.sc-row').count() == 0 and not leaks(), f'scene: folded, it says nothing about any machine ({leaks()})')
+    pg.locator('.quiz[data-quiz="q01-x86"] .opt[data-right="1"]').click()
+    pg.wait_for_timeout(200)
+    check(not w.evaluate('w => w.classList.contains("scene-closed")'), 'scene: answering q01-x86 opens it')
+    check(w.locator('button.sc-row').count() == 1 and w.locator('.sc-row.covered').count() == 2, 'scene: open, only x86-64 is shown; ASan and Capstone are covered')
+    check(not leaks(), f'scene: covered, nothing names the outcome on ASan or Capstone ({leaks()})')
+    check(I['sc_h_end'].upper() in w.locator('.sc-narr .stepno').inner_text().upper(), 'scene: with reduced motion it opens on the end state, not playing')
+    cells = pg.locator('[data-widget=predict] .pcell')
+    cells.nth(1).click()
+    check(w.locator('button.sc-row').count() == 1, 'scene: one of the two predictions is not enough')
+    cells.nth(2).click()
+    pg.wait_for_timeout(100)
+    check(w.locator('button.sc-row').count() == 3, 'scene: with 01 predicted for ASan and Capstone, all three machines are shown')
+    check(len(leaks()) >= 4, f'scene: the leak check fires once they are shown (positive control: {leaks()})')
+    code = next(p['code'] for p in E['machine']['presets'] if p['program'] == P)
+    recN = int(E['qemu']['programs'][P]['ready'].split('writing ')[1].split()[0])
+    TAGS = {'stopped': 'caught', 'missed': 'missed', 'clean': 'done', 'unknown': 'limit'}
+    bad, outcomes = [], {}
+    for n in range(1, 41):
+        w.locator('input[type=range]').fill(str(n))
+        r = MM.run(code.replace(f'i < {recN}', f'i < {n}'))
+        got = w.evaluate("""w => [...w.querySelectorAll('button.sc-row')].map(b => [b.dataset.m, b.querySelector('.tag').className.replace('tag ', ''),
+            b.querySelector('.tag').textContent, b.querySelector('.prov').classList.contains('rec')])""")
+        for m, cls, text, rec in got:
+            res = r['result'][m]
+            acc = [a for s_ in r['steps'] for a in s_['machines'][m]['access']]
+            base = r['steps'][0]['machines'][m]['vars']['p']['a']
+            want = TAGS[res['verdict']]
+            stop = next((a['addr'] - base for a in acc if not a['ok']), None)
+            if cls != want or (stop is not None and f'buf+{stop}' not in text) or rec != (n == recN):
+                bad.append((n, m, cls, want, text, stop, rec))
+            outcomes[(n, m)] = (cls, stop)
+    check(not bad, f'scene: for n = 1..40 every machine\'s verdict, stop and provenance follow the model ({bad[:3]})')
+    check(outcomes[(16, 'x86')][0] == 'done' and outcomes[(17, 'x86')][0] == 'missed' and outcomes[(25, 'x86')][0] == 'limit',
+          'scene: the slider changes the outcome (x86-64 at n = 16, 17, 25)')
+    # the recorded n: every machine recorded, and the model's stop is where the record says
+    w.locator(f'.sc-tick[data-n="{recN}"]').click()
+    asan_off = next(int(l.split('located ')[1].split()[0]) + int(l.split('-byte region')[0].split()[-1])
+                    for l in E['asan'][P]['head'] if 'bytes after' in l)
+    d = E['qemu']['programs'][P]['diag'][0]
+    cap_off = int(d['addr'], 16) - int(d['bounds'][0], 16)
+    x86_rec = E['x86'][P]['status'] == 0 and bool(E['x86'][P]['survived'])
+    check(w.locator('button.sc-row .prov.rec').count() == 3, f'scene: n = {recN} is recorded on all three machines')
+    # the badge belongs to the outcome: before the loop and inside buf there is no RECORDED
+    tr = w.locator('.sc-transport .btn')
+    for _ in range(60):
+        if tr.nth(1).get_attribute('aria-disabled') == 'true':
+            break
+        tr.nth(1).click()
+    at0 = w.locator('button.sc-row .prov.rec').count()
+    for _ in range(6):
+        tr.nth(2).click()
+    mid = w.locator('button.sc-row .prov.rec').count()
+    check(at0 == 0 and mid == 0 and w.locator('.sc-narr .stepno').text_content().strip() == 'i = 5',
+          f'scene: at n = {recN}, no RECORDED badge before the loop or at i = 5 (got {at0}, {mid})')
+    # keyboard: Step pressed to the end keeps the focus on a control of the scene
+    tr.nth(2).focus()
+    for _ in range(40):
+        pg.keyboard.press('Enter')
+    check(w.evaluate('w => w.contains(document.activeElement) && document.activeElement.tagName === "BUTTON"'),
+          'scene: focus stays on a control at the last step')
+    check(w.locator('button.sc-row .prov.rec').count() == 3, f'scene: at the end of n = {recN} the badges are back')
+    check(outcomes[(recN, 'asan')] == ('caught', asan_off) and outcomes[(recN, 'cap')] == ('caught', cap_off)
+          and outcomes[(recN, 'x86')][0] == ('missed' if x86_rec else 'caught'),
+          f'scene: n = {recN} matches the records (ASan at buf+{asan_off}, Capstone at buf+{cap_off}, x86-64 survived: {x86_rec})')
+    # n = 25 on x86-64: the store lands on the next block's size field, model, and the model stops there
+    w.locator('.sc-tick[data-n="25"]').click()
+    w.locator('button.sc-row[data-m="x86"]').click()
+    hit = w.locator('.sc-svg .cell.sc-hit')
+    check(hit.count() == 1 and 'sc-c-next' in (hit.get_attribute('class') or '') and w.locator('.sc-svg .sc-hit-txt').text_content() == 'A',
+          'scene: n = 25 on x86-64 draws byte 24 written into the next block\'s size field')
+    check(w.locator('button.sc-row[data-m="x86"] .prov.model').count() == 1 and w.locator('button.sc-row .prov.rec').count() == 0,
+          'scene: n = 25 is model on every machine')
+    said = w.locator('[aria-live]').text_content()
+    check('n = 25' in said and all(I[k] in said for k in ('m_x86', 'm_asan', 'm_cap')), f'scene: the live region says n and every machine ({said[:90]})')
+    # keyboard: the slider moves by one with an arrow key
+    w.locator('input[type=range]').focus()
+    pg.keyboard.press('ArrowRight')
+    check(w.locator('.sc-nval').text_content() == '26', 'scene: ArrowRight on the slider writes one byte more')
+    # stepping: back from the end, then the first step is malloc
+    w.locator('.sc-transport .btn').nth(1).click()
+    r26 = MM.run(code.replace(f'i < {recN}', 'i < 26'))
+    last_i = max(len([a for s_ in r26['steps'] for a in s_['machines'][m]['access']]) for m in MM.MACHINES) - 1
+    got = w.locator('.sc-narr .stepno').text_content().strip()
+    check(got == f'i = {last_i}', f'scene: Back from the end shows the last byte any machine reached (i = {last_i}; got {got})')
+    check(not errs, f'scene: no page errors {errs[:2]}')
+    ctx.close()
+    # the animation: with motion allowed, Play walks the loop byte by byte and stops at the end
+    ctx = b.new_context(viewport={'width': 1440, 'height': 900})
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/bugs.html')
+    pg.wait_for_timeout(300)
+    pg.locator('.quiz[data-quiz="q01-x86"] .opt[data-right="1"]').click()
+    w = pg.locator(SEL)
+    w.locator('.sc-transport .btn').nth(3).click()
+    w.locator('.sc-play').click()
+    stepno = f'document.querySelector("{SEL} .sc-narr .stepno")'
+    try:
+        pg.wait_for_function(f'/^i = ([1-9]|1[0-5])$/.test({stepno}.textContent.trim())', timeout=8000)
+        inside = True
+    except Exception:
+        inside = False
+    check(inside, 'scene: Play walks into the loop (a frame with 0 < i < 16 is shown)')
+    try:
+        pg.wait_for_function(f'{stepno}.textContent.trim() === {I["sc_h_end"]!r} && document.querySelector("{SEL} .sc-play").textContent.includes({I["play"]!r})',
+                             timeout=20000)
+        ended = True
+    except Exception:
+        ended = False
+    check(ended, 'scene: Play runs to the end and stops')
+    ctx.close()
+    # a phone: the open scene fits the screen
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/bugs.html')
+    pg.wait_for_timeout(300)
+    pg.locator('.quiz[data-quiz="q01-x86"] .opt[data-right="1"]').click()
+    pg.locator(SEL).locator('.sc-cover .btn').click()
+    pg.locator(SEL).locator('.sc-tick[data-n="40"]').click()
+    sw = pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')
+    check(sw[0] <= sw[1], f'scene at 390 px: no horizontal page scroll (scrollWidth {sw[0]})')
     ctx.close()
 
 
