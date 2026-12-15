@@ -26,7 +26,7 @@
 <button class="icon-btn theme-btn" type="button" aria-label="Dark theme" title="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 </div></div><div class="progress-line" aria-hidden="true"></div></header>
 <main id="main"><div class="page">
-<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol><li class="l2"><a href="#heap">01 · Heap overflow: the 17th byte</a></li><li class="l2"><a href="#stack">02 · Stack overflow: inside strcpy</a></li><li class="l2"><a href="#neighbour">04 · Into a neighbour: valid memory, wrong pointer</a></li><li class="l2"><a href="#uaf">05 · Use after free: right bounds, ended lifetime</a></li><li class="l2"><a href="#dfree">06 · Double free: caught inside free</a></li><li class="l2"><a href="#locals">10 · Between local arrays: narrowed inside the function</a></li><li class="l2"><a href="#decode">Reading a fault line</a></li><li class="l2"><a href="#fixed">The fixed programs</a></li><li class="l2"><a href="#what-ran">What exactly ran</a></li></ol></details></nav><header class="chapter-head">
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol><li class="l2"><a href="#heap">01 · Heap overflow: the 17th byte</a></li><li class="l2"><a href="#stack">02 · Stack overflow: inside strcpy</a></li><li class="l2"><a href="#neighbour">04 · Into a neighbour: valid memory, wrong pointer</a></li><li class="l2"><a href="#uaf">05 · Use after free: right bounds, ended lifetime</a></li><li class="l2"><a href="#dfree">06 · Double free: caught inside free</a></li><li class="l2"><a href="#locals">10 · Between local arrays: narrowed inside the function</a></li><li class="l2"><a href="#decode">Reading a fault line</a></li><li class="l2"><a href="#fixed">The fixed programs</a></li><li class="l2"><a href="#what-ran">What exactly ran</a></li><li class="l2"><a href="#run">Run it yourself</a></li></ol></details></nav><header class="chapter-head">
 <span class="kicker">Chapter 3</span>
 <h1 id="page-title" tabindex="-1">Hardware</h1>
 <p class="lede">The same programs on Capstone: in <a class="gl" href="glossary.html#qemu">QEMU</a>, and on a Capstone processor built on an <a class="gl" href="glossary.html#fpga">FPGA board</a>. Step
@@ -157,7 +157,8 @@ checks both.</p>
 
 <h2 id="what-ran">What exactly ran</h2>
 <ul>
-<li>Programs: compiled with the Capstone LLVM toolchain at <code>-O2</code> and linked with its C library, musl (a small C library for Linux).</li>
+<li>Programs: compiled with the Capstone LLVM toolchain at <code>-O2</code> and linked with its C library, musl (a small C library for Linux; MIT licence,
+<a href="emu/COPYRIGHT-musl.txt">notice</a>).</li>
 <li>QEMU: the Capstone QEMU model, booting the same Linux image as the board.</li>
 <li>FPGA: a Capstone processor on an FPGA board, booting the same Linux image with the same program files, byte for
 byte. The checksums of every image are in the repository.</li>
@@ -165,6 +166,26 @@ byte. The checksums of every image are in the repository.</li>
 run's result lines, its boot script, its <a class="gl" href="glossary.html#prereg">pre-registration</a> (the outcome expected of every program, committed before the
 board run) and the grader's output.</li>
 </ul>
+
+<h2 id="run">Run it yourself</h2>
+<p>The panel below runs the program images that ran on the board, in an emulator inside your browser. Run a program as
+recorded, or give 01 another byte count or 02 another name, and see what the checks do with it. Its results carry their
+own badge, EMULATED: they are computed in your browser, not copied from a record. At every build of this site the
+emulator runs every image with its recorded arguments (none) and must reproduce QEMU's record line for line: the
+<code>EDU_</code> lines, QEMU's <code>[CAPSTONE]</code> diagnostic, the exit status and the fault line. Three copies of
+it with one check switched off each (bounds, lifetime, <a class="gl" href="glossary.html#tag">tag</a>) must each fail that comparison, so the comparison is known
+to catch a broken check.</p>
+<p>Where its rules come from. The checks and their cause numbers follow the
+<a href="https://github.com/project-starch/capstone-spec">public Capstone ISA reference</a>. That reference <a class="gl" href="glossary.html#revoke">revokes</a>
+through revocation capabilities, with its own REVOKE instruction; it does not describe the instructions the <a class="gl" href="glossary.html#allocator">allocator</a>
+here uses to derive a capability with a lifetime of its own and to end that lifetime, the format of lifetimes, or the
+loader for <code>.dom</code> images. For those the emulator follows the course's QEMU model and Linux kernel, which ran
+the recorded programs. The environment strings the programs start with are not in the
+records; only their total size shows (it moves the stack), and it is set to match the records.</p>
+<p>What it does not model: timing, and anything no recorded run does, such as another system call or another
+exception: the run then stops with a message instead of a guess. Its fault line has no process id and no time stamp,
+because no kernel runs in your browser.</p>
+<div class="w wide" data-widget="emu" data-arg=""><div class="fallback"><p class="noscript-note">The emulator runs the recorded program images in your browser: it needs JavaScript, and the page served over http(s).</p></div></div>
 
 <div class="box try" id="break-it"><span class="label">Before Chapter 4: break the detector</span>
 <p>You have now seen the bounds and lifetime checks fire. Before turning the page, write down a memory error that you think Capstone

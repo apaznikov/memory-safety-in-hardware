@@ -67,6 +67,10 @@ has ended: after <code>free</code> (program <a class="prog-ref" href="bugs.html#
 <dt id="edu">EDU_READY, EDU_SURVIVED, EDU_OK</dt><dd>Markers the programs print: just before the bug, after getting past
 it, and at the end of a fixed program. The boot script adds <code>EDU_BEGIN</code>, <code>EDU_EXIT</code>,
 <code>EDU_FAULT</code> and, after the last program, <code>EDU_DONE</code>.</dd>
+<dt id="emulator">emulator (in the browser)</dt><dd>The program behind the "Run it yourself" panel in
+<a href="hardware.html#run">Chapter 3</a>: it executes the recorded program images, instruction by instruction, with
+Capstone's checks, in your browser. Its results are labelled EMULATED. At every build it must reproduce the QEMU
+records of all the images; QEMU (below) is a different emulator, the one the records come from.</dd>
 <dt id="exit">exit status 139</dt><dd>The shell's report for a program killed by signal 11, SIGSEGV: 128 + 11. Exit
 status 134 is 128 + 6, SIGABRT: a program that aborted itself, as glibc does when one of its checks fails.</dd>
 <dt id="exploit">exploit</dt><dd>An input or a program that uses a bug to make software do what its authors did
@@ -122,9 +126,9 @@ from, and with it the bounds and permissions it may use. A capability carries it
 the FPGA board.</dd>
 <dt id="quarantine">quarantine</dt><dd>The period during which ASan keeps freed memory poisoned and does not hand it
 out again, so stale pointers hit poisoned memory. With the quarantine switched off, program <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Use after free">05</a>'s use after free was not reported (Chapter 5).</dd>
-<dt id="recorded-model">RECORDED, MODEL</dt><dd>The badges on widget values. RECORDED: the value is copied from a
+<dt id="recorded-model">RECORDED, MODEL, EMULATED</dt><dd>The badges on widget values. RECORDED: the value is copied from a
 record. MODEL: it follows from the machine's rule, the program's source, or a recorded run of a similar access, not from
-this program's own run.</dd>
+this program's own run. EMULATED: the recorded program image was run by the emulator in your browser (Chapter 3).</dd>
 <dt id="redzone">redzone (guard bytes)</dt><dd>Bytes ASan places around objects and marks as not accessible, so that
 an overflow running into them is reported. An index that jumps over them is not (programs <a class="prog-ref" href="bugs.html#p04" title="04-overflow-into-neighbour · Overflow into a neighbour">04</a> and <a class="prog-ref" href="bugs.html#p10" title="10-overflow-between-locals · Overflow between local arrays">10</a>).</dd>
 <dt id="return-address">return address</dt><dd>Where a function continues once the function it called returns.
