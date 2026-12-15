@@ -1,0 +1,17 @@
+#!/bin/sh
+# Memory-safety tutorial boot, run 4: the smoke.dom control, then Exercise 3's over-read (11-over-read), which had been
+# run only on x86-64: a one-byte read past a 16-byte heap buffer.
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev 2>/dev/null
+echo "EDU: up, kernel $(uname -r)"
+mkdir -p /tmp/run && cd /tmp/run && cp /*.dom .
+./smoke.dom; echo "EDU_EXIT:control-smoke:$?"
+for p in 11-over-read; do
+  echo "EDU_BEGIN:$p"
+  ./$p.dom; rc=$?
+  echo "EDU_EXIT:$p:$rc"
+  busybox dmesg -c | busybox grep -E "sublet: (fault|call)" | sed "s/^/EDU_FAULT:$p: /"
+done
+echo "EDU_DONE"
+busybox poweroff -f; echo "EDU: poweroff failed"; sleep 999999
