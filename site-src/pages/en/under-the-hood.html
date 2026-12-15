@@ -178,9 +178,9 @@ carries a link to its object's lifetime metadata, the check on every access cons
 <code>free</code> marks the lifetime ended there (this is Capstone's design; the records show only its effect, the
 refusal). If the allocator hands out the same memory again, the new object has a new lifetime and new
 capabilities.</p>
-<p>This lifetime link is Capstone's own, not a property of capabilities in general. CheriBSD, the CHERI
-operating system the CHERI C/C++ Programming Guide describes, instead holds freed memory in quarantine (a prototype
-when the 2020 guide was written) and later sweeps memory to invalidate the stale capabilities, so a stale pointer never reaches a
+<p>This lifetime link is Capstone's own, not a property of capabilities in general. CheriBSD, a CHERI
+operating system, instead holds freed memory in quarantine (a prototype when the CHERI C/C++ Programming Guide was
+written in 2020) and later sweeps memory to invalidate the stale capabilities, so a stale pointer never reaches a
 new object, but its first use after <code>free</code> is not necessarily refused: that model "does permit
 non-exploitable use-after-free of heap memory, but prohibits exploitable memory aliasing by disallowing
 use-after-reallocation" (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming

@@ -846,6 +846,5 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 /* the capability machine */
 .mc-verdicts[hidden] { display: none; }
 @media (max-width: 700px) { .mc-code { font-size: 16px; } }
-@media (min-width: 1500px) { .mc-lanes { flex-direction: row; } .mc-lane { flex: 1 1 0; } .mc-lane-body { grid-template-columns: minmax(0, 1fr); } }
 .mc-vars, .mc-code, .mc-listing { font-variant-ligatures: none; }
 .mc-vars th { white-space: nowrap; }
