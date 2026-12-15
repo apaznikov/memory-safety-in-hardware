@@ -28,7 +28,7 @@ revoked; 24, not a capability, because the value used as a pointer has no tag. T
 them "Capability out of bound" (28), "Invalid capability" (25) and "Unexpected operand type" (24).</dd>
 <dt id="cheri">CHERI</dt><dd>Capability Hardware Enhanced RISC Instructions, a family of capability architectures
 that includes CHERI-RISC-V and Arm Morello (Chapter 0). Capstone shares its bounded capabilities and handles lifetimes
-differently (Chapter 2).</dd>
+differently (<a href="limits.html#cheri">Chapter 4</a>).</dd>
 <dt id="cincoffset">cincoffset, cincoffsetimm</dt><dd>Capstone instructions that move a capability's cursor by a
 register or by a constant. The bounds do not move.</dd>
 <dt id="control">control program</dt><dd>A known-good program run first in every boot (<code>smoke.dom</code>). If it
@@ -130,8 +130,8 @@ capability for a global's address from <code>gp</code>. The bounds stay those of
 bytes.</dd>
 <dt id="shrink">shrink</dt><dd>Capstone instruction: narrow a capability's bounds to a smaller range. The compiler
 inserts it for stack objects and global addresses.</dd>
-<dt id="spatial">spatial safety</dt><dd>No access outside the object a pointer belongs to. The bounds check covers it
-(programs 01–04, 08, 10).</dd>
+<dt id="spatial">spatial safety</dt><dd>No access outside the object a pointer belongs to. The bounds check covers accesses outside the object
+(programs 01–04, 10), not an overflow inside one object (08).</dd>
 <dt id="stack-frame">stack frame</dt><dd>The part of the stack one function call uses, for its local variables, saved
 registers and, if it calls other functions, the saved return address. Later calls reuse it once the function
 returns.</dd>
@@ -147,8 +147,8 @@ programs. The refused stores of 02 and 03 are inside it.</dd>
 memory tag (Chapter 0).</dd>
 <dt id="tcache">tcache</dt><dd>glibc's cache of recently freed small blocks, which it hands out again first. Its cheap
 double-free check misses a double free when the block was handed out again in between.</dd>
-<dt id="temporal">temporal safety</dt><dd>No access to an object after its lifetime has ended. The lifetime check
-covers it (programs 05–07).</dd>
+<dt id="temporal">temporal safety</dt><dd>No access to an object after its lifetime has ended. On Capstone the lifetime check covers heap objects
+(programs 05 and 06); a stack buffer's lifetime is not checked (07).</dd>
 <dt id="verdicts">VOID, PASS, FAIL</dt><dd>The grader's verdicts: PASS when a program behaves as the table of expected outcomes predicts,
 which for 07 and 08 means not stopped; FAIL when it does not; VOID when the whole run cannot be trusted, because the
 control program did not return 7 or the log has no <code>EDU_DONE</code> line.</dd>
