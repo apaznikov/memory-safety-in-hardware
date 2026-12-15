@@ -30,7 +30,7 @@ the disassembly by its ABI name (<code>a2</code>). The register table in
 <!--@widget decoder-->
 <details><summary>Answer key</summary>
 <div class="table-scroll"><table>
-<tr><th>Program</th><th>Cause</th><th>Function</th><th>Access</th></tr>
+<tr><th>#</th><th>Cause</th><th>Function</th><th>Access</th></tr>
 <tr><td>01</td><td><!--@val qemu.programs.01-heap-overflow.faults.0.cause-->, bounds</td><td><code><!--@val sites.01-heap-overflow.symbol--></code></td><td>the store <code>buf[i] = 'A'</code> at i = 16; <code>sb</code> through <code>a2</code>, <code>rs1 = <!--@val qemu.programs.01-heap-overflow.diag.0.rs1--></code></td></tr>
 <tr><td>02</td><td><!--@val qemu.programs.02-stack-overflow.faults.0.cause-->, bounds</td><td><code><!--@val sites.02-stack-overflow.symbol--></code> in the C library, called by <code>strcpy</code></td><td>the store of the 17th byte; <code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.02-stack-overflow.diag.0.rs1--></code></td></tr>
 <tr><td>03</td><td><!--@val qemu.programs.03-off-by-one.faults.0.cause-->, bounds</td><td><code><!--@val sites.03-off-by-one.symbol--></code> in the C library</td><td>the store of the terminating NUL, at the same instruction as 02; <code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.03-off-by-one.diag.0.rs1--></code></td></tr>

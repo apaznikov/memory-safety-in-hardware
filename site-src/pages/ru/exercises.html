@@ -29,7 +29,7 @@
 <!--@widget decoder-->
 <details><summary>Ответы</summary>
 <div class="table-scroll"><table>
-<tr><th>Программа</th><th>Причина</th><th>Функция</th><th>Обращение</th></tr>
+<tr><th>№</th><th>Причина</th><th>Функция</th><th>Обращение</th></tr>
 <tr><td>01</td><td><!--@val qemu.programs.01-heap-overflow.faults.0.cause-->, границы</td><td><code><!--@val sites.01-heap-overflow.symbol--></code></td><td>запись <code>buf[i] = 'A'</code> при i = 16; <code>sb</code> через <code>a2</code>, <code>rs1 = <!--@val qemu.programs.01-heap-overflow.diag.0.rs1--></code></td></tr>
 <tr><td>02</td><td><!--@val qemu.programs.02-stack-overflow.faults.0.cause-->, границы</td><td><code><!--@val sites.02-stack-overflow.symbol--></code> в библиотеке C, её вызывает <code>strcpy</code></td><td>запись 17-го байта; <code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.02-stack-overflow.diag.0.rs1--></code></td></tr>
 <tr><td>03</td><td><!--@val qemu.programs.03-off-by-one.faults.0.cause-->, границы</td><td><code><!--@val sites.03-off-by-one.symbol--></code> в библиотеке C</td><td>запись завершающего NUL, на той же инструкции, что в 02; <code>sb</code> через <code>a0</code>, <code>rs1 = <!--@val qemu.programs.03-off-by-one.diag.0.rs1--></code></td></tr>
