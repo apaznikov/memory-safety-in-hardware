@@ -17,8 +17,8 @@ A: The compiled loop below has three instructions: a byte store, a cursor increm
 it carries the range of memory it may reach, what it may do there, and, for a heap object, a link to that object's
 lifetime. Pointer arithmetic moves the cursor but never widens the range. The processor checks every access made
 through a capability against all of this, as part of the load or store instruction itself, for reads as well as
-writes. The fault in program 06 is a load refused by the lifetime check; that loads are checked against the bounds
-too follows from the same rule (reasoned, not run).</p>
+writes. The fault in program 06 is a load refused by the lifetime check. The bounds rule applies to loads as well;
+Exercise 3 puts loads to the test on Capstone.</p>
 <!--@svg capability-anatomy-->
 <details><summary>Optional: why 128 bits?</summary>
 <p>You do not need this for the rest of the tutorial. 128 bits is the size the compiler uses for a data pointer here:
@@ -130,6 +130,22 @@ the 17th byte, because the only pointer it was given does not reach it. The comp
 way; here is one in program 01, taking the address of a string constant (an <code>scc</code> from the global pointer,
 then a <code>shrink</code>):</p>
 <!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 44-45 hl=45-->
+<p>Now read one yourself. Program 07 (Chapter 1) has a function that keeps the address of its local buffer in a
+global pointer variable, <code>saved</code>:</p>
+<pre lang="en"><code>char local[16];
+strcpy(local, "temporary");
+saved = local;</code></pre>
+<p>This is the whole function as it ran on Capstone. The compiler removed the copy, which nothing reads; the rest is
+there:</p>
+<!--@excerpt runs/2026-12-15/disasm/07-remember.capstone.txt 1-17-->
+<!--@quiz q-uth-shrink
+Q: Which instruction gives <code>local</code>'s capability its bounds, and which register holds that capability when <code>stc</code> stores it into <code>saved</code>?
+- <code>shrink a3, a0, a2</code> (line 10), and <code>stc</code> stores it from <code>a3</code>.
+- <code>shrink a3, a0, a2</code> (line 10), and <code>stc</code> stores it from <code>a0</code>.
+- <code>shrink a0, a2, a1</code> (line 14), and <code>stc</code> stores it from <code>a3</code>.
+* <code>shrink a0, a2, a1</code> (line 14), and <code>stc</code> stores it from <code>a0</code>.
+A: Line 11 makes <code>a0</code> from <code>sp</code>, the stack pointer's capability, at <code>local</code>'s address. <code>mv a2, a0</code> takes that address as an integer, <code>add a1, a2, a1</code> adds the 16 that <code>a1</code> holds, and <code>shrink a0, a2, a1</code> narrows <code>a0</code> to [<code>local</code>, <code>local + 16</code>): its 16 bytes, as with <code>buf</code> in program 02. <code>stc a0, 0x0(a3)</code> stores the capability in <code>a0</code> at the address in <code>a3</code>, the way <code>sb a1, 0(a2)</code> stores <code>a1</code> at the address in <code>a2</code>; so the register in parentheses is where the capability goes, not what is stored. Line 10 is the other <code>shrink</code>: <code>a3</code> is made from <code>gp</code> (<code>scc a3, gp, a0</code>), the capability for the program's global data, so it is narrowed to <code>saved</code> itself, the 16 bytes that hold one capability, as program 01's string constant was. Chapter 4 comes back to this function.
+<!--@end-->
 
 <div class="box think"><span class="label">Think it through</span>
 <p>In program 02 the <code>shrink</code> comes just before <code>buf</code>'s address is handed to

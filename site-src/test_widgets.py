@@ -69,10 +69,20 @@ def main():
                 check(want in w.locator('.narr').inner_text().upper(), f'{name}: replay {arg} steps back')
             # quizzes: answering reveals the explanation
             qs = pg.locator('.quiz[data-quiz]')
+            NEW = {'intro.html': ['q-intro-kind'], 'under-the-hood.html': ['q-uth-shrink'], 'exercises.html': ['q-ex3-bounds', 'q-ex3-kept']}
+            ids = [qs.nth(i).get_attribute('data-quiz') for i in range(qs.count())]
+            for qid in NEW.get(name, []):
+                check(qid in ids, f'{name}: quiz {qid} is on the page')
             for i in range(qs.count()):
                 q = qs.nth(i)
-                q.locator('.opt').first.click()
+                # a quiz may sit in a folded answer (Exercise 3 asks about its records only after you open them)
+                q.evaluate("q => { for (let d = q.parentElement.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; }")
+                first = q.locator('.opt').first
+                right = first.get_attribute('data-right') == '1'
+                first.click()
                 check(q.locator('.reveal').is_visible(), f'{name}: quiz {q.get_attribute("data-quiz")} reveals')
+                word = q.locator('.verdict-word').inner_text()
+                check(word.startswith(I['q_right'] if right else I['q_wrong']), f'{name}: quiz {q.get_attribute("data-quiz")} names the first option {"right" if right else "wrong"}')
                 if i == 0:
                     q.locator('.quiz-retry').click()
                     check(q.locator('.reveal').is_hidden() and q.locator('.opt[aria-disabled=true]').count() == 0,

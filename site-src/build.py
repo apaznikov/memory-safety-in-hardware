@@ -64,7 +64,7 @@ PAGES = [  # file, nav label, chapter, title, description
      'Run a short program on three models side by side, Capstone, AddressSanitizer and plain x86-64, and compare each '
      'verdict with the recorded runs.'),
     ('exercises.html', 'Exercises', '6', 'Exercises',
-     'Decode a fault, fix the bugs, predict a program never run on Capstone, find a bug Capstone misses, and check a result.'),
+     'Decode a fault, fix the bugs, predict a program before you see its Capstone run, find a bug Capstone misses, and check a result.'),
     ('instructors.html', 'Instructors', '', 'For instructors',
      'Learning objectives, lesson plans, an answer key and a printable handout.'),
     ('glossary.html', 'Glossary', '', 'Glossary', 'The tutorial\'s terms, in one place.'),

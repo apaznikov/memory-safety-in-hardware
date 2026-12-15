@@ -78,9 +78,11 @@ lifetimes of heap objects, on every access of the recompiled program, and refuse
 data. Each misses
 cases the other catches: 04 and 10 only a pointer check refuses; 07 only ASan reported, with its default
 <code>detect_stack_use_after_return</code>.</li>
-<li><b>Exercise 3 (prediction).</b> The Capstone answer under the exercise is reasoned, not recorded; the x86-64 runs are
-recorded. A good student answer names the rule for each machine and what a run would have to show, including the load
-itself in the disassembly: a list of calls cannot show that a read was kept.</li>
+<li><b>Exercise 3 (prediction).</b> Every answer under the exercise is recorded: x86-64 with and without ASan, and
+Capstone in QEMU and on the FPGA board, where the load <code>lb a1, 0x10(a0)</code> was refused with cause 28 at p's
+base + 16 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15-overread/BOARD-RUN.md">record</a>). A good student answer names the rule for each machine and what a run would have
+to show, including the load itself in the disassembly: a list of calls cannot show that a read was kept. The two
+questions under the exercise check the last two steps, after the student has predicted the outcome: reading the bounds from the numbers, and finding the load.</li>
 <li><b>Exercise 4.</b> Accept any error inside one object's bounds: as 08; the worked answer's overflow from one array
 element into the next; an overflow between objects that a program's own allocator carved out of one
 <code>malloc</code> block; or a type confusion between two types of the same size. Accept any stale pointer into a

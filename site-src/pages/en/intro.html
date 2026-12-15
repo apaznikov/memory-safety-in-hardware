@@ -39,6 +39,18 @@ meant, as when one field of a struct overflows into the next (program 08). <em>T
 the address is right, but the object's lifetime has ended. <em>Provenance</em> is about where a pointer came from. On an
 ordinary machine an integer that holds an address works as a pointer; converting one into the other is legal C, and
 program 09 does exactly that. The danger is an integer the attacker controls.</p>
+<p>Try the three kinds on four lines that are not one of the ten programs:</p>
+<pre lang="en"><code>char *buf = malloc(16);
+char *old = buf;
+buf = realloc(buf, 64);
+old[0] = 'x';</code></pre>
+<!--@quiz q-intro-kind
+Q: Here <code>realloc</code> succeeds but cannot grow the 16-byte block where it is: it copies the contents to a new 64-byte block, releases the old block and returns the new one's address. Which kind of error is the last line?
+- Spatial: <code>old[0]</code> lies outside the 64-byte block that <code>buf</code> now points to.
+* Temporal: <code>old</code> points into the block <code>realloc</code> released, whose lifetime has ended.
+- Provenance: <code>old</code> is a copy made before the call, not the pointer <code>realloc</code> returned.
+A: <code>realloc</code> released the old block, as <code>free</code> would. The address in <code>old</code> is still that block's and index 0 is inside it, so the place is right; what has ended is the block's lifetime. It is program 05's use after free in another form. Spatial is wrong: <code>old</code> never pointed to the new block, and a spatial error is an access outside the object its pointer points to; byte 0 of the old block is inside it. Provenance is wrong: <code>old</code> came from <code>malloc</code> through an ordinary copy of a pointer; a provenance error is a pointer made from an integer, as in program 09.
+<!--@end-->
 
 <h2 id="why">Why it matters</h2>
 <p>Several security teams have counted how many of their security bugs are memory-safety errors. Each figure below
@@ -146,6 +158,6 @@ and what do they cost?</td></tr>
 predictions do?</td></tr>
 <tr><td data-col="Chapter">· <a href="machine.html">The capability machine</a> (after Chapter 5)</td><td data-col="The question it answers">What
 would each machine do with a program you write yourself?</td></tr>
-<tr><td data-col="Chapter">6 · <a href="exercises.html">Exercises</a></td><td data-col="The question it answers">Can you decode a fault, fix the bugs, predict a program never
-run on Capstone, find a bug Capstone misses, and check a result on your own?</td></tr>
+<tr><td data-col="Chapter">6 · <a href="exercises.html">Exercises</a></td><td data-col="The question it answers">Can you decode a fault, fix the bugs, predict a program before
+you see its Capstone run, find a bug Capstone misses, and check a result on your own?</td></tr>
 </table></div>
