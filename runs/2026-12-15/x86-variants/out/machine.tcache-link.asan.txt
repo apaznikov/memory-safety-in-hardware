@@ -1,0 +1,55 @@
+=================================================================
+==PID==ERROR: AddressSanitizer: heap-use-after-free on address 0x… at pc 0x… bp 0x… sp 0x…
+WRITE of size 1 at 0x… thread T0
+    #0 0x… in main runs/2026-12-15/x86-variants/src/machine/tcache-link.c:11:11
+    #1 0x…  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #2 0x… in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x… in _start (tcache-link.asan+0x2b344) (BuildId: 6976f6de6c18dd7bf2a38166c17b738181963847)
+
+0x… is located 0 bytes inside of 16-byte region [0x…,0x…)
+freed by thread T0 here:
+    #0 0x… in free (tcache-link.asan+0xc5efa) (BuildId: 6976f6de6c18dd7bf2a38166c17b738181963847)
+    #1 0x… in main runs/2026-12-15/x86-variants/src/machine/tcache-link.c:10:3
+    #2 0x… in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x… in _start (tcache-link.asan+0x2b344) (BuildId: 6976f6de6c18dd7bf2a38166c17b738181963847)
+
+previously allocated by thread T0 here:
+    #0 0x… in malloc (tcache-link.asan+0xc6193) (BuildId: 6976f6de6c18dd7bf2a38166c17b738181963847)
+    #1 0x… in main runs/2026-12-15/x86-variants/src/machine/tcache-link.c:8:22
+    #2 0x… in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: a4a7992a8e66555c8141ab2a08a8465ff6e0ea65)
+    #3 0x… in _start (tcache-link.asan+0x2b344) (BuildId: 6976f6de6c18dd7bf2a38166c17b738181963847)
+
+SUMMARY: AddressSanitizer: heap-use-after-free runs/2026-12-15/x86-variants/src/machine/tcache-link.c:11:11 in main
+Shadow bytes around the buggy address:
+  0x…: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x…: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x…: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x…: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x…: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+=>0x…: fa fa fd fd fa fa[fd]fd fa fa fa fa fa fa fa fa
+  0x…: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x…: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x…: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x…: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x…: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==PID==ABORTING
+EXIT_STATUS:1

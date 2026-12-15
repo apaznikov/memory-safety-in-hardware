@@ -1,25 +1,30 @@
 /* machine.js: the capability machine. A short C-like program runs on three models side by side: plain x86-64 with
    glibc, x86-64 with AddressSanitizer, and Capstone. Everything it shows is the MODEL's; a preset also shows what the
    recorded run did. The engine (window.Machine) is a line-for-line twin of site-src/machine_model.py: the build checks
-   the Python twin against the records, and the widget test checks that this file agrees with it on every preset and
-   vector. Change a rule in one, change it in the other. */
+   the Python twin against the records, and the widget test checks that this file agrees with it on every preset,
+   variant and vector. Change a rule in one, change it in the other. */
 (function () {
   'use strict';
   var MACHINES = ['x86', 'asan', 'cap'];
-  var MAX_SIZE = 128, MAX_LINES = 60, MAX_CALLS = 4;
-  var HEAP0 = 0x1000, STACK_TOP = 0x8000, FAKE0 = 0x6000, TAIL = 32, CAP_STACK = 0x1000;
+  var MAX_SIZE = 128, MAX_LINES = 60, MAX_CALLS = 4, MAX_INT = 9007199254740991;
+  var HEAP0 = 0x1000, STACK_TOP = 0x8000, FAKE0 = 0x6000, TAIL = 32, CAP_STACK = 0x1000, TCACHE = 7;
+  var ASAN_CLASSES = [16, 32, 48];
   var ID = '[A-Za-z_]\\w*';
   var CHAR = "'(?:\\\\0|[^'\\\\])'|\\d+";
   var IDX = '-?\\d+|' + ID;
   var INTCAST = '\\(\\s*(?:long|unsigned\\s+long|size_t|uintptr_t|intptr_t|ptrdiff_t)\\s*\\)';
   var PTRCAST = '\\(\\s*(?:char|struct\\s+' + ID + ')\\s*\\*\\s*\\)';
-  var TYPE = '(?:(?:char|int|long|size_t|uintptr_t|intptr_t|ptrdiff_t|struct\\s+' + ID + ')\\s*\\**\\s*)';
+  var TYPE = '(?:(?:char|int|long|unsigned\\s+long|size_t|uintptr_t|intptr_t|ptrdiff_t|struct\\s+' + ID + ')\\b\\s*\\**\\s*)';
+  var UNSIGNED = /size_t|uintptr_t|unsigned/;
   var FIELD_W = { char: 1, int: 4, long: 8 };
+  var QUOTES = { '‘': "'", '’': "'", '“': '"', '”': '"' };
+  var hasOwn = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
 
   function PErr(line, key, arg) { this.line = line; this.key = key; this.arg = arg === undefined ? '' : String(arg); }
   function Stop() {}
   function re(s) { return new RegExp(s); }
   function m_(pat, s) { return re(pat).exec(s); }
+  function stripSp(s) { return s.replace(/^ +| +$/g, ''); }
 
   function charVal(s) {
     if (s.charAt(0) === "'") return s === "'\\0'" ? 0 : s.charCodeAt(1);
@@ -39,36 +44,58 @@
     }
     return out;
   }
+  /* a line cut into [text, quoted]: a quoted piece is a "string" or a 'c' character, its quotes included */
+  function pieces(s) {
+    var out = [], cur = '', q = null;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charAt(i);
+      if (q) { cur += c; if (c === q) { out.push([cur, true]); cur = ''; q = null; } }
+      else if (c === '"' || c === "'") { if (cur) out.push([cur, false]); cur = c; q = c; }
+      else cur += c;
+    }
+    if (cur) out.push([cur, q !== null]);
+    return out;
+  }
+  /* volatile and const dropped, runs of blanks made one space, a trailing ; dropped: never inside quotes */
+  function squash(s) {
+    var ps = pieces(s);
+    ps.forEach(function (p) { if (!p[1]) p[0] = p[0].replace(/\b(?:volatile|const)\b/g, ' ').replace(/\s+/g, ' '); });
+    var t = stripSp(ps.map(function (p) { return p[0]; }).join(''));
+    return [t.replace(/\s*;\s*$/, ''), ps.filter(function (p) { return !p[1]; }).map(function (p) { return p[0]; }).join(' ')];
+  }
+  function intOk(v, n) { if (Math.abs(v) > MAX_INT) throw new PErr(n, 'int_range'); return v; }
   function sizeOk(v, n) {
     v = parseInt(v, 10);
     if (v < 1 || v > MAX_SIZE) throw new PErr(n, 'size', MAX_SIZE);
     return v;
   }
   function parse(text) {
-    var stmts = [], lines = text.split('\n');
-    if (lines.length > MAX_LINES) throw new PErr(MAX_LINES + 1, 'too_long', MAX_LINES);
+    var stmts = [], lines = text.split('\n'), last = 0;
+    lines.forEach(function (l, i) { if (/[^ \t\r\f\v]/.test(l)) last = i + 1; });
+    if (last > MAX_LINES) throw new PErr(MAX_LINES + 1, 'too_long', MAX_LINES);
     var depth = 0;
-    for (var k = 0; k < lines.length; k++) {
+    for (var k = 0; k < last; k++) {
       var n = k + 1;
-      var s = stripComment(lines[k]);
-      s = s.replace(/\b(?:volatile|const)\b/g, ' ');
-      s = s.replace(/\s+/g, ' ').trim();
-      s = s.replace(/\s*;\s*$/, '');
+      var s = stripComment(lines[k].replace(/[‘’“”]/g, function (c) { return QUOTES[c]; }));
+      if (/[^\x00-\x7f]/.test(s)) throw new PErr(n, 'ascii');
+      var sq = squash(s);
+      s = sq[0];
       if (!s) continue;
+      (sq[1].match(/[A-Za-z_]\w*/g) || []).forEach(function (name) { if (name.slice(0, 2) === '__') throw new PErr(n, 'reserved', name); });
       var st = parseLine(s, n);
       if (st.op === 'call') { depth += 1; if (depth > MAX_CALLS) throw new PErr(n, 'too_deep', MAX_CALLS); }
       else if (st.op === 'ret') { depth -= 1; if (depth < 0) throw new PErr(n, 'no_call'); }
       st.line = n;
       stmts.push(st);
     }
-    if (depth > 0) throw new PErr(lines.length, 'open_call');
+    if (depth > 0) throw new PErr(Math.max(last, 1), 'open_call');
     return stmts;
   }
   function parseLine(s, n) {
     var m = m_('^struct (' + ID + ') ?\\{(.*)\\}$', s);
     if (m) {
       var fields = [];
-      m[2].split(';').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (f) {
+      m[2].split(';').map(stripSp).filter(Boolean).forEach(function (f) {
         var fm = m_('^(char|int|long) (' + ID + ')(?: ?\\[ ?(\\d+) ?\\])?$', f);
         if (!fm) throw new PErr(n, 'bad_field', f);
         fields.push({ name: fm[2], type: fm[1], count: fm[3] ? sizeOk(fm[3], n) : 1 });
@@ -84,7 +111,7 @@
     m = m_('^for ?\\( ?(?:(?:int|size_t) )?(' + ID + ') ?= ?(\\d+) ?; ?\\1 ?< ?(\\d+) ?; ?\\1 ?\\+\\+ ?\\) ?(' + ID +
       ') ?\\[ ?\\1 ?\\] ?= ?(' + CHAR + ')$', s);
     if (m) {
-      var lo = parseInt(m[2], 10), hi = parseInt(m[3], 10);
+      var lo = intOk(parseInt(m[2], 10), n), hi = intOk(parseInt(m[3], 10), n);
       if (hi - lo > 4 * MAX_SIZE || hi < lo) throw new PErr(n, 'loop');
       return { op: 'fill', ptr: m[4], lo: lo, hi: hi, val: cval(m[5], n) };
     }
@@ -100,22 +127,38 @@
     m = m_('^(' + ID + ') ?\\[ ?(' + IDX + ') ?\\] ?= ?(' + CHAR + ')$', s);
     if (m) return { op: 'store', ptr: m[1], idx: m[2], val: cval(m[3], n) };
     m = m_('^(' + ID + ') ?-> ?(' + ID + ') ?= ?(-?\\d+|' + CHAR + ')$', s);
-    if (m) return { op: 'fstore', ptr: m[1], field: m[2], val: /^-?\d+$/.test(m[3]) ? parseInt(m[3], 10) : cval(m[3], n) };
-    m = m_('^' + TYPE + '?(' + ID + ') ?= ?(.+)$', s);
-    if (m) return parseRhs(m[1], m[2], n);
+    if (m) {
+      var val;
+      if (/^-?\d+$/.test(m[3])) {
+        var big = BigInt(m[3]), lim = BigInt(2) ** BigInt(63);
+        if (big < -lim || big >= lim) throw new PErr(n, 'int_range');
+        val = m[3];   /* kept as text: BigInt reads it exactly when the field is stored */
+      } else val = cval(m[3], n);
+      return { op: 'fstore', ptr: m[1], field: m[2], val: val };
+    }
+    m = m_('^(' + TYPE + ')?(' + ID + ') ?= ?(.+)$', s);
+    if (m) return parseRhs(m[2], m[3], n, m[1] ? stripSp(m[1]) : null);
     throw new PErr(n, 'syntax');
   }
-  function parseRhs(dst, r, n) {
+  /* whether an integer prints as C prints an unsigned 64-bit value: the declared type decides, else the cast */
+  function unsigned(decl, cast) {
+    if (decl && decl.indexOf('*') < 0 && decl.slice(0, 6) !== 'struct') return UNSIGNED.test(decl);
+    return cast ? UNSIGNED.test(cast) : null;
+  }
+  function parseRhs(dst, r, n, decl) {
     var m = m_('^malloc ?\\( ?(\\d+) ?\\)$', r);
     if (m) return { op: 'malloc', dst: dst, size: sizeOk(m[1], n), struct: null };
     m = m_('^malloc ?\\( ?sizeof ?\\(? ?struct (' + ID + ') ?\\)? ?\\)$', r);
     if (m) return { op: 'malloc', dst: dst, size: null, struct: m[1] };
-    m = m_('^' + INTCAST + ' ?(' + ID + ')$', r);
-    if (m) return { op: 'toint', dst: dst, src: m[1] };
+    m = m_('^(' + INTCAST + ') ?(' + ID + ')$', r);
+    if (m) return { op: 'toint', dst: dst, src: m[2], u: unsigned(decl, m[1]) };
     m = m_('^' + PTRCAST + ' ?(' + ID + ')$', r);
     if (m) return { op: 'toptr', dst: dst, src: m[1] };
-    m = m_('^(?:' + INTCAST + ' ?)?\\(? ?(' + ID + ') ?([+-]) ?(' + ID + '|\\d+) ?\\)?$', r);
-    if (m) return { op: 'arith', dst: dst, a: m[1], sign: m[2], b: m[3] };
+    m = m_('^(?:(' + INTCAST + ') ?)?\\(? ?(' + ID + ') ?([+-]) ?(' + ID + '|\\d+) ?\\)?$', r);
+    if (m) {
+      if (/^\d+$/.test(m[4])) intOk(parseInt(m[4], 10), n);
+      return { op: 'arith', dst: dst, a: m[2], sign: m[3], b: m[4], u: unsigned(decl, m[1] || null) };
+    }
     m = m_('^(' + ID + ') ?-> ?(' + ID + ')$', r);
     if (m) return { op: 'fload', dst: dst, ptr: m[1], field: m[2] };
     m = m_('^(' + ID + ') ?\\[ ?(' + IDX + ') ?\\]$', r);
@@ -123,11 +166,13 @@
     m = m_('^(' + ID + ')$', r);
     if (m) return { op: 'copy', dst: dst, src: m[1] };
     m = m_('^(-?\\d+)$', r);
-    if (m) return { op: 'int', dst: dst, v: parseInt(m[1], 10) };
+    if (m) return { op: 'int', dst: dst, v: intOk(parseInt(m[1], 10), n), u: !!unsigned(decl, null) };
     throw new PErr(n, 'syntax');
   }
   function r16(n) { return Math.floor((n + 15) / 16) * 16; }
-  function r32(n) { return Math.floor((n + 31) / 32) * 32; }
+  /* ASan's stack slot for a local array of n bytes (x86-variants machine.stack-pair) */
+  function asanSlot(n) { return r16(n <= 4 ? 16 : n <= 16 ? 32 : n + 32); }
+  function asanClass(n) { for (var i = 0; i < ASAN_CLASSES.length; i++) if (n <= ASAN_CLASSES[i]) return ASAN_CLASSES[i]; return null; }
   function clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   function copyPtr(v) { var q = clone(v); return q; }
 
@@ -136,7 +181,8 @@
     this.mem = {}; this.segs = []; this.objs = []; this.vars = {}; this.frames = []; this.framesAll = [];
     this.status = null; this.prints = []; this.effects = [];
     this.heapTop = HEAP0 + (kind === 'x86' ? 8 : 0);
-    this.freelist = []; this.minSp = STACK_TOP; this.fakeTop = FAKE0; this.stackUsed = false;
+    this.freelist = []; this.hdrBad = {}; this.stale = {};
+    this.minSp = STACK_TOP; this.fakeTop = FAKE0; this.stackUsed = false;
     this.access = []; this.ptrs = [];
   }
   var P = Mach.prototype;
@@ -149,11 +195,14 @@
   };
   P.newObj = function (name, lo, size, where, fields, frame) {
     var o = { id: this.objs.length, name: name, lo: lo, hi: lo + size, where: where, state: 'live', fields: fields,
-      frame: frame === undefined ? null : frame, tc: false, key: false, hdr_bad: false };
+      frame: frame === undefined ? null : frame, tc: false };
     this.objs.push(o);
     return o;
   };
   P.inModel = function (a) { return this.segAt(a) !== null; };
+  P.keepStale = function (lo, hi) {
+    for (var a = lo; a < hi; a++) if (this.mem[a] !== undefined && this.mem[a] !== null) this.stale[a] = true;
+  };
   P.malloc = function (name, size, fields) {
     var k = this.kind, i, old, o, lo;
     if (k === 'x86') {
@@ -167,6 +216,7 @@
           o.usable = usable;
           this.addSeg(o.lo, o.hi, 'obj', o.id);
           this.addSeg(o.hi, o.lo + usable, 'spare', o.id);
+          this.keepStale(o.lo, o.hi);
           return o;
         }
       }
@@ -195,6 +245,7 @@
         o = this.newObj(name, old.lo, size, 'heap', fields);
         this.addSeg(o.lo, o.hi, 'obj', o.id);
         this.addSeg(o.hi, o.lo + r16(size), 'spare', o.id);
+        this.keepStale(o.lo, o.hi);
         return o;
       }
     }
@@ -207,18 +258,25 @@
     return o;
   };
   P.heapTail = function () { return [this.heapTop, this.heapTop + TAIL]; };
+  /* ASan keeps each size class in its own region and widens the redzone above 48 bytes: the model knows the layout
+     only while every block is of one class of at most 48 bytes */
+  P.asanLayoutKnown = function () {
+    var cls = {}, n = 0;
+    this.objs.forEach(function (o) { if (o.where === 'heap') { var c = asanClass(o.hi - o.lo); if (!hasOwn(cls, String(c))) { cls[String(c)] = 1; n++; } } });
+    return n <= 1 && !hasOwn(cls, 'null');
+  };
   P.curFrame = function () { if (!this.frames.length) this.pushFrame('main'); return this.frames[this.frames.length - 1]; };
   P.pushFrame = function (name) {
     if (name !== 'main' && !this.frames.length) this.pushFrame('main');
     this.stackUsed = true;
     var uid = this.framesAll.length, f;
     if (this.kind === 'asan') {
-      f = { name: name, lo: this.fakeTop, hi: this.fakeTop + 32, dead: false, objs: [], uid: uid };
+      f = { name: name, lo: this.fakeTop, hi: this.fakeTop + 32, dead: false, objs: [], uid: uid, saved: {} };
       this.addSeg(f.lo, f.hi, 'rz', null, uid);
       this.fakeTop = f.hi;
     } else {
       var top = this.frames.length ? this.frames[this.frames.length - 1].sp : STACK_TOP;
-      f = { name: name, top: top, sp: top - 16, dead: false, objs: [], uid: uid };
+      f = { name: name, top: top, sp: top - 16, dead: false, objs: [], uid: uid, saved: {} };
       this.addSeg(top - 16, top, 'frame', null, uid);
       this.minSp = Math.min(this.minSp, top - 16);
     }
@@ -232,7 +290,7 @@
       lo = this.fakeTop;
       o = this.newObj(name, lo, size, 'stack', [], fid);
       this.addSeg(lo, lo + size, 'obj', o.id, fid);
-      var slot = r32(size + 16);
+      var slot = asanSlot(size);
       this.addSeg(lo + size, lo + slot, 'rz', o.id, fid);
       this.fakeTop = lo + slot;
       f.hi = this.fakeTop;
@@ -267,7 +325,7 @@
     }
     return v;
   };
-  P.check = function (p, a, line) {
+  P.check = function (p, a, line, write) {
     var k = this.kind;
     if (k === 'cap') {
       var c = p.cap;
@@ -278,23 +336,37 @@
       return;
     }
     var s = this.segAt(a), t = this.heapTail();
+    var own = p.obj !== null && p.obj !== undefined ? this.objs[p.obj] : null;
+    if (k === 'asan' && own !== null) {
+      if (own.where === 'heap' && !(own.lo - 16 <= a && a < own.lo + r16(own.hi - own.lo)) && !this.asanLayoutKnown()) this.stop('unknown', 'asan_heap', line);
+      if (own.where === 'stack' && s !== null && s.frame !== null && s.frame !== own.frame) this.stop('unknown', 'asan_frame', line);
+    }
     if (s === null) {
-      if (k === 'asan' && t[0] <= a && a < t[1]) this.stop('asan', 'heap-buffer-overflow', line);
-      if (!(k === 'x86' && t[0] <= a && a < t[1])) this.stop('unknown', 'outside', line);
+      var tail = t[0] <= a && a < t[1];
+      if (k === 'asan' && tail) this.stop('asan', 'heap-buffer-overflow', line);
+      if (k === 'x86' && tail && write) this.stop('unknown', 'top', line);
+      if (!(k === 'x86' && tail)) this.stop('unknown', 'outside', line);
       return;
     }
-    if (k === 'x86') return;
     var o = s.obj !== null ? this.objs[s.obj] : null;
+    if (k === 'x86') {
+      if (write && o !== null && o.state === 'freed' && o.tc && a - o.lo >= 0 && a - o.lo < 16) this.stop('unknown', 'link', line);
+      return;
+    }
     if (s.kind === 'obj') {
       if (o.state === 'freed') this.stop('asan', 'heap-use-after-free', line);
       if (o.state === 'dead') this.stop('asan', 'stack-use-after-return', line);
       return;
     }
-    if (s.frame !== null) this.stop('asan', this.framesAll[s.frame].dead ? 'stack-use-after-return' : 'stack-buffer-overflow', line);
+    if (s.frame !== null) {
+      if (this.framesAll[s.frame].dead) this.stop('asan', 'stack-use-after-return', line);
+      this.stop('asan', s.obj === null ? 'stack-buffer-underflow' : 'stack-buffer-overflow', line);
+    }
+    if (o !== null && o.state === 'freed' && s.lo >= o.lo) this.stop('asan', 'heap-use-after-free', line);
     this.stop('asan', 'heap-buffer-overflow', line);
   };
   P.stop = function (kind, code, line) { this.status = { kind: kind, code: code, line: line }; throw new Stop(); };
-  P.effect = function (p, a, line, write) {
+  P.effect = function (p, a, line, write, val) {
     if (write === undefined) write = true;
     var s = this.segAt(a), own = p.obj !== null && p.obj !== undefined ? this.objs[p.obj] : null, code, obj, off;
     if (s === null) { code = 'tail'; obj = null; off = null; }
@@ -305,40 +377,46 @@
       else if (o.state === 'dead') { code = 'dead'; obj = o.id; }
       else if (own === null || o.id !== own.id) { code = 'other'; obj = o.id; }
       else if (p.field && !fieldHas(o, p.field, off)) { code = 'field'; obj = o.id; }
+      else if (!write && hasOwn(this.stale, String(a))) { code = 'stale'; obj = o.id; }
       else return;
     } else {
       code = { spare: 'spare', hdr: 'meta', rz: 'meta', frame: 'frame' }[s.kind];
       obj = s.obj; off = null;
       if (code === 'spare') off = a - this.objs[obj].lo;
-      if (code === 'meta' && obj !== null && write) this.objs[obj].hdr_bad = true;
+      if (s.kind === 'hdr' && write && this.kind === 'x86') this.sizeField(s, a, val);
     }
     if (!write) code = 'rd_' + code;
-    else if (s !== null && s.kind === 'obj' && this.kind === 'x86') {
-      var b = this.objs[s.obj];
-      if (b.tc && 8 <= a - b.lo && a - b.lo < 16) b.key = false;
-    }
     var name = obj !== null ? this.objs[obj].name : null;
     var e = this.effects.length ? this.effects[this.effects.length - 1] : null;
     if (e && e.line === line && e.code === code && e.obj === name) { e.n += 1; return; }
     this.effects.push({ line: line, code: code, obj: name, off: off, n: 1 });
   };
+  /* x86: a store into a block's size field; the same value written back changes nothing, an 'X' makes a later free
+     abort (04-gap), any other value makes that free outside the model */
+  P.sizeField = function (s, a, val) {
+    var o = this.objs[s.obj];
+    var cur = this.mem[a] !== undefined ? this.mem[a] : Math.floor(((o.usable + 8) | 1) / Math.pow(256, a - s.lo)) & 255;
+    if (val === cur) return;
+    this.hdrBad[s.lo] = val === 88 && this.hdrBad[s.lo] !== 'other' ? 'x' : 'other';
+  };
   P.store = function (p, a, val, line) {
     this.access.push({ addr: a, write: true, ok: false });
-    this.check(p, a, line);
+    this.check(p, a, line, true);
     this.access[this.access.length - 1].ok = true;
-    this.effect(p, a, line);
+    this.effect(p, a, line, true, val);
     this.mem[a] = val;
+    delete this.stale[a];
   };
   P.load = function (p, a, line) {
     this.access.push({ addr: a, write: false, ok: false });
-    this.check(p, a, line);
+    this.check(p, a, line, false);
     this.access[this.access.length - 1].ok = true;
     this.effect(p, a, line, false);
     var v = this.mem[a];
     return v === undefined ? null : v;
   };
   P.free = function (p, line) {
-    var k = this.kind;
+    var k = this.kind, self = this;
     if (k === 'cap') this.load(p, p.a, line);
     var s = this.segAt(p.a);
     var o = s && s.kind === 'obj' ? this.objs[s.obj] : null;
@@ -350,13 +428,16 @@
     }
     if (k === 'x86') {
       if (o.state === 'freed') {
-        if (o.tc && o.key) this.stop('libc', 'free(): double free detected in tcache 2', line);
+        if (o.tc) this.stop('libc', 'free(): double free detected in tcache 2', line);
         this.stop('unknown', 'free', line);
       }
-      if (o.hdr_bad) this.stop('libc', 'heap', line);
+      var bad = this.hdrBad[o.lo - 8];
+      if (bad === 'other') this.stop('unknown', 'size', line);
+      if (bad === 'x') this.stop('libc', 'heap', line);
+      if (this.freelist.filter(function (i) { return self.objs[i].usable === o.usable; }).length >= TCACHE) this.stop('unknown', 'tcache', line);
       if (p.obj !== null && p.obj !== undefined && p.obj !== o.id) this.effects.push({ line: line, code: 'freed_other', obj: o.name, off: null, n: 1 });
-      o.state = 'freed'; o.tc = true; o.key = true;
-      for (var i = 0; i < 16; i++) this.mem[o.lo + i] = null;
+      o.state = 'freed'; o.tc = true;
+      for (var i = 0; i < 16; i++) { this.mem[o.lo + i] = null; delete this.stale[o.lo + i]; }
       this.freelist.push(o.id);
       return;
     }
@@ -366,7 +447,7 @@
   P.snapshot = function () {
     return clone({ segs: this.segs, objs: this.objs, mem: this.mem, vars: this.vars, status: this.status, access: this.access,
       ptrs: this.ptrs, heap_top: this.heapTop, min_sp: this.minSp, fake_top: this.fakeTop, stack_used: this.stackUsed,
-      frames: this.framesAll });
+      frames: this.framesAll.map(function (f) { var g = Object.assign({}, f); g.saved = Object.keys(f.saved).sort(); return g; }) });
   };
 
   function fieldHas(o, field, off) {
@@ -403,8 +484,10 @@
         m.access = []; m.ptrs = [];
         if (m.status === null) {
           try { execStmt(m, st, structs); } catch (e) {
-            if (e instanceof PErr) { err = { line: e.line, key: e.key, arg: e.arg }; break; }
-            if (!(e instanceof Stop)) throw e;
+            if (e instanceof PErr) {
+              if (e.key !== 'unknown_value') { err = { line: e.line, key: e.key, arg: e.arg }; break; }
+              m.status = { kind: 'unknown', code: 'value', line: e.line };
+            } else if (!(e instanceof Stop)) throw e;
           }
         }
         snap[k] = m.snapshot();
@@ -425,28 +508,33 @@
     return { verdict: verdict, status: clone(st), prints: clone(m.prints), effects: clone(m.effects), vars: vars };
   }
   function getVar(m, name, line, want) {
-    if (!Object.prototype.hasOwnProperty.call(m.vars, name)) throw new PErr(line, 'unknown_var', name);
+    if (!hasOwn(m.vars, name)) throw new PErr(line, 'unknown_var', name);
     var v = m.vars[name];
     if (want && v.t !== want) throw new PErr(line, 'not_' + want, name);
     return v;
   }
   function idxVal(m, s, line) {
-    if (/^-?\d+$/.test(s)) return parseInt(s, 10);
+    if (/^-?\d+$/.test(s)) return intOk(parseInt(s, 10), line);
     var v = getVar(m, s, line, 'int');
     if (v.v === null) throw new PErr(line, 'unknown_value', s);
     return v.v;
   }
-  function offset(p, d) { var q = copyPtr(p); q.a = p.a + d; return q; }
+  function offset(p, d, line) { var q = copyPtr(p); q.a = intOk(p.a + d, line); return q; }
   function fieldPtr(m, p, fname, line) {
     var o = p.obj !== null && p.obj !== undefined ? m.objs[p.obj] : null;
     if (o === null || !o.fields.length) throw new PErr(line, 'no_fields', fname);
     for (var i = 0; i < o.fields.length; i++) {
       var f = o.fields[i];
-      if (f.name === fname) { var q = offset(p, f.off); q.field = fname; return [q, f]; }
+      if (f.name === fname) { var q = offset(p, f.off, line); q.field = fname; return [q, f]; }
     }
     throw new PErr(line, 'no_field', fname);
   }
-  function fmtInt(v) { return v === null || v === undefined ? '?' : String(v); }
+  function intVar(v, prov, u) { return { t: 'int', v: v, prov: prov === undefined ? null : prov, u: !!u }; }
+  /* an integer as printf prints it: %ld, or %zu for an unsigned one (size_t, as programs 04 and 10 print) */
+  function fmtInt(v, u) {
+    if (v === null || v === undefined) return '?';
+    return u && v < 0 ? BigInt.asUintN(64, BigInt(v)).toString() : String(v);
+  }
   function fmtChar(b) {
     if (b === null || b === undefined) return '?';
     return b >= 32 && b < 127 ? String.fromCharCode(b) : '\\x' + (b < 16 ? '0' : '') + b.toString(16);
@@ -460,10 +548,12 @@
     }
     return BigInt.asIntN(8 * f.size, v);
   }
-  function readStr(m, p, line) {
+  /* a string, loaded up to its NUL; a byte the model does not know may or may not be the NUL */
+  function readStr(m, p, line, name) {
     var out = '';
     for (var i = 0; i < 64; i++) {
       var b = m.load(p, p.a + i, line);
+      if (b === null) throw new PErr(line, 'unknown_value', name);
       if (b === 0) return out;
       out += fmtChar(b);
     }
@@ -476,23 +566,30 @@
     if (op === 'ret') {
       var fr = m.popFrame();
       fr.objs.forEach(function (id) { delete m.vars[m.objs[id].name]; });
+      Object.keys(fr.saved).forEach(function (nm) { m.vars[nm] = fr.saved[nm]; });
       return;
     }
-    if (op === 'local') { m.vars[st.name] = m.ptrTo(m.local(st.name, st.size)); return; }
+    if (op === 'local') {
+      var cf = m.curFrame();
+      if (hasOwn(m.vars, st.name) && !hasOwn(cf.saved, st.name) && m.frames.length > 1) cf.saved[st.name] = m.vars[st.name];
+      m.vars[st.name] = m.ptrTo(m.local(st.name, st.size));
+      return;
+    }
     if (op === 'malloc') {
       var fields = [], size = st.size;
       if (st.struct) {
-        if (!Object.prototype.hasOwnProperty.call(structs, st.struct)) throw new PErr(line, 'no_struct', st.struct);
+        if (!hasOwn(structs, st.struct)) throw new PErr(line, 'no_struct', st.struct);
         fields = structs[st.struct][0]; size = structs[st.struct][1];
       }
       m.vars[st.dst] = m.ptrTo(m.malloc(st.dst, size, fields));
       return;
     }
     if (op === 'copy') { m.vars[st.dst] = clone(getVar(m, st.src, line)); return; }
-    if (op === 'int') { m.vars[st.dst] = { t: 'int', v: st.v, prov: null }; return; }
+    if (op === 'int') { m.vars[st.dst] = intVar(st.v, null, st.u); return; }
     if (op === 'toint') {
       v = getVar(m, st.src, line);
-      m.vars[st.dst] = v.t === 'ptr' ? { t: 'int', v: v.a, prov: v.obj === undefined ? null : v.obj } : clone(v);
+      if (v.t === 'ptr') m.vars[st.dst] = intVar(v.a, v.obj === undefined ? null : v.obj, st.u);
+      else { var c2 = clone(v); c2.u = st.u === null ? !!v.u : st.u; m.vars[st.dst] = c2; }
       return;
     }
     if (op === 'toptr') {
@@ -506,34 +603,38 @@
     }
     if (op === 'arith') {
       a = getVar(m, st.a, line);
-      b = /^\d+$/.test(st.b) ? { t: 'int', v: parseInt(st.b, 10), prov: null } : getVar(m, st.b, line);
+      b = /^\d+$/.test(st.b) ? intVar(parseInt(st.b, 10)) : getVar(m, st.b, line);
       var sgn = st.sign === '+' ? 1 : -1;
       if (a.t === 'ptr' && b.t === 'ptr') {
         if (sgn > 0) throw new PErr(line, 'ptr_plus_ptr');
-        m.vars[st.dst] = { t: 'int', v: a.a - b.a, prov: null };
+        if (m.kind === 'asan' && a.obj !== null && a.obj !== undefined && b.obj !== null && b.obj !== undefined &&
+          m.objs[a.obj].where === 'heap' && m.objs[b.obj].where === 'heap' && !m.asanLayoutKnown()) m.stop('unknown', 'asan_heap', line);
+        m.vars[st.dst] = intVar(a.a - b.a, null, st.u);
       } else if (a.t === 'ptr') {
         if (b.v === null) throw new PErr(line, 'unknown_value', st.b);
-        m.vars[st.dst] = offset(a, sgn * b.v);
+        m.vars[st.dst] = offset(a, sgn * b.v, line);
       } else if (b.t === 'ptr') {
         throw new PErr(line, 'int_minus_ptr');
       } else {
-        if (a.v === null || b.v === null) throw new PErr(line, 'unknown_value', st.a);
-        m.vars[st.dst] = { t: 'int', v: a.v + sgn * b.v, prov: a.prov === undefined ? null : a.prov };
+        if (a.v === null) throw new PErr(line, 'unknown_value', st.a);
+        if (b.v === null) throw new PErr(line, 'unknown_value', st.b);
+        var u = st.u !== null ? st.u : (a.u || b.u);
+        m.vars[st.dst] = intVar(intOk(a.v + sgn * b.v, line), a.prov === undefined ? null : a.prov, u);
       }
       return;
     }
     if (op === 'store' || op === 'load') {
       p = getVar(m, st.ptr, line, 'ptr');
       m.ptrs.push(st.ptr);
-      a = p.a + idxVal(m, st.idx, line);
+      a = intOk(p.a + idxVal(m, st.idx, line), line);
       if (op === 'store') m.store(p, a, st.val, line);
-      else m.vars[st.dst] = { t: 'int', v: m.load(p, a, line), prov: null, ch: true };
+      else m.vars[st.dst] = { t: 'int', v: m.load(p, a, line), prov: null, u: false, ch: true };
       return;
     }
     if (op === 'fill') {
       p = getVar(m, st.ptr, line, 'ptr');
       m.ptrs.push(st.ptr);
-      for (i = st.lo; i < st.hi; i++) m.store(p, p.a + i, st.val, line);
+      for (i = st.lo; i < st.hi; i++) m.store(p, intOk(p.a + i, line), st.val, line);
       return;
     }
     if (op === 'strcpy') {
@@ -561,7 +662,8 @@
       r = fieldPtr(m, p, st.field, line); q = r[0]; f = r[1];
       if (f.type === 'char' && f.count > 1) { m.vars[st.dst] = q; return; }
       var iv = readInt(m, q, f, line);
-      m.vars[st.dst] = { t: 'int', v: iv === null ? null : Number(iv), prov: null };
+      if (iv !== null && (iv > BigInt(MAX_INT) || iv < -BigInt(MAX_INT))) throw new PErr(line, 'int_range');
+      m.vars[st.dst] = intVar(iv === null ? null : Number(iv));
       return;
     }
     if (op === 'free') {
@@ -577,16 +679,16 @@
         if (v.t !== 'ptr') throw new PErr(line, 'not_ptr', st.ptr);
         m.ptrs.push(st.ptr);
         r = fieldPtr(m, v, st.field, line); q = r[0]; f = r[1];
-        text = f.type === 'char' && f.count > 1 ? readStr(m, q, line) : fmtInt(readInt(m, q, f, line));
+        text = f.type === 'char' && f.count > 1 ? readStr(m, q, line, st.ptr) : fmtInt(readInt(m, q, f, line));
       } else if (st.idx !== null) {
         if (v.t !== 'ptr') throw new PErr(line, 'not_ptr', st.ptr);
         m.ptrs.push(st.ptr);
-        text = fmtChar(m.load(v, v.a + idxVal(m, st.idx, line), line));
+        text = fmtChar(m.load(v, intOk(v.a + idxVal(m, st.idx, line), line), line));
       } else if (v.t === 'ptr') {
         m.ptrs.push(st.ptr);
-        text = readStr(m, v, line);
+        text = readStr(m, v, line, st.ptr);
       } else {
-        text = v.ch ? fmtChar(v.v) : fmtInt(v.v);
+        text = v.ch ? fmtChar(v.v) : fmtInt(v.v, v.u);
       }
       m.prints.push({ line: line, text: text });
       return;
@@ -677,6 +779,23 @@
     return r.verdict === 'missed' ? ['missed', W.t('mc_v_missed')] : ['done', W.t(legal ? 'mc_v_legal' : 'mc_v_clean')];
   }
 
+  /* the memory strip in words, for a screen reader: every object and its state, this step's accesses, and on Capstone
+     the capability the line used */
+  function describe(sn, kind, ptrName) {
+    var parts = [];
+    sn.objs.forEach(function (o, i) {
+      var later = sn.objs.slice(i + 1).some(function (x) { return x.where === o.where && x.lo === o.lo; });
+      if (later) return;   /* a reused block: the new object stands where the old one was */
+      parts.push(W.t('mc_d_obj', { o: o.name, n: o.hi - o.lo, a: hx(o.lo), s: W.t('mc_d_' + o.state) }));
+    });
+    var acc = sn.access || [], ok = acc.filter(function (a) { return a.ok; }), bad = acc.filter(function (a) { return !a.ok; });
+    if (ok.length) parts.push(W.t(ok[0].write ? 'mc_t_writes' : 'mc_t_reads', { n: ok.length, at: where(sn, kind, ok[0].addr) }).replace(/\.$/, ''));
+    if (bad.length) parts.push(W.t('mc_d_refused', { at: where(sn, kind, bad[0].addr) }));
+    var pv = ptrName ? sn.vars[ptrName] : null;
+    if (kind === 'cap' && pv && pv.t === 'ptr') parts.push(ptrName + ': ' + capText(sn, pv));
+    return W.t('mc_strip_aria', { m: W.t(LANE[kind]) }) + (parts.length ? ': ' + parts.join('; ') : '') + '.';
+  }
+
   /* one machine's memory at one step: the heap and the stack, a byte per cell */
   function strip(sn, kind, step, ptrName) {
     var regs = [];
@@ -687,7 +806,7 @@
     regs.forEach(function (r, i) { r.x = x + LBL; x = r.x + (r.hi - r.lo) * CW + GAP; });
     var Wd = Math.max(x - GAP + 8, 200), top = 30, H = top + CH + 58;
     var s = W.svg('svg', { class: 'mem-svg mc-svg', viewBox: '0 0 ' + Wd + ' ' + H, width: Wd, height: H, role: 'img',
-      'aria-label': W.t('mc_strip_aria', { m: W.t(LANE[kind]) }) });
+      'aria-label': describe(sn, kind, ptrName) });
     var hid = W.nextId('mch');
     s.appendChild(W.svg('defs', null, [W.svg('pattern', { id: hid, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
       [W.svg('rect', { width: 2.5, height: 6, fill: 'var(--hatch)' })])]));
@@ -785,8 +904,9 @@
     if (st.op === 'malloc' || st.op === 'local') {
       var nm = st.dst || st.name, pv = sn.vars[nm], o = sn.objs[pv.obj];
       var reused = sn.objs.filter(function (x) { return x.id !== o.id && x.where === o.where && x.lo === o.lo && x.where === 'heap'; });
-      parts.push(W.t('mc_t_alloc', { v: nm, a: hx(pv.a), n: o.hi - o.lo }) + (reused.length ? ' ' + W.t('mc_t_reused', { o: reused[reused.length - 1].name }) : ''));
-      if (k === 'cap') parts.push(capText(sn, pv));
+      /* the capability joins the allocation's sentence, so it does not open one in lower case */
+      parts.push(W.t('mc_t_alloc', { v: nm, a: hx(pv.a), n: o.hi - o.lo }).replace(/\.$/, '') + (k === 'cap' ? ' · ' + capText(sn, pv) : '') + '.');
+      if (reused.length) parts.push(W.t('mc_t_reused', { o: reused[reused.length - 1].name }));
     } else if (st.op === 'call') parts.push(W.t('mc_t_call', { f: st.name }));
     else if (st.op === 'ret') parts.push(W.t(k === 'cap' ? 'mc_t_ret_cap' : k === 'asan' ? 'mc_t_ret_asan' : 'mc_t_ret'));
     else if (st.op === 'struct') parts.push(W.t('mc_t_struct', { s: st.name }));
@@ -803,6 +923,21 @@
       return /[.!?»”]$/.test(t) ? t : t + '.';
     }).join(' ');
   }
+
+  /* what changed on each machine at this step, one short sentence each, for the live region */
+  function announce(res, i, legal) {
+    var step = res.steps[i], out = [];
+    M.MACHINES.forEach(function (k) {
+      var sn = step.machines[k], r = res.result[k], bits = [];
+      if (i > 0 && res.steps[i - 1].machines[k].status) return;
+      r.effects.filter(function (e) { return e.line === step.line; }).forEach(function (e) { bits.push(effectText(e, sn)); });
+      if (sn.status && sn.status.line === step.line) bits.push(stopText(sn.status, legal));
+      if (bits.length) out.push(W.t(LANE[k]) + ': ' + bits.join('; ') + '.');
+    });
+    return out.length ? out.join(' ') : W.t('mc_sr_quiet');
+  }
+  function show(el, on) { el.hidden = !on; el.style.display = on ? '' : 'none'; }   /* .mc-lanes sets display: flex */
+  var KEY = 'machine-program';   /* W.store prefixes edu-: the reader's last program, on this device only */
 
   W.register('machine', function (root) {
     var E = W.EDU, presets = (E.machine || {}).presets || [];
@@ -830,12 +965,16 @@
 
     /* editor */
     var taId = W.nextId('mc-code');
-    var ta = W.el('textarea', { id: taId, class: 'mc-code', rows: 11, spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', 'aria-describedby': taId + '-help' });
+    var ta = W.el('textarea', { id: taId, class: 'mc-code', rows: 11, spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off',
+      autocorrect: 'off', 'aria-describedby': taId + '-help' });
     var runBtn = W.el('button', { type: 'button', class: 'btn primary', text: '▶ ' + W.t('mc_run') });
+    var touch = false;
+    try { touch = window.matchMedia('(pointer: coarse)').matches; } catch (e) { /* old browser */ }
+    /* Run sits above the text, so a phone's keyboard does not hide it */
     var editor = W.el('div', { class: 'mc-editor', hidden: true }, [
-      W.el('label', { for: taId, class: 'mc-lbl', text: W.t('mc_code') }), ta,
-      W.el('p', { id: taId + '-help', class: 'mc-help', html: W.t('mc_help') }),
-      W.el('div', { class: 'controls' }, [runBtn])]);
+      W.el('label', { for: taId, class: 'mc-lbl', text: W.t('mc_code') }),
+      W.el('div', { class: 'controls mc-run' }, [runBtn]), ta,
+      W.el('p', { id: taId + '-help', class: 'mc-help', html: W.t('mc_help') + (touch ? '' : ' ' + W.t('mc_help_keys')) })]);
     f.body.appendChild(editor);
     var err = W.el('p', { class: 'mc-err', role: 'alert', hidden: true });
     f.body.appendChild(err);
@@ -846,7 +985,7 @@
     var prev = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('prev_step'), text: '← ' + W.t('back') });
     var next = W.el('button', { class: 'btn primary', type: 'button', 'aria-label': W.t('next_step'), text: W.t('step') + ' →' });
     var end = W.el('button', { class: 'btn', type: 'button', text: W.t('mc_to_end') + ' ⇥' });
-    var range = W.el('input', { type: 'range', min: 0, max: 0, value: 0, 'aria-label': W.t('scrub') });
+    var range = W.el('input', { type: 'range', min: 0, max: 0, value: 0, 'aria-label': W.t('mc_scrub') });
     var count = W.el('span', { class: 'mono', style: 'font-size:.8rem;color:var(--muted)' });
     f.body.appendChild(W.el('div', { class: 'mc-grid' }, [listing, W.el('div', { class: 'mc-side' }, [
       W.el('div', { class: 'controls' }, [prev, next, end, range, count]), narr])]));
@@ -883,13 +1022,13 @@
         err.hidden = false;
         err.textContent = W.t('mc_err_line', { line: res.error.line }) + ' ' + W.t('mc_err_' + res.error.key, { a: res.error.arg });
         state.res = null;
-        laneBox.hidden = true; verdicts.hidden = true; narr.textContent = ''; range.max = 0; count.textContent = '';
+        show(laneBox, false); show(verdicts, false); narr.textContent = ''; range.max = 0; count.textContent = '';
         [prev, next, end].forEach(function (b) { b.disabled = true; });
         var l = listing.querySelector('.ln[data-ln="' + res.error.line + '"]');
         if (l) l.classList.add('hl-bad');
         return;
       }
-      err.hidden = true; laneBox.hidden = false; verdicts.hidden = false;
+      err.hidden = true; show(laneBox, true); show(verdicts, true);
       state.res = res;
       range.max = res.steps.length - 1;
       go(0);
@@ -911,13 +1050,14 @@
       narr.innerHTML = '';
       narr.appendChild(W.el('span', { class: 'stepno', text: W.t('step_n', { n: i + 1, of: res.steps.length }) + ' · ' + W.t('mc_line', { n: step.line }) }));
       narr.appendChild(W.el('code', { text: state.code.split('\n')[step.line - 1].trim() }));
+      narr.appendChild(W.el('span', { class: 'sr-only', text: ' ' + announce(res, i, legal) }));
       M.MACHINES.forEach(function (k) {
         var sn = step.machines[k], L = lanes[k];
         var r = { verdict: sn.status ? (sn.status.kind === 'unknown' ? 'unknown' : 'stopped') : last ? res.result[k].verdict : 'running',
           status: sn.status };
-        var t = verdictTag(r, legal && k === 'cap', last);
+        var t = verdictTag(r, legal, last);
         L.tag.className = 'tag ' + t[0]; L.tag.textContent = t[1];
-        L.ev.textContent = stepText(res, k, i, legal && k === 'cap');
+        L.ev.textContent = stepText(res, k, i, legal);
         L.mem.innerHTML = '';
         L.mem.appendChild(strip(sn, k, step, sn.ptrs[0]));
         W.focusScroll(L.mem);
@@ -932,7 +1072,10 @@
       });
       range.value = i; count.textContent = (i + 1) + ' / ' + res.steps.length;
       range.setAttribute('aria-valuetext', W.t('step_n', { n: i + 1, of: res.steps.length }));
+      /* a button that disables itself must not take the keyboard focus with it */
+      var had = document.activeElement;
       prev.disabled = i === 0; next.disabled = last; end.disabled = last;
+      if (had && had.disabled && (had === prev || had === next || had === end)) (last ? prev : next).focus();
     }
     function drawVerdicts() {
       var res = state.res, legal = isLegal();
@@ -941,7 +1084,7 @@
       verdicts.appendChild(W.el('p', { class: 'outcome-title', text: W.t('mc_verdicts') }));
       var list = W.el('div', { class: 'mc-vlist' + (row ? ' with-rec' : '') });
       M.MACHINES.forEach(function (k) {
-        var r = res.result[k], t = verdictTag(r, legal && k === 'cap', true);
+        var r = res.result[k], t = verdictTag(r, legal, true);
         var model = W.el('div', { class: 'mc-vcell' }, [W.el('span', { class: 'mc-vh' }, [W.t('mc_th_model') + ' ', W.prov('model')]),
           W.el('span', { class: 'tag ' + t[0], text: t[1] })]);
         if (r.verdict === 'missed') model.appendChild(W.el('ul', { class: 'mc-eff' }, r.effects.map(function (e) {
@@ -962,7 +1105,7 @@
         list.appendChild(W.el('div', { class: 'mc-vrow' }, cells));
       });
       verdicts.appendChild(list);
-      if (row) verdicts.appendChild(W.el('p', { class: 'mc-note', text: W.t('mc_rec_note', { p: state.preset.slice(0, 2) }) }));
+      if (row) verdicts.appendChild(W.el('p', { class: 'mc-note', text: W.t(state.shrink ? 'mc_rec_note' : 'mc_rec_note_off', { p: state.preset.slice(0, 2) }) }));
     }
 
     pick.addEventListener('change', function () {
@@ -970,6 +1113,7 @@
       if (!p) return;
       if (own.parentNode) own.parentNode.removeChild(own);
       state.preset = p.program; ta.value = p.code; load(p.code);
+      W.store.set(KEY, { preset: p.program });
     });
     editBtn.addEventListener('click', function () {
       var open = editor.hidden;
@@ -984,6 +1128,12 @@
         pick.value = '';
       }
       load(ta.value);
+      W.store.set(KEY, state.preset ? { preset: state.preset } : { code: ta.value });
+    });
+    /* a draft is kept as it is typed, so a reload does not lose it */
+    ta.addEventListener('input', function () {
+      var same = presets.filter(function (x) { return x.code === ta.value; })[0];
+      W.store.set(KEY, same ? { preset: same.program } : { code: ta.value });
     });
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runBtn.click(); } });
     shrink.addEventListener('change', function () {
@@ -1000,6 +1150,16 @@
       if (e.key === 'ArrowLeft') { go(state.i - 1); e.preventDefault(); }
     });
     window.addEventListener('resize', function () { M.MACHINES.forEach(function (k) { W.focusScroll(lanes[k].mem); }); });
+    /* the last program this reader ran here: a course program by name, or the text of their own */
+    var saved = W.store.get(KEY, null);
+    if (saved && typeof saved.code === 'string' && saved.code.length < 5000) {
+      state.preset = null; state.code = saved.code;
+      pick.appendChild(own); pick.value = '';
+      editor.hidden = false; editBtn.setAttribute('aria-expanded', 'true');
+    } else if (saved && presets.some(function (x) { return x.program === saved.preset; })) {
+      var sp = presets.filter(function (x) { return x.program === saved.preset; })[0];
+      state.preset = sp.program; state.code = sp.code; pick.value = sp.program;
+    }
     ta.value = state.code;
     load(state.code);
   });

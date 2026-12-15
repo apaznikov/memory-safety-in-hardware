@@ -56,13 +56,13 @@ PAGES = [  # file, nav label, chapter, title, description
      'What a capability is, where its bounds come from, and how freeing an object revokes it.'),
     ('hardware.html', 'Hardware', '3', 'Hardware',
      'Step through five of the bugs Capstone stops, on the heap and the stack, in QEMU and on an FPGA board, and decode the exception each raises.'),
-    ('machine.html', 'Machine', '·', 'The capability machine',
-     'Run a short program on three models side by side, Capstone, AddressSanitizer and plain x86-64, and compare each '
-     'verdict with the recorded runs.'),
     ('limits.html', 'The edges', '4', 'The edges',
      'What capabilities do not catch, what they refuse that ordinary code relies on, and what they cost.'),
     ('asan.html', 'Software checks', '5', 'Software checks: AddressSanitizer',
      'The same programs under AddressSanitizer: what it catches, what it misses, and what it costs.'),
+    ('machine.html', 'Lab', '·', 'The capability machine',
+     'Run a short program on three models side by side, Capstone, AddressSanitizer and plain x86-64, and compare each '
+     'verdict with the recorded runs.'),
     ('exercises.html', 'Exercises', '6', 'Exercises',
      'Decode a fault, fix the bugs, break the detector, and grade a run in your browser.'),
     ('instructors.html', 'Instructors', '', 'For instructors',
@@ -345,7 +345,7 @@ def fb_machine(d):
 def machine_gate(data):
     """The capability machine's model must give every preset's recorded outcome on every machine (machine_model.gate)."""
     problems, compared = MM.gate(data, ROOT)
-    want = len(MM.MACHINES) * len(MM.PRESETS) + sum(len(v[2]) for v in MM.VARIANTS)
+    want = len(MM.MACHINES) * len(MM.PRESETS) + sum(len(v['machines']) for v in MM.VARIANTS)
     if not problems and compared != want:
         problems.append(f'compared {compared} outcomes, expected {want}')
     if problems:
@@ -633,7 +633,7 @@ def page_html(i, page, body, lang, strings):
             continue
         aux = '' if p[2] else ' class="aux"'
         cur = ' aria-current="page"' if p[0] == fname else ''
-        num = f'<span class="n">{p[2]}</span>' if p[2] else ''
+        num = f'<span class="n">{p[2]}</span>' if p[2] and p[2] != '·' else ''   # the lab: in the bar, not numbered
         links.append(f'<a href="{p[0]}"{aux} data-page="{p[0]}"{cur}>{num}{esc(p[1])}'
                      f'<span class="done" aria-hidden="true"></span></a>')
     prev_, next_ = (PG[i - 1] if i > 0 else None), (PG[i + 1] if i + 1 < len(PG) else None)

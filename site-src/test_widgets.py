@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import machine_model as MM   # noqa: E402  the Python twin of js/machine.js
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765').rstrip('/')
-PAGES = ['index.html', 'intro.html', 'bugs.html', 'under-the-hood.html', 'hardware.html', 'machine.html', 'limits.html', 'asan.html',
+PAGES = ['index.html', 'intro.html', 'bugs.html', 'under-the-hood.html', 'hardware.html', 'limits.html', 'asan.html', 'machine.html',
          'exercises.html', 'instructors.html', 'glossary.html']
 fails = []
 
@@ -178,6 +178,7 @@ def main():
         sw = pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')
         check(sw[0] <= sw[1], f'machine.html at 390 px: no horizontal page scroll (scrollWidth {sw[0]})')
         ctx.close()
+        test_nav(b)
         b.close()
     print(f'{len(fails)} failure(s)')
     return 1 if fails else 0
@@ -191,7 +192,7 @@ def test_machine(pg, E, I):
     the records, on every preset and vector; the page must show each preset's verdicts and run a program typed in."""
     shipped = [(p['program'], p['code']) for p in E['machine']['presets']]
     check(shipped == [(p['program'], p['code']) for p in MM.PRESETS], 'machine: data.js ships machine_model.PRESETS')
-    progs = [(p['program'], p['code'], True) for p in MM.PRESETS] + list(MM.VECTORS) + [(n, c, True) for n, c, _ in MM.VARIANTS]
+    progs = [(p['program'], p['code'], True) for p in MM.PRESETS] + list(MM.VECTORS) + [(v['name'], v['code'], True) for v in MM.VARIANTS]
     bad = []
     for name, code, shrink in progs:
         want = json.loads(json.dumps(MM.signature(MM.run(code, shrink))))
@@ -224,6 +225,46 @@ def test_machine(pg, E, I):
     w.locator('.mc-editor .btn.primary').click()
     check(w.locator('.mc-err').is_visible() and I['mc_err_line'].replace('{line}', '2') in w.locator('.mc-err').inner_text(),
           'machine: a syntax error names its line')
+    # the previous program's lanes and verdicts must go, not stay drawn under the error (.mc-lanes sets display: flex)
+    gone = [w.locator(s).bounding_box() for s in ('.mc-lanes', '.mc-verdicts')]
+    check(all(g is None or g['height'] == 0 for g in gone), f'machine: after a syntax error no lanes or verdicts are drawn ({gone})')
+    # Run sits above the text, and the draft survives a reload (this browser only)
+    order = pg.evaluate('''() => { const r = document.querySelector('.mc-editor .btn.primary'), t = document.querySelector('textarea.mc-code');
+                                   return !!(r.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING); }''')
+    check(order, 'machine: the Run button comes before the program text')
+    mine = "p = malloc(8)\np[8] = 'Q'"
+    w.locator('textarea.mc-code').fill(mine)
+    pg.reload()
+    pg.wait_for_timeout(300)
+    w = pg.locator('[data-widget=machine]')
+    check(w.locator('textarea.mc-code').input_value() == mine and w.locator('.mc-pick').input_value() == '',
+          'machine: a typed program is still there after a reload')
+    pg.evaluate("() => localStorage.removeItem('edu-machine-program')")
+    pg.reload()
+    pg.wait_for_timeout(300)
+    w = pg.locator('[data-widget=machine]')
+    check(w.locator('.mc-pick').input_value() == MM.PRESETS[0]['program'], 'machine: with nothing stored it opens on program 01')
+    # the live region names every machine whose state changes, and each memory strip has its contents in words
+    w.locator('.mc-pick').select_option('05-use-after-free')
+    stop = next(s for s in MM.run(MM.PRESETS[4]['code'])['steps'] if s['machines']['cap']['status'])
+    for _ in range(MM.run(MM.PRESETS[4]['code'])['steps'].index(stop)):
+        w.locator('.mc-side .btn').nth(1).click()
+    said = w.locator('.mc-narr .sr-only').inner_text()
+    cause = I['mc_s_cause'].split('{')[0].strip()
+    check(cause in said and 'heap-use-after-free' in said, f'machine: the live region says what each machine did at the stop ({said[:120]})')
+    label = w.locator('.mc-cap svg').get_attribute('aria-label')
+    check('alias' in label and 'b' in label and '0x' in label, f'machine: the Capstone strip describes its memory ({label[:100]})')
+    # legal C reads the same on every machine (09)
+    w.locator('.mc-pick').select_option('09-forged-pointer')
+    w.locator('.mc-side .btn').nth(2).click()
+    check(w.locator('.mc-x86 .mc-lane-head .tag').inner_text() == I['mc_v_legal'], 'machine: 09 on x86-64 reads "' + I['mc_v_legal'] + '"')
+    # stepping onto the last step keeps the keyboard focus on a control
+    w.locator('.mc-pick').select_option('01-heap-overflow')
+    nxt = w.locator('.mc-side .btn').nth(1)
+    nxt.focus()
+    for _ in range(len(MM.run(MM.PRESETS[0]['code'])['steps'])):
+        pg.keyboard.press('Enter')
+    check(pg.evaluate('document.activeElement !== document.body'), 'machine: focus stays on a control at the last step')
     # the stack-narrowing assumption: off, program 10 no longer agrees with its record on Capstone
     w.locator('.mc-pick').select_option('10-overflow-between-locals')
     w.locator('.mc-check input').uncheck()
@@ -235,6 +276,28 @@ def test_machine(pg, E, I):
     w.locator('.mc-listing').focus()
     pg.keyboard.press('ArrowRight')
     check(w.locator('.mc-side .mono').inner_text().startswith('2 /'), 'machine: ArrowRight steps forward')
+
+
+def test_nav(b):
+    """The header: the lab is in the bar, between Chapters 5 and 6 in the pager, and the bar never hides a link it lays
+    out (its scrollbar is invisible, so clipping would be silent)."""
+    for width in (1081, 1240, 1241, 1440, 1920):
+        ctx = b.new_context(viewport={'width': width, 'height': 800})
+        pg = ctx.new_page()
+        pg.goto(f'{BASE}/machine.html')
+        pg.wait_for_timeout(200)
+        n = pg.evaluate('''() => { const c = document.querySelector('.chapters');
+                                   return [c.scrollWidth, c.clientWidth, !!c.querySelector('a[data-page="machine.html"]')]; }''')
+        check(n[0] <= n[1] + 1 and n[2], f'nav at {width} px: the lab link is in the bar and nothing is clipped ({n[0]} > {n[1]})'
+              if n[0] > n[1] + 1 else f'nav at {width} px: the lab link is in the bar and nothing is clipped')
+        ctx.close()
+    ctx = b.new_context()
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/asan.html')
+    check(pg.locator('.pager .next').get_attribute('href') == 'machine.html', 'pager: Chapter 5 leads to the lab')
+    pg.goto(f'{BASE}/machine.html')
+    check(pg.locator('.pager .next').get_attribute('href') == 'exercises.html', 'pager: the lab leads to Chapter 6')
+    ctx.close()
 
 
 if __name__ == '__main__':

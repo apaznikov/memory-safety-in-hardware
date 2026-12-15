@@ -1,0 +1,66 @@
+machine.heap-mixed.clang	SURVIVED EXIT_STATUS:0 
+machine.heap-mixed.asan	==PID==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x… at pc 0x… bp 0x… sp 0x… SUMMARY: AddressSanitizer: heap-buffer-overflow runs/2026-12
+machine.heap-pair.16.clang	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.16.asan	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.24.clang	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.24.asan	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.32.clang	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.32.asan	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.40.clang	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.40.asan	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.48.clang	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.48.asan	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.49.clang	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.49.asan	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.64.clang	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.64.asan	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.96.clang	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.96.asan	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.100.clang	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.100.asan	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.128.clang	SURVIVED EXIT_STATUS:0 
+machine.heap-pair.128.asan	SURVIVED EXIT_STATUS:0 
+machine.reuse-order.clang	SURVIVED EXIT_STATUS:0 
+machine.reuse-order.asan	SURVIVED EXIT_STATUS:0 
+machine.size-same.clang	SURVIVED EXIT_STATUS:0 
+machine.size-same.asan	==PID==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x… at pc 0x… bp 0x… sp 0x… SUMMARY: AddressSanitizer: heap-buffer-overflow runs/2026-12
+machine.stack-between.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-between.asan	==PID==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x… at pc 0x… bp 0x… sp 0x… SUMMARY: AddressSanitizer: stack-buffer-overflow runs/2026-
+machine.stack-pair.1.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.1.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.4.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.4.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.5.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.5.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.8.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.8.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.16.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.16.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.17.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.17.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.24.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.24.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.32.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.32.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.40.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.40.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.48.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.48.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.64.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.64.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.80.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.80.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.96.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.96.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.100.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.100.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.128.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-pair.128.asan	SURVIVED EXIT_STATUS:0 
+machine.stack-underflow.clang	SURVIVED EXIT_STATUS:0 
+machine.stack-underflow.asan	==PID==ERROR: AddressSanitizer: stack-buffer-underflow on address 0x… at pc 0x… bp 0x… sp 0x… SUMMARY: AddressSanitizer: stack-buffer-underflow runs/202
+machine.tcache-link.clang	malloc(): unaligned tcache chunk detected EXIT_STATUS:134 
+machine.tcache-link.asan	==PID==ERROR: AddressSanitizer: heap-use-after-free on address 0x… at pc 0x… bp 0x… sp 0x… SUMMARY: AddressSanitizer: heap-use-after-free runs/2026-12-1
+machine.top-size.clang	malloc(): corrupted top size EXIT_STATUS:134 
+machine.top-size.asan	==PID==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x… at pc 0x… bp 0x… sp 0x… SUMMARY: AddressSanitizer: heap-buffer-overflow runs/2026-12
+machine.uaf-granule.clang	SURVIVED EXIT_STATUS:0 
+machine.uaf-granule.asan	==PID==ERROR: AddressSanitizer: heap-use-after-free on address 0x… at pc 0x… bp 0x… sp 0x… SUMMARY: AddressSanitizer: heap-use-after-free runs/2026-12-1

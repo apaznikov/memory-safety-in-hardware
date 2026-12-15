@@ -2,19 +2,32 @@
 <span class="kicker">Lab</span>
 <h1>The capability machine</h1>
 <p class="lede">Until now every outcome in this tutorial came from a recorded run. Here you can run something yourself:
-pick one of the course's ten programs or write your own, and step through it on three machines at once. They are
+pick one of the tutorial's ten programs or write your own, and step through it on three machines at once. They are
 models, small and explicit, and this page says exactly what each one knows.</p>
 </header>
 
 <h2 id="what">What the machine models</h2>
 <p>A program here is a few lines in a tiny C-like language: allocate an object, take a pointer, compute with it,
 load or store through it, free it, call a function and return. Each line runs on three models. Each model keeps memory
-as bytes and follows a short list of rules. Every rule that decides a verdict is taken from a record, named in
-brackets; the model's own simplifications are listed after the rules.</p>
+as bytes and follows a short list of rules, each taken from a record:</p>
 <ul>
-<li><b>Capstone.</b> Every pointer is a capability: a cursor (the address), bounds [base, end), permissions, a tag and a
-link to its object's lifetime. <code>malloc</code> returns a capability over exactly the bytes requested (programs 01
-and 03: bounds of 16 and 10 bytes). The compiler narrows a local array's capability to the array, also for the
+<li><b>Capstone</b> checks every access through the capability it uses: its tag, its bounds, and its object's
+lifetime.</li>
+<li><b>x86-64 + AddressSanitizer</b> checks every access against shadow memory: redzones around objects, and freed
+memory held in quarantine.</li>
+<li><b>x86-64</b> checks no load or store; glibc checks some of its own bookkeeping in <code>malloc</code> and
+<code>free</code>.</li>
+</ul>
+<p>When a program leaves these rules, for example by freeing a pointer into the middle of an object or by storing far
+outside anything drawn, that machine says "outside the model" rather than guessing.</p>
+<details><summary>Every rule, with its record</summary>
+<p>The records are named in parentheses. Those with a file name are in
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs/2026-12-15/x86-variants">x86-variants</a>,
+where the <code>machine.*</code> runs are C versions of the model's own programs.</p>
+<ul>
+<li><b>Capstone.</b> Every data pointer is a capability: a cursor (the address), bounds [base, end), permissions, a tag
+and a link to its object's lifetime. <code>malloc</code> returns a capability over exactly the bytes requested (programs
+01 and 03: bounds of 16 and 10 bytes). The compiler narrows a local array's capability to the array, also for the
 function's own loads and stores (Chapter 2; program 10's store in <code>main</code> itself is refused).
 <code>free</code> reads the object first and then ends its lifetime, which revokes every copy of its capability; a later
 access, or a second <code>free</code>, is refused with cause 25 (programs 05 and 06). An access outside the bounds is
@@ -22,59 +35,90 @@ refused with cause 28 (01 to 04, and 10); a pointer made from an integer has no 
 Two things are not refused: a function's return revokes nothing (07), and the bounds are the whole object's, not a
 field's (08). Layout: two 16-byte blocks are 32 bytes apart (04), two 16-byte local arrays are adjacent (10), and a
 freed block is handed out again for the same size (05).</li>
-<li><b>x86-64 + AddressSanitizer.</b> Shadow memory marks every byte as usable or not. Each heap block has a 16-byte
-redzone before it, and the bytes after its end up to the next 16-byte boundary are poisoned too (03 is reported at byte
-10), so two 16-byte blocks are 32 bytes apart (04). Freed blocks stay in quarantine and are never handed out again
-here: a use after free is reported (05, where the new object lands elsewhere), and so is a double free (06). Each local
-array is followed by a redzone; with <code>detect_stack_use_after_return</code>, which was on in the recorded runs, a
-returned frame stays poisoned (07). There are no redzones inside an object (08), and an index that jumps over a
+<li><b>x86-64 + AddressSanitizer.</b> Shadow memory marks every byte as accessible or not. Each heap block has a
+16-byte redzone before it, and the bytes after its end up to the next 16-byte boundary are poisoned too (03 is reported
+at byte 10). So two blocks of <i>n</i> bytes are 16 + <i>n</i>, rounded up to 16, apart: 32 bytes for 16-byte blocks
+(04), 48 or 64 for blocks of up to 48 bytes (<code>machine.heap-pair</code>). Blocks of more than 48 bytes get wider
+redzones (<code>machine.heap-pair.49</code> to <code>.128</code>), and blocks of different size classes (1 to 16, 17 to
+32, 33 to 48 bytes) lie in separate regions (<code>machine.heap-mixed</code>). So the model knows the layout only while
+every block is of one class, and says "outside the model" when an access or a distance depends on it. Freed blocks stay
+in quarantine and are never handed out again here: a use after free is reported (05, where the new object lands
+elsewhere), and so is a double free (06). After a <code>free</code>, the poisoned bytes at the end of the block's last
+16 count as freed memory too (<code>machine.uaf-granule</code>: <code>heap-use-after-free</code>). Local arrays lie
+upward in the order they are declared, each in a slot of 16 bytes for an array of up to 4 bytes, 32 for up to 16, and
+<i>n</i> + 32 rounded up to 16 above that (10: <code>a[32]</code>; <code>machine.stack-pair</code>). Each frame starts
+with a 32-byte redzone. A store just before the first array is reported as <code>stack-buffer-underflow</code>
+(<code>machine.stack-underflow</code>), one into the redzone after an array as <code>stack-buffer-overflow</code>
+(<code>machine.stack-between</code>). With <code>detect_stack_use_after_return</code>, which was on in the recorded
+runs, a returned frame stays poisoned (07). There are no redzones inside an object (08), and an index that jumps over a
 redzone into another live object is not reported (04 and 10).</li>
-<li><b>x86-64 with glibc.</b> No check on any load or store: a store lands in whatever is there. <code>malloc</code>
-rounds a small request up to 24 usable bytes and puts an 8-byte size field before each block, so two
-<code>malloc(16)</code> blocks are 32 bytes apart
-(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/out/usable-size.clang.txt">record</a>).
-Writing into the next block's size field makes a later <code>free</code> of that block abort (the
-<code>04-gap.a24</code> to <code>a31</code> runs). A freed block is handed out again for the same size, the most recent
-first (05). <code>free</code> aborts with exit status 134 when the block is still in glibc's cache of freed blocks
-(06), but not when the memory was handed out again in between: then it frees the new object
-(<code>double-free.1</code> and <code>.2</code> in
-<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs/2026-12-15/x86-variants">x86-variants</a>).
-Two 16-byte local arrays are 32 bytes apart (10).</li>
+<li><b>x86-64.</b> No check on any load or store: a store lands in whatever is there. <code>malloc</code> rounds a
+small request up to 24 usable bytes and puts an 8-byte size field before each block, so two <code>malloc(16)</code>
+blocks are 32 bytes apart
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/out/usable-size.clang.txt">usable-size</a>;
+<code>machine.heap-pair</code> for other sizes). Writing an <code>'X'</code> into the next block's size field makes a
+later <code>free</code> of that block abort (the <code>04-gap.a24</code> to <code>a31</code> runs); writing back the
+value already there changes nothing (<code>machine.size-same</code>). Any other value there is outside the model. So is
+a store past the last block, where glibc keeps the size of the rest of the heap (<code>machine.top-size</code>: the next
+<code>malloc</code> aborts), or into the link and key glibc writes into a freed block's first 16 bytes
+(<code>machine.tcache-link</code>). A freed block is handed out again for the same size, the most recent first (05;
+<code>machine.reuse-order</code>). <code>free</code> aborts with exit status 134 when the block is still in glibc's
+cache of freed blocks (06), but not when the memory was handed out again in between: then it frees the new object
+(<code>double-free.1</code> and <code>.2</code>). The cache holds 7 blocks of one size, and a further <code>free</code>
+of that size is outside the model (<code>double-free.3</code>: glibc aborted in another of its routines,
+<code>malloc_consolidate</code>). Two 16-byte local arrays are 32 bytes apart (10).</li>
 </ul>
-<p>The model's own choices, which no record shows: the 16 bytes at the top of each x86-64 and Capstone frame, and on
-x86-64 the 16 bytes below each local array (the spacing program 10 recorded), stand for whatever the compiler keeps there (saved registers, the return address), and the model does not say what overwriting
-them does; ASan's returned frames are never reused; on Capstone, when several checks fail at once, the tag is checked
-first, then the lifetime, then the bounds. What is not modelled: caches, timing and the kernel; the C library beyond <code>malloc</code>, <code>free</code> and
-a byte-by-byte <code>strcpy</code>; the real allocators' layout beyond the rules above (here objects of every size are
-placed in one sequence); glibc's other lists of freed blocks (after seven frees of one size, glibc treats a double free
-differently: <code>double-free.3</code>); and the compiler's own choices, such as removing a store or a fortified
-<code>strcpy</code>. The addresses are the model's, not the recorded ones. When a program leaves these rules, for
-example by freeing a pointer into the middle of an object or by storing far outside anything drawn, that machine says
-<em>outside the model</em> rather than guess.</p>
+<p>The model's own choices, which no record shows:</p>
+<ul>
+<li>the 16 bytes at the top of each x86-64 and Capstone frame, and on x86-64 the 16 bytes below each local array (the
+spacing program 10 recorded; other sizes and other code are laid out differently), stand for whatever the compiler keeps
+there (saved registers, the return address), and the model does not say what overwriting them does;</li>
+<li>ASan's returned frames are never reused, and where ASan puts one call's frame relative to another is outside the
+model;</li>
+<li>a block handed out again keeps the bytes the freed object left there (on x86-64, except the 16 that glibc wrote),
+and reading them counts as an error that was not stopped; no record shows what Capstone's allocator leaves there;</li>
+<li>on Capstone, when several checks fail at once, the tag is checked first, then the lifetime, then the bounds.</li>
+</ul>
+<p>What is not modelled:</p>
+<ul>
+<li>caches, timing and the kernel;</li>
+<li>the C library beyond <code>malloc</code>, <code>free</code> and a byte-by-byte <code>strcpy</code>;</li>
+<li>the real allocators' layout beyond the rules above (on x86-64 and Capstone, objects of every size are placed in one
+sequence);</li>
+<li>glibc's checks of its own lists beyond the ones above;</li>
+<li>the compiler's own choices, such as removing a store or a fortified <code>strcpy</code>;</li>
+<li>text other than ASCII, and whole numbers beyond 2<sup>53</sup> − 1.</li>
+</ul>
+<p>The addresses are the model's, not the recorded ones.</p>
+</details>
 
 <h2 id="run">Run a program</h2>
 <p>Pick a program, then step with the buttons or the arrow keys. Each row is one machine: its memory, a byte per cell,
 and its variables. On Capstone the bracket above the cells is the capability of the pointer the line uses. A cell with a
 red cross is a refused access. Everything the machine shows is labelled <span class="prov model">model</span>; for the
-course's programs, the table at the end puts the <span class="prov rec">recorded</span> outcome next to the model's.</p>
+tutorial's programs, the table at the end puts the <span class="prov rec">recorded</span> outcome next to the model's.
+The last program you ran or typed is kept in this browser, and only there.</p>
 <!--@widget machine-->
 
 <h2 id="language">The language</h2>
-<p>One statement per line. A trailing semicolon, <code>volatile</code> and a type before a new variable
-(<code>char *p = …</code>) are allowed and ignored. <code>//</code> starts a comment.</p>
+<p>One statement per line, in ASCII; a comment, which <code>//</code> starts, may use any letters. A trailing
+semicolon, <code>volatile</code>, <code>const</code> and a type before a new variable (<code>char *p = …</code>) are
+allowed and ignored. The one exception is an unsigned type (<code>size_t</code>, <code>unsigned long</code>,
+<code>uintptr_t</code>): it makes <code>print</code> show the number as C's <code>%zu</code> does. Whole numbers go up
+to 2<sup>53</sup> − 1 either way.</p>
 <div class="table-scroll"><table>
 <tr><th>Statement</th><th>What it does</th></tr>
 <tr><td><code>p = malloc(16)</code></td><td>a heap object of 16 bytes (1 to 128)</td></tr>
 <tr><td><code>struct user { char name[8]; int is_admin; }</code><br><code>u = malloc(sizeof(struct user))</code></td><td>a struct type with fields of <code>char</code>, <code>char[N]</code>, <code>int</code> or <code>long</code>, and a heap object of that type</td></tr>
 <tr><td><code>char a[16]</code></td><td>a local array, in <code>main</code> or in the call it is written in</td></tr>
 <tr><td><code>call f {</code> … <code>}</code></td><td>a call: the lines inside run in <code>f</code>'s stack frame; the <code>}</code> is its return, and its arrays end there</td></tr>
-<tr><td><code>q = p</code>, <code>q = p + 4</code>, <code>d = b - a</code></td><td>a copy, pointer arithmetic (never checked by itself), the distance between two pointers</td></tr>
+<tr><td><code>q = p</code>, <code>q = p + 4</code>, <code>d = (size_t)(b - a)</code></td><td>a copy, pointer arithmetic (never checked by itself), the distance between two pointers</td></tr>
 <tr><td><code>n = (long)p</code>, <code>q = (char *)n</code></td><td>a pointer turned into an integer, and an integer turned into a pointer</td></tr>
 <tr><td><code>p[i] = 'X'</code>, <code>x = p[i]</code></td><td>a one-byte store and load; the index is a number or an integer variable, and may be negative</td></tr>
 <tr><td><code>u-&gt;is_admin = 0</code>, <code>x = u-&gt;is_admin</code></td><td>a field's store and load (all its bytes)</td></tr>
-<tr><td><code>strcpy(p, "text")</code>, <code>strcpy(u-&gt;name, "text")</code></td><td>the text and its terminating NUL, stored one byte at a time</td></tr>
+<tr><td><code>strcpy(p, "text")</code>, <code>strcpy(u-&gt;name, "text")</code></td><td>the text and its terminating NUL, stored one byte at a time (ASCII only)</td></tr>
 <tr><td><code>for (i = 0; i &lt; 17; i++) p[i] = 'A'</code></td><td>a loop of one-byte stores</td></tr>
-<tr><td><code>free(p)</code></td><td>frees the object <code>p</code> points to the start of</td></tr>
+<tr><td><code>free(p)</code></td><td>frees the object whose start <code>p</code> points to</td></tr>
 <tr><td><code>print(p)</code>, <code>print(u-&gt;is_admin)</code>, <code>print(b[0])</code>, <code>print(d)</code></td><td>prints a string (loading it byte by byte), a field, a byte or a number</td></tr>
 </table></div>
 
@@ -89,12 +133,13 @@ wrong.</p>
 changes alice's account while it still exists, and bob's balance stays 0.</p></details></div>
 
 <div class="box try"><span class="label">Task 2</span>
-<p>Find an access that Capstone stops and ASan does not, other than the course's programs.</p>
+<p>Find an access that Capstone stops and ASan does not, other than the tutorial's programs.</p>
 <details><summary>Answer</summary>
 <p>Jump over the redzone into another live object. With three 16-byte blocks <code>a</code>, <code>b</code> and
 <code>c</code>, the store <code>a[64] = 'X'</code> lands on <code>c[0]</code> under ASan and on plain x86-64, so
 neither reports it; Capstone refuses it with cause 28, because <code>a</code>'s capability covers 16 bytes. That is
-the model's answer, not a run; it follows from the rules programs 04 and 10 recorded, with a longer jump. A pointer rebuilt from an integer (09) is the other kind.</p></details></div>
+the model's answer, not a run; it follows from the rules programs 04 and 10 recorded, with a longer jump. Any index
+that lands inside another live object works the same way.</p></details></div>
 
 <div class="box try"><span class="label">Task 3</span>
 <p>Now the reverse: an access ASan stops and Capstone does not.</p>
