@@ -268,11 +268,21 @@
       if (R.kind === 'libc') return { cls: 'caught', text: W.t('sc_v_libc') };
       return mv;
     }
+    /* what a record shows, in its own terms: the exit status, the report and where, the cause and where */
+    function recWhat(R) {
+      var at = R.off !== null && R.off !== undefined ? fmtOff(R.off, NAME(SP.anchor)) : null;
+      if (R.kind === 'survived') return W.t('sc_w_survived', { s: R.status });
+      if (R.kind === 'crash') return W.t('sc_w_crash', { sig: R.signal || '?', s: R.status });
+      if (R.kind === 'libc') return W.t('sc_w_libc', { m: R.message, s: R.status });
+      if (R.kind === 'asan') return W.t(at ? 'sc_w_asan' : 'sc_w_asan_noat', { r: R.report, a: W.t('sc_acc_' + (R.access || 'write')), at: at, s: R.status });
+      if (R.kind === 'fault') return W.t(at ? 'sc_w_fault' : 'sc_w_fault_noat', { c: R.cause, at: at });
+      return '';
+    }
     function prov(k) {
       var R = rec(k), a = agreement(k), out;
       if (R) {
         var key = 'sc_p_rec_' + (k === 'cap' ? (R.board ? 'cap_board' : 'cap') : k);
-        out = { rec: true, src: R.src, note: W.t(key) };
+        out = { rec: true, src: R.src, note: W.t(key, { w: recWhat(R) }) };
         if (R.twin) out.note += ' ' + W.t('sc_p_twin_' + P.slice(0, 2));
         if (a === 'unknown') out.note += ' ' + W.t('sc_p_unknown');
         if (a === 'known') out.note += ' ' + W.t('sc_p_known_' + (SP.known[k] || {})[String(state.v)]);
@@ -314,12 +324,14 @@
         : r.kind === 'exit' ? { stop: false, status: r.status } : null;
       var text = !eo ? W.t('sc_emu_other', { k: r.kind }) : eo.stop ? W.t(eo.off !== null ? 'sc_v_cap' : 'sc_v_cap_free', { c: eo.cause, at: fmtOff(eo.off, an) })
         : W.t('sc_emu_exit', { s: eo.status });
-      box.appendChild(document.createTextNode(text + ' · '));
       var mOff = null;
       if (ms && ms.kind === 'cause') { var A = at('cap', last()); mOff = A.bad ? A.bad.addr - mk.base : null; }
       var same = !eo || mr.verdict === 'unknown' ? null
         : eo.stop ? (!!ms && ms.kind === 'cause' && ms.code === eo.cause && (eo.off === null || mOff === null || eo.off === mOff))
           : (!ms && eo.status === 0);
+      /* the same place: named as the model names it (b[0] rather than a−16) */
+      if (same && eo.stop) text = modelVerdict(at('cap', last())).text;
+      box.appendChild(document.createTextNode(text + ' · '));
       if (same === null) box.appendChild(document.createTextNode(W.t('sc_emu_nomodel')));
       else if (same) { box.appendChild(document.createTextNode(W.t('sc_emu_agrees'))); box.classList.add('sc-emu-agrees'); }
       else {
@@ -355,7 +367,7 @@
           ctlBox.appendChild(b);
         });
         ctl = ctlBox.firstChild;
-        return W.el('div', { class: 'sc-n sc-n-choice' }, [W.el('span', { class: 'sc-nlbl', text: W.t('sc_c_' + P.slice(0, 2)) }), ctlBox]);
+        return W.el('div', { class: 'sc-n sc-n-choice sc-ctl' }, [W.el('span', { class: 'sc-nlbl', text: W.t('sc_c_' + P.slice(0, 2)) }), ctlBox]);
       }
       var lo = SP.control.lo, hi = SP.control.hi;
       ctl = W.el('input', { id: id, type: 'range', min: lo, max: hi, value: state.v });
@@ -365,7 +377,7 @@
       less.addEventListener('click', function () { setV(+state.v - 1, true); });
       more.addEventListener('click', function () { setV(+state.v + 1, true); });
       ctl.addEventListener('input', function () { setV(+ctl.value, false); });
-      ctl.addEventListener('change', function () { say(); });
+      ctl.addEventListener('change', function () { ensureEmu(); say(); });
       ticks = W.el('div', { class: 'sc-ticks' });
       var tv = (SP.control.ticks || []).concat([+recV.x86]).sort(function (a, b) { return a - b; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
       tv.forEach(function (v) {
@@ -375,7 +387,7 @@
         b.addEventListener('click', function () { setV(v, true); });
         ticks.appendChild(b);
       });
-      return W.el('div', null, [
+      return W.el('div', { class: 'sc-ctl' }, [
         W.el('div', { class: 'sc-n' }, [W.el('label', { for: id, class: 'sc-nlbl', text: W.t('sc_c_' + P.slice(0, 2)) }), ctlOut]),
         W.el('div', { class: 'sc-slider' }, [less, ctl, more]), ticks]);
     }
@@ -422,8 +434,7 @@
       state.v = String(v);
       state.data = compute(state.v);
       go(last());
-      ensureEmu();
-      if (announce) say();
+      if (announce) { ensureEmu(); say(); }
     }
     function go(fr) { state.frame = Math.max(0, Math.min(last(), fr)); draw(); }
     function play(user) {
@@ -497,18 +508,20 @@
       var head = F.end ? W.t('sc_h_end') : F.j !== null && st0.op === 'fill' ? 'i = ' + (F.j - 1)
         : F.j !== null ? W.t('sc_h_byte', { l: cLine(st0.line), j: F.j - 1 }) : W.t('sc_h_line', { l: cLine(st0.line) });
       narr.appendChild(W.el('span', { class: 'stepno', text: head }));
-      var said = visible().map(function (k) { return sentence(k, fr); });
+      var recLine = function (R) {
+        return R.kind === 'survived' ? W.t('sc_e_rec_survived') : R.kind === 'crash' ? W.t('sc_e_rec_crash', { s: R.status }) :
+          R.kind === 'asan' ? W.t('sc_e_rec_asan', { r: R.report, a: W.t('sc_acc_' + (R.access || 'write')) }) : W.t('sc_e_rec_other');
+      };
+      /* a recorded case the model gets wrong (KNOWN): the end says what the run did, not what the model says */
+      var said = visible().map(function (k) { return F.end && rec(k) && agreement(k) === 'known' ? recLine(rec(k)) : sentence(k, fr); });
       if (said.length > 1 && said.every(function (x) { return x === said[0]; })) narr.appendChild(W.el('p', { class: 'sc-say' }, [W.el('b', { text: W.t('sc_all') + ': ' }), said[0]]));
       else visible().forEach(function (k, j) { if (said[j]) narr.appendChild(W.el('p', { class: 'sc-say' }, [W.el('b', { text: W.t(MS[k]) + ': ' }), said[j]])); });
       if (!state.shown) narr.appendChild(W.el('p', { class: 'sc-say muted', text: W.t(SP.grid ? 'sc_narr_cover' : 'sc_narr_cover_ask') }));
       /* the record of this case, when it did what the model cannot say */
       if (F.end) visible().forEach(function (k) {
-        var R = rec(k), a = agreement(k);
-        if (R && (a === 'unknown' || a === 'known')) {
-          var t = R.kind === 'survived' ? W.t('sc_e_rec_survived') : R.kind === 'crash' ? W.t('sc_e_rec_crash', { s: R.status }) :
-            R.kind === 'asan' ? W.t('sc_e_rec_asan', { r: R.report, a: W.t('sc_acc_' + (R.access || 'write')) }) : W.t('sc_e_rec_other');
-          narr.appendChild(W.el('p', { class: 'sc-say' }, [W.el('b', { text: W.t(MS[k]) + ': ' }), t, ' ', W.prov('rec')]));
-        }
+        var R = rec(k);
+        if (R && agreement(k) === 'unknown')
+          narr.appendChild(W.el('p', { class: 'sc-say' }, [W.el('b', { text: W.t(MS[k]) + ': ' }), recLine(R), ' ', W.prov('rec')]));
       });
     }
 
@@ -595,7 +608,8 @@
           var rq = regs[rr * ROW + q];
           if ((rr === 0 && q === 0) || regKey(rq) !== regKey(regs[rr * ROW + q - 1])) starts.push({ q: q, r: rq });
         }
-        var olbl = off0 === 0 ? an : (off0 < 0 ? '−' + (-off0) : '+' + off0);
+        /* on a phone the object's name stands under its offset already: row 0 reads +0 there */
+        var olbl = off0 === 0 ? (narrow ? '+0' : an) : (off0 < 0 ? '−' + (-off0) : '+' + off0);
         var two = narrow && starts.length;
         s.appendChild(W.svg('text', { class: 'addr sc-off', x: x0 - (narrow ? 6 : 14), y: y + CH / 2 + (two ? -2 : 4), 'text-anchor': 'end', text: olbl }));
         var label = starts.map(function (st) { return st.q ? W.t('sc_from', { r: regLabel(st.r), o: fmtOff(off0 + st.q, '') }) : regLabel(st.r); }).join(' · ');
@@ -670,7 +684,8 @@
     }
     function regShort(r) { return r.key === 'obj' ? regLabel(r) : r.key === 'frame' ? W.t('sc_r_frame_s') : W.t('sc_r_' + r.key); }
     function regGloss(r) {
-      if (r.key === 'obj') return W.t(r.o.state === 'freed' ? 'sc_g_freed' : r.o.state === 'dead' ? 'sc_g_dead' : r.o.where === 'stack' ? 'sc_g_local' : 'sc_g_obj', { n: r.o.hi - r.o.lo });
+      if (r.key === 'obj') return W.t(r.o.state === 'freed' ? 'sc_g_freed' : r.o.state === 'dead' ? 'sc_g_dead' : r.f ? 'sc_g_field'
+        : r.o.where === 'stack' ? 'sc_g_local' : 'sc_g_obj', { n: r.f ? r.f.size : r.o.hi - r.o.lo });
       var key = 'sc_g_' + r.key, s = W.t(key);
       return s === key ? '' : s;
     }

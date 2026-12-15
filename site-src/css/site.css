@@ -946,6 +946,7 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 .sc-svg .sc-st-asan { --stamp-ink: var(--sw); }
 .sc-svg .sc-sep { stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; }
 .sc-svg .cell.sc-c-frame { fill: var(--panel-2); stroke-dasharray: 1 2; }
+.sc-svg .cell.sc-c-frame.written { fill: var(--access-soft); stroke: var(--access); stroke-dasharray: none; }
 .sc-svg .cell-txt.sc-hex { font-size: 11.5px; font-weight: 500; } .sc-svg.narrow .cell-txt.sc-hex { font-size: 9px; }
 .sc-svg .sc-capbox.revoked { fill: none; stroke: var(--revoked); stroke-dasharray: 6 4; }
 .sc-svg .sc-captab.revoked { stroke: var(--revoked); } .sc-svg .sc-captxt.revoked { fill: var(--revoked); }
@@ -987,6 +988,7 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
   .sc-grid { grid-template-columns: 1fr; gap: 14px; }
   .sc-left { display: contents; }
   .sc-grid > * , .sc-left > * { order: 0; }
+  .sc-ctl:not(.sc-n) { display: contents; }
   .sc-code { order: 1; } .sc-n { order: 2; } .sc-slider { order: 3; } .sc-ticks { order: 4; } .sc-transport { order: 5; }
   .sc-right { order: 6; } .sc-narr { order: 7; }
 }

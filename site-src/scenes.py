@@ -226,6 +226,11 @@ def public(data):
     if not usable:
         raise SceneError(f'{var}/usable-size.clang.txt: no "malloc(16): N usable bytes" line')
     facts = {'usable16': int(usable[1])}
+    res = MM.run('p = malloc(16)')
+    snap = res['steps'][-1]['machines']['x86']
+    model_usable = sum(g['hi'] - g['lo'] for g in snap['segs'] if g['kind'] in ('obj', 'spare'))
+    if model_usable != facts['usable16']:
+        raise SceneError(f'usable-size.clang says malloc(16) has {facts["usable16"]} usable bytes, the x86 model {model_usable}')
     for sp in SPECS:
         prog = sp['program']
         vals = values(sp)
