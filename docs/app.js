@@ -42,10 +42,23 @@
     return s;
   }
   function hex(n) { return '0x' + Math.round(n).toString(16); }
+  /* Keys carry this tutorial's own prefix: on a host shared with other tutorials (one origin), a generic prefix would
+     collide. Readers of the GitHub Pages site kept their progress under 'edu-'; it moves over once, there only. */
+  var PFX = 'msih-';
   var store = {
-    get: function (k, d) { try { var v = localStorage.getItem('edu-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem('edu-' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+    get: function (k, d) { try { var v = localStorage.getItem(PFX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
   };
+  (function movePrefix() {
+    try {
+      if (!/github\.io$/.test(location.hostname) || localStorage.getItem(PFX + 'moved') !== null) return;
+      ['schema', 'predictions', 'quiz', 'resume', 'theme', 'machine-program'].forEach(function (k) {
+        var v = localStorage.getItem('edu-' + k);
+        if (v !== null && localStorage.getItem(PFX + k) === null) localStorage.setItem(PFX + k, v);
+      });
+      localStorage.setItem(PFX + 'moved', '1');
+    } catch (e) { /* private mode */ }
+  })();
   /* Readers of the earlier version have answers stored under the old program numbers (before run 3, 15 December 2026).
      Predictions move to the new names; quiz answers are dropped, because several quizzes were rewritten. */
   (function migrate() {
@@ -56,7 +69,7 @@
     var p = store.get('predictions', null), q = {};
     if (p) Object.keys(p).forEach(function (k) { var i = k.lastIndexOf(':'), n = k.slice(0, i); q[(OLD[n] || n) + k.slice(i)] = p[k]; });
     if (p) store.set('predictions', q);
-    try { localStorage.removeItem('edu-quiz'); } catch (e) { /* private mode */ }
+    try { localStorage.removeItem(PFX + 'quiz'); } catch (e) { /* private mode */ }
     store.set('schema', 3);
   })();
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -318,7 +331,7 @@
         var next = effective() === 'dark' ? 'light' : 'dark';
         root.setAttribute('data-theme', next);
         W.store.set('theme-raw', next);
-        try { localStorage.setItem('edu-theme', next); } catch (e) { /* ignore */ }
+        try { localStorage.setItem('msih-theme', next); } catch (e) { /* ignore */ }
         label();
       });
     }
