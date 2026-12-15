@@ -46,7 +46,7 @@ ACK = ('This material was developed with the help of AI tools (Claude); we thank
        'enabling access to them.')
 PAGES = [  # file, nav label, chapter, title, description
     ('index.html', 'Start', '', 'Memory safety in hardware',
-     'An interactive tutorial: C memory errors run on Capstone, a RISC-V processor that checks every pointer in hardware.'),
+     'An interactive tutorial: C memory errors run on Capstone, a RISC-V processor that checks every data pointer in hardware.'),
     ('intro.html', 'Why', '0', 'Why memory safety',
      'What a memory-safety error is, why it matters, the defences in use today, and where this tutorial fits.'),
     ('bugs.html', 'The bugs', '1', 'The bugs',
@@ -55,7 +55,7 @@ PAGES = [  # file, nav label, chapter, title, description
     ('under-the-hood.html', 'Under the hood', '2', 'Under the hood',
      'What a capability is, where its bounds come from, and how freeing an object revokes it.'),
     ('hardware.html', 'Hardware', '3', 'Hardware',
-     'Step through five of the bugs Capstone stops, on the heap and the stack, in QEMU and on an FPGA board, and decode the exception each raises.'),
+     'Step through five of the bugs Capstone stops, on the heap and the stack, in QEMU and on an FPGA board, decode the exception each raises, and see program 10\'s store refused inside one function.'),
     ('limits.html', 'The edges', '4', 'The edges',
      'What capabilities do not catch, what they refuse that ordinary code relies on, and what they cost.'),
     ('asan.html', 'Software checks', '5', 'Software checks: AddressSanitizer',
@@ -64,10 +64,10 @@ PAGES = [  # file, nav label, chapter, title, description
      'Run a short program on three models side by side, Capstone, AddressSanitizer and plain x86-64, and compare each '
      'verdict with the recorded runs.'),
     ('exercises.html', 'Exercises', '6', 'Exercises',
-     'Decode a fault, fix the bugs, break the detector, and grade a run in your browser.'),
+     'Decode a fault, fix the bugs, predict a program never run on Capstone, find a bug Capstone misses, and check a result.'),
     ('instructors.html', 'Instructors', '', 'For instructors',
      'Learning objectives, lesson plans, an answer key and a printable handout.'),
-    ('glossary.html', 'Glossary', '', 'Glossary', 'Every term the tutorial uses, in one place.'),
+    ('glossary.html', 'Glossary', '', 'Glossary', 'The tutorial\'s terms, in one place.'),
 ]
 JS_ORDER = ['core', 'theme', 'memstrip', 'replay', 'hero', 'lab', 'timeline', 'decoder', 'splice', 'asmx', 'grader',
             'quiz', 'charts', 'machine']
@@ -254,7 +254,7 @@ def classify_x86(m, r, legal):
     if m == 'asan' and r['asan']:
         return {'cls': 'caught', 'text': bt('mx_reported', 'reported: ') + r['asan'], 'kind': 'caught', 'report': r['asan']}
     if r['libc']:
-        return {'cls': 'caught', 'text': bt('mx_libc', 'aborted by libc'), 'kind': 'caught', 'libc': True}
+        return {'cls': 'caught', 'text': bt('mx_libc', 'aborted by glibc'), 'kind': 'caught', 'libc': True}
     if legal:
         return {'cls': 'plain', 'text': bt('mx_legal', 'runs, as C allows'), 'kind': 'legal'}
     if r['survived']:
@@ -310,7 +310,7 @@ def fb_hero(d):
     rows = [('p[15] = \'A\'', bt('allowed', 'allowed'), '01-heap-overflow')]
     # the other three accesses are left as questions here too: the reader predicts them at the end of Chapter 1
     for code in ("p[16] = 'A'", "free(p); p[0] = 'A'", "p = (char *)addr; p[0] = 'A'"):
-        rows.append((code, '?', bt('hero_nojs_later', 'the program in Chapter 1, its run in Chapter 3')))
+        rows.append((code, '?', bt('hero_nojs_later', 'the program in Chapter 1, its run in Chapter 3 or 4')))
     body = ''.join(f'<tr><td><code>{esc(c)}</code></td><td>{esc(r)}</td><td>{esc(g)}</td></tr>' for c, r, g in rows)
     return (f'<div class="table-scroll"><table><tr><th>{bt("th_access", "Access through p")}</th><th>{bt("th_on_cap", "On Capstone")}</th>'
             f'<th>{bt("th_recorded_by", "Outcome recorded by (a similar access)")}</th></tr>'
@@ -328,7 +328,7 @@ def fb_machine(d):
                 return bt('mx_refused' if prog in legal else 'mx_stopped', 'refused: cause' if prog in legal else 'stopped: cause') + f' {st["code"]}'
             if st['kind'] == 'asan':
                 return bt('mx_reported', 'reported: ') + st['code']
-            return bt('mx_libc', 'aborted by libc')
+            return bt('mx_libc', 'aborted by glibc')
         if prog in legal and r['verdict'] == 'clean':
             return bt('mx_legal', 'runs, as C allows')
         return bt('mx_not_stopped', 'not stopped')
