@@ -26,7 +26,7 @@ stale pointer and ran to the end, with no report:</p>
 <!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.asan-no-quarantine.txt 1-2-->
 <p>With the quarantine off, program 06's double free was still reported, under another name ("attempting free on
 address which was not malloc()-ed"). A double free that comes after the memory was handed out again would release its
-new owner's object instead (reasoned). We ran that case only without ASan, where glibc did not catch it and the
+new owner's object instead <span class="prov reason">reasoned</span>. We ran that case only without ASan, where glibc did not catch it and the
 program ran to the end (Chapter 1).</p>
 
 <h2 id="neighbour">Program 04: an index that jumps</h2>
@@ -37,7 +37,7 @@ Q: With ASan's default options, which of these stores would ASan report?
 * a[16] = 'X': the byte just past a.
 - a[distance] = 'X' as in 04, but with b allocated before a.
 - The same jump from one local array into the next on the stack, as program 10 makes.
-A: ASan asks whether a byte may be accessed. a[16] is the first byte after a and lies in a redzone; program 01 makes this store, its 17th byte, and ASan reported it as heap-buffer-overflow. With b allocated first, the index still lands on b[0], a byte that may be accessed, and that run ended normally (record <code>04-reversed.asan</code> in <code>runs/2026-12-15/x86-variants/</code>). Program 10's arrays lie 32 bytes apart with a redzone between them (the frame layout is in its <code>asan-pointer-pairs</code> record). Its index jumps over the redzone in the same way and was not reported (record <code>asan-x86/10-overflow-between-locals</code>). On Capstone all three stores go through a's capability, which ends at a[15]. The stores of 01 and 10 were refused in the recorded runs, and the reversed layout would be refused too (reasoned, not run on Capstone). ASan's pointer-pair check, off by default, stops 04 and 10 at <code>b - a</code>, before the store (below).
+A: ASan asks whether a byte may be accessed. a[16] is the first byte after a and lies in a redzone; program 01 makes this store, its 17th byte, and ASan reported it as heap-buffer-overflow. With b allocated first, the index still lands on b[0], a byte that may be accessed, and that run ended normally (record <code>04-reversed.asan</code> in <code>runs/2026-12-15/x86-variants/</code>). Program 10's arrays lie 32 bytes apart with a redzone between them (the frame layout is in its <code>asan-pointer-pairs</code> record). Its index jumps over the redzone in the same way and was not reported (record <code>asan-x86/10-overflow-between-locals</code>). On Capstone all three stores go through a's capability, which ends at a[15]. The stores of 01 and 10 were refused in the recorded runs, and the reversed layout would be refused too <span class="prov reason">reasoned</span>. ASan's pointer-pair check, off by default, stops 04 and 10 at <code>b - a</code>, before the store (below).
 <!--@end-->
 <details><summary>The recorded ASan run of 04, and Capstone's</summary><!--@log asan 04-overflow-into-neighbour--><!--@log qemu 04-overflow-into-neighbour--></details>
 <details><summary>After you answer: an ASan check that is off by default</summary>
@@ -59,9 +59,8 @@ belongs to had ended.</p>
 <div class="box check"><span class="label">Checkpoint</span>
 <p>For a use after free, name a way to get past a check that only asks "may this byte be accessed?".</p>
 <details><summary>Answer</summary><p>Wait until the freed memory leaves quarantine and is handed out again. The stale
-pointer then leads into valid, newly allocated memory, and the check has nothing to object to. The run with the
-quarantine switched off, above, shows this with the same address and no report. Waiting the quarantine out was not
-run; it follows from how the check is defined. A capability's lifetime does not come back when the memory
+pointer then leads into valid, newly allocated memory, and the check has nothing to object to <span class="prov reason">reasoned</span>. The run with the
+quarantine switched off, above, shows this with the same address and no report. A capability's lifetime does not come back when the memory
 does.</p></details></div>
 
 <h2 id="matrix">The ten programs, four machines</h2>

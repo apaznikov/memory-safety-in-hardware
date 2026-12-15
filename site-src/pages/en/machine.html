@@ -178,8 +178,8 @@ and 02 again. Which verdicts change, and why?</p>
 <details><summary>Answer</summary>
 <p>Capstone no longer stops either of them, and the table marks both as differing from the record. Without narrowing,
 a local array's pointer is the stack pointer's capability, which reaches all of the stack, so <code>a[d]</code> in 10
-reaches <code>b</code> and the copy in 02 runs into the rest of the frame. The two x86-64 machines do not change. This
-is reasoned, not run, because every recorded image was compiled with narrowing on (Chapter 2). Stopping these two
+reaches <code>b</code> and the copy in 02 runs into the rest of the frame <span class="prov reason">reasoned</span>. Every recorded image was compiled with
+narrowing on (Chapter 2). The two x86-64 machines do not change. Stopping these two
 programs is the compiler's work as much as the hardware's.</p></details></div>
 
 <h2 id="lab2">Lab 2: the in-browser emulator (the recorded images)</h2>

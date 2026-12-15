@@ -39,7 +39,7 @@ function's first argument arrives in <code>a0</code>, its second in <code>a1</co
 <tr><td><code>s0</code>–<code>s11</code><small><code>x8</code>, <code>x9</code>, <code>x18</code>–<code>x27</code></small></td><td>Registers a function keeps across calls. <code>s0</code> is often the frame pointer.</td></tr>
 <tr><td><code>t0</code>–<code>t6</code><small><code>x5</code>–<code>x7</code>, <code>x28</code>–<code>x31</code></small></td><td>Scratch registers.</td></tr>
 <tr><td><code>sp</code><small><code>x2</code></small></td><td>The stack pointer. Stack buffers' capabilities are carved out of its
-capability. No record shows that capability's bounds; in our reading it covers the whole stack.</td></tr>
+capability, which covers the whole stack <span class="prov reason">reasoned</span>.</td></tr>
 <tr><td><code>gp</code><small><code>x3</code></small></td><td>In these programs, a capability for the program's image: its code, constants and
 global data. Pointers to string constants and global variables are made from it (<code>scc</code>, then
 <code>shrink</code>).</td></tr>
@@ -204,7 +204,7 @@ the register <code>zero</code>, which discards whatever is written to it. The lo
 second <code>free</code> the pointer belongs to an ended lifetime, so this load, the third instruction, is refused
 before <code>free</code> has updated anything; the recorded fault is at this instruction. The double free is caught
 because this allocator's <code>free</code> reads the object before changing it. An allocator whose <code>free</code>
-did not touch the object first would get no refusal at this point (reasoned, not run).</p>
+did not touch the object first would get no refusal at this point <span class="prov reason">reasoned</span>.</p>
 
 <div class="box check"><span class="label">Checkpoint</span>
 <p>Who decides a heap object's bounds, who decides a stack buffer's bounds, who ends an object's lifetime, and who

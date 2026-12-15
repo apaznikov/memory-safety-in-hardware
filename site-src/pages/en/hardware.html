@@ -34,7 +34,7 @@ ordinary library code compiled for Capstone, and it was handed a capability endi
 <code>a</code>, and <code>a</code>'s capability does not reach <code>b</code>. The check uses the bounds of the pointer
 the store goes through, and the location of <code>b</code> plays no part. An index outside <code>a</code>'s 16 bytes
 is outside them wherever <code>b</code> lies, so with <code>b</code> allocated first the store would also be refused
-(reasoned from the bounds check, not run; on Capstone only the order in the listing was run).</p>
+<span class="prov reason">reasoned</span>.</p>
 <!--@widget replay 04-overflow-into-neighbour-->
 
 <h2 id="uaf">05 · Use after free: right bounds, ended lifetime</h2>
@@ -73,11 +73,7 @@ image, and adding <code>0x10000</code> gives the address to look up in the disas
 <!--@widget decoder-->
 <!--@ifboard--><p>On the FPGA board, <!--@val board_summary.same--> of <!--@val board_summary.total--> programs (the ten programs of
 Chapter 1 and their <!--@val fixed_summary.total--> fixed versions) ended as in QEMU, with the same exit status and,
-for every fault, the same cause, instruction offset and address. The process ids match too in these two runs. In our
-reading, the same script started the same programs in the same order after a fresh boot, so the kernel handed out the
-same numbers. Nothing guarantees that, so the comparison does not count them. The timestamps at the start of the
-kernel's lines differ, because boot timing differs between the machines; only the order and the outcomes are
-compared. The site generator refuses to publish this page if any program ends differently.</p><!--@else-->
+for every fault, the same cause, instruction offset and address. Process ids and timestamps are not compared. The site generator refuses to publish this page if any program ends differently.</p><!--@else-->
 <p class="box note"><span class="label">FPGA run pending</span> This version's programs are pre-registered for a run
 on the FPGA board; until it lands, the comparison shows QEMU only. In this tutorial's first version, every program that
 ran on both machines ended as in QEMU (<a href="v1/hardware.html">version 1</a>).</p><!--@endif-->

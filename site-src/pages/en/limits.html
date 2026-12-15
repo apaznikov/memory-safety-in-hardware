@@ -3,7 +3,7 @@
 <h1>The edges</h1>
 <p class="lede">A capability belongs to a pointer, not to bytes of memory, and it covers a whole object. That decides
 which bugs capabilities catch, which they miss, and which ordinary C code they refuse. Every program on this page was
-run.</p>
+run; claims marked <span class="prov reason">reasoned</span> were not.</p>
 </header>
 <p class="revisit">The programs here are the ten from <a href="bugs.html">Chapter 1</a>, run again; their numbers stay the same.</p>
 
@@ -22,10 +22,8 @@ sizes was not measured.</p>
 Every byte it writes is inside the struct, and the struct is one object with one capability. Capstone let it through,
 and so did the clang build on x86-64, with and without ASan:</p>
 <!--@widget replay 08-intra-object-->
-<p>Ubuntu's gcc defines <code>_FORTIFY_SOURCE</code> by default, and its x86-64 build does stop this bug (Chapter 1
-has the runs). Our reading, which the runs do not show, is that gcc's fortified <code>strcpy</code> was given the size
-of the 8-byte field. Such a check covers library calls whose destination size the compiler can see. Ordinary stores
-are outside it.</p>
+<p>Ubuntu's gcc defines <code>_FORTIFY_SOURCE</code> by default, and its x86-64 build does stop this bug. Chapter 1
+has the runs and explains what such a check covers (program 08's question).</p>
 <!--@quiz q-lim-07
 Q: Could the compiler have given u->name its own, narrower capability before passing it to strcpy?
 - No: a capability cannot be narrower than the allocation it came from.
@@ -71,7 +69,7 @@ public ISA reference says that each memory location holds either an integer or a
 be confused. This is a narrow kind of type safety. The hardware tells a capability from data, but it does not tell one
 C type from another. To the hardware, program 08's <code>name</code> field and its <code>is_admin</code> flag are both
 plain bytes, and reading one struct of plain data as another of the same size passes every check, as long as neither
-has a pointer where the other has data (reasoned, not run).</p>
+has a pointer where the other has data <span class="prov reason">reasoned</span>.</p>
 <h3 id="forged">Legal C that Capstone refuses <span class="tag legal">compatibility</span></h3>
 <p>Program 09 is legal C. The C standard promises that a valid pointer converted to <code>uintptr_t</code> and back
 compares equal to the original (<a href="https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf">C11 draft
@@ -98,15 +96,13 @@ compiled programs save the return address with <code>sd</code>, an ordinary 8-by
 capability stores (<code>stc</code>) of the saved registers. They call functions through addresses computed as plain
 integers (<code>auipc</code>, then <code>jalr</code>). Program 08's <code>main</code>:</p>
 <!--@excerpt runs/2026-12-15/disasm/08-main.capstone.txt 2-4 12-15 hl=3,15-->
-<p>The programs were built with the compiler option <code>-capstone-gp-free</code>, which
-<code>runs/2026-12-15/compiler-view/README.md</code> lists among the build's code-generation options. The compiler's
-source describes it this way: "intra-domain calls and returns lower to plain jal/jalr that stay inside PCC
-(bounds-checked on fetch)". The option is off by default; without it the compiler calls through a code capability
-(<code>CJALR</code>) and saves <code>ra</code> as a capability. Every recorded image was built with it. PCC is the
-capability the processor fetches instructions through. A bug that overwrote a saved return address, or a function
-pointer kept in memory, could therefore send control to any instruction within PCC's bounds, but not outside them.
-This is reasoned from the listings and the compiler's description, not run. No program here overwrites a code
-pointer, and PCC's bounds are not in the records.</p>
+<p>These programs were compiled so that calls and returns use plain integer addresses. By default the compiler would
+call through a code capability (<code>CJALR</code>) and save <code>ra</code> as one. The option that changes this,
+<code>-capstone-gp-free</code>, is off by default, and every recorded image was built with it
+(<code>runs/2026-12-15/compiler-view/README.md</code>). The processor still fetches every instruction through PCC,
+the capability for the program's code. A bug that overwrote a saved return address, or a function pointer kept in
+memory, could therefore send control to any instruction within PCC's bounds, but not outside them <span class="prov reason">reasoned</span>. No program
+here overwrites a code pointer, and PCC's bounds are not in the records.</p>
 
 <h2 id="crash">Stopped is not the same as safe</h2>
 <p>Every bug that Capstone stopped ended the program with a signal. For security this is what counts, because an
@@ -118,9 +114,8 @@ bug can still take the service down, and a program that must keep running has to
 <p>This tutorial measures only correctness, so it shows no performance numbers for Capstone. The records still show
 three costs. Every data pointer is 16 bytes instead of 8, and the compiled code saves and restores them 16 bytes at a
 time. The compiler adds <code>shrink</code> instructions for stack objects and global addresses. And
-<code>free</code> revokes. Our reading of the public ISA reference
-(<a href="https://github.com/project-starch/capstone-spec">Capstone-RISC-V specification</a>) adds two costs that the
-records do not show. Every access through a capability also checks that the capability has not been revoked (its
+<code>free</code> revokes. Two more costs follow from the public ISA reference
+(<a href="https://github.com/project-starch/capstone-spec">Capstone-RISC-V specification</a>) <span class="prov reason">reasoned</span>. Every access through a capability also checks that the capability has not been revoked (its
 <code>valid</code> field), and the reference notes that an implementation may keep that field apart from the
 capability. Memory also has to record which locations hold a capability and which hold plain data. ASan's cost, which
 we did measure on our x86-64 host, is in <a href="asan.html#cost">Chapter 5</a>.</p>
@@ -135,19 +130,18 @@ processor's own implementation belongs on the list too.</p>
 <p>The allocator also decides what a reused block still holds. The records do not show whether Capstone's
 <code>malloc</code> or <code>free</code> clears freed memory, or the capabilities stored in it. A program that reads a
 new block before writing it reads whatever the previous owner left there, and no check applies, because the read is
-inside the new block's bounds and its lifetime has not ended (reasoned, not run). The capability machine, a model,
+inside the new block's bounds and its lifetime has not ended <span class="prov reason">reasoned</span>. The capability machine, a model,
 lets such a read through.</p>
 <p>Arena and pool allocators carve their own objects out of one <code>malloc</code> block and hand out pointers derived
 from that block's capability. Every object carved from it shares the block's bounds and lifetime. An overflow from one
-object into the next stays inside the bounds, and the program's own "free" of one object revokes nothing (reasoned,
-not run). To give each object its own bounds, such an allocator would have to narrow each pointer itself, with
+object into the next stays inside the bounds, and the program's own "free" of one object revokes nothing
+<span class="prov reason">reasoned</span>. To give each object its own bounds, such an allocator would have to narrow each pointer itself, with
 <code>shrink</code>; none of this tutorial's programs does.</p>
 
 <h2 id="cheri">Capstone and CHERI</h2>
 <p>Capstone belongs to a family of capability architectures, of which CHERI is the best known (Chapter 0). Both give
 each pointer its bounds. They differ in several places this tutorial touches. None of the ten programs was run on a
-CHERI system. Every statement about CHERI in this list comes from CHERI's own documents; what it would mean for a program here is
-reasoned, not run.</p>
+CHERI system. Every statement about CHERI in this list comes from CHERI's own documents.</p>
 <ul>
 <li><b>Rounded bounds.</b> CHERI stores bounds in compressed form, so the bounds of an allocation may include padding
 beyond the requested size; the padding still reaches no other allocation, and allocations above a few kilobytes may
@@ -161,10 +155,10 @@ for.</li>
 only through a capability that permits storing local ones. Software can use this to enforce a policy such as "stack
 capabilities cannot be written to global data structures" (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-987.pdf">CHERI ISA, version 9</a>, §2.3.10, which
 describes the feature as still under development, and §2.4.2). Under such a policy, program 07's
-<code>saved = local</code> would be refused.</li>
+<code>saved = local</code> would be refused <span class="prov reason">reasoned</span>.</li>
 <li><b>Pointers kept in integers.</b> In CHERI C/C++, <code>uintptr_t</code> and <code>intptr_t</code> "are similarly
 implemented using architectural capabilities, so that casts through these types can retain capability properties"
-(§4.2). Program 09's round trip would keep its capability there.</li>
+(§4.2). Program 09's round trip would keep its capability there <span class="prov reason">reasoned</span>.</li>
 <li><b>Code pointers.</b> In CHERI C/C++, return addresses and function pointers are capabilities too (§3). In the
 programs here they are plain integers (<a href="#code-pointers">above</a>).</li>
 <li><b>Heap lifetimes.</b> Capstone ends an object's lifetime at <code>free</code>, and 05's first stale store was

@@ -108,10 +108,11 @@ the FPGA board.</dd>
 <dt id="quarantine">quarantine</dt><dd>The period during which ASan keeps freed memory poisoned and does not hand it
 out again, so stale pointers hit poisoned memory. With the quarantine switched off, program 05's use after free was
 not reported (Chapter 5).</dd>
-<dt id="recorded-model">RECORDED, MODEL, EMULATED</dt><dd>The badges on widget values: RECORDED for a value copied from a record, MODEL for a value that
+<dt id="recorded-model">RECORDED, MODEL, EMULATED, REASONED</dt><dd>The badges: RECORDED for a value copied from a record, MODEL for a value that
 follows from the machine's rule, the program's source or a recorded run of a similar access rather than this
 program's own run, and EMULATED for a result of the recorded program image run by the emulator in your browser
-(Chapter 3).</dd>
+(Chapter 3), and REASONED for a statement in the text that follows from the mechanism, a listing or a cited source
+and was not run.</dd>
 <dt id="redzone">redzone (guard bytes)</dt><dd>Bytes ASan places around objects and marks as not accessible, so that
 an overflow running into them is reported. An index that jumps over them is not (programs 04 and 10).</dd>
 <dt id="return-address">return address</dt><dd>Where a function continues once the function it called returns. The

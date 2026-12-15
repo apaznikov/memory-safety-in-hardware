@@ -66,7 +66,7 @@ Q: On x86-64, built as described above (clang -O2, no stack protector, no _FORTI
 * Nothing: no part of this build checks it.
 - strcpy: it stops writing at the end of buf.
 - The processor: the store past buf faults.
-A: Nothing in this build checks the copy, and <code>strcpy</code> does not know how large <code>buf</code> is. The compiler reserved 24 bytes for the frame, so the 8 extra bytes fell into padding, and the program printed the full greeting and exited with status 0. A longer name would have reached the saved registers and the return address. Three of the four other builds on the same machine end differently; all four runs are below. With clang's <code>-fstack-protector-strong</code> the program aborts with "stack smashing detected". With <code>-D_FORTIFY_SOURCE=2</code>, or with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the checked <code>strcpy</code> aborts it with "buffer overflow detected". gcc's own stack protector, with <code>_FORTIFY_SOURCE</code> turned off, let it through. A stack protector notices only a write that reaches its guard value, so whether the 8 extra bytes are caught depends on where each compiler put the guard in the frame (our reading; neither protected frame was disassembled).
+A: Nothing in this build checks the copy, and <code>strcpy</code> does not know how large <code>buf</code> is. The compiler reserved 24 bytes for the frame, so the 8 extra bytes fell into padding, and the program printed the full greeting and exited with status 0. A longer name would have reached the saved registers and the return address. Three of the four other builds on the same machine end differently; all four runs are below. With clang's <code>-fstack-protector-strong</code> the program aborts with "stack smashing detected". With <code>-D_FORTIFY_SOURCE=2</code>, or with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the checked <code>strcpy</code> aborts it with "buffer overflow detected". gcc's own stack protector, with <code>_FORTIFY_SOURCE</code> turned off, let it through. A stack protector notices only a write that reaches its guard value, so whether the 8 extra bytes are caught depends on where each compiler put the guard in the frame <span class="prov reason">reasoned</span>.
 <!--@end-->
 <details><summary>The recorded x86-64 run, the compiled frame, and the other builds</summary><!--@log x86 02-stack-overflow-->
 <!--@excerpt runs/2026-12-15/disasm/02-main.x86.txt 4-4 19-22 hl=4,19-->
@@ -89,7 +89,7 @@ glance.</p>
 <!--@src 03-off-by-one mark=malloc(strlen(word))|strcpy(copy,~word)-->
 <p>On x86-64 it ran to the end. glibc rounds the 10-byte request up to 24 usable bytes (the table under program 01), so
 the NUL landed in spare bytes of the block. With a 24-letter word the NUL goes past those 24 bytes, where glibc keeps
-the header of the next block (our reading of glibc's layout). That run also exited normally. Whether the C library
+the header of the next block <span class="prov reason">reasoned</span>. That run also exited normally. Whether the C library
 ever notices depends on what lies there.</p>
 <details><summary>The recorded x86-64 run, and the 24-letter variant</summary><!--@log x86 03-off-by-one-->
 <p class="cite">Program 03 with <code>"abcdefghijklmnopqrstuvwx"</code> as the word
@@ -186,7 +186,7 @@ Q: On x86-64, built as described above (no _FORTIFY_SOURCE), what does the progr
 * A non-zero number: the user is now an administrator.
 - 0: the copy stops at the end of the name field.
 - Nothing: the copy crashes the program first.
-A: The program printed <code>is_admin=33</code>. The second '!' (33 in ASCII) and the terminating NUL landed in the flag, the two bytes past the 8-byte field. Built with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the program never gets there. Its checked <code>strcpy</code> aborts with "buffer overflow detected", so that build shows the third option. clang with <code>-D_FORTIFY_SOURCE=2</code> still printed <code>is_admin=33</code>. A checked <code>strcpy</code> can use only a destination size the compiler has worked out, and the runs do not show why this one let the copy through.
+A: The program printed <code>is_admin=33</code>. The second '!' (33 in ASCII) and the terminating NUL landed in the flag, the two bytes past the 8-byte field. Built with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the program never gets there. Its checked <code>strcpy</code> aborts with "buffer overflow detected", so that build shows the third option. clang with <code>-D_FORTIFY_SOURCE=2</code> still printed <code>is_admin=33</code>. A checked <code>strcpy</code> can use only a destination size the compiler has worked out, and gcc's was given the size of the 8-byte field <span class="prov reason">reasoned</span>. The runs do not show why clang's let the copy through. Such a check covers only library calls whose destination size the compiler can see, not ordinary stores.
 <!--@end-->
 <details><summary>The recorded x86-64 run, and two fortified builds</summary><!--@log x86 08-intra-object-->
 <p class="cite">gcc 13 -O2, Ubuntu's defaults:</p>

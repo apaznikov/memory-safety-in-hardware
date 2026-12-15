@@ -160,7 +160,7 @@ shows.</li>
 <p>A good answer names the check that should have fired, bounds or lifetime, and says why it did not. It says what
 the program needs so that the compiler cannot delete the bug (see "Is the bug really in the program?" in Chapter 1),
 and what a run would have to show to confirm it.</p>
-<details><summary>A worked answer (reasoned, not run)</summary>
+<details><summary>A worked answer <span class="prov reason">reasoned</span></summary>
 <p>Besides 07 and 08, an overflow from one element of a heap array into the next works, by the same mechanism as 08.
 Every byte it writes is inside one allocation, so the bounds check has nothing to refuse.</p>
 <pre><code>#include &lt;stdio.h&gt;
