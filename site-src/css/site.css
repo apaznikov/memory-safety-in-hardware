@@ -862,7 +862,7 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 .tag.missed { color: color-mix(in srgb, var(--access) 85%, var(--ink)); }
 
 /* the lab in the header bar: the Russian brand text gives way to it at desktop widths (the bar is at most 1240px) */
-@media (min-width: 1081px) { html[lang="ru"] .brand span { display: none; } }
+@media (min-width: 1081px) { .brand span { display: none; } }
 /* the capability machine */
 .mc-verdicts[hidden] { display: none; }
 @media (max-width: 700px) { .mc-code { font-size: 16px; } }
@@ -1023,3 +1023,10 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 .sc-emu { margin: -2px 0 8px 10px; font-size: .8rem; color: var(--ink-2); }
 .sc-emu.sc-emu-differs { color: var(--refuse); font-weight: 600; }
 .sc-emu.sc-emu-error { color: var(--warn); }
+
+/* the start page's author card */
+.author-card { display: flex; gap: 20px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); max-width: 640px; }
+.author-card img { width: 120px; height: 160px; object-fit: cover; border-radius: 10px; flex: none; }
+.author-card .author-name { font: 700 1.15rem/1.2 "Space Grotesk", "IBM Plex Sans", sans-serif; margin: 0 0 6px; }
+.author-card p { margin: 0 0 4px; }
+@media (max-width: 480px) { .author-card { flex-direction: column; align-items: flex-start; } }
