@@ -199,7 +199,9 @@ capability's bounds?</li>
 the capability does not cover, because <code>malloc(16)</code> gave bounds of 16 bytes.</li>
 <li>15 letters run to the end, because with the terminating NUL they fill the 16-byte buffer. 16 and 23 letters are
 refused with cause 28 at the same address, the first byte past the buffer, since the copy stops at the first byte out
-of bounds however long the name is.</li>
+of bounds however long the name is. Type both names. With the box left empty, 02 runs as recorded, with its
+23-letter default and no argument, and the buffer and the refused address sit 32 bytes higher, because the arguments
+move the stack.</li>
 <li>Both are refused with cause 25, the lifetime check; 05's fixed version runs to the end. 06 stops inside
 <code>free</code>, at the start of the block it frees a second time (Exercise 1 decodes the same line).</li>
 </ol></details>

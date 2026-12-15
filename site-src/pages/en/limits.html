@@ -70,7 +70,8 @@ written as data. On Capstone the tag enforces this rule (<a href="under-the-hood
 public ISA reference says that each memory location holds either an integer or a capability and that the two may not
 be confused. This is a narrow kind of type safety. The hardware tells a capability from data, but it does not tell one
 C type from another. To the hardware, program 08's <code>name</code> field and its <code>is_admin</code> flag are both
-plain bytes, and reading one struct as another of the same size passes every check (reasoned, not run).</p>
+plain bytes, and reading one struct of plain data as another of the same size passes every check, as long as neither
+has a pointer where the other has data (reasoned, not run).</p>
 <h3 id="forged">Legal C that Capstone refuses <span class="tag legal">compatibility</span></h3>
 <p>Program 09 is legal C. The C standard promises that a valid pointer converted to <code>uintptr_t</code> and back
 compares equal to the original (<a href="https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf">C11 draft
@@ -145,7 +146,7 @@ not run). To give each object its own bounds, such an allocator would have to na
 <h2 id="cheri">Capstone and CHERI</h2>
 <p>Capstone belongs to a family of capability architectures, of which CHERI is the best known (Chapter 0). Both give
 each pointer its bounds. They differ in several places this tutorial touches. None of the ten programs was run on a
-CHERI system. Every statement in this list comes from CHERI's own documents; what it would mean for a program here is
+CHERI system. Every statement about CHERI in this list comes from CHERI's own documents; what it would mean for a program here is
 reasoned, not run.</p>
 <ul>
 <li><b>Rounded bounds.</b> CHERI stores bounds in compressed form, so the bounds of an allocation may include padding
@@ -168,7 +169,7 @@ implemented using architectural capabilities, so that casts through these types 
 programs here they are plain integers (<a href="#code-pointers">above</a>).</li>
 <li><b>Heap lifetimes.</b> Capstone ends an object's lifetime at <code>free</code>, and 05's first stale store was
 refused. CheriBSD, a CHERI operating system, instead holds freed memory in quarantine and later sweeps memory to
-invalidate the stale capabilities; this was a prototype when the guide was written in 2020. A stale pointer never
+invalidate the stale capabilities; this was a prototype when the guide was written in 2020 (§3.2). A stale pointer never
 reaches a new object, but its first use after <code>free</code> is not necessarily refused. That model "does permit
 non-exploitable use-after-free of heap memory, but prohibits exploitable memory aliasing by disallowing
 use-after-reallocation" (§4.5).</li>

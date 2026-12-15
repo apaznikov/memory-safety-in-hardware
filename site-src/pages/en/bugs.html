@@ -66,7 +66,7 @@ Q: On x86-64, built as described above (clang -O2, no stack protector, no _FORTI
 * Nothing: no part of this build checks it.
 - strcpy: it stops writing at the end of buf.
 - The processor: the store past buf faults.
-A: Nothing in this build checks the copy, and <code>strcpy</code> does not know how large <code>buf</code> is. The compiler reserved 24 bytes for the frame, so the 8 extra bytes fell into padding, and the program printed the full greeting and exited with status 0. A longer name would have reached the saved registers and the return address. Other builds on the same machine end differently, and all four runs are below. With clang's <code>-fstack-protector-strong</code> the program aborts with "stack smashing detected". With <code>-D_FORTIFY_SOURCE=2</code>, or with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the checked <code>strcpy</code> aborts it with "buffer overflow detected". gcc's own stack protector, with <code>_FORTIFY_SOURCE</code> turned off, let it through. A stack protector notices only a write that reaches its guard value, so whether the 8 extra bytes are caught depends on where each compiler put the guard in the frame (our reading; neither protected frame was disassembled).
+A: Nothing in this build checks the copy, and <code>strcpy</code> does not know how large <code>buf</code> is. The compiler reserved 24 bytes for the frame, so the 8 extra bytes fell into padding, and the program printed the full greeting and exited with status 0. A longer name would have reached the saved registers and the return address. Three of the four other builds on the same machine end differently; all four runs are below. With clang's <code>-fstack-protector-strong</code> the program aborts with "stack smashing detected". With <code>-D_FORTIFY_SOURCE=2</code>, or with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the checked <code>strcpy</code> aborts it with "buffer overflow detected". gcc's own stack protector, with <code>_FORTIFY_SOURCE</code> turned off, let it through. A stack protector notices only a write that reaches its guard value, so whether the 8 extra bytes are caught depends on where each compiler put the guard in the frame (our reading; neither protected frame was disassembled).
 <!--@end-->
 <details><summary>The recorded x86-64 run, the compiled frame, and the other builds</summary><!--@log x86 02-stack-overflow-->
 <!--@excerpt runs/2026-12-15/disasm/02-main.x86.txt 4-4 19-22 hl=4,19-->
@@ -100,7 +100,8 @@ ever notices depends on what lies there.</p>
 <h3 id="p04"><span class="pnum">04</span>Non-linear overflow into another heap object</h3>
 <p>Two 16-byte buffers, <code>a</code> and <code>b</code>. The program writes to <code>a</code> with an index that
 jumps over the gap between them into <code>b</code>, which holds a secret. Every address it touches is ordinary,
-allocated memory. An overflow that skips the bytes between two objects like this is called non-linear.</p>
+allocated memory. An out-of-bounds access whose index jumps straight into another object, instead of running off the
+end of one, is called a non-linear overflow.</p>
 <!--@src 04-overflow-into-neighbour mark=[distance]~=~'X' hide-for-grid=The~index~jumps|bytes~between~them|so~a~checker|A~pointer~that~carries-->
 <p>The program computes the index from the two addresses only so that the store lands on <code>b[0]</code> on every
 machine, whatever gap each allocator leaves. No real program does this. In ISO C, subtracting pointers to two

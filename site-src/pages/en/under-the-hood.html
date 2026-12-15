@@ -82,7 +82,7 @@ a register's value or by a constant. The bounds stay where they were.</td></tr>
 address built by <code>auipc</code> and <code>addi</code>, and saves <code>ra</code> with <code>sd</code>, 8 bytes,
 next to the 16-byte <code>stc</code> of its other registers
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/07-main.capstone.txt">run log</a>).
-<a href="limits.html#integrity">Chapter 4</a> explains why code pointers are plain integers here and what that
+<a href="limits.html#code-pointers">Chapter 4</a> explains why code pointers are plain integers here and what that
 leaves open.</p>
 <p>The disassembly numbers its instructions from <code>0x10000</code>, the address each image is linked at. Chapter 3
 shows how to find a faulting instruction in it from a fault line.</p>

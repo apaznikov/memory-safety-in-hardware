@@ -105,7 +105,8 @@ and allocator put in each pointer, the subject of Chapters 2 to 4.</td></tr>
 carries a 4-bit tag too. The processor checks that they match on each load and store. Allocation and deallocation both
 set tags, so MTE also helps detect use after free.</td><td data-col="Where it falls short">A 4-bit tag can match by
 chance, so detection is probabilistic. Android's default mode gives adjacent allocations different tags, so it always
-catches a linear overflow into a neighbour. An overflow within one 16-byte granule is not seen.</td></tr>
+catches a linear overflow into a neighbour. An overflow within one 16-byte granule is not seen, and Android's default
+mode has a slightly reduced chance of catching a use after free.</td></tr>
 <tr><td data-col="Layer">Hardware: bounds checking</td><td data-col="Example">Intel MPX</td><td data-col="What it does">Processor features that, together with compiler changes,
 check memory references for buffer overflow and underflow.</td><td data-col="Where it falls short">GCC 9 and Linux 5.6 removed
 support.</td></tr>

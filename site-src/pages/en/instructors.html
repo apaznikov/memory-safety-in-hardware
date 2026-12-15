@@ -94,7 +94,7 @@ the prediction and check its last two steps, reading the bounds from the numbers
 <ul>
 <li>an error inside one object's bounds, as in 08, the worked answer's overflow from one array element into the
 next, an overflow between objects that the program's own allocator carved out of one <code>malloc</code> block, or a
-confusion between two types of the same size;</li>
+confusion between two types of the same size that hold no pointers;</li>
 <li>a stale pointer into a stack frame, as in 07;</li>
 <li>a read of a reused block before it is written, which on Capstone returns the previous owner's data only if the
 allocator does not clear freed memory, and the records do not show whether it does;</li>

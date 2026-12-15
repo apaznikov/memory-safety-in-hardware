@@ -58,11 +58,11 @@ Q: Programs 01, 02, 03, 04 and 10 end with cause 28, programs 05 and 06 with cau
 - Where the memory is: on the heap or on the stack.
 * Which of the processor's checks refused the access.
 - Which kind of instruction was refused: a load or a store.
-A: 02 is on the stack and 01 on the heap, and both are 28. 06's refused instruction is a load and 05's a store, and both are 25. The cause names the check. Where the memory is, the kind of instruction and the kind of bug do not change it. A double free gives 25 only because <code>free</code> touches the object first (Chapter 2).
+A: 02 is on the stack and 01 on the heap, and both are 28. 06's refused instruction is a load and 05's a store, and both are 25. The cause names the check. It does not tell you where the memory is or which instruction was refused, and different bugs can share one: a double free gives 25 only because <code>free</code> touches the object first (Chapter 2).
 <!--@end-->
 
 <h2 id="decode">Reading a fault line</h2>
-<p>Every program that Capstone stopped left one fault line in the kernel log. Choose a field to take the line apart.
+<p>Every program that Capstone stopped or refused left one fault line in the kernel log. Choose a field to take the line apart.
 Switch on the comparison to put the FPGA board's line under QEMU's; identical fields are underlined in green.</p>
 <p>The decoder adds <code>0x10000</code> because each image is linked to start there. The image's first loadable
 segment begins at that address (the first <code>LOAD</code> line of its header,
@@ -115,7 +115,7 @@ board run) and the grader's output.</li>
 <h2 id="run">In-browser emulator: run the recorded programs</h2>
 <p>The panel below runs the program images that ran on the board, in an emulator inside your browser. Run a program as
 recorded, or give 01 another byte count or 02 another name, and see what the checks do with it. Its results carry their
-own badge, EMULATED, because your browser computes them; no record holds them. At every build of this site the
+own badge, EMULATED, because your browser computes them rather than copying them from a record. At every build of this site the
 emulator runs every image with its recorded arguments (none) and must reproduce QEMU's record line for line: the
 <code>EDU_</code> lines, QEMU's <code>[CAPSTONE]</code> diagnostic, the exit status and the fault line. Three copies
 of it, each with one check switched off (bounds, lifetime, tag), must each fail that comparison, which shows that the

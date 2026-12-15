@@ -459,7 +459,7 @@ def val(data, path):
     return esc(cur)
 
 
-# ---------- reading time: measured from the page source, not guessed ----------
+# ---------- reading time: estimated from the page source (word count and widget count), not measured ----------
 WPM = 200   # prose words per minute
 MIN_PER = {'quiz': 1.5, 'replay': 2, 'scene': 3, 'decoder': 3, 'emu': 3, 'splice': 2, 'timeline': 1, 'predict': 5,
            'grader': 5, 'lab': 4, 'matrix': 2, 'strips': 1, 'cost': 1, 'hero': 0, 'machine': 0, 'src': 1, 'excerpt': 0.5,
@@ -467,7 +467,7 @@ MIN_PER = {'quiz': 1.5, 'replay': 2, 'scene': 3, 'decoder': 3, 'emu': 3, 'splice
 
 
 def page_minutes(lang, fname):
-    """Minutes to work through a page: its prose at WPM plus a fixed time per listing, widget and question. Rounded
+    """Estimated minutes to work through a page: its prose at WPM plus a fixed time per listing, widget and question. Rounded
     up to 5; a page that is mostly a tool (the lab) counts only its prose."""
     t = (HERE / 'pages' / lang / fname).read_text(encoding='utf-8')
     quizzes = len(re.findall(r'<!--@quiz ', t))
