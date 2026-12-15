@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory Safety with Hardware Capabilities</title>
+<meta name="description" content="An interactive tutorial: ten C programs run on Capstone, a RISC-V processor that checks every data pointer in hardware, on x86-64 and under AddressSanitizer.">
+<meta name="color-scheme" content="light dark">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preload" href="fonts/plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="sheet.css">
+</head>
+<body>
+<a class="skip" href="#title">Skip to the content</a>
+
+<div class="sheet">
+
+<!-- ============ HEADER ============ -->
+<header class="doc-head">
+  <div class="masthead">
+    <p class="doctype">Interactive tutorial</p>
+    <nav class="jump" aria-label="On this page"><a href="#s3">Contents</a><a href="#s4">Labs</a><a href="#author">Author</a></nav>
+    <div class="head-tools">
+      <nav class="lang" aria-label="Language · Язык"><a href="index.html" lang="en" hreflang="en" aria-current="true">EN</a><a href="../../ru/index.html" lang="ru" hreflang="ru" title="Русский">RU</a></nav>
+      <button class="theme" type="button" aria-label="Dark theme" aria-pressed="false" title="Switch light or dark theme"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor"/></svg></button>
+    </div>
+  </div>
+
+  <div class="head-body">
+    <div class="head-main">
+      <h1 id="title" tabindex="-1">Memory Safety with<br class="t-br"> Hardware Capabilities</h1>
+      <a class="byline" href="#author"><img src="author.webp" alt="" width="480" height="640"><span><span class="by-k">By</span> Alexey Paznikov</span></a>
+      <p class="lede">Ten short C programs, nine with a classic memory error and one legal one, run on an ordinary machine and on a processor where every data pointer carries its own <a href="../../glossary.html#bounds">bounds</a> and a pointer to a heap object also carries that object’s <a href="../../glossary.html#lifetime">lifetime</a>. The hardware refuses any access outside them. Some of the bugs break neither rule, and the chapters show which.</p>
+      <p class="facts">For readers comfortable with C <span aria-hidden="true">·</span> six chapters, about 155&nbsp;min <span aria-hidden="true">·</span> five exercises, about 90&nbsp;min <span aria-hidden="true">·</span> three labs, from 20&nbsp;min to several hours</p>
+      <div class="start">
+        <a class="go primary" href="../../intro.html"><span class="go-k">Begin</span><span class="go-t">Chapter 0 · Why memory safety</span><svg class="arr" viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6h21M16 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
+        <a class="go" href="../../bugs.html"><span class="go-k">Or jump to</span><span class="go-t">Chapter 1 · The bugs</span><svg class="arr" viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6h21M16 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
+      </div>
+    </div>
+
+    <dl class="titleblock" aria-label="At a glance">
+      <div><dt>Level</dt><dd>For readers comfortable with C. Labs from easy to advanced.</dd></div>
+      <div><dt>Prerequisites</dt><dd><code>malloc</code>, <code>free</code>, pointer casts, stack frames. Assembly: read only. Nothing to install.</dd></div>
+      <div><dt>Time</dt><dd>Chapters about 155&nbsp;min · exercises about 90&nbsp;min · labs 20&nbsp;min to several hours</dd></div>
+      <div><dt>Runs on</dt><dd>QEMU, an FPGA board, x86-64 and x86-64 + ASan</dd></div>
+      <div><dt>Language</dt><dd>English · <a href="../../ru/index.html" lang="ru" hreflang="ru">Русский</a></dd></div>
+    </dl>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ============ FIGURE 1 ============ -->
+<figure class="fig1" aria-labelledby="fig1-name">
+  <div class="fig-bar">
+    <span class="fig-no">Figure 1</span>
+    <span class="fig-name" id="fig1-name">One pointer, four accesses</span>
+    <span class="fig-meta"><span>Scale: 1 cell = 1 byte</span><span>recorded run 2026-12-15</span></span>
+  </div>
+  <p class="fig-hint">Three of the accesses are questions: what Capstone does with each stays hidden until you ask. Chapter 1 shows the programs that make these accesses, and Chapters 3 and 4 their runs.</p>
+
+  <div class="drawing">
+    <div class="row ruler" aria-hidden="true">
+      <div class="lab"><span class="lab-k">Object</span><span class="lab-v mono">p = malloc(16)</span></div>
+      <div class="track">
+        <div class="rz">
+          <span class="call base">base <b>0x3ff7fdb040</b></span>
+          <span class="call end">end <b>0x3ff7fdb050</b></span>
+          <div class="dim"><span class="dim-l"></span><span class="dim-t">p · 16 bytes</span></div>
+          <div class="ticks">
+            <i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i><i style="--k:6"></i><i style="--k:7"></i><i style="--k:8"></i><i style="--k:9"></i><i style="--k:10"></i><i style="--k:11"></i><i style="--k:12"></i><i style="--k:13"></i><i style="--k:14"></i><i style="--k:15"></i><i style="--k:16"></i><i style="--k:17"></i><i style="--k:18"></i><i style="--k:19"></i><i style="--k:20"></i>
+            <em style="--k:0">0</em><em style="--k:4">4</em><em style="--k:8">8</em><em style="--k:12">12</em><em style="--k:16">16</em><em style="--k:20">20</em>
+          </div>
+        </div>
+      </div>
+      <div class="res res-head"><span>Access · on Capstone</span></div>
+    </div>
+
+    <!-- state 1: accesses 1 and 2 -->
+    <div class="row st st1">
+      <div class="lab"><span class="lab-k">State 1</span><span class="lab-v">A capability for 16&nbsp;bytes</span><span class="lab-s mono">p = malloc(16)</span></div>
+      <div class="track" aria-hidden="true">
+        <div class="capbar"><span>bounds</span></div>
+        <div class="cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="w">A</i><i class="o x"></i><i class="o"></i><i class="o"></i><i class="o"></i></div>
+        <span class="probe ok" style="--k:15"><span class="ball">1</span></span>
+        <span class="probe no" style="--k:16"><span class="ball">2</span></span>
+      </div>
+      <ol class="res">
+        <li class="acc ok"><span class="ball" aria-hidden="true">1</span><code>p[15] = 'A'</code><span class="out">Allowed</span><span class="src"><span class="tag model">model</span><a href="../../bugs.html#p01">01 Heap buffer overflow</a></span></li>
+        <li class="acc no" value="2"><span class="ball" aria-hidden="true">2</span><code>p[16] = 'A'</code>
+          <span class="ask" data-p="2"><button type="button" class="reveal" aria-expanded="false" aria-controls="o2" data-reveal="2">Show the recorded outcome</button></span>
+          <span class="outcome" id="o2" data-q="2"><span class="out">Refused <span class="cause">cause 28</span> out of bounds</span><span class="src"><span class="tag rec">recorded</span><a href="../../bugs.html#p01">01 Heap buffer overflow</a></span></span></li>
+      </ol>
+    </div>
+
+    <!-- state 2: access 3 -->
+    <div class="row st st2">
+      <div class="lab"><span class="lab-k">State 2</span><span class="lab-v"><span data-p="3">After the free</span><span data-q="3">Its lifetime has ended</span></span><span class="lab-s mono">free(p)</span></div>
+      <div class="track" aria-hidden="true">
+        <div class="capbar ghost" data-p="3"><span>bounds?</span></div>
+        <div class="capbar rev" data-q="3"><span>revoked</span></div>
+        <div class="cells"><i class="h x"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div>
+        <span class="probe no" style="--k:0"><span class="ball">3</span></span>
+      </div>
+      <ol class="res" start="3">
+        <li class="acc no"><span class="ball" aria-hidden="true">3</span><code>free(p); p[0] = 'A'</code>
+          <span class="ask" data-p="3"><button type="button" class="reveal" aria-expanded="false" aria-controls="o3" data-reveal="3">Show the recorded outcome</button></span>
+          <span class="outcome" id="o3" data-q="3"><span class="out">Refused <span class="cause">cause 25</span> revoked</span><span class="src"><span class="tag model">model</span><a href="../../bugs.html#p05">05 Use after free</a></span></span></li>
+      </ol>
+    </div>
+
+    <!-- state 3: access 4 -->
+    <div class="row st st3">
+      <div class="lab"><span class="lab-k">State 3</span><span class="lab-v"><span data-p="4">After the cast</span><span data-q="4">No capability at all</span></span><span class="lab-s mono">p = (char&nbsp;*)addr</span></div>
+      <div class="track" aria-hidden="true">
+        <div class="nocap"><span class="mono">addr = 0x3ff7fdb040: a plain integer</span><span data-q="4">no bounds, no tag</span></div>
+        <div class="cells"><i class="x"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div>
+        <span class="probe no" style="--k:0"><span class="ball">4</span></span>
+      </div>
+      <ol class="res" start="4">
+        <li class="acc no"><span class="ball" aria-hidden="true">4</span><code>p = (char&nbsp;*)addr; p[0] = 'A'</code>
+          <span class="ask" data-p="4"><button type="button" class="reveal" aria-expanded="false" aria-controls="o4" data-reveal="4">Show the recorded outcome</button></span>
+          <span class="outcome" id="o4" data-q="4"><span class="out">Refused <span class="cause">cause 24</span> not a capability</span><span class="src"><span class="tag rec">recorded</span><a href="../../bugs.html#p09">09 A pointer rebuilt from an integer</a></span></span></li>
+      </ol>
+    </div>
+  </div>
+
+  <figcaption>
+    <p class="key"><span><span class="tag rec">recorded</span>copied from a run</span><span><span class="tag model">model</span>drawn from the C source or a recorded run of a similar access</span><span><b class="mono">cause</b> the processor’s exception code</span></p>
+    <p class="cap-main"><b>Figure 1.</b> A 16-byte heap buffer, base <code>0x3ff7fdb040</code>, end <code>0x3ff7fdb050</code>, and the capability <code>p</code> that reaches it, with four stores through <code>p</code>. In the last one, <code>addr</code> is a plain integer that holds p’s address.</p>
+    <ol class="notes">
+      <li><span class="nn" aria-hidden="true">1</span>Byte 15 is the last byte inside p’s bounds, so the store is allowed. <a href="../../bugs.html#p01">Program 01</a> wrote bytes 0 to 15 before its fault.</li>
+      <li class="n-no" data-q="2"><span class="nn" aria-hidden="true">2</span>Byte 16 is p’s end, the first address it may not reach. <a href="../../bugs.html#p01">Program 01</a> tried exactly this store, and it was refused with cause 28: out of bounds.</li>
+      <li class="n-no" data-q="3"><span class="nn" aria-hidden="true">3</span>After free, every copy of p belongs to an ended lifetime, and an access through it is refused even inside the bounds. A stale write into a freed object in <a href="../../bugs.html#p05">program 05</a> was refused with this cause, 25: the capability was revoked.</li>
+      <li class="n-no" data-q="4"><span class="nn" aria-hidden="true">4</span>An integer holding p’s address is not a capability. <a href="../../bugs.html#p09">Program 09</a> tried to write a byte at this address through a pointer made from such an integer, and the write was refused with cause 24: not a capability.</li>
+    </ol>
+  </figcaption>
+</figure>
+
+<!-- ============ 1 LEARNING OBJECTIVES  ·  2 DESCRIPTION ============ -->
+<div class="cols">
+  <section class="sec" aria-labelledby="s1">
+    <div class="sec-h"><h2 id="s1"><span class="sn" aria-hidden="true">1</span>Learning objectives</h2><p class="h-sub">By the end you can</p></div>
+    <ol class="features">
+      <li>tell spatial, temporal and pointer-integrity errors apart, and name the Capstone check that covers each: the bounds, the lifetime or the tag;</li>
+      <li>read a capability: its address, its bounds, and whether the lifetime of its object has ended;</li>
+      <li>say where a pointer’s bounds come from: the allocator for heap objects, the compiler for stack buffers;</li>
+      <li>turn a hardware fault line into the instruction and the function that caused it;</li>
+      <li>predict, for a small new program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the check that decides each;</li>
+      <li>write a program with a memory error that capabilities do not catch, and explain why;</li>
+      <li>check that a “stopped” or “not stopped” result is real, by showing that the program reached the bug, the compiler kept it, and the known-good control program behaved as expected.</li>
+    </ol>
+  </section>
+
+  <section class="sec" aria-labelledby="s2">
+    <div class="sec-h"><h2 id="s2"><span class="sn" aria-hidden="true">2</span>Description</h2></div>
+    <p><b>Capstone</b> is an extension of the RISC-V instruction set, and a processor that implements it. On Capstone a pointer to data is a <em>hardware <a href="../../glossary.html#capability">capability</a></em> (not a Linux capability such as <code>CAP_NET_ADMIN</code>). It holds an address, the range of memory it may reach, a <a href="../../glossary.html#tag">tag</a> that marks it as a pointer and, for a heap object, a link to that object’s lifetime. The processor checks it on every access.</p>
+    <p>The programs ran in QEMU, an emulator of the processor, on a Capstone processor implemented on an FPGA board, and on an ordinary x86-64 machine with and without AddressSanitizer (ASan). For each program the tutorial asks whether any check stops it, which check and on which machine, and why the others miss it. Not every bug is stopped.</p>
+    <p>At the end of Chapter 1, once you have seen all ten programs, you predict the answer for each one. Chapter 5 scores your predictions against the recorded runs.</p>
+    <p class="aside">The tutorial uses interactive memory scenes, a model of a capability machine, and an emulator in your browser that runs the recorded program images. You need nothing installed.</p>
+  </section>
+</div>
+
+<!-- ============ 3 CONTENTS ============ -->
+<section class="sec wide" aria-labelledby="s3">
+  <div class="sec-h"><h2 id="s3"><span class="sn" aria-hidden="true">3</span>Contents</h2><p class="h-sub">The chapter map</p></div>
+
+  <figure class="fig2" aria-labelledby="fig2-cap">
+    <div class="bf" aria-hidden="true">
+      <div class="bf-row" style="--u:155">
+        <span class="bf-name">Chapters</span>
+        <div class="bf-track">
+          <a class="f" tabindex="-1" href="../../intro.html" style="--w:10"><b>00</b><span>Why</span></a>
+          <a class="f" tabindex="-1" href="../../bugs.html" style="--w:65"><b>01</b><span>The bugs</span></a>
+          <a class="f" tabindex="-1" href="../../under-the-hood.html" style="--w:20"><b>02</b><span>Under the hood</span></a>
+          <a class="f" tabindex="-1" href="../../hardware.html" style="--w:20"><b>03</b><span>Capstone</span></a>
+          <a class="f" tabindex="-1" href="../../limits.html" style="--w:25"><b>04</b><span>The edges</span></a>
+          <a class="f" tabindex="-1" href="../../asan.html" style="--w:15"><b>05</b><span>Software checks</span></a>
+          <span class="bit" style="--at:0">0</span><span class="bit" style="--at:10">10</span><span class="bit" style="--at:75">75</span><span class="bit" style="--at:95">95</span><span class="bit" style="--at:115">115</span><span class="bit" style="--at:140">140</span><span class="bit end" style="--at:155">155</span>
+        </div>
+      </div>
+      <div class="bf-row" style="--u:90">
+        <span class="bf-name">Exercises</span>
+        <div class="bf-track">
+          <a class="f" tabindex="-1" href="../../exercises.html" style="--w:90"><b>E</b><span>Five exercises</span></a>
+          <span class="bit" style="--at:0">0</span><span class="bit end" style="--at:90">about 90</span>
+        </div>
+      </div>
+      <div class="bf-row" style="--u:80">
+        <span class="bf-name">Labs</span>
+        <div class="bf-track">
+          <a class="f" tabindex="-1" href="../../machine.html#lab1" style="--w:20"><b>L1</b><span>Capability machine</span></a>
+          <a class="f" tabindex="-1" href="../../machine.html#lab2" style="--w:30"><b>L2</b><span>In-browser emulator</span></a>
+          <a class="f brk" tabindex="-1" href="../../machine.html#lab3" style="--w:30"><b>L3</b><span>QEMU or the FPGA board</span></a>
+          <span class="bit" style="--at:0">0</span><span class="bit" style="--at:20">20</span><span class="bit" style="--at:50">50</span>
+        </div>
+      </div>
+      <div class="bf-scale"><span class="sb"></span><span>30 min</span></div>
+    </div>
+    <figcaption id="fig2-cap"><b>Figure 2.</b> Reading time as fields, to scale: one unit is one minute, and the numbers above the fields are minutes from the start. Lab 3 takes several hours and is drawn with a break, not to scale. Times are estimates.</figcaption>
+  </figure>
+
+  <p class="tbl-cap" id="t1-cap"><b>Table 1.</b> Chapters and exercises</p>
+  <table class="map" aria-labelledby="t1-cap">
+    <thead>
+      <tr><th scope="col" class="c-off">No.</th><th scope="col" class="c-name">Name</th><th scope="col" class="c-desc">Description</th><th scope="col" class="c-time">Time</th></tr>
+    </thead>
+    <tbody>
+      <tr class="grp"><th colspan="4" scope="rowgroup">Chapters</th></tr>
+      <tr><td class="c-off">00</td><th scope="row" class="c-name"><a href="../../intro.html">Why memory safety</a></th><td class="c-desc">What a memory-safety error is, how often such errors are behind real attacks, and the defences in use today.</td><td class="c-time">10 min</td></tr>
+      <tr><td class="c-off">01</td><th scope="row" class="c-name"><a href="../../bugs.html">The bugs</a></th><td class="c-desc">Ten programs, what each one does on an ordinary machine, and your predictions for the others.</td><td class="c-time">65 min</td></tr>
+      <tr><td class="c-off">02</td><th scope="row" class="c-name"><a href="../../under-the-hood.html">Under the hood</a></th><td class="c-desc">What a capability is, where its bounds come from, and what <code>free</code> does to it.</td><td class="c-time">20 min</td></tr>
+      <tr><td class="c-off">03</td><th scope="row" class="c-name"><a href="../../hardware.html">Capstone</a></th><td class="c-desc">Five of the bugs Capstone stops, step by step, the exception each one raises, and program 10’s store refused inside one function.</td><td class="c-time">20 min</td></tr>
+      <tr><td class="c-off">04</td><th scope="row" class="c-name"><a href="../../limits.html">The edges</a></th><td class="c-desc">What capabilities do not catch, what legal code they refuse, and what they cost.</td><td class="c-time">25 min</td></tr>
+      <tr><td class="c-off">05</td><th scope="row" class="c-name"><a href="../../asan.html">Software checks</a></th><td class="c-desc">AddressSanitizer on the same programs, and your predictions scored.</td><td class="c-time">15 min</td></tr>
+      <tr class="sum"><td class="c-off"></td><th scope="row" class="c-name">Chapters 0 to 5</th><td class="c-desc">The six chapters together.</td><td class="c-time">155 min</td></tr>
+    </tbody>
+    <tbody>
+      <tr class="grp"><th colspan="4" scope="rowgroup">Exercises</th></tr>
+      <tr><td class="c-off">E</td><th scope="row" class="c-name"><a href="../../exercises.html">Exercises</a></th><td class="c-desc">Decode a fault, fix the bugs, predict a program before you see its Capstone run, find a bug Capstone misses, and check a result.</td><td class="c-time">5 exercises, about 90 min</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 4 LABS ============ -->
+<section class="sec wide" aria-labelledby="s4">
+  <div class="sec-h"><h2 id="s4"><span class="sn" aria-hidden="true">4</span>Labs</h2><p class="h-sub">After the chapters and the exercises</p></div>
+  <p class="tbl-cap" id="t2-cap"><b>Table 2.</b> Labs, with level and time</p>
+  <table class="map labs" aria-labelledby="t2-cap">
+    <thead>
+      <tr><th scope="col" class="c-off">No.</th><th scope="col" class="c-name">Lab</th><th scope="col" class="c-desc">What you run</th><th scope="col" class="c-lvl">Level</th><th scope="col" class="c-time">Time</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="c-off">L1</td><th scope="row" class="c-name"><a href="../../machine.html#lab1">The capability machine</a></th><td class="c-desc">A model of three machines, on the ten programs or on code you write.</td><td class="c-lvl"><span class="lvl l1"><i></i><i></i><i></i><span>easy</span></span></td><td class="c-time">about 20 min</td></tr>
+      <tr><td class="c-off">L2</td><th scope="row" class="c-name"><a href="../../machine.html#lab2">The in-browser emulator</a></th><td class="c-desc">The recorded program images, with your own arguments.</td><td class="c-lvl"><span class="lvl l2"><i></i><i></i><i></i><span>medium</span></span></td><td class="c-time">about 30 min</td></tr>
+      <tr><td class="c-off">L3</td><th scope="row" class="c-name"><a href="../../machine.html#lab3">QEMU or the FPGA board</a></th><td class="c-desc">The same images on the real toolchain and hardware.</td><td class="c-lvl"><span class="lvl l3"><i></i><i></i><i></i><span>advanced</span></span></td><td class="c-time">several hours</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 5 CONVENTIONS ============ -->
+<section class="sec wide" aria-labelledby="s5">
+  <div class="sec-h"><h2 id="s5"><span class="sn" aria-hidden="true">5</span>Conventions</h2></div>
+  <p class="prov-line">Values in the drawings carry their source. <span class="tag rec">recorded</span> copied from a run. <span class="tag model">model</span> follows from the C source, or from a recorded run of a similar access. <span class="tag emu">emulated</span> the image that ran on the board, executed by an emulator in your browser. <span class="tag reason">reasoned</span> follows from the mechanism, a listing or a cited source, and was not run.</p>
+  <ul class="marks" aria-label="Marks used in the drawings">
+    <li><i class="mk cell" aria-hidden="true"></i>one byte of memory</li>
+    <li><i class="mk cap" aria-hidden="true"></i>a capability: the bytes it may reach</li>
+    <li><i class="mk acc" aria-hidden="true"></i>bytes written</li>
+    <li><i class="mk rev" aria-hidden="true"></i>revoked: the lifetime has ended</li>
+    <li><i class="mk ref" aria-hidden="true"></i>refused by the hardware</li>
+  </ul>
+</section>
+
+<!-- ============ 6 OPERATING CONDITIONS ============ -->
+<section class="sec wide" aria-labelledby="s6">
+  <div class="sec-h"><h2 id="s6"><span class="sn" aria-hidden="true">6</span>Recommended operating conditions</h2><p class="h-sub">Before you start</p></div>
+  <table class="cond">
+    <thead><tr><th scope="col">Parameter</th><th scope="col">Condition</th><th scope="col">Note</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">C</th><td>Read it comfortably; know what <code>malloc</code>, <code>free</code>, a pointer cast and a stack frame are.</td><td></td></tr>
+      <tr><th scope="row">Assembly</th><td>Read only. Some listings are RISC-V or x86-64 assembly; where an instruction matters to the argument, the text says what it does.</td><td>Chapter 2 has a short guide; the <a href="../../glossary.html">glossary</a> lists the main Capstone instructions.</td></tr>
+      <tr><th scope="row">Hexadecimal</th><td>A little arithmetic: subtracting and adding addresses.</td><td>Exercise 1</td></tr>
+      <tr><th scope="row">Exploits</th><td>Helps if you have seen an overflow overwrite a neighbouring object, or a dangling pointer end up at a new object.</td><td>Not required: <a href="../../intro.html">Chapter 0</a> introduces them.</td></tr>
+      <tr><th scope="row">Installation</th><td>None. Every program output shown is a recorded one, every widget runs in your browser, and the grader checks the recorded logs.</td><td>To run the programs yourself, see <a href="../../machine.html#lab3">Lab 3</a>; the x86-64 runs need only Linux and clang.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 7 AUTHOR ============ -->
+<section class="sec wide" aria-labelledby="author">
+  <div class="sec-h"><h2 id="author" tabindex="-1"><span class="sn" aria-hidden="true">7</span>Author</h2></div>
+  <div class="approval">
+    <div class="portrait">
+      <img src="author.webp" alt="Alexey Paznikov" width="480" height="640">
+      <span class="crop c-tl" aria-hidden="true"></span><span class="crop c-tr" aria-hidden="true"></span><span class="crop c-bl" aria-hidden="true"></span><span class="crop c-br" aria-hidden="true"></span>
+    </div>
+    <dl class="ab">
+      <div class="ab-name"><dt>Author</dt><dd>Alexey Paznikov</dd></div>
+      <div><dt>Responsible for</dt><dd>The tutorial’s programs, recorded runs, text and widgets</dd></div>
+      <div><dt>Web</dt><dd><a href="https://apaznikov.github.io/">apaznikov.github.io</a></dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ============ 8 DOCUMENTATION SUPPORT ============ -->
+<section class="sec wide" aria-labelledby="s8">
+  <div class="sec-h"><h2 id="s8"><span class="sn" aria-hidden="true">8</span>Documentation support</h2></div>
+  <ul class="docs">
+    <li><a href="../../glossary.html"><span class="d-k">Glossary</span><span class="d-v">The terms, and the main Capstone instructions</span></a></li>
+    <li><a href="../../instructors.html"><span class="d-k">For instructors</span><span class="d-v">Learning objectives, two lesson plans, an answer key, a printable handout</span></a></li>
+    <li><a href="../../ru/index.html" lang="ru" hreflang="ru"><span class="d-k">Русская версия</span><span class="d-v">Этот учебник на русском языке</span></a></li>
+    <li><a href="../../v1/index.html"><span class="d-k">The first version</span><span class="d-v">This tutorial’s first version, kept as it was</span></a></li>
+    <li><a href="https://github.com/apaznikov/memory-safety-in-hardware"><span class="d-k">Source</span><span class="d-v">Every program, record and tool behind these pages</span></a></li>
+  </ul>
+</section>
+
+</main>
+
+<!-- ============ COLOPHON ============ -->
+<footer class="colophon" aria-labelledby="colo">
+  <h2 id="colo" class="colo-h">Colophon</h2>
+  <p class="ack"><span class="ack-k">Acknowledgement</span>This tutorial was developed with the help of AI tools (Claude). We thank the NUS School of Computing for access to them through its educational grants.</p>
+  <div class="colo-grid">
+    <p>Outputs are copied from recorded runs, never typed. On these pages the kernel’s log prefix is shown as <code>capstone:</code>, the boot script’s <code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, and ASan reports are shortened, with process ids and local paths replaced.</p>
+    <p>Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>. Code: MIT (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">licence</a>).</p>
+    <p>Set in IBM Plex Sans and JetBrains Mono, both under the SIL Open Font License (<a href="fonts/OFL-ibm-plex-sans.txt">Plex</a>, <a href="fonts/OFL-jetbrains-mono.txt">JetBrains Mono</a>).</p>
+  </div>
+  <div class="runfoot" aria-hidden="true"><span>Memory Safety with Hardware Capabilities</span><span>Interactive tutorial</span><span>End of document</span></div>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  var r=document.documentElement, b=document.querySelector('.theme');
+  function dark(){var t=r.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;}
+  function sync(){b.setAttribute('aria-pressed',dark()?'true':'false');}
+  b.addEventListener('click',function(){var t=dark()?'light':'dark';r.setAttribute('data-theme',t);try{localStorage.setItem('msih-theme',t)}catch(e){}sync();});
+  sync();
+  /* predict first: the outcomes of accesses 2-4 stay hidden until the reader asks (no script: all shown) */
+  var fig=document.querySelector('.fig1');
+  [].forEach.call(document.querySelectorAll('button.reveal'),function(btn){
+    btn.addEventListener('click',function(){
+      var q=btn.getAttribute('data-reveal');
+      fig.classList.add('open-'+q);
+      btn.setAttribute('aria-expanded','true');
+      var o=document.getElementById('o'+q); o.setAttribute('tabindex','-1'); o.focus();
+    });
+  });
+})();
+</script>
+</body>
+</html>
