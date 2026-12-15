@@ -13,11 +13,10 @@ Below are one pointer and four accesses through it, each tied to a recorded prog
 
 <h2 id="question">The question this tutorial answers</h2>
 <p><b>Capstone</b> is an extension of the RISC-V instruction set, and a processor that implements it. On Capstone a
-pointer to data is a <em>hardware capability</em>, an address together with the range of memory it may reach and, for
-a heap object, a link to that object's lifetime. The processor checks it on every access. Linux capabilities such as
-<code>CAP_NET_ADMIN</code> are a different thing, privileges of a process. Ten short C programs, nine with one memory
-error each and one legal one, were compiled for Capstone. They ran in QEMU, an emulator of the processor, and on a
-Capstone processor implemented on an FPGA board. The same programs ran on an ordinary x86-64 machine, with and without
+pointer to data is a <em>hardware capability</em> (not a Linux capability such as <code>CAP_NET_ADMIN</code>). It holds
+an address, the range of memory it may reach, a tag that marks it as a pointer and, for a heap object, a link to that
+object's lifetime. The processor checks it on every access. The programs ran in QEMU, an emulator of the
+processor, on a Capstone processor implemented on an FPGA board, and on an ordinary x86-64 machine with and without
 AddressSanitizer (ASan).</p>
 <p>For each program the tutorial asks whether any check stops it, which check and on which machine, and why the
 others miss it. The answer differs from program to program, and not every bug is stopped. At the end of
@@ -26,7 +25,7 @@ against the recorded runs.</p>
 
 <section class="objectives">
 <h2>By the end you can</h2>
-<ul>
+<ol>
 <li>tell spatial, temporal and pointer-integrity errors apart, and name the Capstone check that covers each: the
 bounds, the lifetime or the tag;</li>
 <li>read a capability: its address, its bounds, and whether the lifetime of its object has ended;</li>
@@ -37,7 +36,7 @@ check that decides each;</li>
 <li>write a program with a memory error that capabilities do not catch, and explain why;</li>
 <li>check that a "stopped" or "not stopped" result is real, by showing that the program reached the bug, the compiler
 kept it, and the known-good control program behaved as expected.</li>
-</ul>
+</ol>
 <p class="plan">The six chapters take about <!--@minutes-total--> minutes and the exercises about 90 minutes. The three
 labs take from 20 minutes to several hours. Each card below gives its own time.</p>
 </section>

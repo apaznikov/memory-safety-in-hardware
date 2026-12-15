@@ -160,7 +160,7 @@ A: glibc's allocator (2.39 here) has a cheap check for this pattern and aborts w
 <details><summary>The recorded x86-64 run, and the three double frees</summary><!--@log x86 06-double-free-->
 <p class="cite">The three variants
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/double-free.c">source</a>):
-(1) <code>free(p); free(q); free(p)</code>. (2) The memory handed out again in between. (3) The cache filled first.</p>
+(1) <code>free(p); free(q); free(p)</code>. (2) The memory handed out again in between. (3) glibc's cache of freed blocks (tcache) filled first.</p>
 <!--@file runs/2026-12-15/x86-variants/out/double-free.1.txt-->
 <!--@file runs/2026-12-15/x86-variants/out/double-free.2.txt-->
 <!--@file runs/2026-12-15/x86-variants/out/double-free.3.txt--></details>
@@ -169,8 +169,7 @@ A: glibc's allocator (2.39 here) has a cheap check for this pattern and aborts w
 <h3 id="p07"><span class="pnum">07</span>Use after return</h3>
 <p>A function stores the address of its local buffer in a global, then returns. Later calls reuse that stack memory,
 and the global still points at it. The <code>strcpy</code> into <code>local</code> is dead code, because nothing reads
-<code>local</code> before the function returns. The compiled <code>remember</code> function that ran on Capstone
-contains no copy (Chapter 4 shows it). Only the address that escapes matters.</p>
+<code>local</code> before the function returns. Only the address that escapes matters.</p>
 <!--@src 07-use-after-return mark=saved~=~local;|saved[0]~=~'X'-->
 <details><summary>The recorded x86-64 run</summary><!--@log x86 07-use-after-return--></details>
 <!--@widget scene 07-use-after-return-->
@@ -226,9 +225,9 @@ disassembly shows the store.</p>
 
 <h2 id="predict">Your predictions</h2>
 <p>You have now seen all ten programs on x86-64. Before reading on, predict what each memory error does on three
-machines. They are x86-64 built as above, x86-64 with AddressSanitizer, a compiler option that adds checks in software
+machines. They are x86-64 as built above, x86-64 with AddressSanitizer, software checks the compiler adds
 (Chapter 5), and Capstone. Program 09 is legal C and is not in the grid. The note above the grid says what counts as
-stopped. Chapter 5 scores your answers against the recorded runs.</p>
+stopped.</p>
 <!--@widget predict-->
 
 <div class="box think"><span class="label">Think it through</span>

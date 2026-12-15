@@ -16,8 +16,9 @@ does the same for stack buffers. An overflow that runs into a redzone is reporte
 <li>Freed memory stays marked inaccessible, and the allocator holds it back for a while before handing it out again.
 This holding area is the <em>quarantine</em>. A use after free is reported while the memory is still in quarantine.
 An access to a buffer whose function has returned is caught only with the run-time option
-<code>detect_stack_use_after_return</code>, which is on by default in the ASan used here
-(<a href="limits.html#return">Chapter 4</a>).</li>
+<code>detect_stack_use_after_return</code>, which is on by default in the ASan used here. The option keeps such
+buffers in a separate area and marks them inaccessible when the function returns (program 07,
+<a href="limits.html#return">Chapter 4</a>).</li>
 </ul>
 <p>The recorded ASan runs of the ten programs used ASan's default options, with leak checking off. Two of its catches
 depend on those defaults, 05 (below) and 07 (Chapter 4), and the records show both. With the quarantine switched off
@@ -77,8 +78,7 @@ memory, redzones and quarantine. We measured two simple loops on this x86-64 hos
 ASan:</p>
 <!--@widget cost-->
 <p>Both are streaming loops over 64 MiB, on one core of one host, and other code will see other ratios. ASan also
-needs memory for shadow memory, redzones and quarantine, which we did not measure. Capstone's costs were not measured either; <a href="limits.html#cost">Chapter 4</a> lists
-where they come from.</p>
+needs memory for shadow memory, redzones and quarantine, which we did not measure. <a href="limits.html#cost">Chapter 4</a> lists where Capstone's costs come from.</p>
 
 <h2 id="side-by-side">Side by side</h2>
 <div class="table-scroll"><table>
@@ -87,7 +87,7 @@ where they come from.</p>
 <tr><td>stopped here</td><td><!--@set asan caught--></td><td><!--@set qemu caught--></td></tr>
 <tr><td>not stopped here</td><td><!--@set asan missed--></td><td><!--@set qemu missed--> (<a href="limits.html">Chapter 4</a>)</td></tr>
 <tr><td>tells you</td><td>the kind of bug, the line, a stack trace</td><td>the check that failed, the instruction, the address</td></tr>
-<tr><td>costs</td><td>measured above on this host</td><td>not measured here</td></tr>
+<tr><td>costs</td><td>measured above on this host</td><td>sources listed in <a href="limits.html#cost">Chapter 4</a></td></tr>
 <tr><td>runs on</td><td>supported platforms (here x86-64), recompiled</td><td>a Capstone processor, recompiled</td></tr>
 </table></div>
 
@@ -98,7 +98,7 @@ What does each tell you that the other cannot?</p>
 line and runs on ordinary machines, so every test run can use it, while its cost in time and memory and its dependence
 on options such as the quarantine keep it a testing tool. Use capability hardware in deployment. Once the program is
 recompiled, the processor checks every access, and a number cannot be used as a pointer to data (Chapter 4 says what
-this does not cover). This tutorial did not measure what it costs. Each sees what the other cannot. Only a pointer
+this does not cover). Only a pointer
 check refuses 04 and 10, whose stores land in valid memory, and only ASan, with its default options, reported 07, the
 buffer of a function that has returned. ASan tells you where the bug is in the source; Capstone tells you which check
 failed and at which instruction.</p></details></div>

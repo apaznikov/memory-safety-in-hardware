@@ -179,13 +179,11 @@ and 02 again. Which verdicts change, and why?</p>
 <p>Capstone no longer stops either of them, and the table marks both as differing from the record. Without narrowing,
 a local array's pointer is the stack pointer's capability, which reaches all of the stack, so <code>a[d]</code> in 10
 reaches <code>b</code> and the copy in 02 runs into the rest of the frame <span class="prov reason">reasoned</span>. Every recorded image was compiled with
-narrowing on (Chapter 2). The two x86-64 machines do not change. Stopping these two
-programs is the compiler's work as much as the hardware's.</p></details></div>
+narrowing on (Chapter 2). The two x86-64 machines do not change.</p></details></div>
 
 <h2 id="lab2">Lab 2: the in-browser emulator (the recorded images)</h2>
 <p>This lab runs the program images that ran on the FPGA board in an emulator of the Capstone processor inside your
-browser. <a href="hardware.html#run">Chapter 3</a> says what the emulator models and how every build checks it against
-the QEMU records. Programs 01 and 02 take an argument, the number of bytes to write and the name to copy.</p>
+browser. <a href="hardware.html#run">Chapter 3</a> says what the emulator models. Programs 01 and 02 take an argument, the number of bytes to write and the name to copy.</p>
 <ol>
 <li>Run 01 with 16, then with 17. Which count is refused, and where is the refused address relative to the
 capability's bounds?</li>
@@ -215,7 +213,7 @@ programs;</li>
 <li>this tutorial's repository: the C sources in <code>programs/</code>, the recorded images in
 <code>runs/2026-12-15/images/</code> with their checksums, and the boot script and expected results of each run
 (<code>runs/2026-12-15/PREREG.md</code>, <code>BOARD-RUN.md</code>);</li>
-<li>the Capstone build of QEMU, or access to a Capstone FPGA board. Neither is public yet; ask the course author.</li>
+<li>the Capstone build of QEMU, or access to a Capstone FPGA board. Neither is public yet; ask the tutorial author.</li>
 </ul>
 <ol>
 <li>Check that your setup reproduces the records. Boot, run the control program and then the ten programs, and grade
@@ -224,3 +222,15 @@ the output with <code>grader/grade.py</code> against <code>runs/2026-12-15/expec
 <li>Change a program, for example the byte count in 01 or the field sizes in 08.</li>
 <li>Predict the result, then run the program.</li>
 </ol>
+
+<div class="box note"><span class="label">Optional: reading the board's console</span>
+<p>You will meet this when you read a board log yourself. On the FPGA board the kernel writes to the
+same serial port as the programs, so a kernel line can land in the middle of a program's line. The program printed its
+line complete; only the two streams are interleaved on the wire. The grader untangles them with one rule. Kernel text
+that starts in the middle of a line is dropped, and faults are read from the script's own <code>EDU_FAULT</code>
+lines.</p>
+<!--@ifboard--><details><summary>Show the board's console</summary>
+<!--@widget splice-->
+</details><!--@else--><p class="noscript-note">The board's console for this version will
+appear here when the FPGA run lands.</p><!--@endif-->
+</div>

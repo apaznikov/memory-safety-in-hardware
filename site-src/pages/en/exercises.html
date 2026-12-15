@@ -89,8 +89,8 @@ warns.</li>
 
 <h2 id="ex3">Exercise 3: a read past the end</h2>
 <p class="ex-meta">Practises Chapters 2 and 3 · about 15 min</p>
-<p>This program reads one byte past the end of a buffer instead of writing it. The 11 in its <code>EDU_</code>
-markers labels this exercise; it is not one of the ten programs. Before you open the records:</p>
+<p>This program (numbered 11; not one of the ten) reads one byte past the end of a buffer instead of writing it.
+Before you open the records:</p>
 <ol>
 <li>predict what each machine does;</li>
 <li>name the rule behind each prediction;</li>
@@ -98,7 +98,7 @@ markers labels this exercise; it is not one of the ten programs. Before you open
 </ol>
 <!--@excerpt runs/2026-12-15/x86-overread/overread-volatile.c 7-18 hl=14-->
 <details><summary>The records, and two questions on them</summary>
-<p>Capstone ran this program in run 4, after the ten programs, in QEMU and on the FPGA board, with identical results
+<p>Capstone ran this program in a second boot, after the ten programs, in QEMU and on the FPGA board, with identical results
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15-overread/BOARD-RUN.md">run log</a>).
 The program printed its <code>EDU_READY</code> line and no <code>EDU_SURVIVED</code> line, and it was killed with exit
 status 139. QEMU printed its diagnostic line for the refused access. The board's fault line has the same cause,
@@ -112,8 +112,7 @@ Q: The fault line gives <code>cause=28</code>, the bounds check, and <code>addre
 * The address, 0x3ff7fdb050, is where the bounds end: the first byte they leave out.
 A: QEMU's bounds cover p's 16 bytes, from 0x3ff7fdb040 up to 0x3ff7fdb050, which they exclude (Chapter 2). The load's address is 0x3ff7fdb040 + 16 = 0x3ff7fdb050, the first byte past the end. Program 01's refused store went to the same address, through a capability with the same bounds. The cursor lies inside the bounds, and the program used p before the read, calling <code>memset(p, 'A', 16)</code> and printing <code>EDU_READY</code>. The distance from the cursor is allowed while the address stays inside the bounds. In program 05, QEMU's line shows a store at <code>imm = 16</code> from a cursor at the start of 24-byte bounds, and that store was refused by the lifetime check (cause 25), not by the bounds check.
 <!--@end-->
-<p>x86-64. The plain build ran to the end and printed <code>c=0</code>. Its exit status was 0, which the run script
-prints as <code>EXIT_STATUS:0</code>. The ASan build reported a heap-buffer-overflow READ of size 1.</p>
+<p>x86-64. The plain build ran to the end and printed <code>c=0</code>. The ASan build reported a heap-buffer-overflow READ of size 1.</p>
 <!--@excerpt runs/2026-12-15/x86-overread/volatile.plain.txt 1-3-->
 <!--@excerpt runs/2026-12-15/x86-overread/volatile.asan.txt 3-4-->
 <!--@quiz q-ex3-kept
@@ -213,10 +212,7 @@ predicts. Doctored log C makes the run VOID, not FAIL, because the control progr
 known-good program misbehaves, nothing else in that boot can be trusted, neither its stops nor its survivals. A run is
 also VOID without its last line, <code>EDU_DONE</code>, which the boot script prints after the last program (the
 grader's <code>done=False</code>). In the recorded runs, 07 and 08 PASS because they ran to the end as predicted for a
-documented limitation. PASS means "as predicted", not "protected".</p>
-<p>The control line reads <code>okEDU_EXIT:control-smoke:7</code> in both recorded runs. The grader looks for
-<code>EDU_EXIT:control-smoke:</code> anywhere in a line, so the prefix, which the records do not explain, does not
-change the verdict.</p></details>
+documented limitation. PASS means "as predicted", not "protected".</p></details>
 <p>From the command line, the same check grades the two recorded runs, QEMU's and the board's. Each command prints
 <code>ALL PASS (19 programs)</code>.</p>
 <pre>python3 grader/grade.py runs/2026-12-15/qemu.result-lines.txt runs/2026-12-15/expected.tsv

@@ -38,12 +38,9 @@ pointer to the struct, with the struct's bounds:</p>
 
 <h2 id="return">A pointer into a finished function's frame <span class="tag missed">not stopped</span></h2>
 <p>Program 07 keeps a pointer to a local buffer after the function that owns the buffer has returned. The compiler
-narrowed the buffer's capability to its 16 bytes, so the pointer reaches nothing else. This is <code>remember</code> as
-it ran:</p>
-<!--@excerpt runs/2026-12-15/disasm/07-remember.capstone.txt 1-17 hl=14,15-->
-<p>As Chapter 2 showed, it has no call to <code>strcpy</code> and no store into <code>local</code>, because the
-compiler removed the copy, which nothing reads. The second <code>shrink</code> narrows <code>local</code>'s capability to its 16
-bytes, and <code>stc</code> stores that capability into <code>saved</code>.</p>
+narrowed the buffer's capability to its 16 bytes, and <code>remember</code> stores that capability into
+<code>saved</code> (<a href="under-the-hood.html#stack-bounds">Chapter 2</a>), so the pointer reaches nothing
+else.</p>
 <p>In C the buffer's lifetime ends when the function returns, which is what makes 07 a bug. Nothing revokes the
 capability then, because in this toolchain only <code>free</code> revokes, and a returning function frees nothing. A
 compiler and runtime could revoke stack frames on return; this tutorial did not test that. The stale write lands in
@@ -53,13 +50,10 @@ stack memory that later calls reuse, and it is in the compiled program. <code>ma
 hardware:</p>
 <!--@excerpt runs/2026-12-15/disasm/07-main.capstone.txt 18-18 44-57 hl=18,51,57-->
 <!--@widget replay 07-use-after-return-->
-<p>ASan reported this one in this run (<span class="tag caught solid">reported: <!--@val asan.07-use-after-return.asan--></span>).
-It did so through a run-time option, <code>detect_stack_use_after_return</code>, which is on by default in the ASan
-used here. The option keeps such buffers in a separate area and marks them inaccessible when the function returns
-(Chapter 5 explains how ASan marks memory). With the option off
-(<code>ASAN_OPTIONS=detect_stack_use_after_return=0</code>) the same binary ran to the end (record
-<code>07-use-after-return.asan-no-uar</code> in <code>runs/2026-12-15/x86-variants/</code>). Neither tool covers
-everything.</p>
+<p>ASan reported this one in this run (<span class="tag caught solid">reported: <!--@val asan.07-use-after-return.asan--></span>),
+through its run-time option <code>detect_stack_use_after_return</code> (<a href="asan.html#how">Chapter 5</a>). With
+the option off (<code>ASAN_OPTIONS=detect_stack_use_after_return=0</code>) the same binary ran to the end (record
+<code>07-use-after-return.asan-no-uar</code> in <code>runs/2026-12-15/x86-variants/</code>).</p>
 
 <h2 id="integrity">Pointer integrity</h2>
 <p>Bounds and lifetimes limit where a pointer may reach. Pointer integrity is a separate rule: a value can be used as
@@ -99,16 +93,17 @@ integers (<code>auipc</code>, then <code>jalr</code>). Program 08's <code>main</
 <p>These programs were compiled so that calls and returns use plain integer addresses. By default the compiler would
 call through a code capability (<code>CJALR</code>) and save <code>ra</code> as one. The option that changes this,
 <code>-capstone-gp-free</code>, is off by default, and every recorded image was built with it
-(<code>runs/2026-12-15/compiler-view/README.md</code>). The processor still fetches every instruction through PCC,
-the capability for the program's code. A bug that overwrote a saved return address, or a function pointer kept in
+(<code>runs/2026-12-15/compiler-view/README.md</code>). The processor still fetches every instruction through a
+capability, PCC. A bug that overwrote a saved return address, or a function pointer kept in
 memory, could therefore send control to any instruction within PCC's bounds, but not outside them <span class="prov reason">reasoned</span>. No program
 here overwrites a code pointer, and PCC's bounds are not in the records.</p>
 
 <h2 id="crash">Stopped is not the same as safe</h2>
-<p>Every bug that Capstone stopped ended the program with a signal. For security this is what counts, because an
-attacker who cannot corrupt memory cannot steer the program. The bugs it did not stop, 07 and 08, still corrupt
-memory, along with any data or code pointer in reach. A stopped bug is still a crash. An attacker who can trigger the
-bug can still take the service down, and a program that must keep running has to be written to recover.</p>
+<p>Each bug that Capstone stopped ended the program with a signal at the refused access, before that access changed
+any memory, so an attacker cannot use it to steer the program. 07 and 08 were not stopped. 08 overwrites the flag
+next to the name, and 07's stale pointer can overwrite whatever a later call keeps in the reused stack, a saved
+return address included <span class="prov reason">reasoned</span>. A stopped bug is still a crash, and an attacker who can trigger it can take the service
+down.</p>
 
 <h2 id="cost">What it costs</h2>
 <p>This tutorial measures only correctness, so it shows no performance numbers for Capstone. The records still show
@@ -121,12 +116,12 @@ capability. Memory also has to record which locations hold a capability and whic
 we did measure on our x86-64 host, is in <a href="asan.html#cost">Chapter 5</a>.</p>
 
 <h2 id="trust">What you are trusting</h2>
-<p>The hardware enforces whatever bounds and lifetimes it is given, and software gives them. The allocator sets heap
+<p>The hardware enforces whatever bounds and lifetimes it is given, as long as its own implementation is correct, and
+software gives them. The allocator sets heap
 bounds and revokes on <code>free</code>. The compiler narrows the capabilities of stack objects and global addresses.
 The kernel and loader hand the program its first capabilities, from which all others are derived; globals come from
 the global pointer, <code>gp</code>. A bug in any of these would hand out wrong bounds or leave a capability
-unrevoked, and the processor, or the emulator standing in for it, would faithfully enforce the wrong thing. The
-processor's own implementation belongs on the list too.</p>
+unrevoked, and the processor, or the emulator standing in for it, would faithfully enforce the wrong thing.</p>
 <p>The allocator also decides what a reused block still holds. The records do not show whether Capstone's
 <code>malloc</code> or <code>free</code> clears freed memory, or the capabilities stored in it. A program that reads a
 new block before writing it reads whatever the previous owner left there, and no check applies, because the read is
@@ -145,8 +140,8 @@ CHERI system. Every statement about CHERI in this list comes from CHERI's own do
 <ul>
 <li><b>Rounded bounds.</b> CHERI stores bounds in compressed form, so the bounds of an allocation may include padding
 beyond the requested size; the padding still reaches no other allocation, and allocations above a few kilobytes may
-be rounded up (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming Guide</a>, §3.2 and §7.5). The bounds in these runs were exact
-(program 03).</li>
+be rounded up (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming Guide</a>, §3.2 and §7.5). Program 03's bounds were exact
+(<a href="#exact">above</a>).</li>
 <li><b>Fields.</b> CHERI C/C++ can narrow a pointer to a struct field, as an option: "Subobject bounds are not
 enabled by default as they may require additional source code changes for compatibility" (§4.3.3). The guide names
 the <code>container_of</code> pattern among the code that needs changes. Program 08 is the case this option is

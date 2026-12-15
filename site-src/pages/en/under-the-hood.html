@@ -16,7 +16,7 @@ A: The compiled loop below has three instructions: a byte store, a cursor increm
 <!--@end-->
 <p>On Capstone a pointer to data is a hardware <dfn>capability</dfn>. Besides the address it points at, called the
 <em>cursor</em>, it carries the range of memory it may reach, what it may do there and, for a heap object, a link to
-that object's lifetime. Pointer arithmetic moves the cursor but never widens the range. The processor checks every
+that object's lifetime. The processor checks every
 access through a capability against all of this, as part of the load or store instruction, for loads as well as
 stores. The fault in program 06 is a load refused by the lifetime check, and Exercise 3 tests the bounds check on
 loads.</p>
@@ -24,8 +24,7 @@ loads.</p>
 <details><summary>Optional: why 128 bits?</summary>
 <p>128 bits is the size the compiler uses for a data pointer here. The compiled code saves capability registers 16
 bytes at a time (<code>stc</code>) and reads <code>argv</code>'s entries at a 16-byte stride
-(<code>ldc s1, 16(a1)</code> reads <code>argv[1]</code>). No record here shows how the hardware packs the fields into
-those bits.</p>
+(<code>ldc s1, 16(a1)</code> reads <code>argv[1]</code>).</p>
 </details>
 
 <h3 id="asm-primer">Reading the assembly</h3>
@@ -91,7 +90,7 @@ shows how to find a faulting instruction in it from a fault line.</p>
 <p>Below is the loop that writes the bytes, as each compiler emitted it. On x86-64 nothing checks the store. With
 AddressSanitizer the compiler adds a check before every store. On Capstone there is no check instruction.</p>
 <!--@widget strips-->
-<p>The counts are instructions, not time. The x86-64 compilers unrolled this loop eight times and the Capstone
+<p>The x86-64 compilers unrolled this loop eight times and the Capstone
 compiler did not, so here Capstone spends more instructions per byte than plain x86-64. The Capstone loop has no
 compare against 16 and no call to a checker.</p>
 
@@ -110,7 +109,7 @@ recorded builds used. The lines quoted do not depend on them (see the README nex
 <p>Program 01's capability came out of <code>malloc(16)</code>. QEMU's diagnostic line in the recorded run gives its
 bounds as <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.0--></code> up to, but not including,
 <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.1--></code>. The range is 16 bytes, and the refused
-store's address was its end. At sizes like these the bounds are exact; large objects were not measured.</p>
+store's address was its end.</p>
 <!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 31-36 68-72 hl=70-->
 
 <h3 id="stack-bounds">Stack: shrink</h3>
@@ -121,7 +120,7 @@ store's address was its end. At sizes like these the bounds are exact; large obj
 <p>Register <code>s2</code> starts as an address 112 bytes below the frame pointer, still with the stack's bounds.
 <code>mv a1, s2</code> takes that address as an integer, <code>add</code> computes <code>buf + 16</code> into
 <code>s4</code>, which held 16, and <code>shrink s2, a1, s4</code> narrows <code>s2</code> to [<code>buf</code>,
-<code>buf + 16</code>). At these sizes the range is exact. <code>movc a0, s2</code> passes the capability to
+<code>buf + 16</code>). <code>movc a0, s2</code> passes the capability to
 <code>strcpy</code> as its first argument. <code>strcpy</code> needs to know nothing about this. It cannot write the
 17th byte, because the only pointer it was given does not reach it. The compiler narrows other addresses the same
 way. In program 01 it takes the address of a string constant with an <code>scc</code> from the global pointer, then a
@@ -156,16 +155,8 @@ address to any function. Each array gets a capability narrowed to its own 16 byt
 <code>cincoffset a0, s3, a0</code> moves the cursor by <code>distance</code>, and <code>sb a1, 0x0(a0)</code>
 stores. The store was refused with cause 28 at that instruction, by the same check as program 04's on the heap
 (Chapter 3 shows the listing and decodes the fault).</p>
-<p>Program 08 shows the same narrowing for a scalar local. Its <code>main</code> keeps the pointer <code>u</code> in a
-<code>volatile</code> local on its own stack, and <code>main</code> stores it there and reads it back itself, with
-no call in between. Both accesses go through a capability narrowed to that 16-byte slot
-(<code>shrink a3, a1, a2</code>, then <code>stc a0, 0x0(a3)</code> and <code>ldc a0, 0x0(a3)</code>;
-<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/08-main.capstone.txt">run log</a>).
-The registers <code>main</code> saves on entry go through <code>sp</code> instead, whose capability
-<code>main</code> never narrows.</p>
 <p>The compiler therefore narrows every pointer to a local array, and every load or store base derived from one, to
-that object, whether or not the address leaves the function. Its <code>-capstone-shrink-stack</code> option does this
-and is on by default; the records show it for 08 and 10.</p>
+that object, whether or not the address leaves the function.</p>
 <p>Narrowing does not cover the compiler's own slots, such as saved registers and arguments passed on the stack,
 which C code cannot name. It does not cover an overflow inside one object, such as from one field of a struct into the
 next (program 08, Chapter 4). Nor does it cover hand-written assembly, which can use <code>sp</code> directly.
