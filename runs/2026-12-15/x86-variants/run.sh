@@ -11,8 +11,28 @@ run() {  # run <name> <binary> [args]; ASAN_OPTIONS comes from the environment
   { "$@" 2>&1; echo "EXIT_STATUS:$?"; } | clean > "$O/$n.txt"
   printf '%s\t%s\n' "$n" "$(grep -E 'EDU_SURVIVED|SURVIVED|ERROR: AddressSanitizer|detected|corruption|invalid|abort|EXIT_STATUS' "$O/$n.txt" | head -2 | tr '\n' ' ' | cut -c1-160)" >> "$D/summary.tsv"
 }
-: > "$D/summary.tsv"
 export ASAN_OPTIONS=detect_leaks=0
+# 5. the memory scenes' arguments (Chapter 1): the recorded builds (clang 18 -O2, plain and -fsanitize=address, as
+#    runs/2026-12-15/x86.sh builds them) run over each scene's whole range: 01 with n = 1..40 bytes, 02 with a name of
+#    0..47 letters 'A', and 04-gap (section 3) with every index 0..47. Appended by "run.sh <scratch> scene-args".
+scene_args() {
+  for m in clang asan; do
+    f=$([ $m = asan ] && echo -fsanitize=address)
+    clang -O2 -g $f -o "$BIN/01.$m" programs/01-heap-overflow.c
+    clang -O2 -g $f -o "$BIN/02.$m" programs/02-stack-overflow.c
+    clang -O2 -g $f -o "$BIN/04-gap.$m" "$D/src/04-gap.c"
+    c=1; while [ $c -le 40 ]; do run "01-heap-overflow.$m.n$c" "$BIN/01.$m" "$c"; c=$((c + 1)); done  # run() sets n
+    l=0; while [ $l -le 47 ]; do
+      run "02-stack-overflow.$m.len$l" "$BIN/02.$m" "$(printf "%${l}s" '' | tr ' ' A)"; l=$((l + 1)); done
+    i=0; while [ $i -le 47 ]; do
+      # x86-64 keeps section 3's names (04-gap.a16..a31 are already there)
+      case "$m.$i" in clang.1[6-9]|clang.2[0-9]|clang.3[01]) ;; clang.*) run "04-gap.a$i" "$BIN/04-gap.$m" "$i";;
+        *) run "04-gap.asan.a$i" "$BIN/04-gap.$m" "$i";; esac
+      i=$((i + 1)); done
+  done
+}
+if [ "${2:-}" = scene-args ]; then scene_args; exit 0; fi
+: > "$D/summary.tsv"
 # 1. every bug program under five builds
 for src in programs/[01][0-9]-*.c; do
   case $src in *-fixed.c) continue;; esac
@@ -56,6 +76,7 @@ clang -O2 -g -o "$BIN/04-gap" "$D/src/04-gap.c"
 for i in 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31; do run "04-gap.a$i" "$BIN/04-gap" "$i"; done
 clang -O2 -g -o "$BIN/double-free" "$D/src/double-free.c"
 for v in 1 2 3; do run "double-free.$v" "$BIN/double-free" "$v"; done
+scene_args
 # 4. what the toolchains turn on by default
 { clang --version | head -1; gcc --version | head -1; ldd --version | head -1; uname -m
   echo "gcc -O2 predefines: $(gcc -O2 -dM -E - </dev/null | grep -o '_FORTIFY_SOURCE [0-9]')"
