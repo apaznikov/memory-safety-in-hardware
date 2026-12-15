@@ -1,11 +1,10 @@
 <section class="hero-v2 wide" style="max-width:1120px">
 <span class="kicker">An interactive tutorial</span>
 <h1>Memory safety <span class="glow">in&nbsp;hardware</span></h1>
-<p class="lede">You have seen how a missing bounds check or a dangling pointer turns into an exploit. Here the same bugs
-run on a processor where every data pointer carries its own bounds, and a pointer to a heap object also carries that
-object's lifetime; the hardware refuses any access outside them. Not every bug breaks those rules, and the chapters show
-which ones do.
-Below: one pointer and four accesses through it, each tied to a recorded program.</p>
+<p class="lede">Ten short C programs with classic memory errors, run on an ordinary machine and on a processor where
+every data pointer carries its own bounds and a pointer to a heap object also carries that object's lifetime. The
+hardware refuses any access outside them. Some of the bugs break neither rule, and the chapters show which.
+Below are one pointer and four accesses through it, each tied to a recorded program.</p>
 <!--@widget hero-->
 <p class="actions"><a class="btn primary" href="intro.html">Start with why it matters →</a>
 <a class="btn" href="bugs.html">Go straight to the bugs</a>
@@ -13,16 +12,17 @@ Below: one pointer and four accesses through it, each tied to a recorded program
 </section>
 
 <h2 id="question">The question this tutorial answers</h2>
-<p><b>Capstone</b> is an extension of the RISC-V instruction set, and a processor that implements it. On Capstone a pointer to data is not a bare number. It is a <em>hardware capability</em>: an address together with the range
-of memory it may reach and, for a heap object, a link to that object's lifetime. The processor checks it on every
-access. (These are not Linux capabilities such as <code>CAP_NET_ADMIN</code>, which are privileges of a process.) Ten short C programs, nine with one
-memory error each and one legal one, were compiled for Capstone. They ran in QEMU, an emulator of the processor, and on
-a Capstone processor implemented on an FPGA board. The same programs ran on an ordinary x86-64 machine, with and
-without AddressSanitizer (ASan).</p>
-<p>So the question is not "does the hardware catch bugs?" but, for each program: <b>does any check stop it, which
-check, on which machine, and why do the others miss it?</b> The answer differs from program to program, and not every
-bug is stopped. At the end of Chapter 1, once you have seen all ten programs, you predict the answer for each one;
-Chapter 5 scores your predictions against the recorded runs.</p>
+<p><b>Capstone</b> is an extension of the RISC-V instruction set, and a processor that implements it. On Capstone a
+pointer to data is a <em>hardware capability</em>, an address together with the range of memory it may reach and, for
+a heap object, a link to that object's lifetime. The processor checks it on every access. Linux capabilities such as
+<code>CAP_NET_ADMIN</code> are a different thing, privileges of a process. Ten short C programs, nine with one memory
+error each and one legal one, were compiled for Capstone. They ran in QEMU, an emulator of the processor, and on a
+Capstone processor implemented on an FPGA board. The same programs ran on an ordinary x86-64 machine, with and without
+AddressSanitizer (ASan).</p>
+<p>For each program the tutorial asks whether any check stops it, which check and on which machine, and why the
+others miss it. The answer differs from program to program, and not every bug is stopped. At the end of
+Chapter 1, once you have seen all ten programs, you predict the answer for each one. Chapter 5 scores your predictions
+against the recorded runs.</p>
 
 <section class="objectives">
 <h2>By the end you can</h2>
@@ -35,11 +35,11 @@ bounds, the lifetime or the tag;</li>
 <li>predict, for a small new program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the
 check that decides each;</li>
 <li>write a program with a memory error that capabilities do not catch, and explain why;</li>
-<li>check that a "stopped" or "not stopped" result is real: the program reached the bug, the compiler kept it, and
-the known-good control program behaved as expected.</li>
+<li>check that a "stopped" or "not stopped" result is real, by showing that the program reached the bug, the compiler
+kept it, and the known-good control program behaved as expected.</li>
 </ul>
-<p class="plan">Time: about <!--@minutes-total--> minutes for the six chapters, about 90 minutes for the
-exercises, and three labs from 20 minutes to several hours. Each card below gives its own time.</p>
+<p class="plan">The six chapters take about <!--@minutes-total--> minutes and the exercises about 90 minutes. The three
+labs take from 20 minutes to several hours. Each card below gives its own time.</p>
 </section>
 
 <h2 id="vocabulary">How to read the pictures</h2>
@@ -52,39 +52,40 @@ exercises, and three labs from 20 minutes to several hours. Each card below give
 <span><i class="sw ref"></i> refused by the hardware</span>
 <span><i class="sw chk"></i> a check done in software (AddressSanitizer)</span>
 </div>
-<p>Values tagged <span class="prov rec">recorded</span> are copied from a run: an address, a capability's bounds, a
-cause. Steps tagged <span class="prov model">model</span> follow from the C source, or from a recorded run of a
-similar access, and are drawn to explain the recorded result. When a record does not show something, the page says so.</p>
+<p>Values tagged <span class="prov rec">recorded</span>, such as an address, a capability's bounds or a cause, are
+copied from a run. Steps tagged <span class="prov model">model</span> follow from the C source, or from a recorded run
+of a similar access, and are drawn to explain the recorded result. When a record does not show something, the page
+says so.</p>
 
 <h2 id="chapter-list">The chapters</h2>
 <div class="cards">
 <a class="card" href="intro.html" data-page="intro.html"><span class="n">00</span><b>Why memory safety</b><span>What a memory-safety error is, how often such errors are behind real attacks, and the defences in use today.</span><span class="mins"><!--@minutes intro.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="bugs.html" data-page="bugs.html"><span class="n">01</span><b>The bugs</b><span>Ten programs, what each one does on an ordinary machine, and your predictions for the others.</span><span class="mins"><!--@minutes bugs.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">02</span><b>Under the hood</b><span>What a capability is, where its bounds come from, and what <code>free</code> does to it.</span><span class="mins"><!--@minutes under-the-hood.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="hardware.html" data-page="hardware.html"><span class="n">03</span><b>Capstone</b><span>Step through five of the bugs Capstone stops, on the heap and the stack, decode the exception each raises, and see program 10's store refused inside one function.</span><span class="mins"><!--@minutes hardware.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="limits.html" data-page="limits.html"><span class="n">04</span><b>The edges</b><span>What capabilities do not catch, what they refuse, and what they cost.</span><span class="mins"><!--@minutes limits.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="hardware.html" data-page="hardware.html"><span class="n">03</span><b>Capstone</b><span>Five of the bugs Capstone stops, step by step, the exception each one raises, and program 10's store refused inside one function.</span><span class="mins"><!--@minutes hardware.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="limits.html" data-page="limits.html"><span class="n">04</span><b>The edges</b><span>What capabilities do not catch, what legal code they refuse, and what they cost.</span><span class="mins"><!--@minutes limits.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="asan.html" data-page="asan.html"><span class="n">05</span><b>Software checks</b><span>AddressSanitizer on the same programs, and your predictions scored.</span><span class="mins"><!--@minutes asan.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="exercises.html" data-page="exercises.html"><span class="n">06</span><b>Exercises</b><span>Decode a fault, fix the bugs, predict a program before you see its Capstone run, find a bug Capstone misses, and check a result.</span><span class="mins">5 exercises, about 90 min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="machine.html" data-page="machine.html"><span class="n">·</span><b>Labs</b><span>A model of three machines, the recorded images in an in-browser emulator, and the real processor.</span><span class="mins">3 labs: 20 min, 30 min, several hours</span><span class="check" aria-hidden="true">✓</span></a>
 </div>
-<p>Teaching with it? <a href="instructors.html">For instructors</a> has learning objectives, two lesson plans, an answer
-key and a printable handout. Unfamiliar word? See the <a href="glossary.html">glossary</a>.</p>
-<p>Program sources are shown as they are in the repository, with one exception: a comment that would give away the
-answer to a question or a prediction on the same page is replaced by a marked placeholder (<i>comment hidden
-until…</i>). The comment appears when you answer, or at once if you choose the placeholder. The full file is always a step away, behind the "source" link
-above each listing.</p>
+<p><a href="instructors.html">For instructors</a> has learning objectives, two lesson plans, an answer key and a
+printable handout. The <a href="glossary.html">glossary</a> explains the terms.</p>
+<p>Program sources appear as they are in the repository, except where a comment would give away the answer to a
+question or a prediction on the same page. Such a comment is replaced by a marked placeholder (<i>comment hidden
+until…</i>) and appears when you answer, or at once if you choose the placeholder. The "source" link above each
+listing opens the full file.</p>
 
 <h2 id="before">Before you start</h2>
 <ul>
 <li>You should read C comfortably and know what <code>malloc</code>, <code>free</code>, a pointer cast and a stack
 frame are.</li>
-<li>Some listings are RISC-V or x86-64 assembly. You do not need to write either. Knowing RISC-V helps; where an
-instruction matters to the argument, the text says what it does, Chapter 2 has a short guide to reading it, and the
+<li>Some listings are RISC-V or x86-64 assembly. You only need to read them. Where an instruction matters to the
+argument, the text says what it does. Chapter 2 has a short guide to reading the assembly, and the
 <a href="glossary.html">glossary</a> lists the main Capstone instructions.</li>
 <li>Exercise 1 asks for a little hexadecimal arithmetic: subtracting and adding addresses.</li>
-<li>It helps if you have met these bugs from the attacker's side: an overflow that overwrites a neighbouring object, a
+<li>It helps if you have seen how these bugs become an exploit: an overflow that overwrites a neighbouring object, a
 dangling pointer that ends up pointing at a new object. If not, <a href="intro.html">Chapter 0</a> introduces them.</li>
 <li>You need nothing installed. Every program output shown is a recorded one, every widget runs in your browser, and
-the grader checks the recorded logs. Running the programs yourself needs the Capstone toolchain and emulator (see
+the grader checks the recorded logs. To run the programs yourself you need the Capstone toolchain and emulator (see
 <a href="instructors.html">For instructors</a>); the x86-64 runs need only Linux and clang.</li>
 </ul>
