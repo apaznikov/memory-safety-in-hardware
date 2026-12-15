@@ -189,6 +189,7 @@ def main():
         check(sw[0] <= sw[1], f'machine.html at 390 px: no horizontal page scroll (scrollWidth {sw[0]})')
         ctx.close()
         test_nav(b)
+        test_resume(b)
         b.close()
     print(f'{len(fails)} failure(s)')
     return 1 if fails else 0
@@ -307,6 +308,124 @@ def test_nav(b):
     check(pg.locator('.pager .next').get_attribute('href') == 'machine.html', 'pager: Chapter 5 leads to the lab')
     pg.goto(f'{BASE}/machine.html')
     check(pg.locator('.pager .next').get_attribute('href') == 'exercises.html', 'pager: the lab leads to Chapter 6')
+    ctx.close()
+
+
+def test_resume(b):
+    """Continue where you left off: a page left mid-way offers a bar that jumps to the section and focuses its heading;
+    the start page's first button continues from the page read last; nothing without saved progress; the progress
+    survives the storage migration (schema 3) and is named in the page's own language."""
+    other = BASE[:-3] if BASE.endswith('/ru') else BASE + '/ru'
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(f'{BASE}/index.html')
+    pg.wait_for_timeout(200)
+    E = pg.evaluate('window.EDU')
+    I = E['i18n']
+    start = I['resume_start'].split('{')[0]
+    pages = {p['file']: p for p in E['pages']}
+
+    def label(page, sid):
+        return dict(map(tuple, pages[page]['sections']))[sid]
+
+    def reset(to='index.html'):
+        pg.goto(f'{BASE}/{to}')
+        pg.evaluate('() => localStorage.clear()')
+
+    # no saved progress: no bar, and the start page keeps its own button
+    reset()
+    pg.goto(f'{BASE}/under-the-hood.html')
+    pg.wait_for_timeout(200)
+    check(pg.locator('.resume-bar').count() == 0, 'resume: no bar without saved progress')
+    pg.goto(f'{BASE}/index.html')
+    pg.wait_for_timeout(200)
+    primary = pg.locator('main .actions .btn.primary')
+    check(not primary.inner_text().startswith(start) and primary.get_attribute('href') == 'intro.html',
+          f'resume: the start page keeps "{primary.inner_text()}" without saved progress')
+    # a round trip: read to a section in the other language, come back here, and continue there
+    pg.goto(f'{other}/under-the-hood.html')
+    pg.wait_for_timeout(200)
+    pg.evaluate("() => document.getElementById('stack-bounds').scrollIntoView()")
+    pg.mouse.wheel(0, 40)
+    pg.wait_for_timeout(300)
+    on = pg.evaluate("() => (document.querySelector('.toc a.on') || {getAttribute: () => '#'}).getAttribute('href').slice(1)")
+    saved = pg.evaluate("() => JSON.parse(localStorage.getItem('edu-resume') || 'null')")
+    got = saved and saved['pages'].get('under-the-hood.html', {}).get('id')
+    check(on and got == on, f'resume: scrolling records the section the contents list marks ({got} vs {on})')
+    pg.goto(f'{BASE}/index.html')
+    pg.wait_for_timeout(200)
+    text, href = primary.inner_text(), primary.get_attribute('href')
+    want = label('under-the-hood.html', on)
+    check(text.startswith(start) and want in text and href == f'under-the-hood.html#{on}',
+          f'resume: the start page continues at Chapter 2 · {want} ({text!r}, {href})')
+    pg.goto(f'{BASE}/under-the-hood.html')
+    pg.wait_for_timeout(300)
+    bar = pg.locator('.resume-bar')
+    check(bar.count() == 1 and want in bar.inner_text(), f'resume: the page offers to continue at {want}')
+    check(pg.evaluate('window.scrollY') < 5, 'resume: the page does not scroll by itself')
+    live = pg.evaluate("() => { const b = document.querySelector('.resume-bar'); return !!b && (b.closest('[aria-live]') !== null || !!b.querySelector('[aria-live],[role=status],[role=alert]') || /status|alert/.test(b.getAttribute('role') || '')); }")
+    check(not live, 'resume: the bar announces nothing on load (no live region)')
+    check(bar.locator('button.resume-go').count() == 1 and bar.locator('button.resume-x').get_attribute('aria-label') == I['resume_dismiss'],
+          'resume: the bar is two buttons, continue and a named dismiss')
+    bar.locator('button.resume-go').focus()
+    pg.keyboard.press('Enter')
+    pg.wait_for_timeout(1200)
+    focus = pg.evaluate('document.activeElement && document.activeElement.id')
+    top = pg.evaluate(f"() => document.getElementById('{on}').getBoundingClientRect().top")
+    check(focus == on and 0 <= top < 200, f'resume: the jump lands on the heading and focuses it (focus {focus}, top {top:.0f})')
+    check(pg.locator('.resume-bar').count() == 0, 'resume: the bar goes once used')
+    # seeded progress survives the migration from an earlier version (no schema yet), and dismissing it sticks
+    reset()
+    pg.evaluate("() => { localStorage.setItem('edu-quiz', '{}'); localStorage.setItem('edu-resume', JSON.stringify({pages: {'hardware.html': {id: 'uaf', i: 3, n: 9, done: false, t: Date.now()}}})); }")
+    pg.goto(f'{BASE}/hardware.html')
+    pg.wait_for_timeout(300)
+    bar = pg.locator('.resume-bar')
+    check(bar.count() == 1 and label('hardware.html', 'uaf') in bar.inner_text() and pg.evaluate("localStorage.getItem('edu-schema')") == '3',
+          'resume: progress saved before the migration to schema 3 still offers its bar')
+    bar.locator('button.resume-x').click()
+    check(pg.locator('.resume-bar').count() == 0 and pg.evaluate("document.activeElement.tagName") == 'H1', 'resume: dismiss removes the bar and focuses the title')
+    pg.goto(f'{BASE}/hardware.html')
+    pg.wait_for_timeout(200)
+    check(pg.locator('.resume-bar').count() == 0, 'resume: a dismissed bar stays dismissed')
+    # no bar when the reader arrives at a section, at the first section, or after reading to the end
+    for entry, url, what in [({'id': 'uaf', 'i': 3, 'n': 9, 'done': False}, 'hardware.html#heap', 'a link to a section'),
+                             ({'id': 'heap', 'i': 0, 'n': 9, 'done': False}, 'hardware.html', 'the first section'),
+                             ({'id': 'uaf', 'i': 3, 'n': 9, 'done': True}, 'hardware.html', 'a page read to the end')]:
+        reset()
+        pg.evaluate('e => localStorage.setItem("edu-resume", JSON.stringify({pages: {"hardware.html": Object.assign(e, {t: Date.now()})}}))', entry)
+        pg.goto(f'{BASE}/{url}')
+        pg.wait_for_timeout(200)
+        check(pg.locator('.resume-bar').count() == 0, f'resume: no bar for {what}')
+    # arriving at a section (a #link) and scrolling within it records that section
+    reset()
+    pg.goto(f'{BASE}/hardware.html#uaf')
+    pg.wait_for_timeout(300)
+    pg.mouse.wheel(0, 40)
+    pg.wait_for_timeout(300)
+    got = pg.evaluate("() => ((JSON.parse(localStorage.getItem('edu-resume') || 'null') || {pages: {}}).pages['hardware.html'] || {}).id")
+    check(got == 'uaf', f'resume: a page opened at #uaf and scrolled within it records uaf (got {got})')
+    pg.evaluate('e => localStorage.setItem("edu-resume", JSON.stringify({pages: {"hardware.html": Object.assign(e, {t: Date.now()})}}))',
+                {'id': 'uaf', 'i': 3, 'n': 9, 'done': True})
+    pg.goto(f'{BASE}/index.html')
+    pg.wait_for_timeout(200)
+    nxt = pages['limits.html']
+    check(primary.get_attribute('href') == 'limits.html' and nxt['title'] in primary.inner_text(),
+          f'resume: after Chapter 3 read to the end, the start page continues with Chapter 4 ({primary.inner_text()!r})')
+    check(not errs, f'resume: no page errors {errs[:2]}')
+    ctx.close()
+    # a phone: the bar fits the screen
+    ctx = b.new_context(viewport={'width': 390, 'height': 844})
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/index.html')
+    pg.evaluate("() => localStorage.setItem('edu-resume', JSON.stringify({pages: {'limits.html': {id: 'return', i: 2, n: 8, done: false, t: Date.now()}}}))")
+    pg.goto(f'{BASE}/limits.html')
+    pg.wait_for_timeout(300)
+    box = pg.locator('.resume-bar').bounding_box()
+    sw = pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')
+    check(box is not None and box['x'] >= 0 and box['x'] + box['width'] <= 390 and sw[0] <= sw[1],
+          f'resume: at 390 px the bar fits and the page does not scroll sideways ({box}, {sw})')
     ctx.close()
 
 

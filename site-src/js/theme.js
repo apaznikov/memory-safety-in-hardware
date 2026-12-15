@@ -57,9 +57,16 @@
     var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
     if (tocLinks.length && 'IntersectionObserver' in window) {
       var targets = tocLinks.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+      var shown = -1;
       var spy = function () {
         var cur = 0;
         targets.forEach(function (t, k) { if (t && t.getBoundingClientRect().top < 140) cur = k; });
+        /* resume.js keeps the reader's place: tell it when the current section changes */
+        if (cur !== shown && targets[cur]) {
+          shown = cur;
+          W.section = { id: targets[cur].id, index: cur, count: targets.length };
+          document.dispatchEvent(new CustomEvent('edu-section', { detail: { id: targets[cur].id, index: cur, count: targets.length } }));
+        }
         tocLinks.forEach(function (a, k) { a.classList.toggle('on', k === cur); if (k === cur) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
         var on = tocLinks[cur];
         if (on && on.parentNode && on.parentNode.parentNode) {

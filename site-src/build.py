@@ -69,7 +69,7 @@ PAGES = [  # file, nav label, chapter, title, description
      'Learning objectives, lesson plans, an answer key and a printable handout.'),
     ('glossary.html', 'Glossary', '', 'Glossary', 'The tutorial\'s terms, in one place.'),
 ]
-JS_ORDER = ['core', 'theme', 'memstrip', 'replay', 'hero', 'lab', 'timeline', 'decoder', 'splice', 'asmx', 'grader',
+JS_ORDER = ['core', 'theme', 'resume', 'memstrip', 'replay', 'hero', 'lab', 'timeline', 'decoder', 'splice', 'asmx', 'grader',
             'quiz', 'charts', 'machine']
 
 
@@ -545,10 +545,11 @@ def slug(text):
     return re.sub(r'[^a-z0-9]+', '-', re.sub(r'<[^>]+>', '', text).lower()).strip('-')[:40]
 
 
-def add_toc(body, fname, ids=None, collect=None):
+def add_toc(body, fname, ids=None, collect=None, sections=None):
     """Give every h2/h3 an id, and add an 'On this page' list (sticky in the left margin on wide screens).
     ids: the English page's ids, by position, so a translated page keeps every anchor (#…) the English one has.
-    collect: a list that receives this page's ids."""
+    collect: a list that receives this page's ids. sections: a list that receives (id, label) for every heading in the
+    'On this page' list (none when the page has no list); "continue where you left off" names a section by it."""
     seen, items = set(), []
     k = [0]
 
@@ -581,6 +582,8 @@ def add_toc(body, fname, ids=None, collect=None):
         collect.extend(i[1] for i in items)
     if fname in ('index.html', 'glossary.html') or len(items) < 4:
         return body
+    if sections is not None:
+        sections.extend((h, t) for _, h, t in items)
     lis = ''.join(f'<li class="l{lv}"><a href="#{h}">{esc(t)}</a></li>' for lv, h, t in items)
     otp = bt('toc', 'On this page')
     toc = (f'<nav class="toc" aria-label="{otp}"><details open><summary>{otp}</summary><ol>{lis}</ol>'
@@ -947,16 +950,23 @@ def build(lang, run, dev, pending=False):
     public['matrix'] = matrix(data)
     public['machine'] = {'presets': [{'program': p['program'], 'code': p['code']} for p in MM.PRESETS]}
     public['i18n'] = {k: ru_typography(v) if lang == 'ru' and isinstance(v, str) else v for k, v in strings.items()}
-    (out / 'data.js').write_text('window.EDU=' + json.dumps(public, separators=(',', ':')) + ';\n', encoding='utf-8')
-    (out / '.nojekyll').write_text('')
+    rendered, public['pages'] = [], []
     for i, page in enumerate(pages()):
         src = HERE / 'pages' / lang / page[0]
         if not src.exists():
             raise BuildError(f'missing pages/{lang}/{page[0]}')
+        secs = []
         body = add_toc(link_programs(render_body(src.read_text(encoding='utf-8'), data, sc), page[0], data['catalog']),
-                       page[0], ids[page[0]] if ids else None)
+                       page[0], ids[page[0]] if ids else None, sections=secs)
         html = page_html(i, page, link_glossary(body, lang, page[0]), lang, strings)
-        (out / page[0]).write_text(ru_typography(html) if lang == 'ru' else html, encoding='utf-8')
+        rendered.append((page[0], ru_typography(html) if lang == 'ru' else html))
+        # the start page's "Continue" button names another page's section: every page's headings, in this language
+        public['pages'].append({'file': page[0], 'chapter': page[2], 'title': ru_typography(page[3]) if lang == 'ru' else page[3],
+                                'sections': [[h, ru_typography(l) if lang == 'ru' else l] for h, l in secs]})
+    (out / 'data.js').write_text('window.EDU=' + json.dumps(public, separators=(',', ':')) + ';\n', encoding='utf-8')
+    (out / '.nojekyll').write_text('')
+    for fname, html in rendered:
+        (out / fname).write_text(html, encoding='utf-8')
     audit_output(out)
     print(f'built {len(PAGES)} pages ({lang}) from {run} into {out.relative_to(ROOT)}; machine model agrees with '
           f'{compared} recorded outcomes'
