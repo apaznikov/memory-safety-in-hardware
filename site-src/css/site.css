@@ -921,10 +921,10 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 .sc-svg .sc-rbar { stroke: var(--cell-line); stroke-width: 2; stroke-linecap: round; }
 .sc-svg .sc-rb-buf { stroke: var(--ink-2); } .sc-svg .sc-rn-buf { fill: var(--ink); font-weight: 700; }
 .sc-svg .sc-rb-rz { stroke: var(--sw); } .sc-svg .sc-rn-rz { fill: var(--sw); }
-.sc-svg .sc-rb-spare, .sc-svg .sc-rb-next { stroke: var(--access); }
+.sc-svg .sc-rb-spare, .sc-svg .sc-rb-next, .sc-svg .sc-rb-ret { stroke: var(--access); }
 .sc-svg .cell-txt { font-size: 15px; }
 .sc-svg.narrow .cell-txt { font-size: 12px; }
-.sc-svg .cell.sc-c-spare, .sc-svg .cell.sc-c-size, .sc-svg .cell.sc-c-next, .sc-svg .cell.sc-c-alloc { fill: var(--panel-2); }
+.sc-svg .cell.sc-c-spare, .sc-svg .cell.sc-c-size, .sc-svg .cell.sc-c-next, .sc-svg .cell.sc-c-alloc, .sc-svg .cell.sc-c-ret { fill: var(--panel-2); }
 .sc-svg .cell.sc-c-rz { fill: var(--sw-soft); stroke: var(--sw); stroke-dasharray: 3 2; }
 .sc-svg .cell.sc-c-free, .sc-svg .cell.sc-c-nextb, .sc-svg .cell.sc-c-outside { fill: transparent; stroke-dasharray: 3 3; opacity: .75; }
 .sc-svg .cell.written { fill: var(--access-soft); stroke: var(--access); stroke-dasharray: none; opacity: 1; }
@@ -973,7 +973,7 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 .sc-mini { width: 100%; height: 14px; display: block; }
 .sc-mini-q { font: 700 .9rem "JetBrains Mono", monospace; color: var(--muted); text-align: center; border: 1px dashed var(--line); border-radius: 4px; height: auto; }
 .sc-m { fill: var(--panel); stroke: var(--cell-line); stroke-width: .6; }
-.sc-m.sc-m-spare, .sc-m.sc-m-size, .sc-m.sc-m-next, .sc-m.sc-m-alloc { fill: var(--panel-2); }
+.sc-m.sc-m-spare, .sc-m.sc-m-size, .sc-m.sc-m-next, .sc-m.sc-m-alloc, .sc-m.sc-m-ret { fill: var(--panel-2); }
 .sc-m.sc-m-rz { fill: var(--sw-soft); stroke: var(--sw); }
 .sc-m.sc-m-free, .sc-m.sc-m-nextb { fill: transparent; stroke-dasharray: 1 1; }
 .sc-m.w { fill: var(--access); stroke: var(--access); }

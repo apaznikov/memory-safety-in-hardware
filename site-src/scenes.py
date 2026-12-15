@@ -95,7 +95,9 @@ SPECS = [
 
 # The record wins: cases where a run did what the model does not say. Each is shown as recorded, with a note that the
 # model disagrees. (machine, value): why the model cannot know.
-KNOWN = {('02-stack-overflow', 'x86', v): 'frame' for v in range(40, 48)}
+# 02 on x86-64 at 40..47 letters was listed here until the x86 model learnt 02's frame (its return address at
+# buf+40): those runs now read "outside the model", which the records' exit status 139 settles.
+KNOWN = {}
 
 
 def values(sp):

@@ -648,8 +648,9 @@ def test_scene(b):
     w = pg.locator('.w[data-widget=scene][data-arg^="02-"]')
     w.locator('input[type=range]').fill('40')
     w.locator('button.sc-row[data-m="x86"]').click()
-    check(w.locator('button.sc-row[data-m="x86"] .tag.limit').count() == 1 and I['sc_p_known_frame'] in w.inner_text(),
-          'scene 02: at 40 letters x86-64 shows the recorded crash, with the note that the model disagrees')
+    check(w.locator('button.sc-row[data-m="x86"] .tag.limit').count() == 1 and I['sc_p_unknown'] in w.inner_text()
+          and w.locator('.sc-svg .cell.sc-hit.sc-c-ret').count() == 1,
+          'scene 02: at 40 letters x86-64 shows the recorded crash; the model stops at the saved return address (buf+40)')
     # 03: a capability whose bounds end inside a row is drawn as a stepped outline
     w = pg.locator('.w[data-widget=scene][data-arg^="03-"]')
     w.locator('button.sc-row[data-m="cap"]').click()

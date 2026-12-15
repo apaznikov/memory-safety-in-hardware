@@ -40,6 +40,7 @@
       if (s.kind === 'rz') return { key: 'rz' };
       if (s.kind === 'hdr') return { key: k === 'x86' ? 'size' : k === 'cap' ? 'alloc' : 'rz' };
       if (s.kind === 'frame') return { key: 'frame', fn: (sn.frames[s.frame] || {}).name };
+      if (s.kind === 'ret') return { key: 'ret', fn: (sn.frames[s.frame] || {}).name };
       return { key: 'other' };
     }
     if (a >= sn.heap_top && a < sn.heap_top + M.consts.TAIL) {
@@ -264,7 +265,7 @@
       if (!R || agreement(k) === 'agree') return mv;
       if (R.kind === 'survived') return { cls: A.mk.result.verdict === 'clean' ? 'done' : 'missed', text: W.t('sc_v_survived') };
       if (R.kind === 'crash') return { cls: 'limit', text: W.t('sc_v_crash', { s: R.status, sig: R.signal || '' }) };
-      if (R.kind === 'asan') return { cls: 'caught', text: W.t('sc_v_asan_rec', { r: R.report, a: W.t('sc_acc_' + (R.access || 'write')) }) };
+      if (R.kind === 'asan') return { cls: 'caught', text: R.access ? W.t('sc_v_asan_rec', { r: R.report, a: W.t('sc_acc_' + R.access) }) : W.t('sc_v_asan_free', { r: R.report }) };
       if (R.kind === 'libc') return { cls: 'caught', text: W.t('sc_v_libc') };
       return mv;
     }
@@ -274,7 +275,7 @@
       if (R.kind === 'survived') return W.t('sc_w_survived', { s: R.status });
       if (R.kind === 'crash') return W.t('sc_w_crash', { sig: R.signal || '?', s: R.status });
       if (R.kind === 'libc') return W.t('sc_w_libc', { m: R.message, s: R.status });
-      if (R.kind === 'asan') return W.t(at ? 'sc_w_asan' : 'sc_w_asan_noat', { r: R.report, a: W.t('sc_acc_' + (R.access || 'write')), at: at, s: R.status });
+      if (R.kind === 'asan') return W.t((at ? 'sc_w_asan' : 'sc_w_asan_noat') + (R.access ? '' : '_noacc'), { r: R.report, a: R.access ? W.t('sc_acc_' + R.access) : '', at: at, s: R.status });
       if (R.kind === 'fault') return W.t(at ? 'sc_w_fault' : 'sc_w_fault_noat', { c: R.cause, at: at });
       return '';
     }
@@ -510,7 +511,7 @@
       narr.appendChild(W.el('span', { class: 'stepno', text: head }));
       var recLine = function (R) {
         return R.kind === 'survived' ? W.t('sc_e_rec_survived') : R.kind === 'crash' ? W.t('sc_e_rec_crash', { s: R.status }) :
-          R.kind === 'asan' ? W.t('sc_e_rec_asan', { r: R.report, a: W.t('sc_acc_' + (R.access || 'write')) }) : W.t('sc_e_rec_other');
+          R.kind === 'asan' ? W.t(R.access ? 'sc_e_rec_asan' : 'sc_e_rec_asan_noacc', { r: R.report, a: R.access ? W.t('sc_acc_' + R.access) : '' }) : W.t('sc_e_rec_other');
       };
       /* a recorded case the model gets wrong (KNOWN): the end says what the run did, not what the model says */
       var said = visible().map(function (k) { return F.end && rec(k) && agreement(k) === 'known' ? recLine(rec(k)) : sentence(k, fr); });
@@ -567,7 +568,7 @@
         if (badOff === off) cls += unknown ? ' sc-hit' : ' sc-refused';
         if (ghosts[off]) cls += ' sc-ghost';
         s.appendChild(W.svg('rect', { class: cls, x: x, y: yy, width: CW, height: CH, rx: narrow ? 3 : 5 }));
-        if (/^(size|next|alloc)$/.test(r.key) || (r.key === 'obj' && r.o.state === 'freed'))
+        if (/^(size|next|alloc|ret)$/.test(r.key) || (r.key === 'obj' && r.o.state === 'freed'))
           s.appendChild(W.svg('rect', { fill: 'url(#' + hid + ')', x: x, y: yy, width: CW, height: CH, rx: narrow ? 3 : 5, opacity: 0.55, 'pointer-events': 'none' }));
         if (val !== undefined && val !== null && badOff !== off) {
           /* a byte of an int or a long is a number's byte, not a letter: two hex digits */
@@ -577,7 +578,12 @@
         }
         if (badOff === off) {
           /* x86-64 checks no store: the byte lands (the model's stop text says where); the model only stops following */
-          if (unknown && A.bad.write) s.appendChild(W.svg('text', { class: 'cell-txt sc-hit-txt', x: x + CW / 2, y: yy + CH / 2, text: A.stmt.val !== undefined ? String.fromCharCode(A.stmt.val) : '?' }));
+          if (unknown && A.bad.write) {
+            /* the byte that lands there: the loop's value, or strcpy's next character (its NUL as ∅) */
+            var bi = A.sn.access.indexOf(A.bad), hc = A.stmt.val !== undefined ? String.fromCharCode(A.stmt.val)
+              : A.stmt.op === 'strcpy' ? (bi < A.stmt.text.length ? A.stmt.text.charAt(bi) : '∅') : '?';
+            s.appendChild(W.svg('text', { class: 'cell-txt sc-hit-txt', x: x + CW / 2, y: yy + CH / 2, text: hc }));
+          }
           else if (unknown) s.appendChild(W.svg('text', { class: 'cell-txt sc-hit-txt', x: x + CW / 2, y: yy + CH / 2, text: '?' }));
           else s.appendChild(W.svg('path', { class: 'sc-x', d: 'M' + (x + CW * .25) + ' ' + (yy + CH * .25) + 'L' + (x + CW * .75) + ' ' + (yy + CH * .75) + 'M' + (x + CW * .75) + ' ' + (yy + CH * .25) + 'L' + (x + CW * .25) + ' ' + (yy + CH * .75) }));
         }
@@ -682,11 +688,11 @@
       if (r.key === 'frame') return W.t('sc_r_frame', { f: r.fn });
       return W.t('sc_r_' + r.key);
     }
-    function regShort(r) { return r.key === 'obj' ? regLabel(r) : r.key === 'frame' ? W.t('sc_r_frame_s') : W.t('sc_r_' + r.key); }
+    function regShort(r) { return r.key === 'obj' ? regLabel(r) : r.key === 'frame' ? W.t('sc_r_frame_s') : r.key === 'ret' ? W.t('sc_r_ret_s') : W.t('sc_r_' + r.key); }
     function regGloss(r) {
       if (r.key === 'obj') return W.t(r.o.state === 'freed' ? 'sc_g_freed' : r.o.state === 'dead' ? 'sc_g_dead' : r.f ? 'sc_g_field'
         : r.o.where === 'stack' ? 'sc_g_local' : 'sc_g_obj', { n: r.f ? r.f.size : r.o.hi - r.o.lo });
-      var key = 'sc_g_' + r.key, s = W.t(key);
+      var key = 'sc_g_' + r.key, s = W.t(key, { f: r.fn || '' });
       return s === key ? '' : s;
     }
     function gridAria(A) {

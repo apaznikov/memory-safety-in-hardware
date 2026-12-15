@@ -27,6 +27,7 @@ HEAP0 = 0x1000        # model addresses: where the heap starts, and the top of t
 STACK_TOP = 0x8000
 FAKE0 = 0x6000        # ASan's fake stack (detect_stack_use_after_return=true): frames live here, never reused
 TAIL = 32             # unallocated heap drawn after the last block
+X86_FRAME = 32        # x86: the top of a frame, as clang -O2 built 02 (runs/2026-12-15/disasm/02-main.x86.txt): see push_frame
 CAP_STACK = 0x1000    # with narrowing off, a local's capability is the stack pointer's: this many bytes below the top
 TCACHE = 7            # glibc's tcache holds at most 7 freed blocks of one size
 ASAN_CLASSES = (16, 32, 48)   # the heap sizes whose ASan layout is recorded (x86-variants machine.heap-pair)
@@ -404,8 +405,14 @@ class Machine:
         return self.frames[-1]
 
     def push_frame(self, name):
-        """cap and x86: a frame starts with 16 bytes the model does not track (saved registers, the return address);
-        a returned frame's memory is reused by the next call (07: reuse_stack overwrites it).
+        """cap: a frame starts with 16 bytes the model does not track (saved registers, the return address).
+        x86: a frame starts with its return address (8 bytes) and 24 bytes the model does not track. This is the frame
+        clang -O2 built for 02 (runs/2026-12-15/disasm/02-main.x86.txt: push r14; push rbx; sub rsp,0x18, buf at rsp):
+        from buf, 16 bytes of buf, 8 of alignment, rbx at +24, r14 at +32, the return address at +40. A store into the
+        return address is outside the model (02 with 40 or more letters: exit status 139 in x86-variants
+        02-stack-overflow.clang.len40..47; 39 letters still exit 0). Other functions push other registers: the
+        rest of the frame stays memory the model does not track.
+        cap and x86: a returned frame's memory is reused by the next call (07: reuse_stack overwrites it).
         asan: with detect_stack_use_after_return each frame is on a fake stack, starts with a 32-byte left redzone
         (machine.stack-underflow) and is never reused in the model."""
         if name != 'main' and not self.frames:
@@ -419,9 +426,14 @@ class Machine:
             self.fake_top = f['hi']
         else:
             top = self.frames[-1]['sp'] if self.frames else STACK_TOP
-            f = {'name': name, 'top': top, 'sp': top - 16, 'dead': False, 'objs': [], 'uid': uid, 'saved': {}}
-            self.add_seg(top - 16, top, 'frame', None, uid)
-            self.min_sp = min(self.min_sp, top - 16)
+            head = X86_FRAME if self.kind == 'x86' else 16
+            f = {'name': name, 'top': top, 'sp': top - head, 'dead': False, 'objs': [], 'uid': uid, 'saved': {}}
+            if self.kind == 'x86':
+                self.add_seg(top - 8, top, 'ret', None, uid)
+                self.add_seg(top - head, top - 8, 'frame', None, uid)
+            else:
+                self.add_seg(top - head, top, 'frame', None, uid)
+            self.min_sp = min(self.min_sp, top - head)
         self.frames_all.append(f)
         self.frames.append(f)
         return f
@@ -511,6 +523,8 @@ class Machine:
             return
         o = self.objs[s['obj']] if s['obj'] is not None else None
         if k == 'x86':
+            if write and s['kind'] == 'ret':
+                self.stop('unknown', 'ret', line)            # a saved return address (02 with 40 letters: exit 139)
             if write and o is not None and o['state'] == 'freed' and o['tc'] and 0 <= a - o['lo'] < 16:
                 self.stop('unknown', 'link', line)          # glibc's tcache link and key (machine.tcache-link)
             return
@@ -556,7 +570,7 @@ class Machine:
             else:
                 return
         else:
-            code = {'spare': 'spare', 'hdr': 'meta', 'rz': 'meta', 'frame': 'frame'}[s['kind']]
+            code = {'spare': 'spare', 'hdr': 'meta', 'rz': 'meta', 'frame': 'frame', 'ret': 'frame'}[s['kind']]
             obj, off = s['obj'], None
             if code == 'spare':
                 off = a - self.objs[obj]['lo']
@@ -1011,6 +1025,8 @@ VARIANTS = ([_v(f'04-gap.a{i}', GAP.format(i=i), {'x86': 'gate'}, '{name}.txt') 
     _v('double-free.2', 'p = malloc(32)\nq = malloc(32)\nfree(p)\nx = malloc(32)\nfree(p)', {'x86': 'gate'}, '{name}.txt'),
     _v('double-free.3', 'p = malloc(32)\nq = malloc(32)\n' + ''.join(f'f{i} = malloc(32)\n' for i in range(7))
        + ''.join(f'free(f{i})\n' for i in range(7)) + 'free(p)\nfree(q)\nfree(p)', {'x86': 'unknown'}, '{name}.txt'),
+    _v('02-stack-overflow.clang.len39', PRESETS[1]['code'].replace('A' * 23, 'A' * 39), {'x86': 'gate'}, '{name}.txt'),
+    _v('02-stack-overflow.clang.len40', PRESETS[1]['code'].replace('A' * 23, 'A' * 40), {'x86': 'unknown'}, '{name}.txt'),
     _v('04-reversed', "b = malloc(16)\na = malloc(16)\nstrcpy(b, \"secret\")\nd = (size_t)(b - a)\nprint(d)\na[d] = 'X'\nprint(b)",
        {'x86': 'gate', 'asan': 'gate'}, '{name}.{compiler}.txt')]
     + [_v(f'machine.heap-pair.{n}', PAIR.format(n=n), {'x86': 'gate', 'asan': 'gate' if n <= 48 else 'unknown'}, off=6)
