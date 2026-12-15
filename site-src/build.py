@@ -706,7 +706,7 @@ def page_html(i, page, body, lang, strings):
 <meta property="og:description" content="{esc(desc)}">
 <link rel="icon" href="{FAVICON}">
 {alternates}
-<script>document.documentElement.classList.add('js');try{{var t=localStorage.getItem('edu-theme');if(t)document.documentElement.setAttribute('data-theme',t)}}catch(e){{}}</script>
+<script>document.documentElement.classList.add('js');try{{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}}catch(e){{}}</script>
 <link rel="preload" href="fonts/{'plex-sans-400.woff2' if LANG == 'en' else 'plex-sans-var-cyr.woff2'}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 </head>

@@ -21,7 +21,7 @@
         var next = effective() === 'dark' ? 'light' : 'dark';
         root.setAttribute('data-theme', next);
         W.store.set('theme-raw', next);
-        try { localStorage.setItem('edu-theme', next); } catch (e) { /* ignore */ }
+        try { localStorage.setItem('msih-theme', next); } catch (e) { /* ignore */ }
         label();
       });
     }
