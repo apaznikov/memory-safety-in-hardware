@@ -70,7 +70,7 @@ PAGES = [  # file, nav label, chapter, title, description
     ('glossary.html', 'Glossary', '', 'Glossary', 'The tutorial\'s terms, in one place.'),
 ]
 JS_ORDER = ['core', 'theme', 'resume', 'memstrip', 'replay', 'hero', 'lab', 'timeline', 'decoder', 'splice', 'asmx', 'grader',
-            'quiz', 'charts', 'machine']
+            'quiz', 'charts', 'machine', 'scene']
 
 
 class BuildError(Exception):
@@ -384,6 +384,7 @@ STATIC_FALLBACK = {
     'cost': lambda d, a: fb_cost(d),
     'strips': lambda d, a: fb_text(bt('fb_strips', 'The instruction strips need JavaScript.')),
     'machine': lambda d, a: fb_machine(d),
+    'scene': lambda d, a: fb_text(bt('fb_scene', 'The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.')),
 }
 
 
@@ -400,7 +401,7 @@ def widget(kind, arg, data, sc, opt=None):
     else:
         raise BuildError(f'unknown widget {kind}')
     wide = ' wide' if kind in ('replay', 'lab', 'timeline', 'matrix', 'predict', 'decoder', 'splice', 'asmx', 'grader', 'strips', 'hero',
-                               'machine') else ''
+                               'machine', 'scene') else ''
     anchor = f' id="replay-{esc(arg)}"' if kind == 'replay' else ''
     return (f'<div class="w{wide}"{anchor} data-widget="{esc(kind)}" data-arg="{esc(arg or "")}">'
             f'<div class="fallback">{fb}</div></div>')
@@ -480,6 +481,8 @@ def render_body(text, data, sc):
         if kind == 'log':
             return log_block(args[0], args[1], data)
         if kind == 'widget':
+            if args[0] == 'scene':   # widget scene PROGRAM QUIZ: the quiz that folds it travels in the same argument
+                return widget(args[0], ' '.join(args[1:3]), data, sc)
             return widget(args[0], args[1] if len(args) > 1 else None, data, sc, args[2] if len(args) > 2 else None)
         if kind == 'svg':
             p = HERE / 'svg' / f'{args[0]}.svg'

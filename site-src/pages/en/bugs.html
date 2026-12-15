@@ -43,6 +43,7 @@ A: The 17th byte is written and nothing checks it. The program printed <code>EDU
 <p class="cite"><code>malloc_usable_size</code> for a few requests, and the distance between two 16-byte blocks
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/usable-size.c">source</a>):</p>
 <!--@file runs/2026-12-15/x86-variants/out/usable-size.clang.txt--></details>
+<!--@widget scene 01-heap-overflow q01-x86-->
 
 <h3 id="p02"><span class="pnum">02</span>Stack buffer overflow</h3>
 <p><code>strcpy</code> copies a 24-byte string into a 16-byte buffer on the stack. This is the bug behind classic stack

@@ -47,6 +47,7 @@ A: 17-й байт записывается, и никто этого не про
 <p class="cite"><code>malloc_usable_size</code> для нескольких запросов и расстояние между двумя 16-байтовыми блоками
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/usable-size.c">исходный код</a>):</p>
 <!--@file runs/2026-12-15/x86-variants/out/usable-size.clang.txt--></details>
+<!--@widget scene 01-heap-overflow q01-x86-->
 
 <h3 id="p02"><span class="pnum">02</span>Переполнение буфера на стеке</h3>
 <p><code>strcpy</code> копирует 24-байтовую строку в 16-байтовый буфер на стеке. Именно эта ошибка лежит в основе
