@@ -111,6 +111,26 @@ run's result lines, its boot script, its pre-registration (the outcome expected 
 board run) and the grader's output.</li>
 </ul>
 
+<h2 id="run">Run it yourself</h2>
+<p>The panel below runs the program images that ran on the board, in an emulator inside your browser. Run a program as
+recorded, or give 01 another byte count or 02 another name, and see what the checks do with it. Its results carry their
+own badge, EMULATED: they are computed in your browser, not copied from a record. At every build of this site the
+emulator runs every image with its recorded arguments (none) and must reproduce QEMU's record line for line: the
+<code>EDU_</code> lines, QEMU's <code>[CAPSTONE]</code> diagnostic, the exit status and the fault line. Three copies of
+it with one check switched off each (bounds, lifetime, tag) must each fail that comparison, so the comparison is known
+to catch a broken check.</p>
+<p>Where its rules come from. The checks and their cause numbers follow the
+<a href="https://github.com/project-starch/capstone-spec">public Capstone ISA reference</a>. That reference revokes
+through revocation capabilities, with its own REVOKE instruction; it does not describe the instructions the allocator
+here uses to derive a capability with a lifetime of its own and to end that lifetime, the format of lifetimes, or the
+loader for <code>.dom</code> images. For those the emulator follows the course's QEMU model and Linux kernel, which ran
+the recorded programs. The environment strings the programs start with are not in the
+records; only their total size shows (it moves the stack), and it is set to match the records.</p>
+<p>What it does not model: timing, and anything no recorded run does, such as another system call or another
+exception: the run then stops with a message instead of a guess. Its fault line has no process id and no time stamp,
+because no kernel runs in your browser.</p>
+<!--@widget emu-->
+
 <div class="box try" id="break-it"><span class="label">Before Chapter 4: break the detector</span>
 <p>You have now seen the bounds and lifetime checks fire. Before turning the page, write down a memory error that you think Capstone
 would <em>not</em> stop, and the reason: which check should fire, and why would it not? Chapter 4 shows the ones we

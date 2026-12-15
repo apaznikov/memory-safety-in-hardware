@@ -9,6 +9,7 @@ Fails (exit 1) on any console error, any widget that did not mount, or any widge
 docs/data.js. The expected values are read from the data the build wrote, never typed here.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -173,6 +174,14 @@ def main():
                     check(needle in tl.locator('.narr').inner_text(), f'timeline on {label}: {needle}')
             if name == 'machine.html':
                 test_machine(pg, E, I)
+            # Exercise 3's program is offered nowhere before Exercise 3's records, and there only inside their fold
+            early = pg.locator('[data-arg="11-over-read"], option[value="11-over-read"]').count()
+            if name != 'exercises.html':
+                check(early == 0, f'{name}: 11-over-read is not offered (got {early})')
+            else:
+                test_emu_ex3(pg, E, I)
+            if name == 'hardware.html':
+                test_emu(pg, E, I)
             pg.locator('.theme-btn').click()
             th = pg.evaluate('document.documentElement.getAttribute("data-theme")')
             check(th in ('light', 'dark'), f'{name}: theme toggle sets {th}')
@@ -196,6 +205,81 @@ def main():
 
 
 TAG = {'stopped': 'caught', 'missed': 'missed', 'clean': 'done', 'unknown': 'limit'}
+
+
+def emu_run(pg, w, prog=None, arg=None):
+    """Pick a program, type an argument, press Run, wait for the result; returns the result's text."""
+    n = int(w.get_attribute('data-runs') or 0)
+    if prog:
+        w.locator('select.emu-pick').select_option(prog)
+    if arg is not None:
+        w.locator('input.emu-arg').fill(arg)
+    w.locator('.emu-form .btn.primary').click()
+    pg.wait_for_function('([el, n]) => +(el.getAttribute("data-runs") || 0) > n', arg=[w.element_handle(), n], timeout=30000)
+    return w.locator('.emu-result').inner_text()
+
+
+def test_emu(pg, E, I):
+    w = pg.locator('[data-widget=emu]')
+    check(w.count() == 1, 'hardware: one emulator panel')
+    opts = w.locator('select.emu-pick option').evaluate_all('os => os.map(o => o.value)')
+    check(sorted(opts) == sorted(E['emu']['programs']) and len(opts) == 19, f'emulator: the picker offers the 19 programs of the run ({len(opts)})')
+    said = w.locator('[role=status]')
+    check(said.inner_text() == '' and said.get_attribute('aria-live') == 'polite', 'emulator: the live region is polite and empty before a run')
+    # 01 as recorded: refused with cause 28 at the record's pc offset and address, and the page says it matches
+    rec = E['emu']['records']['01-heap-overflow']['faults'][0]
+    out = emu_run(pg, w, '01-heap-overflow', '')
+    line = w.locator('pre.log .k-fault').inner_text()
+    pc, lo = (int(re.search(rf'{k}=(0x[0-9a-f]+)', line)[1], 16) for k in ('pc', 'code'))
+    check(f'cause={rec["cause"]} ' in line and f'address={rec["address"]} ' in line and hex(pc - lo) == rec['offset'] and rec['cause'] == 28,
+          f'emulator 01 as recorded: cause 28, offset {rec["offset"]}, address {rec["address"]} ({line[:90]})')
+    check(line.startswith('capstone: fault ') and 'pid=' not in line, 'emulator: the fault line is in the course\'s form, with no process id')
+    check(w.locator('.emu-verdict .prov.emu').inner_text().lower() == I['emulated'].lower() and w.locator('.emu-claim .prov.rec').count() == 1
+          and I['emu_match'] in out, 'emulator 01 as recorded: EMULATED, and it matches the record')
+    check('01' in said.inner_text() and '28' in said.inner_text(), f'emulator: Run announces the result ({said.inner_text()})')
+    check('sb a1, 0x0(a2)' in out and w.locator('.emu-facts dd').count() == 3, 'emulator 01: the refused instruction and the capability are shown')
+    # 01-fixed as recorded: exit 0
+    out = emu_run(pg, w, '01-heap-overflow-fixed')
+    check(w.locator('.emu-verdict .tag.done').count() == 1 and 'exit status 0' in out and w.locator('.emu-claim .prov.rec').count() == 1,
+          'emulator 01-fixed: exit status 0, matches the record')
+    # 01 with argument 16: survives, emulated, and no claim about a record
+    out = emu_run(pg, w, '01-heap-overflow', '16')
+    check('EDU_SURVIVED:01-heap-overflow' in out and 'exit status 0' in out and w.locator('.emu-claim .prov').count() == 0
+          and I['emu_noclaim'] in out and w.locator('.emu-verdict .prov.emu').count() == 1,
+          'emulator 01 with "16": survives, EMULATED, no record claim')
+    # the instruction limit is its own outcome (the tests lower the limit; the page never sets it)
+    w.evaluate('el => el.setAttribute("data-max-insns", "2000")')
+    out = emu_run(pg, w, '01-heap-overflow', '')
+    w.evaluate('el => el.removeAttribute("data-max-insns")')
+    check(w.locator('.emu-verdict .tag.limit').inner_text() == I['emu_v_limit'] and w.locator('.emu-claim').count() == 0
+          and 'exit status' not in out, f'emulator: a run past the instruction limit reads "{I["emu_v_limit"]}"')
+    # keyboard: the Run button works from the keyboard
+    w.locator('select.emu-pick').select_option('09-forged-pointer')
+    w.locator('.emu-form .btn.primary').focus()
+    n = int(w.get_attribute('data-runs'))
+    pg.keyboard.press('Enter')
+    pg.wait_for_function('([el, n]) => +el.getAttribute("data-runs") > n', arg=[w.element_handle(), n], timeout=30000)
+    check('cause=24' in w.locator('pre.log').inner_text() and not w.locator('.emu-field:has(input.emu-arg)').is_visible(),
+          'emulator: Enter on Run runs 09 (cause 24); 09 has no argument field')
+
+
+def test_emu_ex3(pg, E, I):
+    w = pg.locator('[data-widget=emu][data-arg="11-over-read"]')
+    check(w.count() == 1, 'exercises: Exercise 3 has the emulator for 11-over-read')
+    # on a fresh load (the quizzes above opened every fold): inside Exercise 3's closed fold, between #ex3 and #ex4
+    fresh = pg.context.new_page()
+    fresh.goto(pg.url)
+    fresh.wait_for_timeout(300)
+    folded = fresh.locator('[data-widget=emu][data-arg="11-over-read"]').evaluate(
+        "el => { const d = el.closest('details'), a = document.getElementById('ex3'), b = document.getElementById('ex4');"
+        " return !!d && !d.open && !!(a.compareDocumentPosition(el) & 4) && !!(el.compareDocumentPosition(b) & 4); }")
+    fresh.close()
+    check(folded, 'exercises: the 11-over-read panel is inside a closed fold of Exercise 3')
+    w.evaluate("el => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; }")
+    out = emu_run(pg, w)
+    rec = E['emu']['records']['11-over-read']['faults'][0]
+    check(f'address={rec["address"]}' in out and 'cause=28' in out and w.locator('.emu-claim .prov.rec').count() == 1,
+          'exercises: 11-over-read emulated as recorded: cause 28, matches the record')
 
 
 def test_machine(pg, E, I):

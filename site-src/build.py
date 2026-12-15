@@ -24,7 +24,10 @@ written inline here as bt('key', 'English')), "_svg" (diagram labels by their En
 title:/caption:) and "_catalog" (program titles). A missing string is a build error, not an English fallback.
 """
 import argparse
+import hashlib
 import html
+import os
+import subprocess
 import urllib.parse
 import json
 import re
@@ -70,7 +73,7 @@ PAGES = [  # file, nav label, chapter, title, description
     ('glossary.html', 'Glossary', '', 'Glossary', 'The tutorial\'s terms, in one place.'),
 ]
 JS_ORDER = ['core', 'theme', 'resume', 'memstrip', 'replay', 'hero', 'lab', 'timeline', 'decoder', 'splice', 'asmx', 'grader',
-            'quiz', 'charts', 'machine']
+            'quiz', 'charts', 'machine', 'runit']
 
 
 class BuildError(Exception):
@@ -384,6 +387,8 @@ STATIC_FALLBACK = {
     'cost': lambda d, a: fb_cost(d),
     'strips': lambda d, a: fb_text(bt('fb_strips', 'The instruction strips need JavaScript.')),
     'machine': lambda d, a: fb_machine(d),
+    'emu': lambda d, a: fb_text(bt('fb_emu', 'The emulator runs the recorded program images in your browser: it needs JavaScript, and the '
+                                           'page served over http(s).')),
 }
 
 
@@ -400,7 +405,7 @@ def widget(kind, arg, data, sc, opt=None):
     else:
         raise BuildError(f'unknown widget {kind}')
     wide = ' wide' if kind in ('replay', 'lab', 'timeline', 'matrix', 'predict', 'decoder', 'splice', 'asmx', 'grader', 'strips', 'hero',
-                               'machine') else ''
+                               'machine', 'emu') else ''
     anchor = f' id="replay-{esc(arg)}"' if kind == 'replay' else ''
     return (f'<div class="w{wide}"{anchor} data-widget="{esc(kind)}" data-arg="{esc(arg or "")}">'
             f'<div class="fallback">{fb}</div></div>')
@@ -947,6 +952,7 @@ def build(lang, run, dev, pending=False):
                                    'cost', 'cost_env', 'x86_env', 'sites', 'expected', 'asm', 'board_summary', 'fault_insns', 'fixed_summary')}
     public['sources_html'] = {k: H.c(v.rstrip('\n')) for k, v in data['sources'].items()}
     public['scenarios'] = sc
+    public['emu'] = emu_public(data, lang)
     public['matrix'] = matrix(data)
     public['machine'] = {'presets': [{'program': p['program'], 'code': p['code']} for p in MM.PRESETS]}
     public['i18n'] = {k: ru_typography(v) if lang == 'ru' and isinstance(v, str) else v for k, v in strings.items()}
@@ -974,16 +980,104 @@ def build(lang, run, dev, pending=False):
 
 
 def audit_output(out):
-    """Refuse to publish text that must never appear on the site."""
+    """Refuse to publish text that must never appear on the site (in any letter case)."""
     banned = [('sub' + 'let', 'the kernel prefix'), ('/mnt/', 'a local path'), ('/home/', 'a local path'),
-              ('alex' + 'ey', 'a username'), ('<!--@', 'an unresolved directive')]
-    for f in sorted(out.glob('*')):
+              ('alex' + 'ey', 'a username'), ('<!--@', 'an unresolved directive'), ('trap' + 'k', 'a work directory')]
+    for f in sorted(list(out.glob('*')) + list(out.glob('emu/*'))):
         if f.suffix not in ('.html', '.js', '.css'):
             continue
         t = f.read_text(encoding='utf-8')
         for word, what in banned:
-            if word in t:
+            # names in any letter case; paths as written (a URL such as chromium.org/Home/ is not a local path)
+            if word in (t if word.startswith('/') else t.lower()):
                 raise BuildError(f'{f.name} contains {what} ({word!r})')
+
+
+# ---------- the in-browser emulator: its script and the recorded images it runs ----------
+EMU_RUNS = ['runs/2026-12-15', 'runs/2026-12-15-overread']   # each run's images/ holds the .dom files that ran in it
+
+
+def emu_images():
+    """{name: path} of every committed image, each checked against its run's SHA256SUMS.overlay."""
+    out = {}
+    for run in EMU_RUNS:
+        sums = {}
+        for l in (ROOT / run / 'SHA256SUMS.overlay').read_text().splitlines():
+            h, _, n = l.partition('  ')
+            sums[n.strip()] = h
+        imgs = sorted((ROOT / run / 'images').glob('*.dom'))
+        if not imgs:
+            raise BuildError(f'{run}/images has no .dom images')
+        for f in imgs:
+            if sums.get(f.name) != hashlib.sha256(f.read_bytes()).hexdigest():
+                raise BuildError(f'{run}/images/{f.name}: sha256 differs from {run}/SHA256SUMS.overlay')
+            out.setdefault(f.stem, f)
+    return out
+
+
+def publish_emu():
+    """docs/emu/: emu.js (the Web Worker) and the images. One copy serves both languages."""
+    d = OUT / 'emu'
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir(parents=True)
+    imgs = emu_images()
+    for name, f in imgs.items():
+        shutil.copyfile(f, d / f.name)
+    shutil.copyfile(HERE / 'js' / 'emu.js', d / 'emu.js')
+    return imgs
+
+
+EMU_ARG_LABEL = {'01-heap-overflow': 'emu_arg_count', '02-stack-overflow': 'emu_arg_name', '02-stack-overflow-fixed': 'emu_arg_name'}
+EMU_ONLY_AFTER = {'11-over-read'}   # Exercise 3's program: offered only inside its answer fold, never in the Chapter 3 panel
+
+
+def emu_public(data, lang):
+    """EDU.emu: the panel's programs (the ten and their fixed versions, as recorded in this run), the argument each one
+    reads (from its source: argc > 1 ? ... argv[1] : DEFAULT), and each image's QEMU record, for the "matches the
+    record" line."""
+    args = {}
+    for name, src in data['sources'].items():
+        if 'argv[1]' not in src:
+            continue
+        m = re.search(r'argc > 1 \? (?:\(\w+\)atoi\()?argv\[1\]\)? : ("[^"]*"|\d+);', src)
+        if not m or name not in EMU_ARG_LABEL:
+            raise BuildError(f'programs/{name}.c reads argv[1]: give it a label in EMU_ARG_LABEL and a default the build can read')
+        args[name] = {'label': EMU_ARG_LABEL[name], 'default': m[1].strip('"')}
+    if set(args) != set(EMU_ARG_LABEL):
+        raise BuildError(f'EMU_ARG_LABEL names programs that read no argument: {sorted(set(EMU_ARG_LABEL) - set(args))}')
+    records = {}
+    for run in EMU_RUNS:
+        q = D.parse_capstone_run(f'{run}/qemu.result-lines.txt')
+        for name, p in q['programs'].items():
+            records[name] = {'rc': p['rc'], 'edu': [l for l in (p['ready'], p['survived'], p['ok']) if l], 'src': p['src'],
+                             'faults': [{'cause': f['cause'], 'offset': f['offset'], 'address': f['address']} for f in p['faults']]}
+    imgs = emu_images()
+    progs = sorted(n for n in data['qemu']['programs'] if not n.endswith('-fixed'))
+    progs += sorted(n for n in data['qemu']['programs'] if n.endswith('-fixed'))
+    lost = [n for n in progs + sorted(EMU_ONLY_AFTER) if n not in imgs or n not in records]
+    if lost or EMU_ONLY_AFTER & set(progs):
+        raise BuildError(f'emulator: no image or no record for {lost}, or a program offered too early')
+    return {'dir': '' if lang == 'en' else '../', 'programs': progs, 'args': args, 'records': records}
+
+
+def emu_gate():
+    """Run site-src/emu_gate.py on docs/ (it needs Playwright: this Python's, $EMU_GATE_PYTHON's, or the shots venv's).
+    Its exit status decides; a gate that fails to start fails the build."""
+    py = os.environ.get('EMU_GATE_PYTHON')
+    if not py:
+        try:
+            import playwright  # noqa: F401
+            py = sys.executable
+        except ImportError:
+            py = os.path.expanduser('~/.venvs/shots/bin/python')
+    if not Path(py).exists():
+        raise BuildError(f'emulator gate: no Python with Playwright ({py}); set EMU_GATE_PYTHON')
+    r = subprocess.run([py, str(HERE / 'emu_gate.py'), str(OUT)], capture_output=True, text=True)
+    out = (r.stdout + r.stderr).strip()
+    if r.returncode != 0:
+        raise BuildError(f'emulator gate (exit {r.returncode}):\n' + out)
+    return out.split('\n')[-1]
 
 
 def same_program_refs():
@@ -1014,10 +1108,12 @@ def main():
     ap.add_argument('--pending', action='store_true', help='publish before the board record exists: FPGA marked pending')
     a = ap.parse_args()
     try:
+        publish_emu()
         for lang in a.lang.split(','):
             build(lang, a.run, a.dev, a.pending)
         if {'en', 'ru'} <= set(a.lang.split(',')):
             same_program_refs()
+        print(emu_gate())
     except (BuildError, D.RecordError, scenarios.ScenarioError, OSError, KeyError) as e:
         print(f'build failed: {type(e).__name__}: {e}', file=sys.stderr)
         return 1
