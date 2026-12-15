@@ -49,8 +49,8 @@ helps but is not required: Chapter 2 has a short guide for the few listings), an
 means "killed by signal 11, SIGSEGV".</p>
 
 <h2 id="answers">Answer key</h2>
-<p>Every question explains its answer once it is answered. Every checkpoint, the "Think it through" boxes in Chapters 2
-and 5, Exercises 1, 3, 4 and 5, the Exercise 2 checkpoint and the capability machine's four tasks have a collapsed
+<p>Every question explains its answer once it is answered. Every checkpoint, the "Think it through" boxes in Chapters 1,
+2 and 5, Exercises 1, 3, 4 and 5, the Exercise 2 checkpoint and the capability machine's four tasks have a collapsed
 answer on the page. The answers below cover the open questions, and repeat the longer collapsed ones:</p>
 <ul>
 <li><b>Chapter 1, the "Think it through" box.</b> What an attacker would overwrite next (reasoned, not run): for 01,
@@ -61,7 +61,7 @@ memory twice; for 07, whatever a later call keeps in the reused stack; for 08, t
 (<code>is_admin</code>); for 10, the neighbouring local array. Which check catches them: an address check, one that
 asks "may this byte be accessed?", can catch 01, 02 and 03, and the stale accesses while the memory is still marked as
 poisoned; only a pointer check, one that asks "may this pointer reach this byte?", catches 04 and 10 (valid memory,
-wrong pointer); neither catches 08, whose write stays inside one object. 09 is not a bug on x86-64, but only a pointer
+wrong pointer); neither catches 08 as built here, where its pointer has the whole struct's bounds and the write stays inside one object. 09 is not a bug on x86-64, but only a pointer
 check can tell a number from a pointer, which is why Capstone refuses it.</li>
 <li><b>Chapter 2, "is narrowing the stack buffer enough?"</b> (also collapsed under the box). Recorded: program 10
 overflows from one local array into the next without passing either address to any function, and its store was refused
@@ -84,7 +84,8 @@ itself in the disassembly: a list of calls cannot show that a read was kept.</li
 <li><b>Exercise 4.</b> Accept any error inside one object's bounds: as 08; the worked answer's overflow from one array
 element into the next; an overflow between objects that a program's own allocator carved out of one
 <code>malloc</code> block; or a type confusion between two types of the same size. Accept any stale pointer into a
-stack frame (as 07), a read of a reused block before it is written (it returns the previous owner's data), or an
+stack frame (as 07), a read of a reused block before it is written (on Capstone it returns the previous owner's data only if
+the allocator does not clear freed memory, which the records do not show), or an
 argued case such as a write into the padding of rounded-up bounds (on CHERI; not measured on Capstone), provided the
 student notes that the padding reaches no other object. In every case the student must say which check should fire
 and why it does not. The worked answer on the page is reasoned, not run.</li>
@@ -131,8 +132,8 @@ write primitive, and a stopped program cannot be steered. It still costs availab
 trigger the bug can still stop the service.</p></details>
 <details><summary>What does it cost?</summary><p>The tutorial measures only ASan's cost on one host. Capstone has
 real costs that are not measured here: 16-byte pointers, extra instructions where the compiler narrows bounds, and the
-work <code>free</code> does to revoke. The public ISA reference implies two more: every access also checks that its
-object is still alive, and memory has to record which locations hold a capability (Chapter 4).</p></details>
+work <code>free</code> does to revoke. Our reading of the public ISA reference adds two more: every access also checks
+that the capability has not been revoked, and memory has to record which locations hold a capability (Chapter 4).</p></details>
 <details><summary>Does existing C code run unchanged?</summary><p>This tutorial cannot answer that: ten small
 programs are not evidence about real codebases. What it shows is one pattern that does break, keeping pointers in
 integers (program 09), and that the compiler warns about that one.</p></details>
@@ -177,8 +178,8 @@ ASAN_OPTIONS=detect_leaks=0 ./01-heap-overflow.asan; echo "exit status $?"</pre>
 <div class="box note" id="handout-box"><span class="label">Handout: reading a Capstone fault</span>
 <ul>
 <li><b>The tutorial</b>: https://apaznikov.github.io/memory-safety-in-hardware/</li>
-<li><b>Capability</b> = address + bounds [base, end) + permissions + lifetime link, plus a tag that is set only on a
-valid capability.</li>
+<li><b>Capability</b> = address + bounds [base, end) + permissions + lifetime link, plus a tag that marks it as a
+capability rather than plain data (a revoked capability keeps it: 05 is cause 25, not 24).</li>
 <li><b>Bounds</b>: set by <code>malloc</code> (heap) or by a <code>shrink</code> instruction the compiler inserts
 (stack). Arithmetic never widens them.</li>
 <li><b>Lifetime</b> (heap objects): ended by <code>free</code>; an access through any copy of the capability is

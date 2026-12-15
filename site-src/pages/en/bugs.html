@@ -169,7 +169,7 @@ Q: On x86-64, built as described above (no _FORTIFY_SOURCE), what does the progr
 * A non-zero number: the user is now an administrator.
 - 0: the copy stops at the end of the name field.
 - Nothing: the copy crashes the program first.
-A: The program printed <code>is_admin=33</code>: the second '!' (33 in ASCII) and the terminating NUL landed in the flag, the two bytes past the 8-byte field. Built with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the program never gets there: its checked <code>strcpy</code> aborts with "buffer overflow detected", so that build shows the third option. clang with <code>-D_FORTIFY_SOURCE=2</code> still printed <code>is_admin=33</code>: a checked <code>strcpy</code> can use only a destination size the compiler has worked out, and why this one let the copy through is not shown by the runs (Chapter 4 gives our reading).
+A: The program printed <code>is_admin=33</code>: the second '!' (33 in ASCII) and the terminating NUL landed in the flag, the two bytes past the 8-byte field. Built with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the program never gets there: its checked <code>strcpy</code> aborts with "buffer overflow detected", so that build shows the third option. clang with <code>-D_FORTIFY_SOURCE=2</code> still printed <code>is_admin=33</code>: a checked <code>strcpy</code> can use only a destination size the compiler has worked out, and why this one let the copy through is not shown by the runs.
 <!--@end-->
 <details><summary>The recorded x86-64 run, and two fortified builds</summary><!--@log x86 08-intra-object-->
 <p class="cite">gcc 13 -O2, Ubuntu's defaults:</p>

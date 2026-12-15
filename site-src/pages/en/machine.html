@@ -40,7 +40,7 @@ freed block is handed out again for the same size (05).</li>
 at byte 10). So two blocks of <i>n</i> bytes are 16 + <i>n</i>, rounded up to 16, apart: 32 bytes for 16-byte blocks
 (04), 48 or 64 for blocks of up to 48 bytes (<code>machine.heap-pair</code>). Blocks of more than 48 bytes get wider
 redzones (<code>machine.heap-pair.49</code> to <code>.128</code>), and blocks of different size classes (1 to 16, 17 to
-32, 33 to 48 bytes) lie in separate regions (<code>machine.heap-mixed</code>). So the model knows the layout only while
+32, 33 to 48 bytes) lie in separate regions (<code>machine.heap-mixed</code>: a 16-byte and a 32-byte block). So the model knows the layout only while
 every block is of one class, and says "outside the model" when an access or a distance depends on it. Freed blocks stay
 in quarantine and are never handed out again here: a use after free is reported (05, where the new object lands
 elsewhere), and so is a double free (06). After a <code>free</code>, the poisoned bytes at the end of the block's last
@@ -70,6 +70,10 @@ of that size is outside the model (<code>double-free.3</code>: glibc aborted in 
 </ul>
 <p>The model's own choices, which no record shows:</p>
 <ul>
+<li>the distance between arrays or blocks of sizes the programs do not use, on x86-64 and on Capstone: the records give
+it for program 10's 16-byte arrays and program 04's 16-byte blocks (and, on x86-64, for the C twins in
+<code>machine.stack-pair.*.clang</code>, which place other sizes differently from the model); the verdict for a store
+that lands on the neighbour's first byte does not depend on it;</li>
 <li>the 16 bytes at the top of each x86-64 and Capstone frame, and on x86-64 the 16 bytes below each local array (the
 spacing program 10 recorded; other sizes and other code are laid out differently), stand for whatever the compiler keeps
 there (saved registers, the return address), and the model does not say what overwriting them does;</li>

@@ -53,8 +53,8 @@ revoking stack frames on return would be a choice for the compiler and runtime, 
 CHERI has another tool for this case: a capability can be marked local, and a local capability can be stored only
 through a capability that permits storing local ones. That lets software enforce a policy such as "stack capabilities
 cannot be written to global data structures"
-(<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-987.pdf">CHERI ISA, version 9</a>, §2.3.10 and §2.4.2, which
-describe the feature as still under development). Under such a policy, 07's <code>saved = local</code> would be
+(<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-987.pdf">CHERI ISA, version 9</a>, §2.3.10, which
+describes the feature as still under development, and §2.4.2). Under such a policy, 07's <code>saved = local</code> would be
 refused (reasoned; 07 was not run on CHERI). The
 stale write lands in stack memory that later calls reuse. It is in the compiled program: <code>main</code> loads the
 capability kept in <code>saved</code> (<code>ldc</code>) and stores <code>s1</code>, which holds
@@ -92,18 +92,20 @@ that is only a number cannot become a pointer again. Code that keeps pointers in
 address, pointers with flags packed into their low bits, some allocators) must be changed to keep the pointer as a
 pointer. The fixed version of 09 does exactly that.</p>
 
-<h2 id="code-pointers">Code pointers are plain integers here</h2>
-<p>Everything above is about pointers to data. On this toolchain, addresses of code are not capabilities. The compiled
+<h2 id="code-pointers">Code pointers in these programs are plain integers</h2>
+<p>Everything above is about pointers to data. In the programs here, calls and returns do not use code capabilities. The compiled
 programs save the return address with <code>sd</code>, an ordinary 8-byte store, next to the 16-byte capability
 stores (<code>stc</code>) of the saved registers, and they call functions through addresses computed as plain integers
 (<code>auipc</code>, then <code>jalr</code>). Program 08's <code>main</code>:</p>
 <!--@excerpt runs/2026-12-15/disasm/08-main.capstone.txt 2-4 12-15 hl=3,15-->
 <p>The programs were built with the compiler option <code>-capstone-gp-free</code>
 (<code>runs/2026-12-15/compiler-view/README.md</code> lists it among the build's code-generation options), which the compiler's source describes this way:
-"intra-domain calls and returns lower to plain jal/jalr that stay inside PCC (bounds-checked on fetch)". PCC is the
-capability the processor fetches instructions through. So a bug that overwrites a saved return address, or a function
-pointer kept in memory, could send control to any instruction within PCC's bounds, that is, within the program's own
-code, though not outside it. This is reasoned from the listings and the compiler's description, not run: no program
+"intra-domain calls and returns lower to plain jal/jalr that stay inside PCC (bounds-checked on fetch)". The option is
+off by default; without it the compiler calls through a code capability (<code>CJALR</code>) and saves
+<code>ra</code> as a capability. Every recorded image was built with it. PCC is the capability the processor fetches
+instructions through. So a bug that overwrites a saved return address, or a function
+pointer kept in memory, could send control to any instruction within PCC's bounds, which the records do not show, though
+not outside them. This is reasoned from the listings and the compiler's description, not run: no program
 here overwrites a code pointer, and PCC's bounds are not in the records. CHERI C/C++ differs: there return addresses
 and function pointers are capabilities too
 (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming Guide</a>, §3).</p>
@@ -118,10 +120,11 @@ take the service down, and a program that must keep running has to be written to
 <p>This tutorial measures only correctness, so it shows no performance numbers for Capstone. The costs are visible in
 the records all the same: every data pointer is 16 bytes instead of 8 (the compiled code saves and restores them 16
 bytes at a time), the compiler adds <code>shrink</code> instructions for stack objects and global addresses, and
-<code>free</code> revokes. The public ISA reference
-(<a href="https://github.com/project-starch/capstone-spec">Capstone-RISC-V specification</a>) implies two more costs
-that the records do not show: every access through a capability also checks that its object is still alive, and the
-reference notes that an implementation may keep that information apart from the capability; and memory has to record
+<code>free</code> revokes. Our reading of the public ISA reference
+(<a href="https://github.com/project-starch/capstone-spec">Capstone-RISC-V specification</a>) adds two more costs
+that the records do not show: every access through a capability also checks that the capability has not been revoked
+(its <code>valid</code> field), and the reference notes that an implementation may keep that field apart from the
+capability; and memory has to record
 which locations hold a capability and which hold plain data. ASan's cost, which we did measure on our x86-64 host, is in
 <a href="asan.html#cost">Chapter 5</a>.</p>
 
@@ -147,10 +150,10 @@ lifetimes is Capstone's design and is not covered here; the records show only it
 <div class="box check"><span class="label">Checkpoint</span>
 <p>For each of 03, 07, 08 and 09, name the rule that decided the outcome, and whose rule it is: the hardware's, the
 compiler's or the allocator's.</p>
-<details><summary>Answer</summary><p>03, the allocator's and the hardware's: <code>malloc</code> gave the copy bounds
-exact to the byte for this size, and the processor refused the 11th byte, outside them. 07, the allocator's: only
-<code>free</code> revokes, and a returning function frees nothing, so the buffer of a function that
+<details><summary>Answer</summary><p>03, the allocator's and the hardware's: <code>malloc</code> gave <code>copy</code> bounds
+exact to the byte for this size, and the processor refused the 11th byte, outside them. 07, the compiler's and runtime's:
+nothing revokes a frame on return; only <code>free</code>, the allocator's, revokes, and a returning function frees nothing, so the buffer of a function that
 has returned stays reachable through its narrowed capability. 08, the compiler's: the capability it passed to
 <code>strcpy</code> covered the whole struct, so a write that runs from one field into the next stays inside its
 bounds. 09, the compiler's C dialect and the hardware's: <code>uintptr_t</code> is a plain integer, so the round trip
-loses the capability, and the processor uses only a valid capability as a pointer.</p></details></div>
+loses the capability, and the processor uses only a tagged capability as a pointer.</p></details></div>

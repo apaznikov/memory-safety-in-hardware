@@ -322,7 +322,7 @@ def generic(D, prog, p, s):
         view = [0, 16]
         steps = [
             {'line': [line_of(s, 'char *secret = malloc(16);')], 'caps': [cap('secret', 0, 16, 'model')],
-             'written': [[0, 7, 'secret␀']], 'text': tx('secret is a valid capability for 16 bytes.', 'secret — действительный мандат на 16 байт.')},
+             'written': [[0, 7, 'secret␀']], 'text': tx('secret is a capability for 16 bytes.', 'secret — мандат на 16 байт.')},
             {'line': [line_of(s, 'uintptr_t addr = ')], 'caps': [cap('secret', 0, 16, 'model'), cap('addr', None, None, 'model', 'integer')],
              'written': [[0, 7, 'secret␀']], 'text': tx('addr keeps only the address, as a plain number. No bounds, no tag.',
                                                     'addr хранит только адрес, как обычное число. Ни границ, ни тега.')},

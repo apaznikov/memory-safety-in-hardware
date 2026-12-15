@@ -18,9 +18,9 @@ back (<code>free</code>). On Capstone it also sets a heap capability's bounds an
 <dt id="bounds">bounds</dt><dd>The range of addresses a capability may reach, written [base, end): base is the first
 byte it may reach, end the first byte it may not.</dd>
 <dt id="capability">capability</dt><dd>A pointer that carries its own bounds and permissions, plus a tag that marks
-it as a valid capability. On Capstone every data pointer is one, and a capability for a heap object also carries a link
-to that object's lifetime. That link is Capstone's design; CHERI gets heap temporal safety from quarantine and
-revocation sweeps instead (Chapter 2).</dd>
+it as a capability rather than plain data. On Capstone every data pointer is one, and a capability for a heap object also carries a link
+to that object's lifetime. That link is Capstone's design; CHERI software such as CheriBSD gets heap temporal
+safety from quarantine and revocation sweeps instead (Chapter 2).</dd>
 <dt id="cause">cause</dt><dd>The number in a fault line that says which check failed. In this tutorial: 28, out of
 bounds; 25, revoked; 24, not a capability (the value used as a pointer has no valid tag). The public Capstone ISA
 reference names them "Capability out of bound" (28), "Invalid capability" (25) and "Unexpected operand type" (24).</dd>
@@ -124,8 +124,9 @@ function returns. Off in the clang build recorded here; with it, program 02 buil
 <dt id="stc">stc</dt><dd>Capstone instruction: store a whole capability (16 bytes) from a register to memory, as a function does when it saves registers on the stack.</dd>
 <dt id="stpcpy">stpcpy</dt><dd>The C library routine that does the copying for <code>strcpy</code> in these
 programs. The refused stores of 02 and 03 are inside it.</dd>
-<dt id="tag">tag</dt><dd>The bit that marks a value as a valid capability. Ordinary data has no valid tag, so it
-cannot be used as a pointer (program 09: cause 24). The public Capstone ISA reference says that each memory location
+<dt id="tag">tag</dt><dd>The bit that marks a value as a capability rather than plain data. Plain data has none, so
+it cannot be used as a pointer (program 09: cause 24). A revoked capability keeps its tag: program 05's stale pointer
+is refused with cause 25, not 24. The public Capstone ISA reference says that each memory location
 holds either an integer or a capability and that the two may not be confused. Not the same
 thing as Arm MTE's 4-bit memory tag (Chapter 0).</dd>
 <dt id="tcache">tcache</dt><dd>glibc's cache of recently freed small blocks, which it hands out again first: program
