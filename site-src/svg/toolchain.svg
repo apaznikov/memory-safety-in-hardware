@@ -16,4 +16,5 @@
 <rect class="f-panel" style="stroke:var(--sw)" x="455" y="206" width="190" height="40" rx="10"/><text class="t" x="550" y="231" text-anchor="middle">-O2 -fsanitize=address</text>
 </g></svg></div>
 <figcaption>Four machines, one source. The Capstone image that ran in QEMU is the same file, byte for byte, as the one
-that ran on the board; the repository lists its checksum.</figcaption></figure>
+that ran on the board; the repository lists its checksum. For your predictions, QEMU and the board count as one
+machine, Capstone.</figcaption></figure>

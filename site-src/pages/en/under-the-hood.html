@@ -13,21 +13,22 @@ Q: Program 01 writes buf[16]. Where in the compiled program is the bounds check 
 - A call to a checking function before the store.
 A: The compiled loop below has three instructions: a byte store, a cursor increment and the loop branch. The check is part of <code>sb</code>, against the bounds that <code>malloc</code> put in the capability.
 <!--@end-->
-<p>On Capstone a pointer is a <dfn>capability</dfn>. Besides the address it points at (the <em>cursor</em>), it
-carries the range of memory it may reach, what it may do there, and a link to the lifetime of the object it points
-into. Pointer arithmetic moves the cursor but never widens the range. The processor checks every access made through a
-capability against all of this, as part of the load or store instruction itself: reads as much as writes (the fault
-in program 06 is a load).</p>
+<p>On Capstone a pointer to data is a <dfn>capability</dfn>. Besides the address it points at (the <em>cursor</em>),
+it carries the range of memory it may reach, what it may do there, and, for a heap object, a link to that object's
+lifetime. Pointer arithmetic moves the cursor but never widens the range. The processor checks every access made
+through a capability against all of this, as part of the load or store instruction itself, for reads as well as
+writes. The fault in program 06 is a load refused by the lifetime check; that loads are checked against the bounds
+too follows from the same rule (reasoned, not run).</p>
 <!--@svg capability-anatomy-->
 <details><summary>Optional: why 128 bits?</summary>
-<p>You do not need this for the rest of the course. 128 bits is the size the compiler uses for a data pointer here:
+<p>You do not need this for the rest of the tutorial. 128 bits is the size the compiler uses for a data pointer here:
 the compiled code saves capability registers 16 bytes at a time (<code>stc</code>) and reads <code>argv</code>'s
 entries at a 16-byte stride (<code>ldc s1, 16(a1)</code> reads <code>argv[1]</code>). How the hardware packs the
 fields into those bits is not shown by any record here.</p>
 </details>
 
 <h3 id="asm-primer">Reading the assembly</h3>
-<p>From here on the course quotes compiled code. Capstone's instructions are RISC-V's plus a few that work on
+<p>From here on the tutorial quotes compiled code. Capstone's instructions are RISC-V's plus a few that work on
 capabilities, and the excerpts use only those below. A register holds either a plain integer or a whole capability.
 The decoder in Chapter 3 and Exercise 1 link back here.</p>
 <div class="table-scroll"><table class="asm-primer">
@@ -36,16 +37,18 @@ The decoder in Chapter 3 and Exercise 1 link back here.</p>
 function's first argument arrives in <code>a0</code>, its second in <code>a1</code>.</td></tr>
 <tr><td><code>s0</code>–<code>s11</code><small><code>x8</code>, <code>x9</code>, <code>x18</code>–<code>x27</code></small></td><td>Registers a function keeps across calls. <code>s0</code> is often the frame pointer.</td></tr>
 <tr><td><code>t0</code>–<code>t6</code><small><code>x5</code>–<code>x7</code>, <code>x28</code>–<code>x31</code></small></td><td>Scratch registers.</td></tr>
-<tr><td><code>sp</code><small><code>x2</code></small></td><td>The stack pointer. Its capability reaches the whole stack.</td></tr>
-<tr><td><code>gp</code><small><code>x3</code></small></td><td>Here: a capability for the program's own image. Pointers to
-string constants and global variables are made from it (<code>scc</code>, then <code>shrink</code>).</td></tr>
+<tr><td><code>sp</code><small><code>x2</code></small></td><td>The stack pointer. Stack buffers' capabilities are carved out of its capability, which in our reading covers
+the whole stack (no record shows its bounds).</td></tr>
+<tr><td><code>gp</code><small><code>x3</code></small></td><td>Here: a capability for the program's image (its code, constants and
+global data). Pointers to string constants and global variables are made from it (<code>scc</code>, then
+<code>shrink</code>).</td></tr>
 <tr><td><code>ra</code><small><code>x1</code></small></td><td>The return address. In these programs it is a plain integer,
 saved with <code>sd</code> (8 bytes).</td></tr>
 <tr><td><code>zero</code><small><code>x0</code></small></td><td>Always zero; anything written to it is discarded.</td></tr>
 </table></div>
-<p>The disassembly uses the names, QEMU's diagnostic line uses the numbers. When QEMU says <code>rs1 = x12</code>
-about program 01's refused <code>sb a1, 0x0(a2)</code>, <code>x12</code> is <code>a2</code>: the register that held
-the capability.</p>
+<p>The disassembly uses the names; QEMU's diagnostic line (the line QEMU prints when it refuses an access; Chapter 3
+shows them) uses the numbers. When QEMU says <code>rs1 = x12</code> about program 01's refused
+<code>sb a1, 0x0(a2)</code>, <code>x12</code> is <code>a2</code>: the register that held the capability.</p>
 <div class="table-scroll"><table class="asm-primer">
 <tr><th>Instruction</th><th>What it does</th></tr>
 <tr><td><code>li a0, 16</code></td><td>Put a constant in a register.</td></tr>
@@ -62,8 +65,9 @@ for example <code>auipc a0, 0x8</code>.</td></tr>
 equal, less than.</td></tr>
 <tr><td><code>sb a1, 0(a2)</code><br><code>lb</code>, <code>lbu</code>, <code>ld</code>, <code>sd</code></td><td>Store
 the low byte of <code>a1</code> at the address in <code>a2</code> plus 0. <code>lb</code>/<code>lbu</code> load a byte
-(<code>lbu</code> without sign), <code>ld</code>/<code>sd</code> load and store 8 bytes. When the register in
-parentheses holds a capability, the access is checked against it; QEMU calls that register <code>rs1</code>.</td></tr>
+(<code>lbu</code> zero-extends it), <code>ld</code>/<code>sd</code> load and store 8 bytes. The register in
+parentheses must hold a capability: the access is checked against it, and a plain integer there is refused (cause 24,
+program 09). QEMU calls that register <code>rs1</code>.</td></tr>
 <tr><td><code>ldc</code>, <code>stc</code></td><td>Load or store a whole capability, 16 bytes.</td></tr>
 <tr><td><code>cincoffset a0, s1, s2</code><br><code>cincoffsetimm a2, a2, 1</code></td><td>Move a capability's cursor by
 a register's value or by a constant. The bounds stay where they were.</td></tr>
@@ -72,11 +76,16 @@ a register's value or by a constant. The bounds stay where they were.</td></tr>
 <tr><td><code>shrink a0, a1, a2</code></td><td>Narrow the capability in <code>a0</code> to the range [<code>a1</code>,
 <code>a2</code>): start and end, as plain integers. It can only narrow. The result replaces <code>a0</code>.</td></tr>
 </table></div>
-<p><b>Why the decoder adds 0x10000.</b> Each image is linked to start at <code>0x10000</code> (its header says
-<code>Entry point 0x10000</code>: <a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/01-heap-overflow.symbols.txt">record</a>),
-and the disassembly numbers its instructions from there. The kernel loads the code somewhere else: a fault line's
-<code>code=</code> says where. So pc minus the start of the code is the position inside the image, and adding
-<code>0x10000</code> gives the address to look up in the disassembly.</p>
+<p><b>Code pointers.</b> What the records show: return addresses and call targets in these programs are plain
+integers. Program 07's <code>main</code> saves <code>ra</code> with <code>sd</code>, 8 bytes, next to the 16-byte
+<code>stc</code> of its other registers, and calls functions with <code>jalr</code> on an address built by
+<code>auipc</code> and <code>addi</code>
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/07-main.capstone.txt">record</a>).
+Our reading: the protection this tutorial shows is for data pointers; in CHERI's pure-capability code, return
+addresses and function pointers are capabilities too (Chapter 0). None of the ten programs overwrites a
+return address or a function pointer, so the records do not show what such an overwrite would do here.</p>
+<p>The disassembly numbers its instructions from the address each image is linked at, <code>0x10000</code>; how to
+find a faulting instruction in it from a fault line is in Chapter 3.</p>
 
 <h3 id="loop">The loop of program 01, three ways</h3>
 <p>Here is the loop that writes the bytes, as each compiler emitted it. On x86-64 nothing checks the store. With
@@ -87,10 +96,10 @@ not, so Capstone spends more instructions per byte here than plain x86-64. What 
 no compare against 16, no call to a checker.</p>
 
 <details><summary>The same loop in LLVM IR (optional)</summary>
-<p>In the compiler's intermediate representation every pointer lives in address space 200, the capability address
+<p>In the compiler's intermediate representation every data pointer lives in address space 200, the capability address
 space. <code>malloc</code> returns a capability, and the store goes through one. Again: no comparison against 16.</p>
 <!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.ll 25-25 43-44 hl=44-->
-<p class="cite">This IR was produced with the toolchain's clang directly, without the SDK's code-generation options;
+<p class="cite">This IR was produced with the toolchain's clang directly, without the code-generation options the recorded builds used;
 the lines quoted do not depend on them (see the README next to the file).</p>
 </details>
 
@@ -100,20 +109,23 @@ the lines quoted do not depend on them (see the README next to the file).</p>
 <p>Program 01's capability came out of <code>malloc(16)</code>. QEMU's diagnostic line in the recorded run shows its
 bounds: from <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.0--></code> up to, but not including,
 <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.1--></code>. That is 16 bytes, and the refused store's
-address was exactly the end. At sizes like these the bounds are exact; Chapter 4 notes that very large objects can get
-slightly larger bounds.</p>
+address was exactly the end. At sizes like these the bounds are exact. Large objects were not measured here; on CHERI,
+whose bounds are stored compressed, allocations above a few kilobytes may be rounded up, with padding that no other
+object can reach (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming
+Guide</a>, §3.2 and §7.5).</p>
 <!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 31-36 68-72 hl=70-->
 
 <h3 id="stack-bounds">Stack: shrink</h3>
-<p>A stack buffer's capability is carved out of the stack pointer's, which reaches the whole stack. Before
+<p>A stack buffer's capability is carved out of the stack pointer's, which in our reading covers the whole stack.
+Before
 <code>buf</code>'s address is handed to <code>strcpy</code>, the compiler narrows it to the buffer's 16 bytes with
 <code>shrink</code> (program 02, where <code>greet</code> is inlined into <code>main</code>):</p>
 <!--@excerpt runs/2026-12-15/compiler-view/02-stack-overflow.s 64-73 hl=69-->
-<p><code>s2</code> starts as an address 112 bytes below the frame pointer, still with the stack's bounds.
+<p>Register <code>s2</code> starts as an address 112 bytes below the frame pointer, still with the stack's bounds.
 <code>mv a1, s2</code> takes that address as an integer, <code>add</code> computes <code>buf + 16</code> into
 <code>s4</code> (which held 16), and <code>shrink s2, a1, s4</code> narrows <code>s2</code> to [<code>buf</code>,
 <code>buf + 16</code>): at these sizes it narrows to an exact range. <code>movc a0, s2</code> passes it to
-<code>strcpy</code> as its first argument. <code>strcpy</code> needs no knowledge of any of this: it just cannot write
+<code>strcpy</code> as its first argument. The function <code>strcpy</code> needs no knowledge of any of this: it just cannot write
 the 17th byte, because the only pointer it was given does not reach it. The compiler narrows other addresses the same
 way; here is one in program 01, taking the address of a string constant (an <code>scc</code> from the global pointer,
 then a <code>shrink</code>):</p>
@@ -125,29 +137,29 @@ then a <code>shrink</code>):</p>
 <code>buf</code>, and <code>greet</code>'s own code wrote past the end of <code>buf</code> into it, without calling
 anything. Would that store be refused?</p>
 <details><summary>Answer (recorded)</summary>
-<p>The records show half of it. In program 08's <code>main</code>, the pointer <code>u</code> lives in a
-<code>volatile</code> local on <code>main</code>'s own stack, and <code>main</code> stores it there and reads it back
-itself, with no call in between. Both accesses go through a capability narrowed to that 16-byte slot
-(<code>shrink a3, a1, a2</code>, then <code>stc a0, 0x0(a3)</code> and <code>ldc a0, 0x0(a3)</code>:
-<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/08-main.capstone.txt">record</a>).
-So the compiler narrows a function's own accesses to its stack objects too, not only addresses that leave the
-function. The registers <code>main</code> saves on entry are different: they go through <code>sp</code>, with the
-whole stack's bounds.</p>
-<p>Program 10 is exactly this case, and it was run. Its <code>main</code> has two local arrays and passes neither
+<p>Yes, and it was run. Program 10 is exactly this case. Its <code>main</code> has two local arrays and passes neither
 address to any function. Each array gets a capability narrowed to its own 16 bytes, and the store
 <code>a[distance] = 'X'</code> goes through <code>a</code>'s: <code>shrink s3, a2, a3</code> narrows <code>a</code>,
 then <code>cincoffset a0, s3, a0</code> moves the cursor by <code>distance</code> and <code>sb a1, 0x0(a0)</code>
-stores ('X' is 0x58).</p>
-<!--@excerpt runs/2026-12-15/disasm/10-main.capstone.txt 12-12 14-14 20-22 73-77 hl=22,77-->
-<p>The store was refused with cause 28 at exactly that instruction, the same check as program 04's on the heap
-(Chapter 3 decodes it). The compiler narrows every pointer to a local array, and every load or store base derived from
-one, to that object (its <code>-capstone-shrink-stack</code> option, on by default), whether or not the address
-leaves the function.</p>
+stores. The store was refused with cause 28 at exactly that instruction, the same check as program 04's on the heap
+(Chapter 3 shows the listing and decodes the fault).</p>
+<p>Program 08 shows the same narrowing for a scalar local. In its <code>main</code>, the pointer <code>u</code> lives
+in a <code>volatile</code> local on <code>main</code>'s own stack, and <code>main</code> stores it there and reads it
+back itself, with no call in between. Both accesses go through a capability narrowed to that 16-byte slot
+(<code>shrink a3, a1, a2</code>, then <code>stc a0, 0x0(a3)</code> and <code>ldc a0, 0x0(a3)</code>:
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/08-main.capstone.txt">record</a>).
+The registers <code>main</code> saves on entry are different: they go through <code>sp</code>, whose capability in our
+reading covers the whole stack.</p>
+<p>So the compiler narrows every pointer to a local array, and every load or store base derived from one, to that
+object (its <code>-capstone-shrink-stack</code> option, on by default; the records show it for 08 and 10), whether or
+not the address leaves the function.</p>
 <p>What narrowing does not cover: the compiler's own slots, such as saved registers and arguments passed on the stack
 (C code cannot name them); an overflow
 inside one object, such as from one field of a struct into the next (program 08, Chapter 4); and hand-written
 assembly, which can use <code>sp</code> directly. Narrowing is the compiler's decision, not a rule of the hardware.</p>
 </details></div>
+<p>The compiler narrows every local array this way, not only one whose address is passed on: program 10's arrays never
+leave <code>main</code>, and its out-of-bounds store is refused all the same (Chapter 3).</p>
 
 <h2 id="lifetimes">Lifetimes: what free does</h2>
 <!--@quiz q-uth-stale
@@ -158,13 +170,20 @@ Q: In program 05, the stale write goes to address 0x<!--@val qemu.programs.05-us
 A: The recorded bounds are [0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.0-->, 0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.1-->): 24 bytes, and the write is at offset 16, the balance field. It is refused with cause 25 because the lifetime ended, not because of the bounds.
 <!--@end-->
 <p>Bounds cannot stop a use after free: a stale pointer still has exactly the right bounds for the old object. So each
-heap object also has a lifetime, and every capability for it is linked to that lifetime. <code>free</code>, which is
-ordinary software in the C library, <em>revokes</em> the object: it ends the lifetime. From then on the processor
-refuses, with cause 25, every access through any capability for that object, wherever copies of it are kept. Nothing
-has to find the copies: each capability carries a link to its object's lifetime metadata, the check on every access
-consults that metadata, and <code>free</code> marks the lifetime ended there (this is Capstone's design; the records
-show only its effect, the refusal). If the allocator hands out the same memory again, the new object has a new
-lifetime and new capabilities.</p>
+heap object also has a lifetime, and every capability for it is linked to that lifetime. The C library's
+<code>free</code>, which is ordinary software, <em>revokes</em> the object: it ends the lifetime. From then on the
+processor refuses every access through any capability for that object, wherever copies of it are kept. It reports
+such a refusal as cause 25; Chapter 3 shows how to read the cause. Nothing has to find the copies: each capability
+carries a link to its object's lifetime metadata, the check on every access consults that metadata, and
+<code>free</code> marks the lifetime ended there (this is Capstone's design; the records show only its effect, the
+refusal). If the allocator hands out the same memory again, the new object has a new lifetime and new
+capabilities.</p>
+<p>This lifetime link is Capstone's own, not a property of capabilities in general. CHERI systems instead hold freed
+memory in quarantine and later sweep memory to invalidate the stale capabilities, so a stale pointer never reaches a
+new object, but its first use after <code>free</code> is not necessarily refused: that model "does permit
+non-exploitable use-after-free of heap memory, but prohibits exploitable memory aliasing by disallowing
+use-after-reallocation" (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming
+Guide</a>, §4.5). Program 05 was not run on CHERI.</p>
 <!--@widget timeline-->
 
 
@@ -188,4 +207,4 @@ checks all of them?</p>
 <details><summary>Answer</summary><p>The allocator (<code>malloc</code>); the compiler (<code>shrink</code>); the
 allocator again (<code>free</code>); and the processor, on every load and store. Only the last one is hardware.</p></details></div>
 
-<p>To try these rules on programs of your own, step through them in <a href="machine.html">the capability machine</a>, a model that follows them.</p>
+<p>To try these rules on programs of your own, step through them in <a href="machine.html">the capability machine</a>, a model that follows them (the lab after Chapter 5).</p>

@@ -29,7 +29,7 @@ out again, so the stale pointer now writes into a new object the attacker can of
 <tr><td data-col="Kind"><b>Temporal</b>: double free<br><small>program 06</small></td><td data-col="One line of C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">free(p);</code></td><td data-col="What an attacker gets">The allocator's lists of free memory
 are corrupted, which can be turned into a write to an address the attacker picks.</td></tr>
 <tr><td data-col="Kind"><b>Temporal</b>: use after return<br><small>program 07</small></td><td data-col="One line of C"><code style="white-space:nowrap">char b[16];</code><br><code style="white-space:nowrap">return b;</code></td><td data-col="What an attacker gets">The caller keeps a pointer
-into a stack frame that later calls reuse, so through it the caller can read or overwrite their data.</td></tr>
+into a stack frame that later calls reuse, so the caller can read or overwrite those calls' data through it.</td></tr>
 <tr><td data-col="Kind"><b>Provenance</b>: a pointer forged from an integer<br><small>program 09</small></td><td data-col="One line of C"><code style="white-space:nowrap">char *p = (char *)addr;</code></td><td data-col="What an attacker gets">If the
 attacker can write a number into memory and the program uses it as a pointer, they choose the address it
 reaches.</td></tr>
@@ -37,7 +37,7 @@ reaches.</td></tr>
 <p><em>Spatial</em> errors are about where: the address is outside the object, or outside the part of it the code
 meant, as when one field of a struct overflows into the next (program 08). <em>Temporal</em> errors are about when:
 the address is right, but the object's lifetime has ended. <em>Provenance</em> is about where a pointer came from. On an
-ordinary machine an integer that holds an address works as a pointer; converting one into the other is allowed C, and
+ordinary machine an integer that holds an address works as a pointer; converting one into the other is legal C, and
 program 09 does exactly that. The danger is an integer the attacker controls.</p>
 
 <h2 id="why">Why it matters</h2>
@@ -47,7 +47,7 @@ share of all software.</p>
 <div class="table-scroll"><table class="stack">
 <tr><th>Source</th><th>What was counted</th><th>Memory safety</th></tr>
 <tr><td data-col="Source"><a href="https://www.chromium.org/Home/chromium-security/memory-safety/">Chromium security team</a></td><td data-col="What was counted">912
-high or critical severity security bugs affecting the Stable channel, since 2015</td><td data-col="Memory safety">around 70%; half of those are
+high- or critical-severity security bugs affecting the Stable channel, since 2015</td><td data-col="Memory safety">around 70%; half of those are
 use after free</td></tr>
 <tr><td data-col="Source"><a href="https://www.microsoft.com/en-us/msrc/blog/2019/07/a-proactive-approach-to-more-secure-code">Microsoft
 Security Response Center, 2019</a></td><td data-col="What was counted">vulnerabilities Microsoft assigns a CVE, per year</td><td data-col="Memory safety">about 70% each
@@ -75,7 +75,7 @@ globals, use after free, use after return and double free.</td><td data-col="Whe
 so it is used for testing. Chapter 5 runs it on this tutorial's programs.</td></tr>
 <tr><td data-col="Layer">Allocator checks</td><td data-col="Example">glibc's <code>malloc</code> and <code>free</code></td><td data-col="What it does">Checks of the allocator's own
 bookkeeping, cheap enough for every program.</td><td data-col="Where it falls short">Heuristics: they recognise some patterns of misuse
-and not others (Chapter 1, program 06).</td></tr>
+and not others (Chapter 1).</td></tr>
 <tr><td data-col="Layer">Compiler hardening</td><td data-col="Example"><a href="https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html">stack
 protector</a> (<code style="white-space:nowrap">-fstack-protector</code>)</td><td data-col="What it does">A guard value is placed in the stack frame when a function is
 entered and checked when it exits; if it has changed, the program is stopped.</td><td data-col="Where it falls short">Only an overwrite that reaches
@@ -85,42 +85,57 @@ C library calls, such as <code>strcpy</code>, are replaced by checked versions w
 the destination; a failed check aborts the program.</td><td data-col="Where it falls short">Only those calls, and only when the size is known; plain
 loads and stores are not checked.</td></tr>
 <tr><td data-col="Layer">Hardware: capabilities</td><td data-col="Example"><a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI</a>, Arm
-Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="What it does">In code compiled for capabilities throughout
-(CHERI calls it pure-capability), every pointer carries bounds and permissions, and the processor checks them on every
-access.</td><td data-col="Where it falls short">What is checked depends on what the compiler
+Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="What it does">In code compiled for capabilities, every data
+pointer carries bounds and permissions, and the processor checks them on every access. In CHERI's pure-capability
+code, return addresses and function pointers are capabilities too; in the Capstone programs here, return addresses and
+call targets are plain integers (Chapter 2).</td><td data-col="Where it falls short">What is checked depends on what the compiler
 and allocator put in each pointer: the subject of Chapters 2 to 4.</td></tr>
 <tr><td data-col="Layer">Hardware: memory tagging</td><td data-col="Example">Arm MTE</td><td data-col="What it does">Every 16 bytes of memory get a 4-bit tag, and pointers carry
-a 4-bit tag too; the processor checks that they match on each load and store.</td><td data-col="Where it falls short">In Android's default
+a 4-bit tag too; the processor checks that they match on each load and store. Allocations and deallocations both set
+tags, so it also helps detect use after free.</td><td data-col="Where it falls short">In Android's default
 mode adjacent allocations get different tags, so a linear overflow into a neighbour is always caught; otherwise a 4-bit
-tag can match by chance, so detection is probabilistic. An overflow within one 16-byte granule is not seen.</td></tr>
+tag can match by chance, so detection is probabilistic, and Android's default mode has a slightly reduced chance of
+catching a use after free. An overflow within one 16-byte granule is not seen.</td></tr>
 <tr><td data-col="Layer">Hardware: bounds checking</td><td data-col="Example">Intel MPX</td><td data-col="What it does">Processor features that, together with compiler changes,
 check memory references for buffer overflow and underflow.</td><td data-col="Where it falls short">Removed: GCC 9 dropped support, and so did Linux
 5.6.</td></tr>
 </table></div>
-<p>Sources for the hardware rows. CHERI's description and Morello are from the
-<a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI project page</a>, which calls Morello "an
-experimental superscalar CHERI-ARM processor (based on the Neoverse N1), SoC, and evaluation board". MTE's tag and
+<details><summary>Sources for the hardware rows</summary>
+<p>Morello is from the
+<a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI project page</a>, which calls it "an
+experimental superscalar CHERI-ARM processor (based on the Neoverse N1), SoC, and evaluation board". Pure-capability
+code is defined in the <a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming
+Guide</a> (2020): it "utilizes CHERI capabilities for all memory accesses – including loads, stores, and instruction
+fetches", and in CHERI C/C++ "return addresses" are among the pointers "implemented using capabilities" (§1.1, §3).
+Capstone is described in the paper "Capstone: A Capability-based Foundation for Trustless Secure Memory Access"
+(32nd USENIX Security Symposium, 2023) and in its public
+<a href="https://github.com/project-starch/capstone-spec">ISA reference</a>. Both also define capability kinds this
+tutorial does not discuss, such as linear capabilities, which give their holder exclusive access to a region of
+memory. MTE's tag and
 granule sizes are from the <a href="https://llvm.org/docs/MemTagSanitizer.html">LLVM MemTagSanitizer documentation</a>;
 the matching on each load and store, the 16-byte granule limit and a "~93% probability" of detection in one of its
-modes are from <a href="https://source.android.com/docs/security/test/memory-safety/arm-mte">Android's MTE guide</a>.
+modes are from <a href="https://source.android.com/docs/security/test/memory-safety/arm-mte">Android's MTE guide</a>, which also
+says that MTE "helps detect use-after-free and buffer-overflow bugs" and that its default mode "has a slightly reduced
+chance to detect use-after-free bugs".
 MPX is described in the <a href="https://www.kernel.org/doc/html/v5.4/x86/intel_mpx.html">Linux 5.4 documentation</a>,
 and its removal in the <a href="https://gcc.gnu.org/gcc-9/changes.html">GCC 9 release notes</a> and the
-<a href="https://kernelnewbies.org/Linux_5.6">Linux 5.6 changes</a>. The memory-safe language named is the one the
-Android post discusses.</p>
+<a href="https://kernelnewbies.org/Linux_5.6">Linux 5.6 changes</a>. Rust is named because the Android post
+discusses it.</p></details>
 <p>The stack protector and <code>_FORTIFY_SOURCE</code> come back in Chapter 1: Ubuntu's gcc, for one, turns them
 on by default, and they change what an ordinary machine does with two of the programs.</p>
 
 <h2 id="fits">Where this tutorial fits</h2>
 <p>This tutorial looks closely at one layer: capabilities, on the Capstone processor. It runs the same ten C programs
 on Capstone, on an ordinary x86-64 machine, and on x86-64 with AddressSanitizer, and compares what each one does. It
-does not cover memory-safe languages or memory tagging, and the other hardening appears only where it changes an
-outcome.</p>
+does not cover memory-safe languages or memory tagging, and the other kinds of hardening appear only where they change
+an outcome. Bounds are common to capability hardware; the link from a heap pointer to its object's lifetime, which
+lets <code>free</code> revoke every copy at once, is Capstone's own (Chapter 2).</p>
 <div class="table-scroll"><table class="stack">
 <tr><th>Chapter</th><th>The question it answers</th></tr>
 <tr><td data-col="Chapter">0 · <a href="intro.html">Why memory safety</a></td><td data-col="The question it answers">What is the problem, how large is it, and what defends
 against it today?</td></tr>
 <tr><td data-col="Chapter">1 · <a href="bugs.html">The bugs</a></td><td data-col="The question it answers">What do nine classic bugs and one legal program do on an ordinary machine, and what do you
-expect the other two machines to do?</td></tr>
+predict for all three machines?</td></tr>
 <tr><td data-col="Chapter">2 · <a href="under-the-hood.html">Under the hood</a></td><td data-col="The question it answers">What is a capability, where do its bounds and its
 lifetime come from, and how does the processor check them?</td></tr>
 <tr><td data-col="Chapter">3 · <a href="hardware.html">Hardware</a></td><td data-col="The question it answers">What does Capstone do with each bug it stops, and how do you
@@ -129,14 +144,8 @@ read the fault it raises?</td></tr>
 and what do they cost?</td></tr>
 <tr><td data-col="Chapter">5 · <a href="asan.html">Software checks</a></td><td data-col="The question it answers">How does AddressSanitizer compare, and how did your
 predictions do?</td></tr>
-<tr><td data-col="Chapter">6 · <a href="exercises.html">Exercises</a></td><td data-col="The question it answers">Can you decode a fault, fix the bugs, predict a new program
-and check a result on your own?</td></tr>
+<tr><td data-col="Chapter">· <a href="machine.html">The capability machine</a> (after Chapter 5)</td><td data-col="The question it answers">What
+would each machine do with a program you write yourself?</td></tr>
+<tr><td data-col="Chapter">6 · <a href="exercises.html">Exercises</a></td><td data-col="The question it answers">Can you decode a fault, fix the bugs, predict a program never
+run on Capstone, find a bug Capstone misses, and check a result on your own?</td></tr>
 </table></div>
-
-<h2 id="needs">What you need</h2>
-<ul>
-<li>C: pointers, <code>malloc</code> and <code>free</code>, stack frames.</li>
-<li>Assembly helps but is not required. Some listings are RISC-V or x86-64 assembly; where an instruction matters to the
-argument, the text says what it does, and Chapter 2 has a short guide to reading it.</li>
-<li>Nothing installed: every output shown is a recorded run, and every widget runs in your browser.</li>
-</ul>

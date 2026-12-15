@@ -3,7 +3,7 @@
 <h1>The bugs</h1>
 <p class="lede">Nine short C programs, each with one memory error you have probably exploited or at least read about,
 and one program that is perfectly legal C. Before any hardware: what does each one do on an ordinary machine? Predict
-first, then open the recorded run. At the end of the chapter you predict what two other machines do.</p>
+first, then open the recorded run. At the end of the chapter you fill in a grid of predictions for all three machines.</p>
 </header>
 
 <p>Every bug program prints a line starting <code>EDU_READY</code> just before its faulty statement, and a line
@@ -13,14 +13,14 @@ prefix <code>EDU_</code> keeps them apart from the lines the kernel and the boot
 markers are compiled into the programs that ran, so they stay as they are.</p>
 <p>The ordinary machine here is x86-64 with Ubuntu's clang 18.1.3 and glibc 2.39, the programs built with
 <code>-O2</code> and no sanitizer. This clang turns on neither a stack protector nor <code>_FORTIFY_SOURCE</code>,
-two hardening checks that other compilers enable by default (Chapter 0 introduces them). A few outcomes below change
+two hardening checks that Ubuntu's gcc, for one, enables by default (Chapter 0 introduces them). A few outcomes below change
 under another compiler or other flags; where one does, the answer says so, and the other build was run too.</p>
 <details><summary>The recorded toolchain, and what each compiler turns on by default</summary>
 <!--@file runs/2026-12-15/x86-env.txt-->
 <!--@file runs/2026-12-15/x86-variants/env.txt--></details>
-<p>Several listings use <code>volatile</code>. It tells the compiler that a variable, or an access made through a
-<code>volatile</code> pointer, must really happen, exactly as written: the compiler may not delete it or merge it with
-another. A compiler is allowed to delete a store that nothing reads, and a bug with it; <code>volatile</code> keeps
+<p>Several listings use <code>volatile</code>. It tells the compiler that every access to a <code>volatile</code>
+variable, or through a <code>volatile</code> pointer, must happen exactly as written: the compiler may not delete it or
+merge it with another. A compiler may delete a store that nothing reads, and the bug goes with it; <code>volatile</code> keeps
 the bug in the compiled program, so every machine meets the same bug. The cost is realism: real bugs are not marked
 <code>volatile</code>, and in real code the same mistake may be optimised away, moved, or turned into something else.</p>
 
@@ -49,11 +49,11 @@ A: The 17th byte is written and nothing checks it. The program printed <code>EDU
 smashing: the bytes past the buffer overwrite whatever the stack frame keeps there.</p>
 <!--@src 02-stack-overflow mark=strcpy(buf,~name)-->
 <!--@quiz q02-x86
-Q: On x86-64, built as described above (clang -O2, no stack protector, no _FORTIFY_SOURCE), does anything notice the 8 extra bytes?
-* No: the greeting is printed and the program exits normally.
-- Yes: the stack protector prints "stack smashing detected".
-- Yes: the program crashes when greet returns to main.
-A: The program printed the whole greeting and exited with status 0. Nothing in this build checks the copy, and the compiler reserved 24 bytes for the frame: the 8 extra bytes fell into padding. A longer name would have reached the saved registers and the return address. Built differently on the same machine, the answer changes. With clang's <code>-fstack-protector-strong</code> the program aborts with "stack smashing detected", the second option. With <code>-D_FORTIFY_SOURCE=2</code>, or with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the checked <code>strcpy</code> aborts it with "buffer overflow detected". gcc's own stack protector, with <code>_FORTIFY_SOURCE</code> turned off, let it through. All four runs are below.
+Q: On x86-64, built as described above (clang -O2, no stack protector, no _FORTIFY_SOURCE), what checks the copy of 24 bytes into buf?
+* Nothing: no part of this build checks it.
+- strcpy: it stops writing at the end of buf.
+- The processor: the store past buf faults.
+A: Nothing in this build checks the copy, and <code>strcpy</code> has no idea how large <code>buf</code> is. What the extra 8 bytes then do depends on what they land on. Here the compiler reserved 24 bytes for the frame and the 8 extra bytes fell into padding, so the program printed the whole greeting and exited with status 0. A longer name would have reached the saved registers and the return address. Built differently on the same machine, the answer changes. With clang's <code>-fstack-protector-strong</code> the program aborts with "stack smashing detected". With <code>-D_FORTIFY_SOURCE=2</code>, or with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the checked <code>strcpy</code> aborts it with "buffer overflow detected". gcc's own stack protector, with <code>_FORTIFY_SOURCE</code> turned off, let it through. A stack protector notices only a write that reaches its guard value, so whether the 8 extra bytes are caught depends on where each compiler put the guard in the frame (our reading of the outcomes; neither protected frame was disassembled). All four runs are below.
 <!--@end-->
 <details><summary>The recorded x86-64 run, the compiled frame, and the other builds</summary><!--@log x86 02-stack-overflow-->
 <!--@excerpt runs/2026-12-15/disasm/02-main.x86.txt 4-4 19-22 hl=4,19-->
@@ -112,15 +112,16 @@ Q: On x86-64, built as described above, what is bob's balance when the program p
 - 0: the stale write went to freed memory that nobody uses.
 - The program never prints it: the stale write crashes it.
 * 1000000: the stale write landed in bob's new account.
-A: The allocator gave bob's account the address alice's had, so the stale pointer now pointed into bob's account and the write changed his balance to 1000000. This is why use after free is so valuable to attackers: they choose what the new object is. (Built with Ubuntu's gcc, the program prints 0, but not because the write missed: see below.)
+A: The allocator gave bob's account the address alice's had, so the stale pointer now pointed into bob's account and the write changed his balance to 1000000. This is why use after free is so valuable to attackers: they can often choose what the new object is. (Built with Ubuntu's gcc, the program prints 0, but not because the write missed: see below.)
 <!--@end-->
-<p><code>volatile</code> in this program protects the pointer <code>alias</code>, not the account it points to, so
+<details><summary>The recorded x86-64 run, and the two gcc builds</summary>
+<p>In this program, <code>volatile</code> protects the pointer <code>alias</code>, not the account it points to, so
 <code>alias-&gt;balance = 1000000</code> is an ordinary store. The compiler used for this run, clang, kept it. Ubuntu's
 gcc 13 at <code>-O2</code>, on the same machine, left the store out of the compiled program, which then printed
 <code>bob's balance=0</code>. With <code>-fno-tree-dse</code>, which turns off gcc's removal of stores it considers
 dead, the same program printed 1000000 again. If you rebuild a program, check that the bug is still in the compiled
 code (see the note at the end of this chapter).</p>
-<details><summary>The recorded x86-64 run, and the two gcc builds</summary><!--@log x86 05-use-after-free-->
+<!--@log x86 05-use-after-free-->
 <p class="cite">gcc 13 -O2:</p>
 <!--@file runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.txt-->
 <p class="cite">gcc 13 -O2 -fno-tree-dse:</p>
@@ -139,12 +140,12 @@ Q: On x86-64, built as described above, what happens at the second free?
 - Nothing you can see: the program finishes.
 * The C library detects it and aborts the program.
 - The processor raises an exception.
-A: glibc's allocator (2.39 here) has a cheap check for exactly this pattern and aborts with "free(): double free detected in tcache 2" (exit status 134). It is a heuristic built to keep <code>free</code> fast, not a full check, and it misses double frees that look different. We ran three on the same machine (below). Freeing p, then q, then p again was caught the same way. When the memory had been handed out again between the two frees, the second free went unnoticed: the program ran to the end, and that free released an object that now belonged to someone else. With the allocator's cache for this size already full, the double-free check did not fire; glibc aborted instead with a message from another of its routines about the damage it found: "malloc_consolidate(): invalid chunk size".
+A: glibc's allocator (2.39 here) has a cheap check for exactly this pattern and aborts with "free(): double free detected in tcache 2" (exit status 134). It is a heuristic built to keep <code>free</code> fast, not a full check, and it misses double frees that look different. We ran three on the same machine (below). Freeing p, then q, then p again was caught the same way. When the memory had been handed out again between the two frees, the second free went unnoticed: the program ran to the end, and that free released an object that now belonged to someone else. In our third variant, with the allocator's cache for this size already full, the double-free check did not fire; glibc aborted instead with a message from another of its routines about the damage it found: "malloc_consolidate(): invalid chunk size".
 <!--@end-->
 <details><summary>The recorded x86-64 run, and the three double frees</summary><!--@log x86 06-double-free-->
 <p class="cite">The three variants
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/double-free.c">source</a>):
-1, <code>free(p); free(q); free(p)</code>; 2, the memory handed out again in between; 3, the cache full first.</p>
+(1) <code>free(p); free(q); free(p)</code>. (2) The memory handed out again in between. (3) The cache filled first.</p>
 <!--@file runs/2026-12-15/x86-variants/out/double-free.1.txt-->
 <!--@file runs/2026-12-15/x86-variants/out/double-free.2.txt-->
 <!--@file runs/2026-12-15/x86-variants/out/double-free.3.txt--></details>
@@ -152,15 +153,15 @@ A: glibc's allocator (2.39 here) has a cheap check for exactly this pattern and 
 <h3 id="p07"><span class="pnum">07</span>Use after return</h3>
 <p>A function stores the address of its own local buffer in a global, then returns. Later calls reuse that stack
 memory, but the global still points at it. The <code>strcpy</code> into <code>local</code> is dead code: nothing reads
-<code>local</code> before the function returns, and the compiled <code>remember</code> that ran on Capstone has no copy
-in it (Chapter 4 shows it). Only the address that escapes matters.</p>
+<code>local</code> before the function returns, and the compiled <code>remember</code> function that ran on Capstone
+contains no copy (Chapter 4 shows it). Only the address that escapes matters.</p>
 <!--@src 07-use-after-return mark=saved~=~local;|saved[0]~=~'X'-->
 <details><summary>The recorded x86-64 run</summary><!--@log x86 07-use-after-return--></details>
 
 <h2 id="pointer-rules">Inside one object, and a pointer made from a number</h2>
 
 <h3 id="p08"><span class="pnum">08</span>Overflow inside a struct</h3>
-<p>A user record holds an 8-byte name followed by an <code>is_admin</code> flag. The program copies a 9-letter name
+<p>A user record holds an 8-byte name followed by an <code>is_admin</code> flag. The program copies a 9-character name
 into it. No memory outside the struct is touched.</p>
 <!--@src 08-intra-object mark=strcpy(u->name,~input); hide-comment=strcpy(u->name,~input); hide-for-grid=field~of~the~same~struct|every~byte~written-->
 <!--@quiz q08-x86
@@ -168,7 +169,7 @@ Q: On x86-64, built as described above (no _FORTIFY_SOURCE), what does the progr
 * A non-zero number: the user is now an administrator.
 - 0: the copy stops at the end of the name field.
 - Nothing: the copy crashes the program first.
-A: The program printed <code>is_admin=33</code>: the second '!' (33 in ASCII) and the terminating NUL landed in the flag, the two bytes past the 8-byte field. Built with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the program never gets there: its checked <code>strcpy</code> aborts with "buffer overflow detected", so that build shows the third option. clang with <code>-D_FORTIFY_SOURCE=2</code> still printed <code>is_admin=33</code>.
+A: The program printed <code>is_admin=33</code>: the second '!' (33 in ASCII) and the terminating NUL landed in the flag, the two bytes past the 8-byte field. Built with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the program never gets there: its checked <code>strcpy</code> aborts with "buffer overflow detected", so that build shows the third option. clang with <code>-D_FORTIFY_SOURCE=2</code> still printed <code>is_admin=33</code>: a checked <code>strcpy</code> can use only a destination size the compiler has worked out, and why this one let the copy through is not shown by the runs (Chapter 4 gives our reading).
 <!--@end-->
 <details><summary>The recorded x86-64 run, and two fortified builds</summary><!--@log x86 08-intra-object-->
 <p class="cite">gcc 13 -O2, Ubuntu's defaults:</p>
@@ -178,9 +179,11 @@ A: The program printed <code>is_admin=33</code>: the second '!' (33 in ASCII) an
 
 <h3 id="p09"><span class="pnum">09</span>A pointer rebuilt from an integer <span class="tag legal">legal C</span></h3>
 <p>The odd one out. The program turns a pointer into a plain integer and back, then writes through the result, into
-the object it came from. This is valid C, and code that keeps pointers in integers is common. It is also exactly what an
+the object it came from. This is legal C, and code that keeps pointers in integers is common. It is also exactly what an
 attacker does once they can write a number into memory: make up an address and use it. So the question for this one is
-not "is the bug caught?" but "does the machine let a number act as a pointer?"</p>
+not "is the bug caught?" but "does the machine let a number act as a pointer?" (The source's comment, "an integer
+is not a capability", describes this toolchain, where <code>uintptr_t</code> is a plain integer; Chapter 4 shows a C
+dialect where it is not.)</p>
 <!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
 <details><summary>The recorded x86-64 run</summary><!--@log x86 09-forged-pointer--></details>
 
@@ -189,18 +192,14 @@ not "is the bug caught?" but "does the machine let a number act as a pointer?"</
 <h3 id="p10"><span class="pnum">10</span>Overflow between local arrays</h3>
 <p>Program 04's jump once more, now between two arrays on the stack of the same function, <code>a</code> and
 <code>b</code>. Neither array's address is passed to any function: <code>main</code> calls only <code>printf</code>
-and <code>fflush</code>, and only with numbers. Chapter 2 explains why that matters on Capstone; here is what an
+and <code>fflush</code>, and never with the address of <code>a</code> or <code>b</code>. Chapter 2 explains why that matters on Capstone; here is what an
 ordinary machine does.</p>
 <!--@src 10-overflow-between-locals mark=a[distance]~=~'X'-->
 <p>On x86-64 the store landed on <code>b[0]</code>, just as 04's did on the heap. In this build <code>b</code> lies
 below <code>a</code> on the stack, so the distance is negative and the printed index wraps around to just under
-2<sup>64</sup>. <code>distance</code> is read through <code>volatile</code> so that the compiler cannot treat the index
+2<sup>64</sup>. The index <code>distance</code> is read through <code>volatile</code> so that the compiler cannot treat the index
 as a constant: the store stays in the compiled program (Chapter 3 shows it).</p>
 <details><summary>The recorded x86-64 run</summary><!--@log x86 10-overflow-between-locals--></details>
-
-<div class="box think"><span class="label">Think it through</span>
-<p>Most of these programs ran to the end on x86-64. For each of them, what would an attacker overwrite next? Which
-would you expect a check on <em>addresses</em> to catch, and which need a check on <em>pointers</em>?</p></div>
 
 <div class="box note"><span class="label">Is the bug really in the program?</span>
 <p>A compiler may delete code whose result is never used, and a bug can go with it. This happened while these programs
@@ -211,14 +210,32 @@ compiled program:</p>
 <!--@excerpt runs/2026-12-15/main-calls.txt 1-1 5-5 8-8 10-10 12-12 14-14-->
 <p>A list of calls shows that a call such as <code>strcpy</code> or <code>free</code> is still there. It cannot show a
 load or a store: for program 05 built with gcc the list would be the same with the stale store gone. The evidence is
-the disassembly. In 07's <code>main</code> on Capstone, for example, the store through <code>saved</code> is there: 'X'
-(0x58) put into <code>s1</code>, the pointer loaded from <code>saved</code>, then the byte store.</p>
+the disassembly.</p>
+<details><summary>An example in Capstone assembly (Chapter 2 explains how to read it)</summary>
+<p>In 07's <code>main</code> on Capstone the store through <code>saved</code> is there: 'X' (0x58) put into
+<code>s1</code>, the pointer loaded from <code>saved</code>, then the byte store.</p>
 <!--@excerpt runs/2026-12-15/disasm/07-main.capstone.txt 18-18 51-51 57-57 hl=57-->
+</details>
 </div>
 
 <h2 id="predict">Your predictions</h2>
 <p>You have now seen all ten programs and what each one did on x86-64. Before reading on, predict what each memory
 error does on three machines: x86-64 built as above; x86-64 with AddressSanitizer, a compiler option that adds checks
 in software (Chapter 0 introduces it, Chapter 5 explains it); and Capstone. Program 09 is legal C, so it is not in the
-grid. The grid's foot says what counts as stopped. Chapter 5 scores your answers against the recorded runs.</p>
+grid. The note under the grid says what counts as stopped. Chapter 5 scores your answers against the recorded runs.</p>
 <!--@widget predict-->
+
+<div class="box think"><span class="label">Think it through</span>
+<p>Most of these programs ran to the end on x86-64. For each of them, what would an attacker overwrite next? Which
+would you expect an <em>address check</em>, one that asks "may this byte be accessed?", to catch, and which need a
+<em>pointer check</em>, one that asks "may this pointer reach this byte?"</p>
+<details><summary>A reasoned answer (open it once the grid is filled in; Chapter 5 checks it against the runs)</summary>
+<p>Next targets: the neighbouring block's data or the allocator's bookkeeping (01, 03), the saved registers and return
+address (02), the secret in the other object (04, 10), the new owner's account (05), the allocator's lists of free
+memory (06), a later call's stack frame (07), and the flag next to the name (08).</p>
+<p>An address check can catch the overflows that run into memory no object owns (01, 02, 03), and the stale accesses
+(05, 06, 07) for as long as the freed or returned memory stays marked as not accessible. The stores of 04 and 10 land
+in another live object, so every byte they touch may be accessed: only a pointer check can refuse them. 08 stays
+inside one object, so a pointer check sees it only if the pointer's bounds are the field's, not the whole struct's.
+09 is legal C, but only a check that can tell a pointer from a number refuses it.</p>
+</details></div>

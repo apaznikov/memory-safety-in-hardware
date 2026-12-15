@@ -23,7 +23,8 @@
 <path class="s-acc" d="M330 64V44" stroke-width="2"/><path class="f-acc" d="M323 52l7-10 7 10z"/>
 <text class="t-m t-acc" x="330" y="82" text-anchor="middle">address</text>
 </g></svg></div>
-<figcaption>An access is allowed only if the value is a real capability (its tag is valid), the address is inside
-[base, end), the permissions allow it, and the object's lifetime has not ended. Arithmetic moves the address; nothing
-can widen the bounds. Plain data, such as an integer, has no valid tag, so it cannot be used as a pointer. The fields
-are drawn in a row for clarity; the hardware stores them in its own compact format.</figcaption></figure>
+<figcaption>An access is allowed only if the value is a valid capability (its tag is set), the address is inside
+[base, end), the permissions allow it, and, for a heap object, the object's lifetime has not ended. Arithmetic moves
+the address; nothing can widen the bounds. Plain data, such as an integer, has no valid tag, so it cannot be used as a
+pointer. The fields are drawn in a row for clarity; how the hardware packs them is not shown by any record
+here.</figcaption></figure>

@@ -765,6 +765,16 @@ GLOSSARY_TERMS = {  # id: (English pattern, Russian pattern); the first mention 
     'fpga': (r'FPGA_board', r'FPGA-плат\w*'),
     'qemu': (r'QEMU', r'QEMU'),
     'asan': (r'AddressSanitizer', r'AddressSanitizer'),
+    'fault-line': (r'fault_lines?', r'строк\w+_исключени\w+'),
+    'dangling': (r'dangling_pointers?', r'висяч\w+_указател\w+'),
+    'exploit': (r'exploits?', r'эксплойт\w*'),
+    'allocator': (r'allocators?', r'аллокатор\w*'),
+    'stack-frame': (r'stack_frames?', r'кадр\w*_стека'),
+    'return-address': (r'return_address(?:es)?', r'адрес\w*_возврата'),
+    'prereg': (r'pre-registration', r'предварительн\w+_регистраци\w+'),
+    'glibc': (r'glibc', r'glibc'),
+    'cheri': (r'CHERI', r'CHERI'),
+    'heap': (r'heap', r'куч(?:а|и|е|у|ей)'),
 }
 GLOSS_PAGE_SKIP = {'intro.html': {'tag'}}   # every tag on that page is Arm MTE's memory tag, not a capability's
 GLOSS_SKIP = ('a', 'code', 'pre', 'script', 'style', 'button', 'summary', 'svg', 'h1', 'h2', 'h3', 'h4', 'label', 'dt',
