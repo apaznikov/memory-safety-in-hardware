@@ -1,103 +1,68 @@
-/* scene.js: a memory scene. One program's bytes, 8 to a row (glibc's size fields are 8 bytes, ASan's shadow has one
-   byte per 8), drawn as offsets from the buffer; the loop fills them one byte at a time, and the reader sets how many
-   bytes it writes. Every outcome comes from the capability machine's model (js/machine.js, checked by the build
-   against the records): the preset for the program is run with its byte count replaced by n, and the frames are the
-   loop's accesses in order. The scene adds no rule of its own; it draws the model's layout and the model's verdict.
-   Provenance: an outcome is RECORDED only when n is the byte count the recorded run printed (its EDU_READY line);
-   every other n is MODEL, with the record its rule rests on named beside it.
-   Prototype: program 01, in Chapter 1. The page writes "widget scene 01-heap-overflow q01-x86": the scene stays folded
-   until that quiz is answered, and ASan and Capstone stay covered until the reader has predicted them for this program
-   in the chapter's grid (or asks to see them), because the grid asks exactly that. */
+/* scene.js: the memory scenes of Chapter 1. A program's memory, 8 bytes to a row (glibc's size fields are 8 bytes,
+   ASan's shadow has one byte per 8), drawn as offsets from one object (the anchor), one machine at a time, with every
+   machine's outcome in a line under the drawing.
+
+   Every byte, layout and verdict comes from the capability machine's model (js/machine.js, which the build checks
+   against the records): the scene runs the program's preset, with the reader's value put in (EDU.scenes, from
+   site-src/scenes.py), and plays it statement by statement, and the statement the value changes byte by byte. It adds
+   no rule of its own. Where a run of that case exists (EDU.scenes[p].records), the outcome shown is the record's,
+   badged RECORDED; the build has checked that the record and the model agree, or that the model does not follow the
+   program that far, or that the case is a listed disagreement, which the scene then states. Elsewhere: MODEL.
+
+   The page writes "widget scene PROGRAM [QUIZ]". The scene stays folded until the program's answer is on the page:
+   its quiz answered, or (gate "fold") its record fold opened. ASan and Capstone stay covered until the reader has
+   predicted them for this program in the chapter's grid, or asks to see them (09, which the grid leaves out, only on
+   asking): nothing about their outcome is in the page before that. */
 (function () {
   'use strict';
   var W = window.W, M = window.Machine;
-  var LO = -8, HI = 40, ROW = 8, NMAX = 40;   /* the bytes drawn: buf-8 .. buf+39; n runs 1..40 */
+  var ROW = 8;
   var REPO = 'https://github.com/apaznikov/memory-safety-in-hardware/blob/main/';
-  var TICKS = [8, 16, 24, 25, 40];
   var MS = { x86: 'm_x86', asan: 'm_asan', cap: 'm_cap' };
-  var MCOL = { x86: 0, asan: 1, cap: 2 };   /* the prediction grid's columns */
+  var MCOL = { x86: 0, asan: 1, cap: 2 };
+  var KINDS = ['x86', 'asan', 'cap'];
 
   function segAt(sn, a) {
     for (var i = sn.segs.length - 1; i >= 0; i--) { var s = sn.segs[i]; if (s.lo <= a && a < s.hi) return s; }
     return null;
   }
-  /* what the model's layout has at address a, as a region key */
+  function fieldAt(o, off) {
+    for (var i = 0; i < (o.fields || []).length; i++) { var f = o.fields[i]; if (off >= f.off && off < f.off + f.size) return f; }
+    return null;
+  }
+  /* what the model's layout has at address a: a region key and, for an object, the object (and its field) */
   function region(sn, k, a) {
     var s = segAt(sn, a);
     if (s) {
-      if (s.kind === 'obj') return 'buf';
-      if (s.kind === 'spare') return 'spare';
-      if (s.kind === 'rz') return 'rz';
-      if (s.kind === 'hdr') return k === 'x86' ? 'size' : k === 'cap' ? 'alloc' : 'rz';
-      return 'other';
+      var o = s.obj !== null && s.obj !== undefined ? sn.objs[s.obj] : null;
+      if (s.kind === 'obj') return { key: 'obj', o: o, f: fieldAt(o, a - o.lo) };
+      if (s.kind === 'spare') return { key: 'spare', o: o };
+      if (s.kind === 'rz') return { key: 'rz' };
+      if (s.kind === 'hdr') return { key: k === 'x86' ? 'size' : k === 'cap' ? 'alloc' : 'rz' };
+      if (s.kind === 'frame') return { key: 'frame', fn: (sn.frames[s.frame] || {}).name };
+      return { key: 'other' };
     }
     if (a >= sn.heap_top && a < sn.heap_top + M.consts.TAIL) {
-      if (k === 'asan') return 'rz';                         /* the model: ASan poisons the heap past the last block */
-      if (k === 'x86') return a < sn.heap_top + 8 ? 'next' : 'nextb';   /* glibc: the next block starts with its size field */
-      return 'free';
+      if (k === 'asan') return { key: 'rz' };                        /* the model: ASan poisons the heap past the last block */
+      if (k === 'x86') return { key: a < sn.heap_top + 8 ? 'next' : 'nextb' };   /* glibc: the next block starts with its size field */
+      return { key: 'free' };
     }
-    return 'outside';
+    return { key: 'outside' };
   }
-
-  /* the model, run for one n: per machine, the base address, the layout, the loop's accesses and the verdict */
-  function compute(preset, recN, n) {
-    var re = new RegExp('i < ' + recN + '\\b');
-    if (!re.test(preset.code)) throw new Error('scene: the preset has no "i < ' + recN + '"');
-    var res = M.run(preset.code.replace(re, 'i < ' + n), true);
-    if (res.error) throw new Error('scene: model error ' + JSON.stringify(res.error));
-    var mal = res.stmts[0], fillAt = -1;
-    res.stmts.forEach(function (s, i) { if (s.op === 'fill' && fillAt < 0) fillAt = i; });
-    if (mal.op !== 'malloc' || fillAt < 0) throw new Error('scene: the preset is not malloc + loop');
-    var out = { n: n, val: res.stmts[fillAt].val, m: {} };
-    M.MACHINES.forEach(function (k) {
-      var last = res.steps[res.steps.length - 1].machines[k], fill = res.steps[fillAt].machines[k];
-      var base = res.steps[0].machines[k].vars[mal.dst].a;
-      var acc = fill.access.map(function (x) { return { off: x.addr - base, ok: x.ok, reg: region(last, k, x.addr) }; });
-      var regs = [];
-      for (var o = LO; o < HI; o++) regs.push(region(last, k, base + o));
-      var r = res.result[k], stopAt = acc.length && !acc[acc.length - 1].ok ? acc.length - 1 : -1;
-      var mem = {};
-      acc.forEach(function (x) { if (x.ok) mem[x.off] = fill.mem[base + x.off]; });   /* the loop's bytes (a later free may reuse them) */
-      var cap = null;
-      if (k === 'cap') { var pv = res.steps[0].machines[k].vars[mal.dst]; cap = { lo: pv.cap.base - base, hi: pv.cap.end - base }; }
-      out.m[k] = { base: base, acc: acc, regs: regs, stopAt: stopAt, status: r.status, verdict: r.verdict, effects: r.effects, mem: mem,
-        cap: cap, size: mal.size };
-    });
-    return out;
-  }
+  function regKey(r) { return r.key === 'obj' ? 'o' + r.o.id + (r.f ? '.' + r.f.name : '') : r.key === 'frame' ? 'f' + r.fn : r.key; }
 
   W.register('scene', function (root, arg) {
     var E = W.EDU, parts = (arg || '').split(/\s+/), P = parts[0], quizId = parts[1] || null;
-    var preset = ((E.machine || {}).presets || []).filter(function (p) { return p.program === P; })[0];
-    if (!preset) throw new Error('scene: no preset for ' + P);
-    var x86r = E.x86[P], asr = E.asan[P], qr = E.qemu.programs[P], br = E.board && E.board.programs ? E.board.programs[P] : null;
-    /* the n the recorded runs used, from their EDU_READY lines: all of them must say the same */
-    var readies = [x86r.edu[0], asr.edu[0], qr.ready].concat(br ? [br.ready] : []);
-    var ns = readies.map(function (l) { var m = /writing (\d+) bytes/.exec(l || ''); return m ? +m[1] : null; });
-    var recN = ns[0];
-    if (recN === null || ns.some(function (v) { return v !== recN; })) throw new Error('scene: the records disagree on n');
-    /* what the records say at recN, as offsets from the buffer */
-    var located = asr.head.map(function (l) { return /located (\d+) bytes after (\d+)-byte region/.exec(l); }).filter(Boolean)[0];
-    var REC = {
-      x86: { survived: !!x86r.survived, status: x86r.status, src: x86r.src },
-      asan: { report: asr.asan, off: located ? +located[2] + +located[1] : null, src: asr.src || E.run + '/asan-x86/' + P + '.txt' },
-      cap: { cause: qr.faults[0].cause, off: parseInt(qr.diag[0].addr, 16) - parseInt(qr.diag[0].bounds[0], 16),
-        len: parseInt(qr.diag[0].bounds[1], 16) - parseInt(qr.diag[0].bounds[0], 16), board: !!(br && br.faults.length && br.faults[0].cause === qr.faults[0].cause),
-        src: qr.src }
-    };
-    var srcLines = E.sources_html[P];
-    function findLine(re) {
-      var plain = E.sources[P].split('\n'), hit = -1;
-      plain.forEach(function (l, i) { if (re.test(l) && hit < 0) hit = i; });
-      if (hit < 0) throw new Error('scene: no line ' + re);
-      return hit + 1;
-    }
-    var LN = { malloc: findLine(/= malloc\(/), loop: findLine(/^\s*for \(/), store: findLine(/\[i\] = 'A'/), free: findLine(/^\s*free\(/) };
+    var SP = ((E.scenes || {}).scenes || {})[P], FACTS = (E.scenes || {}).facts || {};
+    if (!SP) throw new Error('scene: no spec for ' + P);
+    var CK = SP.control.kind, VALUED = CK !== 'steps';
+    var NAME = function (n) { return SP.names[n] || n; };
+    var srcLines = E.sources_html[P], srcPlain = E.sources[P].split('\n');
+    var num = /^(count|length|index)$/.test(CK);
+    var recV = SP.rec;   /* the recorded value, per machine */
 
     var f = W.shell(root, W.t('sc_title'), W.t('sc_foot'));
     root.classList.add('scene-closed');
-    var quiz = quizId ? document.querySelector('.quiz[data-quiz="' + quizId + '"]') : null;
-    var reveal = quiz && quiz.querySelector('.reveal');
     var body = W.el('div', { class: 'sc' });
     var built = false;
     function open(ev) {
@@ -107,20 +72,217 @@
       root.classList.remove('scene-closed');
       f.body.appendChild(body);
       build();
-      if (ev && ev.type === 'click') nRange.focus();
+      if (ev && ev.type === 'click') (ctl || playBtn).focus();
     }
-    var gate = W.el('div', { class: 'sc-gate' }, [W.el('p', { text: W.t('sc_gate') }),
+    var gate = W.el('div', { class: 'sc-gate' }, [W.el('p', { text: W.t(SP.gate.fold ? 'sc_gate_fold' : 'sc_gate') }),
       W.el('button', { class: 'btn', type: 'button', text: W.t('sc_gate_btn'), on: { click: open } })]);
+    /* the answer that opens the scene: the quiz, or the record fold just above it */
+    var quiz = quizId ? document.querySelector('.quiz[data-quiz="' + quizId + '"]') : null;
+    var reveal = quiz && quiz.querySelector('.reveal');
+    var fold = null;
+    if (SP.gate.fold) for (var pv = root.previousElementSibling; pv; pv = pv.previousElementSibling) {
+      if (pv.tagName === 'DETAILS') { fold = pv; break; }
+      if (/^H[23]$/.test(pv.tagName)) break;
+    }
+    var FOLD_KEY = 'scene-fold-' + P;
     if (reveal && reveal.hidden) {
       f.body.appendChild(gate);
       new MutationObserver(function () { if (!reveal.hidden) open(); }).observe(reveal, { attributes: true, attributeFilter: ['hidden'] });
+    } else if (fold && !fold.open && !W.store.get(FOLD_KEY, false)) {
+      f.body.appendChild(gate);
+      fold.addEventListener('toggle', function () { if (fold.open) { W.store.set(FOLD_KEY, true); open(); } });
+    }
+
+    /* ---- state and the model ---- */
+    var state = { v: recV.x86, frame: 0, sel: 'x86', shown: false, playing: null, data: null };
+    function compute(v) {
+      var code = SP.codes[String(v)];
+      if (code === undefined) throw new Error('scene ' + P + ': no program for ' + v);
+      var res = M.run(code, true);
+      if (res.error) throw new Error('scene ' + P + ': model error ' + JSON.stringify(res.error));
+      var mach = {};
+      KINDS.forEach(function (k) {
+        var steps = res.steps.map(function (s) { return s.machines[k]; }), last = steps[steps.length - 1];
+        var anc = null;
+        last.objs.forEach(function (o) { if (anc === null && o.name === SP.anchor) anc = o; });
+        if (!anc) throw new Error('scene ' + P + ': no ' + SP.anchor + ' on ' + k);
+        var stopAt = -1;
+        steps.forEach(function (sn, i) { if (stopAt < 0 && sn.status) stopAt = i; });
+        mach[k] = { steps: steps, base: anc.lo, stopAt: stopAt, result: res.result[k], view: view(k, last, anc.lo) };
+      });
+      return { v: v, res: res, m: mach };
+    }
+    /* the rows drawn: the spec's fixed range, or every segment of this machine's layout (clamped) */
+    function view(k, sn, base) {
+      if (SP.view) return [SP.view[0], SP.view[1]];
+      var lo = 0, hi = 16;
+      sn.segs.forEach(function (s) { lo = Math.min(lo, s.lo - base); hi = Math.max(hi, s.hi - base); });
+      if (sn.segs.some(function (s) { return s.lo < M.consts.FAKE0; }) && sn.heap_top - base < 256) hi = Math.max(hi, sn.heap_top - base + 8);
+      lo = Math.floor(lo / ROW) * ROW; hi = Math.ceil(hi / ROW) * ROW;
+      if (SP.clamp) { lo = Math.max(lo, SP.clamp[0]); hi = Math.min(hi, SP.clamp[1]); }
+      return [lo, hi];
+    }
+    function visible() { return state.shown ? KINDS : ['x86']; }
+    /* the frames: one per statement, and the statement the control changes one per byte */
+    function frames() {
+      var d = state.data, out = [];
+      d.res.steps.forEach(function (s, i) {
+        var n = 0;
+        if (SP.focus !== null && s.line === SP.focus) visible().forEach(function (k) { n = Math.max(n, d.m[k].steps[i].access.length); });
+        if (n > 1) for (var j = 1; j <= n; j++) out.push({ i: i, j: j });
+        else out.push({ i: i, j: null });
+      });
+      out.push({ i: d.res.steps.length - 1, j: null, end: true });
+      return out;
+    }
+    function last() { return frames().length - 1; }
+    function keyStep() {
+      var st = state.data.res.steps, i = st.length - 1;
+      st.forEach(function (s, x) { if (s.line === SP.key) i = x; });
+      return i;
+    }
+    /* one machine at one frame */
+    function at(k, fr) {
+      var F = frames()[Math.max(0, Math.min(fr, last()))], mk = state.data.m[k];
+      var i = F.i, j = F.j, frozen = mk.stopAt >= 0 && i > mk.stopAt;
+      if (frozen) { i = mk.stopAt; j = null; }
+      /* the end draws the moment that matters: where the machine stopped, else the statement with the bug */
+      if (F.end) { i = mk.stopAt >= 0 ? mk.stopAt : keyStep(); j = null; frozen = mk.stopAt >= 0; }
+      var sn = mk.steps[i], prev = i > 0 ? mk.steps[i - 1] : null;
+      var acc = sn.access, shown = j === null ? acc : acc.slice(0, j);
+      var bad = -1;
+      acc.forEach(function (a, x) { if (bad < 0 && !a.ok) bad = x; });
+      /* stopped: at an earlier statement, or at this one once its refused access (or, without one, the whole statement) is shown */
+      var stopped = frozen || (mk.stopAt === i && (j === null || (bad >= 0 && j > bad)));
+      var mem = sn.mem;
+      if (j !== null) {
+        mem = Object.assign({}, prev ? prev.mem : {});
+        shown.forEach(function (a) { if (a.ok && a.write) mem[a.addr] = sn.mem[a.addr]; });
+      }
+      return { k: k, mk: mk, sn: sn, i: i, j: j, stmt: state.data.res.stmts[i], shown: shown, bad: stopped && bad >= 0 ? acc[bad] : null,
+        cur: !frozen && shown.length ? shown[shown.length - 1] : null, stopped: stopped, frozen: frozen, end: !!F.end, mem: mem };
+    }
+
+    /* ---- words ---- */
+    function cLine(modelLine) { return SP.src[String(modelLine)]; }
+    function place(k, sn, a) {
+      var mk = state.data.m[k], r = region(sn, k, a), an = NAME(SP.anchor);
+      if (r.key === 'obj') {
+        var o = r.o, off = a - o.lo, nm = NAME(o.name);
+        if (r.f) return nm + '->' + r.f.name + (r.f.size > 1 && off !== r.f.off ? '[' + (off - r.f.off) + ']' : '');
+        return nm + '[' + off + ']';
+      }
+      var d = a - mk.base;
+      return an + (d < 0 ? '−' + (-d) : '+' + d);
+    }
+    function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+    function why(c) { var s = W.t('sc_why_' + c); return s === 'sc_why_' + c ? '' : s; }
+    function stopSentence(A) {
+      var st = A.sn.status, at = A.bad ? place(A.k, A.sn, A.bad.addr) : null;
+      if (st.kind === 'cause') return W.t(at ? 'sc_s_cause' : 'sc_s_cause_free', { at: at, c: st.code, why: why(st.code) });
+      if (st.kind === 'asan') return W.t(at ? 'sc_s_asan' : 'sc_s_asan_free', { at: at, r: st.code });
+      if (st.kind === 'libc') return st.code === 'heap' ? W.t('sc_s_libc_heap') : W.t('sc_s_libc', { m: st.code });
+      var key = 'sc_s_unk_' + st.code;
+      return W.t(W.t(key) === key ? 'sc_s_unk' : key, { at: at || '' });
+    }
+    function accessSentence(A, a) {
+      var r = region(A.sn, A.k, a.addr), at = place(A.k, A.sn, a.addr), own = A.sn.vars[(A.stmt.ptr || '')];
+      var ownObj = own && own.t === 'ptr' && own.obj !== null && own.obj !== undefined ? own.obj : null;
+      var verb = a.write ? 'w' : 'r';
+      if (r.key === 'obj') {
+        if (r.o.state === 'freed') return W.t('sc_a_freed_' + verb, { at: at });
+        if (r.o.state === 'dead') return W.t('sc_a_dead_' + verb, { at: at });
+        if (ownObj !== null && r.o.id !== ownObj) return W.t('sc_a_other_' + verb, { at: at, o: NAME(r.o.name) });
+        if (A.stmt.field && r.f && r.f.name !== A.stmt.field) return W.t('sc_a_field_' + verb, { at: at });
+        return W.t('sc_a_in_' + verb, { at: at });
+      }
+      var key = 'sc_a_' + r.key + '_' + verb;
+      return W.t(W.t(key) === key ? 'sc_a_past_' + verb : key, { at: at, f: r.fn || '' });
+    }
+    function sentence(k, fr) {
+      var A = at(k, fr), st = A.stmt, sn = A.sn, mk = A.mk;
+      if (A.frozen && !A.end) return W.t('sc_frozen');
+      if (A.stopped) return stopSentence(A);
+      if (A.end) {
+        var prs = mk.result.prints, lastp = prs.length ? ' ' + cap(W.t('sc_n_print', { t: prs[prs.length - 1].text })) + '.' : '';
+        return W.t(SP.legal && mk.result.verdict === 'clean' ? 'sc_end_clean' : mk.result.verdict === 'missed' ? 'sc_end_missed' : 'sc_end_clean') + lastp;
+      }
+      var op = st.op, nm = function (n) { return NAME(n); };
+      if (op === 'malloc' || op === 'local') {
+        var name = st.dst || st.name, pv = sn.vars[name], o = pv ? sn.objs[pv.obj] : null;
+        if (!o) return '';
+        var reused = sn.objs.filter(function (x) { return x.id !== o.id && x.lo === o.lo && x.where === 'heap' && x.where === o.where; });
+        var size = o.hi - o.lo;
+        if (reused.length) return W.t('sc_n_reuse', { v: nm(name), o: nm(reused[reused.length - 1].name) });
+        if (op === 'local') return W.t('sc_n_local_' + k, { v: nm(name), n: size });
+        var u = 0;
+        sn.segs.forEach(function (s) { if (s.obj === o.id && (s.kind === 'obj' || s.kind === 'spare')) u += s.hi - s.lo; });
+        return W.t('sc_n_malloc_' + k, { v: nm(name), n: size, u: u });
+      }
+      if (op === 'call') return W.t('sc_n_call', { f: st.name });
+      if (op === 'ret') return W.t('sc_n_ret_' + k);
+      if (op === 'struct') return W.t('sc_n_struct', { s: st.name });
+      if (op === 'free') return W.t('sc_n_free_' + k, { o: nm(st.ptr) });
+      if (op === 'copy') return W.t(k === 'cap' ? 'sc_n_copy_cap' : 'sc_n_copy', { d: nm(st.dst), s: nm(st.src) });
+      if (op === 'toint') return W.t(k === 'cap' ? 'sc_n_toint_cap' : 'sc_n_toint', { d: st.dst, s: nm(st.src) });
+      if (op === 'toptr') return W.t(k === 'cap' ? 'sc_n_toptr_cap' : 'sc_n_toptr', { d: st.dst, s: nm(st.src) });
+      if (op === 'int' || op === 'arith') { var iv = sn.vars[st.dst]; return W.t('sc_n_value', { d: st.dst, v: iv && iv.v !== null ? iv.v : '?' }); }
+      if (op === 'print') {
+        var pr = mk.result.prints.filter(function (p) { return p.line === st.line; })[0];
+        return pr ? W.t('sc_n_print', { t: pr.text }) : '';
+      }
+      if (A.cur) {
+        var s = accessSentence(A, A.cur);
+        if (A.j === null && A.shown.length > 1) s = W.t('sc_n_bytes', { n: A.shown.length }) + ' ' + s;
+        return s;
+      }
+      return '';
+    }
+
+    /* the outcome a line shows: the record of this case where there is one, else the model's */
+    function rec(k) { return (SP.records[k] || {})[String(state.v)] || null; }
+    function agreement(k) { return (SP.agree[k] || {})[String(state.v)] || null; }
+    function modelVerdict(A) {
+      var r = A.mk.result, st = r.status;
+      if (st) {
+        var bad = A.bad || A.sn.access.filter(function (a) { return !a.ok; })[0], at = bad ? place(A.k, A.sn, bad.addr) : '';
+        if (st.kind === 'cause') return { cls: 'caught', text: W.t(at ? 'sc_v_cap' : 'sc_v_cap_free', { c: st.code, at: at }) };
+        if (st.kind === 'asan') return { cls: 'caught', text: W.t(at ? 'sc_v_asan' : 'sc_v_asan_free', { r: st.code, at: at }) };
+        if (st.kind === 'libc') return { cls: 'caught', text: W.t('sc_v_libc') };
+        return { cls: 'limit', text: W.t('sc_v_unknown', { at: at }) };
+      }
+      if (SP.legal && r.verdict === 'clean') return { cls: 'done', text: W.t('sc_v_legal') };
+      return r.verdict === 'missed' ? { cls: 'missed', text: W.t('sc_v_missed') } : { cls: 'done', text: W.t('sc_v_clean') };
+    }
+    function verdict(k, fr) {
+      var A = at(k, fr);
+      if (!A.stopped && !A.end) {
+        if (A.cur && A.cur.write) return { cls: 'plain', text: W.t('sc_v_writing', { at: place(k, A.sn, A.cur.addr) }) };
+        return { cls: 'plain', text: fr === 0 ? W.t('sc_v_ready') : W.t('sc_v_line', { l: cLine(A.stmt.line) }) };
+      }
+      var R = rec(k), mv = modelVerdict(A);
+      if (!R || agreement(k) === 'agree') return mv;
+      if (R.kind === 'survived') return { cls: A.mk.result.verdict === 'clean' ? 'done' : 'missed', text: W.t('sc_v_survived') };
+      if (R.kind === 'crash') return { cls: 'limit', text: W.t('sc_v_crash', { s: R.status, sig: R.signal || '' }) };
+      if (R.kind === 'asan') return { cls: 'caught', text: W.t('sc_v_asan_rec', { r: R.report, a: W.t('sc_acc_' + (R.access || 'write')) }) };
+      if (R.kind === 'libc') return { cls: 'caught', text: W.t('sc_v_libc') };
+      return mv;
+    }
+    function prov(k) {
+      var R = rec(k), a = agreement(k), out;
+      if (R) {
+        var key = 'sc_p_rec_' + (k === 'cap' ? (R.board ? 'cap_board' : 'cap') : k);
+        out = { rec: true, src: R.src, note: W.t(key) };
+        if (R.twin) out.note += ' ' + W.t('sc_p_twin_' + P.slice(0, 2));
+        if (a === 'unknown') out.note += ' ' + W.t('sc_p_unknown');
+        if (a === 'known') out.note += ' ' + W.t('sc_p_known_' + (SP.known[k] || {})[String(state.v)]);
+        return out;
+      }
+      return { rec: false, note: W.t('sc_p_rule_' + k) };
     }
 
     /* ---- the pieces ---- */
-    var state = { n: recN, frame: 0, sel: 'x86', shown: false, playing: null, data: null };
-    var nId = W.nextId('sc-n');
-    var nRange = W.el('input', { id: nId, type: 'range', min: 1, max: NMAX, value: recN });
-    var nOut = W.el('output', { class: 'sc-nval', for: nId });
+    var ctl = null, ctlOut = null, ctlBox = null, ticks = null;
     var code = W.el('pre', { class: 'src excerpt sc-code', 'aria-label': W.t('sc_code_aria') });
     var playBtn = W.el('button', { class: 'btn primary sc-play', type: 'button' });
     var backBtn = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('prev_step') }, ['← ', W.el('span', { class: 'sc-word', text: W.t('back') })]);
@@ -128,34 +290,51 @@
     var endBtn = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('mc_to_end') }, [W.el('span', { class: 'sc-word', text: W.t('mc_to_end') }), ' ⇥']);
     var narr = W.el('div', { class: 'narr sc-narr' });
     var figure = W.el('div', { class: 'mem sc-fig', 'data-label': W.t('sc_title') });
+    var ptrs = W.el('p', { class: 'sc-ptrs' });
     var rows = W.el('div', { class: 'sc-rows', role: 'group', 'aria-label': W.t('sc_machines') });
     var cover = W.el('div', { class: 'sc-cover' });
     var live = W.el('p', { class: 'sr-only', 'aria-live': 'polite' });
-    var ticks = W.el('div', { class: 'sc-ticks' });
 
-    function build() {
-      var nLess = W.el('button', { class: 'btn sc-pm', type: 'button', 'aria-label': W.t('sc_n_less'), text: '−' });
-      var nMore = W.el('button', { class: 'btn sc-pm', type: 'button', 'aria-label': W.t('sc_n_more'), text: '+' });
-      nLess.addEventListener('click', function () { setN(state.n - 1, true); });
-      nMore.addEventListener('click', function () { setN(state.n + 1, true); });
-      nRange.addEventListener('input', function () { setN(+nRange.value, false); });
-      nRange.addEventListener('change', function () { say(); });
-      TICKS.concat([recN]).sort(function (a, b) { return a - b; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).forEach(function (v) {
-        var rec = v === recN;
-        var b = W.el('button', { type: 'button', class: 'sc-tick' + (rec ? ' rec' : ''), 'data-n': v, 'aria-label': rec ? W.t('sc_tick_rec', { n: v }) : 'n = ' + v },
-          [rec ? W.el('span', { class: 'dot', 'aria-hidden': 'true' }) : null, String(v)]);
-        b.addEventListener('click', function () { setN(v, true); });
+    function buildControl() {
+      if (!VALUED) return null;
+      var id = W.nextId('sc-v');
+      if (CK === 'choice') {
+        ctlBox = W.el('div', { class: 'sc-choice', role: 'group', 'aria-label': W.t('sc_c_' + P.slice(0, 2)) });
+        SP.values.forEach(function (v) {
+          var b = W.el('button', { type: 'button', class: 'sc-tick' + (v === recV.x86 ? ' rec' : ''), 'data-v': v },
+            [v === recV.x86 ? W.el('span', { class: 'dot', 'aria-hidden': 'true' }) : null, W.el('code', { text: v + '[0] = \'X\'' })]);
+          b.addEventListener('click', function () { setV(v, true); });
+          ctlBox.appendChild(b);
+        });
+        ctl = ctlBox.firstChild;
+        return W.el('div', { class: 'sc-n sc-n-choice' }, [W.el('span', { class: 'sc-nlbl', text: W.t('sc_c_' + P.slice(0, 2)) }), ctlBox]);
+      }
+      var lo = SP.control.lo, hi = SP.control.hi;
+      ctl = W.el('input', { id: id, type: 'range', min: lo, max: hi, value: state.v });
+      ctlOut = W.el('output', { class: 'sc-nval', for: id });
+      var less = W.el('button', { class: 'btn sc-pm', type: 'button', 'aria-label': W.t('sc_less_' + CK), text: '−' });
+      var more = W.el('button', { class: 'btn sc-pm', type: 'button', 'aria-label': W.t('sc_more_' + CK), text: '+' });
+      less.addEventListener('click', function () { setV(+state.v - 1, true); });
+      more.addEventListener('click', function () { setV(+state.v + 1, true); });
+      ctl.addEventListener('input', function () { setV(+ctl.value, false); });
+      ctl.addEventListener('change', function () { say(); });
+      ticks = W.el('div', { class: 'sc-ticks' });
+      var tv = (SP.control.ticks || []).concat([+recV.x86]).sort(function (a, b) { return a - b; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      tv.forEach(function (v) {
+        var r = String(v) === recV.x86;
+        var b = W.el('button', { type: 'button', class: 'sc-tick' + (r ? ' rec' : ''), 'data-v': v, 'aria-label': r ? W.t('sc_tick_rec', { n: v }) : String(v) },
+          [r ? W.el('span', { class: 'dot', 'aria-hidden': 'true' }) : null, String(v)]);
+        b.addEventListener('click', function () { setV(v, true); });
         ticks.appendChild(b);
       });
-      var left = W.el('div', { class: 'sc-left' }, [
-        code,
-        W.el('div', { class: 'sc-n' }, [
-          W.el('label', { for: nId, class: 'sc-nlbl' }, [W.el('span', { class: 'mono', text: 'n' }), ' ', W.t('sc_n_label')]), nOut]),
-        W.el('div', { class: 'sc-slider' }, [nLess, nRange, nMore]),
-        ticks,
-        W.el('div', { class: 'controls sc-transport' }, [playBtn, backBtn, stepBtn, endBtn]),
-        narr]);
-      var right = W.el('div', { class: 'sc-right' }, [figure, rows, cover]);
+      return W.el('div', null, [
+        W.el('div', { class: 'sc-n' }, [W.el('label', { for: id, class: 'sc-nlbl', text: W.t('sc_c_' + P.slice(0, 2)) }), ctlOut]),
+        W.el('div', { class: 'sc-slider' }, [less, ctl, more]), ticks]);
+    }
+    function build() {
+      var cbox = buildControl();
+      var left = W.el('div', { class: 'sc-left' }, [code, cbox, W.el('div', { class: 'controls sc-transport' }, [playBtn, backBtn, stepBtn, endBtn]), narr]);
+      var right = W.el('div', { class: 'sc-right' }, [figure, ptrs, rows, cover]);
       body.appendChild(W.el('div', { class: 'sc-grid' }, [left, right]));
       body.appendChild(live);
       playBtn.addEventListener('click', function () { if (state.playing) stop(); else play(true); });
@@ -167,10 +346,11 @@
       window.addEventListener('beforeprint', function () { stop(); go(last()); });
       var rt = null;
       window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 120); });
+      /* a scene inside a closed fold has no width yet: draw again when it opens */
+      for (var d = root.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.addEventListener('toggle', function () { draw(); });
       state.shown = predicted();
-      state.data = compute(preset, recN, state.n);
-      nRange.value = state.n;
-      /* the first look: the recorded run, played once (a reader who prefers less motion gets its end state) */
+      state.data = compute(state.v);
+      if (ctl && ctl.type === 'range') ctl.value = state.v;
       if (W.reduced) go(last());
       else {
         go(0);
@@ -182,23 +362,16 @@
         } else go(last());
       }
     }
-
-    /* ---- state ---- */
     function predicted() {
+      if (!SP.grid) return false;
       var p = W.store.get('predictions', {}) || {};
       return p[P + ':' + MCOL.asan] !== undefined && p[P + ':' + MCOL.cap] !== undefined;
     }
-    function visible() { return state.shown ? ['x86', 'asan', 'cap'] : ['x86']; }
-    function loopLen() {
-      var d = state.data;
-      return Math.max.apply(null, visible().map(function (k) { return d.m[k].acc.length; }));
-    }
-    function last() { return loopLen() + 1; }
-    function setN(v, announce) {
-      v = Math.max(1, Math.min(NMAX, v));
+    function setV(v, announce) {
+      if (num) { v = Math.max(SP.control.lo, Math.min(SP.control.hi, +v)); if (ctl) ctl.value = v; }
       stop();
-      state.n = v; nRange.value = v;
-      state.data = compute(preset, recN, v);
+      state.v = String(v);
+      state.data = compute(state.v);
       go(last());
       if (announce) say();
     }
@@ -209,7 +382,8 @@
       var tick = function () {
         if (state.frame >= last()) { stop(); if (state.user) say(); return; }
         go(state.frame + 1);
-        state.playing = setTimeout(tick, state.frame === 0 || state.frame >= loopLen() ? 700 : 170);
+        var F = frames()[state.frame];
+        state.playing = setTimeout(tick, F.j !== null && F.j > 1 ? 170 : 750);
       };
       state.playing = setTimeout(tick, 380);
       draw();
@@ -220,123 +394,86 @@
       if (focus) { var b = rows.querySelector('[data-m="' + k + '"]'); if (b) b.focus(); }
     }
 
-    /* ---- what one machine shows at one frame ---- */
-    function at(k, fr) {
-      var m = state.data.m[k], L = loopLen(), done = Math.min(Math.max(fr, 0) - 0, m.acc.length);
-      if (fr > L) done = m.acc.length;
-      var cur = fr >= 1 && fr <= L && fr - 1 < m.acc.length ? fr - 1 : -1;
-      var stopped = m.stopAt >= 0 && fr >= m.stopAt + 1;
-      return { m: m, done: done, cur: cur, stopped: stopped, end: fr > L };
-    }
-    function stopWords(k, m) {
-      var s = m.status, off = m.acc[m.stopAt].off;
-      if (s.kind === 'cause') return { cls: 'caught', text: W.t('sc_v_cap', { c: s.code, off: off }) };
-      if (s.kind === 'asan') return { cls: 'caught', text: W.t('sc_v_asan', { r: s.code, off: off }) };
-      return { cls: 'limit', text: W.t('sc_v_unknown', { off: off }) };
-    }
-    function verdict(k, fr) {
-      var a = at(k, fr), m = a.m;
-      if (a.stopped) return stopWords(k, m);
-      if (!a.end) return { cls: 'plain', text: fr === 0 ? W.t('sc_v_ready') : W.t('sc_v_running', { i: a.cur >= 0 ? m.acc[a.cur].off : a.done - 1 }) };
-      if (m.verdict === 'missed') {
-        var past = m.acc.filter(function (x) { return x.ok && x.reg !== 'buf'; }).length;
-        return { cls: 'missed', text: W.t('sc_v_missed', { k: past }) };
-      }
-      return { cls: 'done', text: W.t('sc_v_clean') };
-    }
-    /* provenance: RECORDED only at the recorded n; otherwise MODEL, with the record the rule rests on */
-    function prov(k) {
-      var n = state.n, m = state.data.m[k];
-      if (n === recN) {
-        if (k === 'x86') return { rec: true, note: W.t('sc_p_rec_x86', { s: REC.x86.status }), src: REC.x86.src };
-        if (k === 'asan') return { rec: true, note: W.t('sc_p_rec_asan', { r: REC.asan.report, off: REC.asan.off }), src: REC.asan.src };
-        return { rec: true, note: W.t(REC.cap.board ? 'sc_p_rec_cap_board' : 'sc_p_rec_cap', { c: REC.cap.cause, off: REC.cap.off, len: REC.cap.len }), src: REC.cap.src };
-      }
-      if (k === 'x86' && m.status && m.status.kind === 'unknown') return { rec: false, note: W.t('sc_p_x86_next'), src: E.run + '/x86-variants/out/machine.top-size.clang.txt' };
-      if (k === 'x86' && m.acc.some(function (x) { return x.reg === 'spare'; })) return { rec: false, note: W.t('sc_p_x86_spare'), src: E.run + '/x86-variants/out/usable-size.clang.txt' };
-      var fx = { x86: E.x86[P + '-fixed'], asan: E.asan[P + '-fixed'], cap: E.qemu.programs[P + '-fixed'] }[k];
-      if (m.verdict === 'clean' && n === m.size && fx) return { rec: false, note: W.t('sc_p_fixed'), src: fx.src };
-      return { rec: false, note: W.t('sc_p_rule_' + k) };
-    }
-
     /* ---- drawing ---- */
     function draw() {
       if (!state.data) return;
-      var fr = state.frame, L = loopLen();
+      var fr = state.frame;
       if (visible().indexOf(state.sel) < 0) state.sel = 'x86';
-      nOut.textContent = String(state.n);
-      nRange.setAttribute('aria-valuetext', 'n = ' + state.n + (state.n === recN ? ', ' + W.t('sc_tick_rec', { n: recN }) : ''));
-      Array.prototype.forEach.call(ticks.children, function (b) { b.setAttribute('aria-pressed', +b.getAttribute('data-n') === state.n ? 'true' : 'false'); });
+      if (ctlOut) ctlOut.textContent = String(state.v);
+      if (ctl && ctl.type === 'range') ctl.setAttribute('aria-valuetext', String(state.v) + (state.v === recV.x86 ? ', ' + W.t('sc_tick_rec', { n: state.v }) : ''));
+      (ctlBox || ticks || W.el('div')).querySelectorAll('[data-v]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === state.v ? 'true' : 'false'); });
       playBtn.textContent = state.playing ? '❚❚ ' + W.t('pause') : '▶ ' + W.t('play');
-      playBtn.setAttribute('aria-label', state.playing ? W.t('pause') : W.t('sc_play_aria', { n: state.n }));
+      playBtn.setAttribute('aria-label', state.playing ? W.t('pause') : W.t('sc_play_aria'));
       /* at either end a button stays focusable (aria-disabled): disabling it would drop keyboard focus to the page */
       backBtn.setAttribute('aria-disabled', fr <= 0 ? 'true' : 'false');
       stepBtn.setAttribute('aria-disabled', fr >= last() ? 'true' : 'false'); endBtn.setAttribute('aria-disabled', fr >= last() ? 'true' : 'false');
-      drawCode(fr, L);
-      drawNarr(fr, L);
+      drawCode(fr);
+      drawNarr(fr);
       figure.innerHTML = '';
       figure.appendChild(grid(state.sel, fr));
       W.fitBox(figure);
+      drawPtrs(fr);
       drawRows(fr);
       drawCover();
     }
-    function drawCode(fr, L) {
-      /* the line the drawn machine is at: a machine that stopped stays on the store, marked as the stop */
-      var a = at(state.sel, fr), bad = a.stopped && a.m.status.kind !== 'unknown';
-      var lit = fr === 0 ? LN.malloc : fr <= L || a.stopped ? LN.store : LN.free;
+    function drawCode(fr) {
+      var A = at(state.sel, fr), lines = [], lit = A.end && !A.stopped ? null : cLine(A.stmt.line);
+      var bad = A.stopped && A.sn.status && A.sn.status.kind !== 'unknown';
+      Object.keys(SP.src).forEach(function (k) {
+        var n = SP.src[k];
+        if (lines.indexOf(n) < 0) lines.push(n);
+        if (n > 1 && /^\s*for \(/.test(srcPlain[n - 2]) && lines.indexOf(n - 1) < 0) lines.push(n - 1);
+      });
+      lines.sort(function (a, b) { return a - b; });
+      var focusC = SP.focus ? cLine(SP.focus) : null;
       code.innerHTML = '';
-      var c = W.el('code');
-      var prev = null;
-      [LN.malloc, LN.loop, LN.store, LN.free].forEach(function (n) {
+      var c = W.el('code'), prev = null;
+      lines.forEach(function (n) {
         if (prev !== null && n > prev + 1) c.appendChild(W.el('span', { class: 'ln gap', text: '  ⋮' }));
         prev = n;
         var html = srcLines[n - 1].replace(/\s*<span class="tok-c">[^<]*<\/span>\s*$/, '').replace(/^ {2}/, '');
-        var on = n === lit || (n === LN.loop && lit === LN.store);
-        var ln = W.el('span', { class: 'ln num' + (on ? (bad && n === LN.store ? ' hl-bad' : ' hl') : ''), 'data-n': n, html: html });
-        if (n === LN.loop) ln.appendChild(W.el('span', { class: 'sc-chip', text: 'n = ' + state.n }));
-        if (n === LN.store && fr >= 1 && fr <= L) ln.appendChild(W.el('span', { class: 'sc-chip hot', text: 'i = ' + (fr - 1) }));
+        var on = n === lit || (lit !== null && n === lit - 1 && /^\s*for \(/.test(srcPlain[n - 1]));
+        var ln = W.el('span', { class: 'ln num' + (on ? (bad && n === lit ? ' hl-bad' : ' hl') : ''), 'data-n': n, html: html });
+        if (VALUED && n === focusC) ln.appendChild(W.el('span', { class: 'sc-chip', text: W.t('sc_chip_' + P.slice(0, 2), { v: state.v }) }));
+        if (A.j !== null && n === focusC && A.cur && A.stmt.op === 'fill') ln.appendChild(W.el('span', { class: 'sc-chip hot', text: 'i = ' + (A.shown.length - 1) }));
         c.appendChild(ln);
       });
       code.appendChild(c);
     }
-    function sentence(k, fr, L) {
-      var a = at(k, fr), m = a.m;
-      if (fr === 0) return W.t('sc_alloc_' + k, { n: m.size, u: m.regs.filter(function (r, i) { return LO + i >= 0 && (r === 'buf' || r === 'spare'); }).length });
-      if (fr > L && m.stopAt < 0) return W.t(m.verdict === 'missed' ? 'sc_end_missed' : 'sc_end_clean');
-      if (fr > L && m.status.kind === 'unknown') return W.t('sc_end_unknown', { off: m.acc[m.stopAt].off });
-      if (fr <= L && a.cur < 0) return W.t('sc_frozen');
-      var x = m.acc[fr > L ? m.stopAt : a.cur];   /* at the end, a stopped machine says where it stopped */
-      if (!x.ok) {
-        if (m.status.kind === 'cause') return W.t('sc_b_cap', { i: x.off, hi: m.cap.hi, c: m.status.code });
-        if (m.status.kind === 'asan') return W.t('sc_b_asan', { i: x.off, r: m.status.code });
-        return W.t('sc_b_next', { i: x.off });
-      }
-      return W.t(x.reg === 'buf' ? 'sc_b_in' : x.reg === 'spare' ? 'sc_b_spare' : 'sc_b_other', { i: x.off });
-    }
-    function drawNarr(fr, L) {
+    function drawNarr(fr) {
       narr.innerHTML = '';
-      var head = fr === 0 ? 'malloc(' + state.data.m.x86.size + ')' : fr <= L ? W.t('sc_h_byte', { i: fr - 1, n: state.n }) : W.t('sc_h_end');
+      var A = at('x86', fr), F = frames()[fr];
+      var st0 = state.data.res.stmts[F.i];
+      var head = F.end ? W.t('sc_h_end') : F.j !== null && st0.op === 'fill' ? 'i = ' + (F.j - 1)
+        : F.j !== null ? W.t('sc_h_byte', { l: cLine(st0.line), j: F.j - 1 }) : W.t('sc_h_line', { l: cLine(st0.line) });
       narr.appendChild(W.el('span', { class: 'stepno', text: head }));
-      var said = visible().map(function (k) { return sentence(k, fr, L); });
-      /* the same sentence on every machine (a byte inside buf) is said once */
+      var said = visible().map(function (k) { return sentence(k, fr); });
       if (said.length > 1 && said.every(function (x) { return x === said[0]; })) narr.appendChild(W.el('p', { class: 'sc-say' }, [W.el('b', { text: W.t('sc_all') + ': ' }), said[0]]));
-      else visible().forEach(function (k, j) { narr.appendChild(W.el('p', { class: 'sc-say' }, [W.el('b', { text: W.t(MS[k]) + ': ' }), said[j]])); });
-      if (!state.shown) narr.appendChild(W.el('p', { class: 'sc-say muted', text: W.t('sc_narr_cover') }));
+      else visible().forEach(function (k, j) { if (said[j]) narr.appendChild(W.el('p', { class: 'sc-say' }, [W.el('b', { text: W.t(MS[k]) + ': ' }), said[j]])); });
+      if (!state.shown) narr.appendChild(W.el('p', { class: 'sc-say muted', text: W.t(SP.grid ? 'sc_narr_cover' : 'sc_narr_cover_ask') }));
+      /* the record of this case, when it did what the model cannot say */
+      if (F.end) visible().forEach(function (k) {
+        var R = rec(k), a = agreement(k);
+        if (R && (a === 'unknown' || a === 'known')) {
+          var t = R.kind === 'survived' ? W.t('sc_e_rec_survived') : R.kind === 'crash' ? W.t('sc_e_rec_crash', { s: R.status }) :
+            R.kind === 'asan' ? W.t('sc_e_rec_asan', { r: R.report, a: W.t('sc_acc_' + (R.access || 'write')) }) : W.t('sc_e_rec_other');
+          narr.appendChild(W.el('p', { class: 'sc-say' }, [W.el('b', { text: W.t(MS[k]) + ': ' }), t, ' ', W.prov('rec')]));
+        }
+      });
     }
 
-    /* the big drawing: one machine, rows of 8 bytes, as an engineering sheet */
+    /* the drawing: one machine, rows of 8 bytes, as an engineering sheet */
     function grid(k, fr) {
-      var a = at(k, fr), m = a.m, avail = figure.clientWidth || 600;
-      var narrow = avail < 520;
-      /* on a phone the region names move into the left margin, under each row's offset, so the cells keep the width */
-      var G = narrow ? 76 : 66, RL = narrow ? 0 : 168, TOP = narrow ? 50 : 70, PADX = narrow ? 4 : 18, GAP = narrow ? 3 : 4;
+      var A = at(k, fr), mk = A.mk, sn = A.sn, V = mk.view, LO = V[0], HI = V[1], base = mk.base;
+      var avail = figure.clientWidth || 600, narrow = avail < 520;
+      var G = narrow ? 76 : 70, RL = narrow ? 0 : 178, TOP = narrow ? 50 : 70, PADX = narrow ? 4 : 18, GAP = narrow ? 3 : 4;
       var CW = narrow ? Math.max(22, Math.min(34, Math.floor((avail - 2 * PADX - G) / 8) - GAP)) : 42, CH = CW;
       var nrows = (HI - LO) / ROW, gw = ROW * (CW + GAP) - GAP;
       var Wd = PADX * 2 + G + gw + (narrow ? 2 : 14) + RL, H = TOP + nrows * (CH + GAP) - GAP + (narrow ? 18 : 26);
       var x0 = PADX + G, xOf = function (off) { return x0 + (((off - LO) % ROW) + ROW) % ROW * (CW + GAP); };
       var yOf = function (off) { return TOP + Math.floor((off - LO) / ROW) * (CH + GAP); };
       var s = W.svg('svg', { class: 'mem-svg sheet-svg sc-svg sc-k-' + k + (narrow ? ' narrow' : ''), viewBox: '0 0 ' + Wd + ' ' + H, width: Wd, height: H, role: 'img',
-        'aria-label': gridAria(k, fr) });
+        'aria-label': gridAria(A) });
       var hid = W.nextId('sch');
       s.appendChild(W.svg('defs', null, [W.svg('pattern', { id: hid, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
         [W.svg('rect', { width: 2.2, height: 6, fill: 'var(--hatch)' })])]));
@@ -346,115 +483,185 @@
           s.appendChild(W.svg('path', { class: 'sheet-mark', d: 'M' + (c[0] - 5) + ' ' + c[1] + 'h10M' + c[0] + ' ' + (c[1] - 5) + 'v10' }));
         });
       }
-      /* the column ruler: the byte within the row */
       for (var c = 0; c < ROW; c++) s.appendChild(W.svg('text', { class: 'addr sc-col', x: x0 + c * (CW + GAP) + CW / 2, y: TOP - (narrow ? 8 : 10), 'text-anchor': 'middle', text: '+' + c }));
       s.appendChild(W.svg('text', { class: 'sc-mname', x: narrow ? PADX + 2 : PADX + 8, y: narrow ? 14 : 30, text: W.t(MS[k]) }));
-      var written = {};
-      for (var j = 0; j < a.done; j++) if (m.acc[j].ok) written[m.acc[j].off] = true;
-      var refused = a.stopped ? m.acc[m.stopAt] : null, stVal = state.data.val;
-      var hitRow = refused && m.status.kind === 'unknown' ? Math.floor((refused.off - LO) / ROW) : -1;
-      /* rows: an offset on the left, the region's name on the right (on a phone, under the offset) */
-      for (var r = 0; r < nrows; r++) {
-        var off0 = LO + r * ROW, y = TOP + r * (CH + GAP), first = r === 0 || m.regs[r * ROW] !== m.regs[(r - 1) * ROW];
-        var two = narrow && first;
-        s.appendChild(W.svg('text', { class: 'addr sc-off', x: x0 - (narrow ? 6 : 14), y: y + CH / 2 + (two ? -2 : 4), 'text-anchor': 'end',
-          text: off0 < 0 ? 'buf−' + (-off0) : off0 === 0 ? (narrow ? '+0' : 'buf') : '+' + off0 }));
-        if (two) s.appendChild(W.svg('text', { class: 'lbl sc-rname sc-rn-' + m.regs[r * ROW] + (r === hitRow ? ' sc-rn-hit' : ''), x: x0 - 6, y: y + CH / 2 + 10, 'text-anchor': 'end',
-          text: W.t('sc_r_' + m.regs[r * ROW]) }));
+      var regs = [];
+      for (var o = LO; o < HI; o++) regs.push(region(sn, k, base + o));
+      var accOk = {}, cur = A.cur ? A.cur.addr - base : null, badOff = A.bad ? A.bad.addr - base : null;
+      A.shown.forEach(function (a) { if (a.ok && a.write) accOk[a.addr - base] = true; });
+      var unknown = A.stopped && A.sn.status && A.sn.status.kind === 'unknown';
+      /* bytes the statement would write past a stop the model does not follow (x86-64 checks nothing): "?" */
+      var ghosts = {};
+      if (unknown && A.bad && A.stmt && /^(fill|strcpy)$/.test(A.stmt.op) && VALUED && SP.focus === A.stmt.line) {
+        var tot = A.stmt.op === 'fill' ? A.stmt.hi - A.stmt.lo : A.stmt.text.length + 1, done = A.sn.access.indexOf(A.bad);
+        for (var g = 1; g < tot - done; g++) ghosts[badOff + g] = true;
       }
       for (var off = LO; off < HI; off++) {
-        var reg = m.regs[off - LO], x = xOf(off), yy = yOf(off), cls = 'cell sc-c-' + reg;
-        var isW = written[off], isCur = a.cur >= 0 && m.acc[a.cur].off === off;
-        var ghost = a.stopped && m.status.kind === 'unknown' && off > m.acc[m.stopAt].off && off < state.n;
-        if (isW) cls += ' written';
-        if (refused && refused.off === off) cls += m.status.kind === 'unknown' ? ' sc-hit' : ' sc-refused';
-        if (ghost) cls += ' sc-ghost';
+        var r = regs[off - LO], x = xOf(off), yy = yOf(off), cls = 'cell sc-c-' + r.key;
+        var val = A.mem[base + off];
+        if (r.key === 'obj' && r.o.state === 'dead') cls += ' mc-dead';
+        if (accOk[off]) cls += ' written';
+        if (badOff === off) cls += unknown ? ' sc-hit' : ' sc-refused';
+        if (ghosts[off]) cls += ' sc-ghost';
         s.appendChild(W.svg('rect', { class: cls, x: x, y: yy, width: CW, height: CH, rx: narrow ? 3 : 5 }));
-        if (reg === 'size' || reg === 'next' || reg === 'alloc') s.appendChild(W.svg('rect', { fill: 'url(#' + hid + ')', x: x, y: yy, width: CW, height: CH, rx: narrow ? 3 : 5, opacity: 0.55, 'pointer-events': 'none' }));
-        if (isW) s.appendChild(W.svg('text', { class: 'cell-txt' + (isCur && state.playing ? ' sc-pop' : ''), x: x + CW / 2, y: yy + CH / 2, text: String.fromCharCode(m.mem[off]) }));
-        if (refused && refused.off === off) {
+        if (/^(size|next|alloc)$/.test(r.key) || (r.key === 'obj' && r.o.state === 'freed'))
+          s.appendChild(W.svg('rect', { fill: 'url(#' + hid + ')', x: x, y: yy, width: CW, height: CH, rx: narrow ? 3 : 5, opacity: 0.55, 'pointer-events': 'none' }));
+        if (val !== undefined && val !== null && badOff !== off) {
+          /* a byte of an int or a long is a number's byte, not a letter: two hex digits */
+          var numf = r.key === 'obj' && r.f && r.f.type !== 'char';
+          var ch = numf ? ('0' + val.toString(16)).slice(-2) : val === 0 ? '∅' : val >= 32 && val < 127 ? String.fromCharCode(val) : '·';
+          s.appendChild(W.svg('text', { class: 'cell-txt' + (cur === off && state.playing ? ' sc-pop' : '') + (numf ? ' sc-hex' : ''), x: x + CW / 2, y: yy + CH / 2, text: ch }));
+        }
+        if (badOff === off) {
           /* x86-64 checks no store: the byte lands (the model's stop text says where); the model only stops following */
-          if (m.status.kind === 'unknown') s.appendChild(W.svg('text', { class: 'cell-txt sc-hit-txt', x: x + CW / 2, y: yy + CH / 2, text: String.fromCharCode(stVal) }));
+          if (unknown && A.bad.write) s.appendChild(W.svg('text', { class: 'cell-txt sc-hit-txt', x: x + CW / 2, y: yy + CH / 2, text: A.stmt.val !== undefined ? String.fromCharCode(A.stmt.val) : '?' }));
+          else if (unknown) s.appendChild(W.svg('text', { class: 'cell-txt sc-hit-txt', x: x + CW / 2, y: yy + CH / 2, text: '?' }));
           else s.appendChild(W.svg('path', { class: 'sc-x', d: 'M' + (x + CW * .25) + ' ' + (yy + CH * .25) + 'L' + (x + CW * .75) + ' ' + (yy + CH * .75) + 'M' + (x + CW * .75) + ' ' + (yy + CH * .25) + 'L' + (x + CW * .25) + ' ' + (yy + CH * .75) }));
         }
-        if (ghost) s.appendChild(W.svg('text', { class: 'cell-txt sc-ghost-txt', x: x + CW / 2, y: yy + CH / 2, text: '?' }));
-        if (isCur && !(refused && refused.off === off)) s.appendChild(W.svg('rect', { class: 'sc-cur', x: x - 2, y: yy - 2, width: CW + 4, height: CH + 4, rx: narrow ? 4 : 7 }));
+        if (ghosts[off]) s.appendChild(W.svg('text', { class: 'cell-txt sc-ghost-txt', x: x + CW / 2, y: yy + CH / 2, text: '?' }));
+        if (cur === off && badOff !== off) s.appendChild(W.svg('rect', { class: 'sc-cur', x: x - 2, y: yy - 2, width: CW + 4, height: CH + 4, rx: narrow ? 4 : 7 }));
+        /* a region that starts inside a row: a bar between the two cells */
+        if (off > LO && (off - LO) % ROW !== 0 && regKey(regs[off - LO - 1]) !== regKey(r))
+          s.appendChild(W.svg('path', { class: 'sc-sep', d: 'M' + (x - GAP / 2) + ' ' + (yy - 3) + 'V' + (yy + CH + 3) }));
       }
-      /* the bytes the loop would write but never reached on this machine: a dotted outline */
-      if (a.end || a.stopped) {
-        for (var o2 = 0; o2 < state.n && o2 < HI; o2++) {
-          if (written[o2] || (refused && o2 <= refused.off) || (a.stopped && m.status.kind === 'unknown' && o2 > refused.off)) continue;
-          s.appendChild(W.svg('rect', { class: 'sc-unreached', x: xOf(o2) + 2, y: yOf(o2) + 2, width: CW - 4, height: CH - 4, rx: 3 }));
+      /* the bytes a statement would write but this machine never reached: a dotted outline */
+      if ((A.end || A.stopped) && VALUED && A.stmt && SP.focus) {
+        var fs = mk.steps.length ? state.data.res.stmts.filter(function (x) { return x.line === SP.focus; })[0] : null;
+        if (fs && /^(fill|strcpy|store)$/.test(fs.op) && fs.ptr === SP.anchor) {
+          var span = fs.op === 'fill' ? [fs.lo, fs.hi] : fs.op === 'strcpy' ? [0, fs.text.length + 1] : null;
+          if (span) for (var o2 = span[0]; o2 < span[1] && o2 < HI; o2++) {
+            if (o2 < LO || accOk[o2] || ghosts[o2] || o2 === badOff) continue;
+            if (badOff !== null && o2 < badOff) continue;
+            s.appendChild(W.svg('rect', { class: 'sc-unreached', x: xOf(o2) + 2, y: yOf(o2) + 2, width: CW - 4, height: CH - 4, rx: 3 }));
+          }
         }
       }
-      /* region names, with a bar along the rows they cover */
-      var runs = [], cur = null;
+      /* row labels: the offset from the anchor on the left; the regions starting in the row on the right (on a phone,
+         under the offset) */
+      var an = NAME(SP.anchor);
       for (var rr = 0; rr < nrows; rr++) {
-        var key = m.regs[rr * ROW];
-        if (cur && cur.key === key) cur.n++; else { cur = { key: key, r: rr, n: 1 }; runs.push(cur); }
+        var off0 = LO + rr * ROW, y = TOP + rr * (CH + GAP), starts = [];
+        for (var q = 0; q < ROW; q++) {
+          var rq = regs[rr * ROW + q];
+          if ((rr === 0 && q === 0) || regKey(rq) !== regKey(regs[rr * ROW + q - 1])) starts.push({ q: q, r: rq });
+        }
+        var olbl = off0 === 0 ? an : (off0 < 0 ? '−' + (-off0) : '+' + off0);
+        var two = narrow && starts.length;
+        s.appendChild(W.svg('text', { class: 'addr sc-off', x: x0 - (narrow ? 6 : 14), y: y + CH / 2 + (two ? -2 : 4), 'text-anchor': 'end', text: olbl }));
+        var label = starts.map(function (st) { return st.q ? W.t('sc_from', { r: regLabel(st.r), o: fmtOff(off0 + st.q, '') }) : regLabel(st.r); }).join(' · ');
+        var hitRow = A.bad && unknown && Math.floor((A.bad.addr - base - LO) / ROW) === rr;
+        var cls = 'lbl sc-rname sc-rn-' + (starts[0] ? starts[0].r.key : '') + (hitRow ? ' sc-rn-hit' : '') + (starts.length > 1 ? ' sc-rn-multi' : '');
+        if (narrow && starts.length) s.appendChild(W.svg('text', { class: cls, x: x0 - 6, y: y + CH / 2 + 10, 'text-anchor': 'end', text: regShort(starts[0].r) + (starts.length > 1 ? '…' : '') }));
+        if (!narrow && starts.length) {
+          var xl = x0 + gw + 12;
+          s.appendChild(W.svg('text', { class: cls, x: xl + 8, y: y + CH / 2 - 2, text: label }));
+          var gloss = hitRow ? W.t('sc_limit_g') : starts.length === 1 && !starts[0].q ? regGloss(starts[0].r) : '';
+          if (gloss) s.appendChild(W.svg('text', { class: 'addr sc-rgloss' + (hitRow ? ' sc-rg-hit' : ''), x: xl + 8, y: y + CH / 2 + 13, text: gloss }));
+          s.appendChild(W.svg('path', { class: 'sc-rbar sc-rb-' + starts[0].r.key, d: 'M' + xl + ' ' + (y + 2) + 'V' + (y + CH - 2) }));
+        }
       }
-      var xl = x0 + gw + 12;
-      if (!narrow) runs.forEach(function (u) {
-        var y1 = TOP + u.r * (CH + GAP), y2 = y1 + u.n * (CH + GAP) - GAP;
-        s.appendChild(W.svg('path', { class: 'sc-rbar sc-rb-' + u.key, d: 'M' + xl + ' ' + (y1 + 2) + 'V' + (y2 - 2) }));
-        var ty = (y1 + y2) / 2 + (narrow ? 4 : -2), hit = hitRow >= u.r && hitRow < u.r + u.n;
-        s.appendChild(W.svg('text', { class: 'lbl sc-rname sc-rn-' + u.key + (hit ? ' sc-rn-hit' : ''), x: xl + 8, y: ty, text: W.t('sc_r_' + u.key) }));
-        var gloss = hit ? W.t('sc_limit_g') : W.t('sc_g_' + u.key, { n: m.size });
-        if (gloss !== 'sc_g_' + u.key) s.appendChild(W.svg('text', { class: 'addr sc-rgloss' + (hit ? ' sc-rg-hit' : ''), x: xl + 8, y: ty + 15, text: gloss }));
-      });
-      /* Capstone: the capability, one outline around the bytes it covers */
-      if (k === 'cap' && m.cap) {
-        var c0 = m.cap.lo, c1 = m.cap.hi, ya = yOf(c0) - (narrow ? 4 : 6), yb = yOf(c1 - 1) + CH + (narrow ? 4 : 6);
-        if ((c0 - LO) % ROW === 0 && (c1 - LO) % ROW === 0) {
-          s.appendChild(W.svg('rect', { class: 'sc-capbox', x: x0 - (narrow ? 4 : 6), y: ya, width: gw + (narrow ? 8 : 12), height: yb - ya, rx: narrow ? 6 : 9 }));
-          var lbl = W.t('sc_cap_lbl', { lo: c0, hi: c1 });
-          var tw = lbl.length * (narrow ? 6.2 : 7.2) + 12;
-          s.appendChild(W.svg('rect', { class: 'sc-captab', x: x0 + gw - tw + (narrow ? 4 : 6), y: ya - (narrow ? 8 : 10), width: tw, height: narrow ? 16 : 20, rx: 4 }));
-          s.appendChild(W.svg('text', { class: 'cap-lbl sc-captxt', x: x0 + gw - tw / 2 + (narrow ? 4 : 6), y: ya + (narrow ? 4 : 4), 'text-anchor': 'middle', text: lbl }));
+      /* Capstone: the capability of the pointer this statement used (or the anchor's), as one outline around the bytes
+         it covers; a stepped outline when its bounds do not fall on a row's edge */
+      if (k === 'cap') {
+        var pn = (sn.ptrs && sn.ptrs[0]) || SP.anchor, pv = sn.vars[pn];
+        if (pv && pv.t === 'ptr' && pv.cap && pv.cap.tag) {
+          var c0 = Math.max(pv.cap.base - base, LO), c1 = Math.min(pv.cap.end - base, HI);
+          if (c1 > c0) {
+            var rev = pv.cap.life !== null && sn.objs[pv.cap.life] && sn.objs[pv.cap.life].state === 'freed';
+            s.appendChild(W.svg('path', { class: 'sc-capbox' + (rev ? ' revoked' : ''), d: outline(c0, c1, LO, x0, TOP, CW, CH, GAP, narrow ? 4 : 6) }));
+            var lbl = W.t(rev ? 'sc_cap_lbl_rev' : 'sc_cap_lbl', { p: NAME(pn), lo: fmtOff(pv.cap.base - base, an), hi: fmtOff(pv.cap.end - base, an) });
+            var tw = lbl.length * (narrow ? 6.2 : 7.2) + 12, ya = yOf(c0) - (narrow ? 4 : 6);
+            var tx = Math.min(x0 + gw - tw + (narrow ? 4 : 6), Math.max(x0, xOf(c0)));
+            s.appendChild(W.svg('rect', { class: 'sc-captab' + (rev ? ' revoked' : ''), x: tx, y: ya - (narrow ? 8 : 10), width: tw, height: narrow ? 16 : 20, rx: 4 }));
+            s.appendChild(W.svg('text', { class: 'cap-lbl sc-captxt' + (rev ? ' revoked' : ''), x: tx + tw / 2, y: ya + 4, 'text-anchor': 'middle', text: lbl }));
+          }
         }
       }
       /* the stamp: where this machine stopped */
-      if (refused && m.status.kind !== 'unknown') {
-        var sy = yOf(refused.off), sx = xOf(refused.off) + CW + GAP + (narrow ? 4 : 10), sw = Math.min(x0 + gw - sx, narrow ? 150 : 230), sh = CH;
-        var word = (m.status.kind === 'cause' ? W.t('refused') : W.t('sc_reported')).toUpperCase();
-        var sub = m.status.kind === 'cause' ? W.t('sc_stamp_cause', { c: m.status.code }) : m.status.code;
-        var g = W.svg('g', { class: 'svg-stamp sc-stamp sc-st-' + k + (W.reduced || !state.playing ? '' : ' anim'),
+      if (A.stopped && A.sn.status && !unknown && A.sn.status.kind !== 'libc') {
+        var st = A.sn.status, so = badOff !== null ? badOff : (sn.vars[A.stmt.ptr] ? sn.vars[A.stmt.ptr].a - base : 0);
+        so = Math.max(LO, Math.min(HI - 1, so));
+        var sx = xOf(so) + CW + GAP + (narrow ? 4 : 10), sy = yOf(so);
+        if (xOf(so) - x0 > gw / 2) sx = x0 + 4;
+        var sw = Math.min(x0 + gw - sx, narrow ? 150 : 230), sh = CH;
+        var word = (st.kind === 'cause' ? W.t('refused') : W.t('sc_reported')).toUpperCase();
+        var sub = st.kind === 'cause' ? W.t('sc_stamp_cause', { c: st.code }) : st.code;
+        var gs = W.svg('g', { class: 'svg-stamp sc-stamp sc-st-' + k + (W.reduced || !state.playing ? '' : ' anim'),
           transform: 'translate(' + sx + ' ' + sy + ') rotate(-3 ' + sw / 2 + ' ' + sh / 2 + ')' });
-        g.appendChild(W.svg('rect', { width: sw, height: sh, rx: 6, class: 'st-box' }));
-        g.appendChild(W.svg('text', { x: sw / 2, y: sh * 0.42, class: 'st-word', text: word }));
-        g.appendChild(W.svg('text', { x: sw / 2, y: sh * 0.78, class: 'st-word sc-st-sub', text: sub }));
-        s.appendChild(g);
+        gs.appendChild(W.svg('rect', { width: sw, height: sh, rx: 6, class: 'st-box' }));
+        gs.appendChild(W.svg('text', { x: sw / 2, y: sh * 0.42, class: 'st-word', text: word }));
+        gs.appendChild(W.svg('text', { x: sw / 2, y: sh * 0.78, class: 'st-word sc-st-sub', text: sub }));
+        s.appendChild(gs);
       }
-      var focusOff = a.cur >= 0 ? m.acc[a.cur].off : 0;
-      s.setAttribute('data-focus', ((xOf(focusOff) + CW / 2) / Wd).toFixed(4));
+      var fo = cur !== null ? cur : 0;
+      s.setAttribute('data-focus', ((xOf(fo) + CW / 2) / Wd).toFixed(4));
       return s;
     }
-    function gridAria(k, fr) {
-      var a = at(k, fr), m = a.m, w = 0;
-      for (var j = 0; j < a.done; j++) if (m.acc[j].ok) w++;
-      var regs = [], cur = null;
-      m.regs.forEach(function (r, i) { var o = LO + i; if (cur && cur.k === r) cur.hi = o + 1; else { cur = { k: r, lo: o, hi: o + 1 }; regs.push(cur); } });
-      var layout = regs.map(function (u) { return W.t('sc_r_' + u.k) + ' [' + u.lo + ', ' + u.hi + ')'; }).join(', ');
-      return W.t('sc_aria', { m: W.t(MS[k]), n: state.n, w: w, layout: layout, v: verdict(k, fr).text });
+    function fmtOff(d, an) { return d === 0 ? an : an + (d < 0 ? '−' + (-d) : '+' + d); }
+    /* the outline of the bytes [c0, c1) in rows of 8 starting at LO: a rectangle, or a stepped polygon */
+    function outline(c0, c1, LO, x0, TOP, CW, CH, GAP, pad) {
+      var col = function (o) { return ((o - LO) % ROW + ROW) % ROW; }, row = function (o) { return Math.floor((o - LO) / ROW); };
+      var X = function (c) { return x0 + c * (CW + GAP) - GAP / 2 + (c === 0 ? -pad : c === ROW ? pad : 0); };
+      var Y = function (r, edge) { return TOP + r * (CH + GAP) - GAP / 2 + (edge < 0 ? -pad : edge > 0 ? pad : 0); };
+      var a = col(c0), r0 = row(c0), b = col(c1 - 1) + 1, r1 = row(c1 - 1);
+      var pts;
+      if (r0 === r1) pts = [[X(a), Y(r0, -1)], [X(b), Y(r0, -1)], [X(b), Y(r1 + 1, 1)], [X(a), Y(r1 + 1, 1)]];
+      else pts = [[X(a), Y(r0, -1)], [X(ROW), Y(r0, -1)], [X(ROW), Y(r1, b === ROW ? 1 : 0)], [X(b), Y(r1, 0)], [X(b), Y(r1 + 1, 1)],
+        [X(0), Y(r1 + 1, 1)], [X(0), Y(r0 + 1, a === 0 ? -1 : 0)], [X(a), Y(r0 + 1, 0)]];
+      return 'M' + pts.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L') + 'Z';
     }
-
-    /* one compact line per machine: a strip of the same 48 bytes, the verdict, the provenance. Each line is also the
-       button that chooses which machine the drawing shows. */
+    function regLabel(r) {
+      if (r.key === 'obj') {
+        var nm = NAME(r.o.name) + (r.f ? '->' + r.f.name : '');
+        return nm + (r.o.state === 'freed' ? ' ✝' : r.o.state === 'dead' ? ' ↩' : '');
+      }
+      if (r.key === 'frame') return W.t('sc_r_frame', { f: r.fn });
+      return W.t('sc_r_' + r.key);
+    }
+    function regShort(r) { return r.key === 'obj' ? regLabel(r) : r.key === 'frame' ? W.t('sc_r_frame_s') : W.t('sc_r_' + r.key); }
+    function regGloss(r) {
+      if (r.key === 'obj') return W.t(r.o.state === 'freed' ? 'sc_g_freed' : r.o.state === 'dead' ? 'sc_g_dead' : r.o.where === 'stack' ? 'sc_g_local' : 'sc_g_obj', { n: r.o.hi - r.o.lo });
+      var key = 'sc_g_' + r.key, s = W.t(key);
+      return s === key ? '' : s;
+    }
+    function gridAria(A) {
+      var regs = [], cur = null, mk = A.mk;
+      for (var o = mk.view[0]; o < mk.view[1]; o++) {
+        var r = region(A.sn, A.k, mk.base + o), key = regKey(r);
+        if (cur && cur.key === key) cur.hi = o + 1; else { cur = { key: key, r: r, lo: o, hi: o + 1 }; regs.push(cur); }
+      }
+      var layout = regs.map(function (u) { return regLabel(u.r) + ' [' + u.lo + ', ' + u.hi + ')'; }).join(', ');
+      var w = A.shown.filter(function (a) { return a.ok && a.write; }).length;
+      return W.t('sc_aria', { m: W.t(MS[A.k]), v: state.v, w: w, layout: layout, s: sentence(A.k, state.frame) });
+    }
+    /* the pointers of this step, by name: where each points, and on Capstone what its capability covers */
+    function drawPtrs(fr) {
+      ptrs.innerHTML = '';
+      var A = at(state.sel, fr), sn = A.sn, an = NAME(SP.anchor), names = Object.keys(sn.vars).filter(function (n) { return sn.vars[n].t === 'ptr'; });
+      if (names.length < 2 && VALUED) return;
+      names.forEach(function (n) {
+        var v = sn.vars[n], d = v.a - A.mk.base, chip = W.el('span', { class: 'sc-ptr' }, [W.el('code', { text: NAME(n) }), ' → ' + (d === 0 ? an + '+0' : fmtOff(d, an))]);
+        if (A.k === 'cap' && v.cap) {
+          var t = !v.cap.tag ? W.t('sc_ptr_notag') : (v.cap.life !== null && sn.objs[v.cap.life] && sn.objs[v.cap.life].state === 'freed') ? W.t('sc_ptr_revoked') : '[' + fmtOff(v.cap.base - A.mk.base, an) + ', ' + fmtOff(v.cap.end - A.mk.base, an) + ')';
+          chip.appendChild(W.el('span', { class: 'sc-ptr-cap' + (v.cap.tag ? '' : ' notag'), text: ' ' + t }));
+        }
+        ptrs.appendChild(chip);
+      });
+    }
     function drawRows(fr) {
       rows.innerHTML = '';
-      ['x86', 'asan', 'cap'].forEach(function (k) {
+      KINDS.forEach(function (k) {
         var on = visible().indexOf(k) >= 0, sel = state.sel === k;
         if (!on) {
           rows.appendChild(W.el('div', { class: 'sc-row covered' }, [W.el('span', { class: 'sc-rname', text: W.t(MS[k]) }),
             W.el('span', { class: 'sc-mini sc-mini-q', 'aria-hidden': 'true', text: '?' }), W.el('span', { class: 'tag plain', text: W.t('sc_covered') })]));
           return;
         }
-        /* the provenance belongs to the outcome: it shows once this machine's outcome is drawn, not on the bytes
-           before it (an in-bounds store at n = 17 is not what the record shows) */
-        var v = verdict(k, fr), p = prov(k), a = at(k, fr), out = a.stopped || a.end;
+        /* the provenance belongs to the outcome: it shows once this machine's outcome is drawn */
+        var v = verdict(k, fr), p = prov(k), A = at(k, fr), out = A.stopped || A.end;
         var b = W.el('button', { type: 'button', class: 'sc-row', 'data-m': k, 'aria-pressed': sel ? 'true' : 'false',
           'aria-label': W.t(MS[k]) + ': ' + v.text + (out ? ' (' + W.t(p.rec ? 'recorded' : 'model') + ')' : '') }, [
-          W.el('span', { class: 'sc-rname', text: W.t(MS[k]) }), mini(k, fr),
+          W.el('span', { class: 'sc-rname', text: W.t(MS[k]) }), mini(A),
           W.el('span', { class: 'tag ' + v.cls, text: v.text }), out ? W.prov(p.rec ? 'rec' : 'model') : W.el('span', { class: 'prov', 'aria-hidden': 'true' })]);
         b.addEventListener('click', function () { select(k, true); });
         rows.appendChild(b);
@@ -463,19 +670,19 @@
         if (out) rows.appendChild(note);
       });
     }
-    function mini(k, fr) {
-      var a = at(k, fr), m = a.m, CWm = 6, Hm = 14, s = W.svg('svg', { class: 'sc-mini', viewBox: '0 0 ' + ((HI - LO) * CWm) + ' ' + Hm, 'aria-hidden': 'true', preserveAspectRatio: 'none' });
-      var written = {};
-      for (var j = 0; j < a.done; j++) if (m.acc[j].ok) written[m.acc[j].off] = true;
-      var refused = a.stopped ? m.acc[m.stopAt].off : null;
-      for (var off = LO; off < HI; off++) {
-        var reg = m.regs[off - LO], cls = 'sc-m sc-m-' + reg;
-        if (written[off]) cls += ' w';
-        if (refused === off) cls += m.status.kind === 'unknown' ? ' hit' : ' x';
-        else if (refused !== null && m.status.kind === 'unknown' && off > refused && off < state.n) cls += ' ghost';
-        s.appendChild(W.svg('rect', { class: cls, x: (off - LO) * CWm + 0.5, y: 1, width: CWm - 1, height: Hm - 2, rx: 1 }));
+    function mini(A) {
+      var mk = A.mk, V = mk.view, CWm = 6, Hm = 14, n = V[1] - V[0], base = mk.base;
+      var s = W.svg('svg', { class: 'sc-mini', viewBox: '0 0 ' + (n * CWm) + ' ' + Hm, 'aria-hidden': 'true', preserveAspectRatio: 'none' });
+      var w = {};
+      A.shown.forEach(function (a) { if (a.ok && a.write) w[a.addr - base] = true; });
+      var bad = A.bad ? A.bad.addr - base : null, unk = A.stopped && A.sn.status && A.sn.status.kind === 'unknown';
+      for (var off = V[0]; off < V[1]; off++) {
+        var r = region(A.sn, A.k, base + off), cls = 'sc-m sc-m-' + r.key;
+        if (w[off]) cls += ' w';
+        if (bad === off) cls += unk ? ' hit' : ' x';
+        s.appendChild(W.svg('rect', { class: cls, x: (off - V[0]) * CWm + 0.5, y: 1, width: CWm - 1, height: Hm - 2, rx: 1 }));
       }
-      s.appendChild(W.svg('line', { class: 'sc-m-zero', x1: (0 - LO) * CWm, x2: (0 - LO) * CWm, y1: 0, y2: Hm }));
+      if (V[0] < 0) s.appendChild(W.svg('line', { class: 'sc-m-zero', x1: -V[0] * CWm, x2: -V[0] * CWm, y1: 0, y2: Hm }));
       return s;
     }
     function drawCover() {
@@ -483,18 +690,18 @@
       if (state.shown) return;
       var btn = W.el('button', { class: 'btn', type: 'button', text: W.t('sc_show') });
       btn.addEventListener('click', function () { state.shown = true; draw(); say(); var r = rows.querySelector('[data-m="asan"]'); if (r) r.focus(); });
-      cover.appendChild(W.el('p', null, [W.t('sc_cover', { href: '#predict' }) + ' ', btn]));
+      cover.appendChild(W.el('p', null, [W.t(SP.grid ? 'sc_cover' : 'sc_cover_ask') + ' ', btn]));
     }
-    /* the live region: the three outcomes, said once per reader action */
+    /* the live region: the outcomes, said once per reader action */
     function say() {
-      var fr = state.frame, out = ['n = ' + state.n + '.'];
+      var fr = state.frame, out = [VALUED ? W.t('sc_c_' + P.slice(0, 2)) + ': ' + state.v + '.' : ''];
       if (fr < last()) out.push(narr.querySelector('.stepno').textContent + '.');
       visible().forEach(function (k) {
-        out.push(W.t(MS[k]) + ': ' + sentence(k, fr, loopLen()) + (fr >= last() ? ' (' + W.t(prov(k).rec ? 'recorded' : 'model') + ')' : ''));
+        out.push(W.t(MS[k]) + ': ' + sentence(k, fr) + (fr >= last() ? ' (' + W.t(prov(k).rec ? 'recorded' : 'model') + ')' : ''));
       });
-      live.textContent = out.join(' ');
+      live.textContent = out.join(' ').trim();
     }
 
-    if (!quizId || !reveal || !reveal.hidden) open();
+    if (!gate.parentNode) open();
   });
 })();

@@ -41,6 +41,7 @@ import data as D          # noqa: E402
 import scenarios          # noqa: E402
 import highlight as H     # noqa: E402
 import machine_model as MM   # noqa: E402
+import scenes as SC       # noqa: E402
 
 ROOT = HERE.parent
 OUT = ROOT / 'docs'
@@ -958,6 +959,7 @@ def build(lang, run, dev, pending=False):
     public['emu'] = emu_public(data, lang)
     public['matrix'] = matrix(data)
     public['machine'] = {'presets': [{'program': p['program'], 'code': p['code']} for p in MM.PRESETS]}
+    public['scenes'] = SC.public(data)   # the memory scenes: every record against the model (fails the build)
     public['i18n'] = {k: ru_typography(v) if lang == 'ru' and isinstance(v, str) else v for k, v in strings.items()}
     rendered, public['pages'] = [], []
     for i, page in enumerate(pages()):
@@ -1122,7 +1124,7 @@ def main():
         if {'en', 'ru'} <= set(a.lang.split(',')):
             same_program_refs()
         print(emu_gate())
-    except (BuildError, D.RecordError, scenarios.ScenarioError, OSError, KeyError) as e:
+    except (BuildError, D.RecordError, scenarios.ScenarioError, SC.SceneError, OSError, KeyError) as e:
         print(f'build failed: {type(e).__name__}: {e}', file=sys.stderr)
         return 1
     return 0

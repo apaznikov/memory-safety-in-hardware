@@ -942,6 +942,18 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 .sc-svg .sc-stamp .sc-st-sub { font-size: 10.5px; letter-spacing: .02em; font-weight: 600; }
 .sc-svg.narrow .sc-stamp .st-word { font-size: 10px; } .sc-svg.narrow .sc-stamp .sc-st-sub { font-size: 8.5px; }
 .sc-svg .sc-st-asan { --stamp-ink: var(--sw); }
+.sc-svg .sc-sep { stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; }
+.sc-svg .cell.sc-c-frame { fill: var(--panel-2); stroke-dasharray: 1 2; }
+.sc-svg .cell-txt.sc-hex { font-size: 11.5px; font-weight: 500; } .sc-svg.narrow .cell-txt.sc-hex { font-size: 9px; }
+.sc-svg .sc-capbox.revoked { fill: none; stroke: var(--revoked); stroke-dasharray: 6 4; }
+.sc-svg .sc-captab.revoked { stroke: var(--revoked); } .sc-svg .sc-captxt.revoked { fill: var(--revoked); }
+.sc-svg .sc-rn-multi { font-size: 11px; }
+.sc-ptrs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; font-size: .8rem; color: var(--ink-2); }
+.sc-ptrs:empty { display: none; }
+.sc-ptr { padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-family: "JetBrains Mono", monospace; font-size: .74rem; }
+.sc-ptr-cap { color: var(--cap); } .sc-ptr-cap.notag { color: var(--access); }
+.sc-choice { display: flex; flex-wrap: wrap; gap: 6px; }
+.sc-n-choice { align-items: center; justify-content: flex-start; flex-wrap: wrap; }
 .sc-svg .sc-rn-hit { fill: var(--warn); } .sc-svg .sc-rg-hit { fill: var(--warn); font-weight: 700; }
 .sc-svg .sc-pop { animation: sc-pop .28s cubic-bezier(.2, .9, .3, 1.3); transform-box: fill-box; transform-origin: center; }
 @keyframes sc-pop { 0% { opacity: 0; transform: scale(1.8); } 100% { opacity: 1; transform: scale(1); } }

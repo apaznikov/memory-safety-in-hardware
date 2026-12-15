@@ -72,6 +72,7 @@ A: В этой сборке копирование ничто не провер�
 <!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc.txt-->
 <p class="cite">gcc 13 -O2 -U_FORTIFY_SOURCE (защита стека по-прежнему включена):</p>
 <!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc-nofortify.txt--></details>
+<!--@widget scene 02-stack-overflow q02-x86-->
 
 <h3 id="p03"><span class="pnum">03</span>Ошибка на единицу</h3>
 <p>Размер буфера взят из <code>strlen</code>, а она не считает завершающий байт NUL. Десять букв помещаются; NUL
@@ -86,6 +87,7 @@ A: В этой сборке копирование ничто не провер�
 <p class="cite">Программа 03 со словом <code>"abcdefghijklmnopqrstuvwx"</code>
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/03-word24.c">исходный код</a>):</p>
 <!--@file runs/2026-12-15/x86-variants/out/03-word24.clang.txt--></details>
+<!--@widget scene 03-off-by-one-->
 
 <h3 id="p04"><span class="pnum">04</span>Переполнение в соседний объект</h3>
 <p>Два 16-байтовых буфера, <code>a</code> и <code>b</code>. Программа пишет в <code>a</code> по индексу, который
@@ -105,6 +107,7 @@ Capstone — один из прогнозов в конце этой главы.
 <p class="cite">Программа 04, в которой два вызова <code>malloc</code> переставлены местами
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/04-reversed.c">исходный код</a>):</p>
 <!--@file runs/2026-12-15/x86-variants/out/04-reversed.clang.txt--></details>
+<!--@widget scene 04-overflow-into-neighbour-->
 
 <h2 id="after-gone">Использование памяти, которой уже нет</h2>
 
@@ -134,6 +137,7 @@ A: Аллокатор выдал счёту bob тот же адрес, что �
 volatile) и идёт дальше; с -fno-tree-dse запись 1000000 (0xf4240) на месте:</p>
 <!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.main.txt 32-34 hl=33-->
 <!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt 36-40 hl=40--></details>
+<!--@widget scene 05-use-after-free q05-x86-->
 
 <h3 id="p06"><span class="pnum">06</span>Двойное освобождение</h3>
 <p>Две части программы считают себя владельцами одного и того же объекта, и обе его освобождают. Двойное освобождение
@@ -153,6 +157,7 @@ A: В аллокаторе glibc (здесь версии 2.39) есть деш�
 <!--@file runs/2026-12-15/x86-variants/out/double-free.1.txt-->
 <!--@file runs/2026-12-15/x86-variants/out/double-free.2.txt-->
 <!--@file runs/2026-12-15/x86-variants/out/double-free.3.txt--></details>
+<!--@widget scene 06-double-free q06-x86-->
 
 <h3 id="p07"><span class="pnum">07</span>Использование после возврата</h3>
 <p>Функция сохраняет адрес своего локального буфера в глобальной переменной и возвращает управление. Последующие
@@ -162,6 +167,7 @@ A: В аллокаторе glibc (здесь версии 2.39) есть деш�
 адрес, который уходит из функции.</p>
 <!--@src 07-use-after-return mark=saved~=~local;|saved[0]~=~'X'-->
 <details><summary>Записанный прогон на x86-64</summary><!--@log x86 07-use-after-return--></details>
+<!--@widget scene 07-use-after-return-->
 
 <h2 id="pointer-rules">Ошибка внутри объекта и указатель из числа</h2>
 
@@ -181,6 +187,7 @@ A: Программа напечатала <code>is_admin=33</code>: второ�
 <!--@file runs/2026-12-15/x86-variants/out/08-intra-object.gcc.txt-->
 <p class="cite">clang -O2 -D_FORTIFY_SOURCE=2:</p>
 <!--@file runs/2026-12-15/x86-variants/out/08-intra-object.clang-fortify2.txt--></details>
+<!--@widget scene 08-intra-object q08-x86-->
 
 <h3 id="p09"><span class="pnum">09</span>Указатель, восстановленный из целого числа <span class="tag legal">корректный C</span></h3>
 <p>Особый случай. Программа превращает указатель в обычное целое число и обратно, а затем пишет через полученный
@@ -191,6 +198,7 @@ A: Программа напечатала <code>is_admin=33</code>: второ�
 инструментов, где <code>uintptr_t</code> — обычное целое число; в главе 4 показан диалект C, где это не так.)</p>
 <!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
 <details><summary>Записанный прогон на x86-64</summary><!--@log x86 09-forged-pointer--></details>
+<!--@widget scene 09-forged-pointer-->
 
 <h2 id="locals">И ещё одна: между двумя локальными массивами</h2>
 
@@ -205,6 +213,7 @@ A: Программа напечатала <code>is_admin=33</code>: второ�
 чуть меньше 2<sup>64</sup>. Индекс <code>distance</code> читается через <code>volatile</code>, чтобы компилятор не мог заменить
 его константой: запись остаётся в скомпилированной программе (глава 3 это показывает).</p>
 <details><summary>Записанный прогон на x86-64</summary><!--@log x86 10-overflow-between-locals--></details>
+<!--@widget scene 10-overflow-between-locals-->
 
 <div class="box note"><span class="label">Ошибка точно есть в программе?</span>
 <p>Компилятор может удалить код, результат которого нигде не используется, и ошибка может исчезнуть вместе с ним. Так и

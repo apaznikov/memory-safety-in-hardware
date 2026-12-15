@@ -68,6 +68,7 @@ no call to a stack-protector check anywhere in <code>main</code>.</p>
 <!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc.txt-->
 <p class="cite">gcc 13 -O2 -U_FORTIFY_SOURCE (its stack protector still on):</p>
 <!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc-nofortify.txt--></details>
+<!--@widget scene 02-stack-overflow q02-x86-->
 
 <h3 id="p03"><span class="pnum">03</span>Off by one</h3>
 <p>The buffer is sized with <code>strlen</code>, which does not count the terminating NUL byte. Ten letters fit; the NUL
@@ -83,6 +84,7 @@ notices depends on what lies there.</p>
 <p class="cite">Program 03 with <code>"abcdefghijklmnopqrstuvwx"</code> as the word
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/03-word24.c">source</a>):</p>
 <!--@file runs/2026-12-15/x86-variants/out/03-word24.clang.txt--></details>
+<!--@widget scene 03-off-by-one-->
 
 <h3 id="p04"><span class="pnum">04</span>Overflow into a neighbour</h3>
 <p>Two 16-byte buffers, <code>a</code> and <code>b</code>. The program writes to <code>a</code> with an index that
@@ -102,6 +104,7 @@ one of the predictions at the end of this chapter.</p>
 <p class="cite">Program 04 with the two <code>malloc</code> calls swapped
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/04-reversed.c">source</a>):</p>
 <!--@file runs/2026-12-15/x86-variants/out/04-reversed.clang.txt--></details>
+<!--@widget scene 04-overflow-into-neighbour-->
 
 <h2 id="after-gone">Using memory after it is gone</h2>
 
@@ -131,6 +134,7 @@ code (see the note at the end of this chapter).</p>
 with -fno-tree-dse the store of 1000000 (0xf4240) is there:</p>
 <!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.main.txt 32-34 hl=33-->
 <!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt 36-40 hl=40--></details>
+<!--@widget scene 05-use-after-free q05-x86-->
 
 <h3 id="p06"><span class="pnum">06</span>Double free</h3>
 <p>Two parts of the program each believe they own an object, and both free it. A double free corrupts the
@@ -150,6 +154,7 @@ A: glibc's allocator (2.39 here) has a cheap check for exactly this pattern and 
 <!--@file runs/2026-12-15/x86-variants/out/double-free.1.txt-->
 <!--@file runs/2026-12-15/x86-variants/out/double-free.2.txt-->
 <!--@file runs/2026-12-15/x86-variants/out/double-free.3.txt--></details>
+<!--@widget scene 06-double-free q06-x86-->
 
 <h3 id="p07"><span class="pnum">07</span>Use after return</h3>
 <p>A function stores the address of its own local buffer in a global, then returns. Later calls reuse that stack
@@ -158,6 +163,7 @@ memory, but the global still points at it. The <code>strcpy</code> into <code>lo
 contains no copy (Chapter 4 shows it). Only the address that escapes matters.</p>
 <!--@src 07-use-after-return mark=saved~=~local;|saved[0]~=~'X'-->
 <details><summary>The recorded x86-64 run</summary><!--@log x86 07-use-after-return--></details>
+<!--@widget scene 07-use-after-return-->
 
 <h2 id="pointer-rules">Inside one object, and a pointer made from a number</h2>
 
@@ -177,6 +183,7 @@ A: The program printed <code>is_admin=33</code>: the second '!' (33 in ASCII) an
 <!--@file runs/2026-12-15/x86-variants/out/08-intra-object.gcc.txt-->
 <p class="cite">clang -O2 -D_FORTIFY_SOURCE=2:</p>
 <!--@file runs/2026-12-15/x86-variants/out/08-intra-object.clang-fortify2.txt--></details>
+<!--@widget scene 08-intra-object q08-x86-->
 
 <h3 id="p09"><span class="pnum">09</span>A pointer rebuilt from an integer <span class="tag legal">legal C</span></h3>
 <p>The odd one out. The program turns a pointer into a plain integer and back, then writes through the result, into
@@ -187,6 +194,7 @@ is not a capability", describes this toolchain, where <code>uintptr_t</code> is 
 dialect where it is not.)</p>
 <!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
 <details><summary>The recorded x86-64 run</summary><!--@log x86 09-forged-pointer--></details>
+<!--@widget scene 09-forged-pointer-->
 
 <h2 id="locals">One more: between two local arrays</h2>
 
@@ -201,6 +209,7 @@ below <code>a</code> on the stack, so the distance is negative and the printed i
 2<sup>64</sup>. The index <code>distance</code> is read through <code>volatile</code> so that the compiler cannot treat the index
 as a constant: the store stays in the compiled program (Chapter 3 shows it).</p>
 <details><summary>The recorded x86-64 run</summary><!--@log x86 10-overflow-between-locals--></details>
+<!--@widget scene 10-overflow-between-locals-->
 
 <div class="box note"><span class="label">Is the bug really in the program?</span>
 <p>A compiler may delete code whose result is never used, and a bug can go with it. This happened while these programs
