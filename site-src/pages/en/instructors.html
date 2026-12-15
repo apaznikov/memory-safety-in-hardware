@@ -9,18 +9,17 @@ can print from this page.</p>
 <h2>Learning objectives</h2>
 <p>By the end, a student can:</p>
 <ol>
-<li><b>Read a capability.</b> Given a fault line and QEMU's diagnostic, say whether the refused access was outside the
-bounds, used a revoked capability, or used a value that is not a capability at all, and justify it from the
-numbers.</li>
-<li><b>Trace a bound to its source.</b> Name the code that set a heap object's bounds (<code>malloc</code>) and a stack
-buffer's (<code>shrink</code>, emitted by the compiler), and point to it in the assembly.</li>
-<li><b>Map a fault to code.</b> Turn a fault's <code>pc</code> into a function, and say whether the check fired in the
-program or in the C library.</li>
-<li><b>Predict on three platforms.</b> For a small new program, predict what Capstone, ASan and plain x86-64 do, and
-name the mechanism that decides each.</li>
-<li><b>Construct a missed error.</b> Write an error a given mechanism does not catch, and explain why.</li>
-<li><b>Validate a result.</b> Check that the bug was reached, that the compiler kept it, and that the known-good
-control program behaved as expected.</li>
+<li>say from a fault line and QEMU's diagnostic whether the refused access was outside the bounds, used a revoked
+capability, or used a value that is not a capability, and justify the answer from the numbers;</li>
+<li>name the code that set a heap object's bounds (<code>malloc</code>) and a stack buffer's (<code>shrink</code>,
+emitted by the compiler), and point to it in the assembly;</li>
+<li>turn a fault's <code>pc</code> into a function, and say whether the check fired in the program or in the C
+library;</li>
+<li>predict what Capstone, ASan and plain x86-64 do with a small new program, and name the mechanism behind each
+outcome;</li>
+<li>write an error that a given mechanism does not catch, and explain why;</li>
+<li>check that a run reached the bug, that the compiler kept the bug, and that the known-good control program behaved
+as expected.</li>
 </ol>
 </section>
 
@@ -42,55 +41,67 @@ control program behaved as expected.</li>
 <tr><td>Class 2: Exercise 5 in pairs</td><td>10 min</td><td>6</td></tr>
 <tr><td>Homework: <a href="machine.html">the capability machine</a>, Tasks 1 to 4; Exercises 1, 3 and 4</td><td>at home</td><td>1, 3, 4, 5</td></tr>
 </table></div>
-<p>Times are for class. Chapters 0 and 1 are long, with a listing for every program and several questions: for the
-one-class plan, set aside half an hour or more for reading them before class. Students need nothing installed: every output is recorded and every widget runs in the browser. Prerequisites: C
-pointers, <code>malloc</code> and <code>free</code>, stack frames, hexadecimal arithmetic (assembly
-helps but is not required: Chapter 2 has a short guide for the few listings), and the convention that exit status 139
-means "killed by signal 11, SIGSEGV".</p>
+<p>Times are for class. Chapters 0 and 1 are long, with a listing for every program and several questions, so for the
+one-class plan students need half an hour or more to read them before class. Students install nothing, because every
+output is recorded and every widget runs in the browser.</p>
+<p>Prerequisites are C pointers, <code>malloc</code> and <code>free</code>, stack frames, hexadecimal arithmetic, and
+the convention that exit status 139 means "killed by signal 11, SIGSEGV". Assembly helps but is not required; Chapter
+2 has a short guide for the few listings.</p>
 
 <h2 id="answers">Answer key</h2>
-<p>Every question explains its answer once it is answered. Every checkpoint, the "Think it through" boxes in Chapters 1,
-2 and 5, Exercises 1, 3, 4 and 5, the Exercise 2 checkpoint and the capability machine's four tasks have a collapsed
-answer on the page. The answers below cover the open questions, and repeat the longer collapsed ones:</p>
+<p>Each quiz question explains its answer once a student answers it. Every checkpoint, the "Think it through" boxes in
+Chapters 1, 2 and 5, Exercises 1, 3, 4 and 5, the Exercise 2 checkpoint and the capability machine's four tasks have a
+collapsed answer on the page. The list below answers the open questions and repeats the longer collapsed answers.</p>
 <ul>
-<li><b>Chapter 1, the "Think it through" box.</b> What an attacker would overwrite next (reasoned, not run): for 01,
-03 and 04, the neighbouring heap object or the allocator's bookkeeping beside it (04 rewrites <code>b</code>'s
-secret); for 02, the saved registers and the return address in the frame; for 05, the new object that reuses the
-memory (bob's balance); for 06, the allocator's own lists, so that a later <code>malloc</code> can hand out the same
-memory twice; for 07, whatever a later call keeps in the reused stack; for 08, the next field
-(<code>is_admin</code>); for 10, the neighbouring local array. Which check catches them: an address check, one that
-asks "may this byte be accessed?", can catch 01, 02 and 03, and the stale accesses while the memory is still marked as
-poisoned; only a pointer check, one that asks "may this pointer reach this byte?", catches 04 and 10 (valid memory,
-wrong pointer); neither catches 08 as built here, where its pointer has the whole struct's bounds and the write stays inside one object. 09 is not a bug on x86-64, but only a pointer
-check can tell a number from a pointer, which is why Capstone refuses it.</li>
-<li><b>Chapter 2, "is narrowing the stack buffer enough?"</b> (also collapsed under the box). Recorded: program 10
-overflows from one local array into the next without passing either address to any function, and its store was refused
-with cause 28 through the array's narrowed capability (08's main shows the same narrowing for a scalar local). The
-compiler narrows a stack object's capability whenever it takes its address, including for its own loads and stores,
-not only where the address leaves the function (the records show it for 08 and 10). So C code inside
-<code>greet</code> reaches <code>buf</code> only through a capability narrowed to <code>buf</code>; the stack pointer's
-wider capability is used only for the compiler's own slots, such as saved registers and stack-passed arguments (and by
-hand-written assembly). What narrowing does not cover is an error inside one object's bounds (as 08) and a frame whose
-function has returned (as 07).</li>
-<li><b>Chapter 5, "which would you use when?"</b> (also folded under the box). ASan while developing: it names the
-bug and the line, and runs on ordinary machines. Capability hardware in deployment: it checks bounds, and the
-lifetimes of heap objects, on every access of the recompiled program, and refuses a number used as a pointer to
-data. Each misses
-cases the other catches: 04 and 10 only a pointer check refuses; 07 only ASan reported, with its default
-<code>detect_stack_use_after_return</code>.</li>
-<li><b>Exercise 3 (prediction).</b> Every answer under the exercise is recorded: x86-64 with and without ASan, and
-Capstone in QEMU and on the FPGA board, where the load <code>lb a1, 0x10(a0)</code> was refused with cause 28 at p's
-base + 16 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15-overread/BOARD-RUN.md">record</a>). A good student answer names the rule for each machine and what a run would have
-to show, including the load itself in the disassembly: a list of calls cannot show that a read was kept. The two
-questions under the exercise check the last two steps, after the student has predicted the outcome: reading the bounds from the numbers, and finding the load.</li>
-<li><b>Exercise 4.</b> Accept any error inside one object's bounds: as 08; the worked answer's overflow from one array
-element into the next; an overflow between objects that a program's own allocator carved out of one
-<code>malloc</code> block; or a type confusion between two types of the same size. Accept any stale pointer into a
-stack frame (as 07), a read of a reused block before it is written (on Capstone it returns the previous owner's data only if
-the allocator does not clear freed memory, which the records do not show), or an
-argued case such as a write into the padding of rounded-up bounds (on CHERI; not measured on Capstone), provided the
-student notes that the padding reaches no other object. In every case the student must say which check should fire
-and why it does not. The worked answer on the page is reasoned, not run.</li>
+<li><b>Chapter 1, "Think it through".</b> An attacker would overwrite these next (reasoned, not run):
+<ul>
+<li>in 01, 03 and 04, the neighbouring heap object or the allocator's bookkeeping beside it, and 04 rewrites
+<code>b</code>'s secret;</li>
+<li>in 02, the saved registers and the return address in the frame;</li>
+<li>in 05, the new object that reuses the memory, bob's balance;</li>
+<li>in 06, the allocator's own lists, so that a later <code>malloc</code> can hand out the same memory twice;</li>
+<li>in 07, whatever a later call keeps in the reused stack;</li>
+<li>in 08, the next field, <code>is_admin</code>;</li>
+<li>in 10, the neighbouring local array.</li>
+</ul>
+An address check, which asks "may this byte be accessed?", can catch 01, 02 and 03, and the stale accesses while the
+memory is still marked as poisoned. Only a pointer check, which asks "may this pointer reach this byte?", catches 04
+and 10, which reach valid memory through the wrong pointer. Neither catches 08 as built here, because its pointer has
+the struct's bounds and the write stays inside one object. 09 is not a bug on x86-64, but only a pointer check can tell
+a number from a pointer, so Capstone refuses it.</li>
+<li><b>Chapter 2, "is narrowing the stack buffer enough?"</b> The answer is also collapsed under the box. In the
+recorded runs, program 10 overflows from one local array into the next without passing either address to any function,
+and its store was refused with cause 28 through the array's narrowed capability. Program 08's main shows the same
+narrowing for a scalar local. The compiler narrows a stack object's capability whenever it takes the object's address,
+also for its own loads and stores, and not only where the address leaves the function; the records show this for 08
+and 10. C code inside <code>greet</code> therefore reaches <code>buf</code> only through a capability narrowed to
+<code>buf</code>. The stack pointer's wider capability serves only the compiler's own slots, such as saved registers
+and stack-passed arguments, and hand-written assembly. Narrowing does not cover an error inside one object's bounds,
+as in 08, or a frame whose function has returned, as in 07.</li>
+<li><b>Chapter 5, "which would you use when?"</b> The answer is also collapsed under the box. Use ASan while
+developing, because it names the bug and the line and runs on ordinary machines. Use capability hardware in
+deployment. It checks bounds, and the lifetimes of heap objects, on every access of the recompiled program, and it
+refuses a number used as a pointer to data. Each misses cases the other catches. Only a pointer check refuses 04 and
+10, and only ASan reported 07, with its default <code>detect_stack_use_after_return</code>.</li>
+<li><b>Exercise 3.</b> Every answer under the exercise is recorded, for x86-64 with and without ASan and for Capstone
+in QEMU and on the FPGA board. On Capstone the load <code>lb a1, 0x10(a0)</code> was refused with cause 28 at p's
+base + 16
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15-overread/BOARD-RUN.md">run log</a>).
+A good answer names the rule for each machine and what a run would have to show, including the load in the
+disassembly, since a list of calls cannot show that a read was kept. The two questions under the exercise come after
+the prediction and check its last two steps, reading the bounds from the numbers and finding the load.</li>
+<li><b>Exercise 4.</b> Accept any of these, provided the student says which check should fire and why it does not:
+<ul>
+<li>an error inside one object's bounds, as in 08, the worked answer's overflow from one array element into the
+next, an overflow between objects that the program's own allocator carved out of one <code>malloc</code> block, or a
+confusion between two types of the same size;</li>
+<li>a stale pointer into a stack frame, as in 07;</li>
+<li>a read of a reused block before it is written, which on Capstone returns the previous owner's data only if the
+allocator does not clear freed memory, and the records do not show whether it does;</li>
+<li>an argued case such as a write into the padding of rounded-up bounds, which exists on CHERI and was not measured
+on Capstone, if the student notes that the padding reaches no other object.</li>
+</ul>
+The worked answer on the page is reasoned, not run.</li>
 </ul>
 
 <h2 id="expected">What students will see</h2>
@@ -102,49 +113,52 @@ and why it does not. The worked answer on the page is reasoned, not run.</li>
 
 <h2 id="pitfalls">Common pitfalls</h2>
 <ul>
-<li><b>The optimiser deletes the bug.</b> Code whose result is never used can be removed at <code>-O2</code>, with
-the bug. Before trusting a "survived", check that the bug is still in the compiled program. When the bug is a call
-(<code>strcpy</code>, <code>free</code>), list the functions <code>main</code> calls: resolve each call's target, do not
-just count call instructions. When it is a load or a store, find that instruction in the disassembly: a list of calls
-cannot show it. It happened to us four times with calls: 05 and 06 lost a <code>malloc</code> or a <code>free</code> in
-the first run, 03 and 08 lost their <code>strcpy</code> in the second. Loads and stores can go too: Exercise 3 shows
-a read the compiler deleted, and Ubuntu's gcc at <code>-O2</code> printed <code>balance=0</code> for program 05, but <code>balance=1000000</code>
-with dead-store elimination turned off (records <code>05-use-after-free.gcc</code> and <code>.gcc-no-dse</code> in
+<li>The optimiser can delete the bug. Code whose result is never used can be removed at <code>-O2</code>, along with
+the bug, so before trusting a "survived", check that the bug is still in the compiled program. When the bug is a call
+(<code>strcpy</code>, <code>free</code>), list the functions <code>main</code> calls, resolving each call's target
+rather than counting call instructions. When it is a load or a store, find that instruction in the disassembly, which a
+list of calls cannot show. It happened to us four times with calls: 05 and 06 lost a <code>malloc</code> or a
+<code>free</code> in the first run, 03 and 08 lost their <code>strcpy</code> in the second. Loads and stores can go
+too. Exercise 3 shows a read the compiler deleted, and Ubuntu's gcc at <code>-O2</code> printed
+<code>balance=0</code> for program 05, but <code>balance=1000000</code> with dead-store elimination turned off
+(records <code>05-use-after-free.gcc</code> and <code>.gcc-no-dse</code> in
 <code>runs/2026-12-15/x86-variants/</code>). The 07 image that ran on Capstone does contain its stale store
 (<code>runs/2026-12-15/disasm/07-main.capstone.txt</code>).</li>
-<li><b>"Stopped here" is not "stops every memory error".</b> Chapter 4 is not optional: it is where students learn what
-capabilities do not cover.</li>
-<li><b>The cause names the check, not the bug.</b> Students often map 28 to "heap overflow". Program 02 is a stack
-overflow and program 04 lands in valid memory; both are 28.</li>
-<li><b>Bounds are exact for these sizes.</b> Every bound in the records is exact. Whether this implementation ever
-rounds bounds up for very large objects was not measured; on CHERI, compressed bounds can include padding, which
-still reaches no other allocation (Chapter 4).</li>
+<li>"Stopped here" does not mean "stops every memory error". Chapter 4, where students learn what capabilities do
+not cover, is not optional.</li>
+<li>The cause names the check, not the bug. Students often map 28 to "heap overflow", but program 02 is a stack buffer
+overflow and program 04 lands in valid memory, and both are 28.</li>
+<li>Every bound in the records is exact. Whether this implementation ever rounds bounds up for very large objects was
+not measured. On CHERI, compressed bounds can include padding, which still reaches no other allocation
+(Chapter 4).</li>
 </ul>
 
 <h2 id="numbers">Old program numbers</h2>
 <p>The programs are numbered in the order Chapter 1 teaches them. Version 1 of the tutorial, the records in
 <code>runs/2026-12-09</code>, <code>runs/2026-12-10</code> and <code>runs/2026-12-14</code>, and anything written before
-16 December 2026 (including reader feedback) use the old numbers. Run 3, in <code>runs/2026-12-15</code>, and this
+16 December 2026, reader feedback included, use the old numbers. Run 3, in <code>runs/2026-12-15</code>, and this
 version use the new ones:</p>
 <div class="table-scroll"><table><tr><th>old</th><th>new</th><th>program</th></tr><tr><td>01</td><td>01</td><td>Heap buffer overflow</td></tr><tr><td>04</td><td>02</td><td>Stack buffer overflow</td></tr><tr><td>06</td><td>03</td><td>Off-by-one error</td></tr><tr><td>05</td><td>04</td><td>Non-linear overflow into another heap object</td></tr><tr><td>02</td><td>05</td><td>Use after free</td></tr><tr><td>03</td><td>06</td><td>Double free</td></tr><tr><td>09</td><td>07</td><td>Use after return</td></tr><tr><td>07</td><td>08</td><td>Intra-object overflow</td></tr><tr><td>08</td><td>09</td><td>A pointer rebuilt from an integer</td></tr><tr><td>—</td><td>10</td><td>Non-linear overflow into another local array (new)</td></tr></table></div>
 
 <h2 id="questions">Questions students ask</h2>
-<details><summary>Is a crash really better than corruption?</summary><p>For security, yes: the attacker loses the
-write primitive, and a stopped program cannot be steered. It still costs availability: a remote attacker who can
-trigger the bug can still stop the service.</p></details>
-<details><summary>What does it cost?</summary><p>The tutorial measures only ASan's cost on one host. Capstone has
-real costs that are not measured here: 16-byte pointers, extra instructions where the compiler narrows bounds, and the
-work <code>free</code> does to revoke. Our reading of the public ISA reference adds two more: every access also checks
-that the capability has not been revoked, and memory has to record which locations hold a capability (Chapter 4).</p></details>
-<details><summary>Does existing C code run unchanged?</summary><p>This tutorial cannot answer that: ten small
-programs are not evidence about real codebases. What it shows is one pattern that does break, keeping pointers in
-integers (program 09), and that the compiler warns about that one.</p></details>
+<details><summary>Is a crash better than corruption?</summary><p>For security, yes. The attacker loses the
+write primitive, and a stopped program cannot be steered. Availability still suffers, because a remote attacker who
+can trigger the bug can stop the service.</p></details>
+<details><summary>What does it cost?</summary><p>The tutorial measures only ASan's cost, on one host. Capstone's costs
+were not measured. They include 16-byte pointers, extra instructions where the compiler narrows bounds, and the work
+<code>free</code> does to revoke. Our reading of the public ISA reference adds two more costs. Every access also checks that
+the capability has not been revoked, and memory has to record which locations hold a capability
+(Chapter 4).</p></details>
+<details><summary>Does existing C code run unchanged?</summary><p>The tutorial cannot answer that, because ten small
+programs are not evidence about real codebases. It shows one pattern that does break, keeping pointers in integers
+(program 09), and that the compiler warns about it.</p></details>
 <details><summary>Can an attacker forge a capability?</summary><p>Not out of plain data. Program 09 shows that a
 number with the right address is refused. The public ISA reference
 (<a href="https://github.com/project-starch/capstone-spec">Capstone-RISC-V specification</a>) states that memory keeps
 track of which locations hold a capability and which hold plain data, and that the two cannot be confused, so writing
 bytes cannot make a capability. By the architecture's design, user code can also derive a capability only from one it
-already holds, never with wider bounds. The tutorial's records show the refusal, not the design.</p></details>
+already holds, never with wider bounds. The tutorial's records show the refusal; the design is the specification's
+claim.</p></details>
 
 <h2 id="about">About this material</h2>
 <p>This tutorial grew out of research on Capstone, a capability extension of RISC-V, its compiler and its hardware
@@ -162,13 +176,13 @@ Computing, NUS for enabling access to them.</p>
 
 <h2 id="environment">Running the programs yourself</h2>
 <p>The toolchain (<a href="https://github.com/project-starch/llvm-capstone">llvm-capstone</a>) is public. The QEMU model
-is not yet public; instructors who want students to build and run their own programs can ask for a ready-to-run
-environment (toolchain, QEMU, Linux image and the boot script) by opening an issue in
+is not yet public. Instructors who want students to build and run their own programs can ask for a ready-to-run
+environment, with the toolchain, QEMU, a Linux image and the boot script, by opening an issue in
 <a href="https://github.com/apaznikov/memory-safety-in-hardware/issues">the tutorial's repository</a>. One boot runs
 all the programs in a few seconds.</p>
-<p>The x86-64 runs need only Linux and clang. The recorded ones used Ubuntu's clang 18.1.3 and glibc 2.39; each
+<p>The x86-64 runs need only Linux and clang. The recorded ones used Ubuntu's clang 18.1.3 and glibc 2.39. Each
 program was built twice, plain and with AddressSanitizer, and run with leak checking off and every other ASan option
-at its default (the script: <code>runs/2026-12-15/x86.sh</code>). For one program:</p>
+at its default; the script is <code>runs/2026-12-15/x86.sh</code>. For one program:</p>
 <pre>clang -O2 -g -o 01-heap-overflow programs/01-heap-overflow.c
 clang -O2 -g -fsanitize=address -o 01-heap-overflow.asan programs/01-heap-overflow.c
 ./01-heap-overflow; echo "exit status $?"
@@ -181,7 +195,7 @@ ASAN_OPTIONS=detect_leaks=0 ./01-heap-overflow.asan; echo "exit status $?"</pre>
 <ul>
 <li><b>The tutorial</b>: https://apaznikov.github.io/memory-safety-in-hardware/</li>
 <li><b>Capability</b> = address + bounds [base, end) + permissions + lifetime link, plus a tag that marks it as a
-capability rather than plain data (a revoked capability keeps it: 05 is cause 25, not 24).</li>
+capability. A revoked capability keeps its tag, so 05 is cause 25, not 24.</li>
 <li><b>Bounds</b>: set by <code>malloc</code> (heap) or by a <code>shrink</code> instruction the compiler inserts
 (stack). Arithmetic never widens them.</li>
 <li><b>Lifetime</b> (heap objects): ended by <code>free</code>; an access through any copy of the capability is
@@ -205,6 +219,6 @@ the address is the end, the first byte outside them.</li>
 x18–x27 = s2–s11, x28–x31 = t3–t6.</li>
 <li><b>Exit status 139</b> = killed by SIGSEGV (128 + 11).</li>
 <li><b>Not caught by these capabilities</b>: an overflow inside one object, and a pointer into the frame of a
-function that has returned; see Chapter 4. (On x86-64, gcc's default <code>_FORTIFY_SOURCE</code> caught the first
-(program 08), and ASan's default options reported the second.)</li>
+function that has returned; see Chapter 4. On x86-64, gcc's default <code>_FORTIFY_SOURCE</code> caught the first in
+program 08, and ASan with its default options reported the second.</li>
 </ul></div>
