@@ -62,7 +62,7 @@ written as data. On Capstone the tag enforces this rule (<a href="under-the-hood
 public ISA reference says that each memory location holds either an integer or a capability and that the two may not
 be confused. This is a narrow kind of type safety. The hardware tells a capability from data, but it does not tell one
 C type from another. To the hardware, program 08's <code>name</code> field and its <code>is_admin</code> flag are both
-plain bytes, and reading one struct of plain data as another of the same size passes every check, as long as neither
+plain bytes, and reading one struct as another of the same size passes every check, as long as neither
 has a pointer where the other has data <span class="prov reason">reasoned</span>.</p>
 <h3 id="forged">Legal C that Capstone refuses <span class="tag legal">compatibility</span></h3>
 <p>Program 09 is legal C. The C standard promises that a valid pointer converted to <code>uintptr_t</code> and back
@@ -91,18 +91,18 @@ capability stores (<code>stc</code>) of the saved registers. They call functions
 integers (<code>auipc</code>, then <code>jalr</code>). Program 08's <code>main</code>:</p>
 <!--@excerpt runs/2026-12-15/disasm/08-main.capstone.txt 2-4 12-15 hl=3,15-->
 <p>These programs were compiled so that calls and returns use plain integer addresses. By default the compiler would
-call through a code capability (<code>CJALR</code>) and save <code>ra</code> as one. The option that changes this,
+call through a code capability (<code>CJALR</code>) and save <code>ra</code> as one, as the compiler's source says. The option that changes this,
 <code>-capstone-gp-free</code>, is off by default, and every recorded image was built with it
-(<code>runs/2026-12-15/compiler-view/README.md</code>). The processor still fetches every instruction through a
-capability, PCC. A bug that overwrote a saved return address, or a function pointer kept in
-memory, could therefore send control to any instruction within PCC's bounds, but not outside them <span class="prov reason">reasoned</span>. No program
+(<code>runs/2026-12-15/compiler-view/README.md</code>). The compiler's source describes these calls as staying
+"inside PCC (bounds-checked on fetch)", PCC being the capability the processor fetches instructions through. If so, a
+bug that overwrote a saved return address, or a function pointer kept in memory, could send control to any instruction within PCC's bounds, but not outside them <span class="prov reason">reasoned</span>. No program
 here overwrites a code pointer, and PCC's bounds are not in the records.</p>
 
 <h2 id="crash">Stopped is not the same as safe</h2>
 <p>Each bug that Capstone stopped ended the program with a signal at the refused access, before that access changed
-any memory, so an attacker cannot use it to steer the program. 07 and 08 were not stopped. 08 overwrites the flag
-next to the name, and 07's stale pointer can overwrite whatever a later call keeps in the reused stack, a saved
-return address included <span class="prov reason">reasoned</span>. A stopped bug is still a crash, and an attacker who can trigger it can take the service
+any memory <span class="prov reason">reasoned</span>, so an attacker cannot use it to steer the program. 07 and 08 were not stopped. 08 overwrites the flag
+next to the name, and 07's stale pointer can overwrite the 16 bytes its capability covers, wherever a later call reuses them; a
+function called from <code>main</code> saves its return address there <span class="prov reason">reasoned</span>. A stopped bug is still a crash, and an attacker who can trigger it can take the service
 down.</p>
 
 <h2 id="cost">What it costs</h2>
@@ -145,7 +145,7 @@ be rounded up (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf"
 <li><b>Fields.</b> CHERI C/C++ can narrow a pointer to a struct field, as an option: "Subobject bounds are not
 enabled by default as they may require additional source code changes for compatibility" (§4.3.3). The guide names
 the <code>container_of</code> pattern among the code that needs changes. Program 08 is the case this option is
-for.</li>
+for <span class="prov reason">reasoned</span>.</li>
 <li><b>Stack pointers that escape.</b> A CHERI capability can be marked local, and a local capability can be stored
 only through a capability that permits storing local ones. Software can use this to enforce a policy such as "stack
 capabilities cannot be written to global data structures" (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-987.pdf">CHERI ISA, version 9</a>, §2.3.10, which

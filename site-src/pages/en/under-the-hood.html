@@ -156,7 +156,7 @@ address to any function. Each array gets a capability narrowed to its own 16 byt
 stores. The store was refused with cause 28 at that instruction, by the same check as program 04's on the heap
 (Chapter 3 shows the listing and decodes the fault).</p>
 <p>The compiler therefore narrows every pointer to a local array, and every load or store base derived from one, to
-that object, whether or not the address leaves the function.</p>
+that object, whether or not the address leaves the function <span class="prov reason">reasoned</span>.</p>
 <p>Narrowing does not cover the compiler's own slots, such as saved registers and arguments passed on the stack,
 which C code cannot name. It does not cover an overflow inside one object, such as from one field of a struct into the
 next (program 08, Chapter 4). Nor does it cover hand-written assembly, which can use <code>sp</code> directly.

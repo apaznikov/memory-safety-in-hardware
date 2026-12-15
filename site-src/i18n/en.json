@@ -471,7 +471,7 @@
   "mc_w_ret": "the saved return address of the frame",
   "mc_s_unknown_ret": "outside the model, line {line}: the store reaches the saved return address; what the return then does is not modelled",
   "sc_title": "Memory scene: where each byte lands",
-  "sc_foot": "Bytes are counted from one object (the row marked with its name), 8 to a row. The layout, and where each byte lands, come from the model behind the Lab page, run on the program reduced to the statements shown; its addresses are not the real ones, so only offsets are shown. The outcome a machine shows is the record of this very case where one was run (<span class=\"rec\">recorded</span>), else the model's (<span class=\"model\">model</span>).",
+  "sc_foot": "Bytes are counted from one object (the row marked with its name), 8 to a row. The layout, and where each byte lands, come from the model of Lab 1 (the capability machine), run on the program reduced to the statements shown; its addresses are not the real ones, so only offsets are shown. The outcome a machine shows is the record of this very case where one was run (<span class=\"rec\">recorded</span>), else the model's (<span class=\"model\">model</span>).",
   "sc_gate": "This scene shows the answer to the question above, so it opens once the question is answered.",
   "sc_gate_fold": "This scene shows what the recorded run above did, so it opens once you have opened that run.",
   "sc_gate_btn": "Open the scene now",

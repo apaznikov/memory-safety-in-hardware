@@ -60,7 +60,7 @@ confusion between two types of the same size that hold no pointers;</li>
 <li>a read of a reused block before it is written, which on Capstone returns the previous owner's data only if the
 allocator does not clear freed memory, and the records do not show whether it does;</li>
 <li>an argued case such as a write into the padding of rounded-up bounds, which exists on CHERI
-(<a href="limits.html#exact">Chapter 4</a>), if the student notes that the padding reaches no other object.</li>
+(<a href="limits.html#cheri">Chapter 4</a>), if the student notes that the padding reaches no other object.</li>
 </ul>
 The worked answer on the page is marked <span class="prov reason">reasoned</span>.</li>
 </ul>
@@ -89,8 +89,8 @@ too. Exercise 3 shows a read the compiler deleted, and Ubuntu's gcc at <code>-O2
 not cover, is not optional.</li>
 <li>The cause names the check, not the bug. Students often map 28 to "heap overflow", but program 02 is a stack buffer
 overflow and program 04 lands in valid memory, and both are 28.</li>
-<li>Students may take exact bounds for granted. <a href="limits.html#exact">Chapter 4</a> says which sizes the
-records cover and how CHERI's compressed bounds differ.</li>
+<li>Students may take exact bounds for granted. <a href="limits.html#exact">Chapter 4</a> says what the
+records show, and <a href="limits.html#cheri">Capstone and CHERI</a> how CHERI's compressed bounds differ.</li>
 </ul>
 
 <h2 id="numbers">Old program numbers</h2>
@@ -169,6 +169,9 @@ program 08, and ASan with its default options reported the second.</li>
 <p>This tutorial grew out of research on Capstone, a capability extension of RISC-V, its compiler and its hardware
 implementation. It is a short, self-contained teaching artefact: a web tutorial with hands-on exercises and a grader
 for boot logs, built on runs recorded for it on an emulator, on an FPGA board and on x86-64.</p>
+<p>The capability machine of Lab 1 is checked too: at every build its model must give each program's recorded outcome on
+every machine. The in-browser grader is a JavaScript port of <code>grader/grade.py</code>, and a test runs both on the
+same logs and requires identical output.</p>
 <p>It was made with AI assistance (Claude): writing and checking the programs, running and recording the experiments,
 building the site and its interactive pieces, and reviewing the result. Every program output, and every value in the
 replays and widgets, is read from a recorded run by the site generator; numbers quoted in the prose were checked
