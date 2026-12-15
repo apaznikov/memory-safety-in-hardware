@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Глоссарий · Безопасность памяти в аппаратуре</title>
-<meta name="description" content="Все термины учебника в одном месте.">
+<meta name="description" content="Термины учебника в одном месте.">
 <meta property="og:title" content="Глоссарий · Безопасность памяти в аппаратуре">
-<meta property="og:description" content="Все термины учебника в одном месте.">
+<meta property="og:description" content="Термины учебника в одном месте.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
 <link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/glossary.html">
 <link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/glossary.html">
@@ -16,116 +16,156 @@
 <link rel="stylesheet" href="site.css">
 </head>
 <body data-page="glossary.html">
-<a class="skip" href="#main">Перейти к содержанию</a>
+<a class="skip" href="#page-title">Перейти к содержанию</a>
 <header class="top"><div class="bar">
-<a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти в аппаратуре</span></a>
+<a class="brand" href="index.html" aria-label="Безопасность памяти в аппаратуре"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти в аппаратуре</span></a>
 <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Главы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>Ошибки<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Устройство<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Аппаратура<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>Пределы<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>ASan<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Упражнения<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html" aria-current="page">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
+<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>Ошибки<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Устройство<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Аппаратура<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>Пределы<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>ASan<span class="done" aria-hidden="true"></span></a><a href="machine.html" data-page="machine.html">Практикум<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Упражнения<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html" aria-current="page">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
 <div class="tools">
-<nav class="lang-slot" aria-label="Language · Язык"><a href="../glossary.html" lang="en" hreflang="en" title="English">EN</a><a href="../ru/glossary.html" lang="ru" hreflang="ru" title="Русский" aria-current="true">RU</a></nav>
-<button class="icon-btn theme-btn" type="button" aria-label="Переключить светлую или тёмную тему" title="Переключить светлую или тёмную тему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+<nav class="lang-slot" aria-label="Language · Язык"><a href="../glossary.html" lang="en" hreflang="en" title="English" aria-label="English">EN</a><a href="../ru/glossary.html" lang="ru" hreflang="ru" title="Русский" aria-label="Русский" aria-current="true">RU</a></nav>
+<button class="icon-btn theme-btn" type="button" aria-label="Тёмная тема" title="Переключить светлую или тёмную тему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 </div></div><div class="progress-line" aria-hidden="true"></div></header>
 <main id="main"><div class="page">
 <header class="chapter-head">
 <span class="kicker">Справочник</span>
-<h1>Глоссарий</h1>
+<h1 id="page-title" tabindex="-1">Глоссарий</h1>
 <p class="lede">Термины учебника в одном месте. В скобках — английский термин, как он встречается в протоколах и литературе. Статьи о русских терминах идут по алфавиту, затем — латинские названия; в статьях об инструкциях
 сказано, что инструкция делает в приведённых здесь листингах.</p>
 </header>
 
 <dl class="glossary">
+<dt id="return-address">адрес возврата (return address)</dt><dd>Место, с которого функция продолжит работу, когда
+вызванная ею функция вернёт управление. Вызов кладёт его в регистр <code lang="en">ra</code>; функция, которая сама вызывает
+другие, сохраняет его в своём кадре стека. В этих программах это обычное целое число, а не мандат (глава 2).</dd>
 <dt id="link-address">адрес компоновки (link address)</dt><dd>Адрес, с которого при компоновке должен начинаться образ
-программы: здесь 0x10000. <code>pc</code> исключения минус начало кода в памяти плюс адрес компоновки дают адрес в таблице символов образа.</dd>
+программы: здесь 0x10000. Если из <code lang="en">pc</code> исключения вычесть начало кода в памяти и прибавить адрес
+компоновки, получится адрес в таблице символов образа.</dd>
 <dt id="addrspace">адресное пространство 200 (address space 200)</dt><dd>В промежуточном представлении компилятора —
 адресное пространство указателей-мандатов. Там находится каждый указатель на данные в программе для Capstone.</dd>
+<dt id="allocator">аллокатор (allocator)</dt><dd>Код библиотеки, который выдаёт память в куче (<code lang="en">malloc</code>) и принимает её обратно (<code lang="en">free</code>). На Capstone он ещё и задаёт границы мандата на объект в куче и завершает
+время жизни объекта.</dd>
+<dt id="padding">байты выравнивания (padding)</dt><dd>Неиспользуемые байты: их оставляет компилятор, чтобы выровнять
+данные в кадре стека или в структуре, или аллокатор, когда округляет запрос вверх. Переполнение, которое попадает только
+в такие байты, видимых последствий не имеет (программы <a class="prog-ref" href="bugs.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a> и <a class="prog-ref" href="bugs.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a> на x86-64).</dd>
+<dt id="dangling">висячий указатель (dangling pointer)</dt><dd>Указатель, в котором всё ещё лежит адрес объекта с закончившимся временем жизни: после <code lang="en">free</code> (программа <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a>) или после возврата из его функции (программа <a class="prog-ref" href="bugs.html#p07" title="07-use-after-return · Использование после возврата">07</a>).</dd>
 <dt id="lifetime">время жизни (lifetime)</dt><dd>Для объекта в куче — период от его выделения до вызова
-<code>free</code> для него; мандатом на такой объект можно пользоваться только в этот период. Время жизни буфера на стеке в C заканчивается, когда его функция возвращает управление, но в этом наборе инструментов мандат буфера в этот
-момент никто не отзывает (программа <a class="prog-ref" href="bugs.html#p09" title="09-use-after-return · Использование после возврата">09</a>).</dd>
+<code lang="en">free</code> для него; мандатом на такой объект можно пользоваться только в этот период. Время жизни буфера на стеке в C заканчивается, когда его функция возвращает управление, но в этом наборе инструментов мандат буфера в этот
+момент никто не отзывает (программа <a class="prog-ref" href="bugs.html#p07" title="07-use-after-return · Использование после возврата">07</a>).</dd>
 <dt id="bounds">границы (bounds)</dt><dd>Диапазон адресов, который охватывает мандат. Записывается как [base, end):
 base — первый байт, к которому мандат даёт обратиться, end — первый, к которому не даёт.</dd>
+<dt id="load-store">загрузка, запись (load, store)</dt><dd>Два вида обращения к памяти: загрузка читает память в регистр, запись записывает регистр в память. Capstone проверяет и то и другое по мандату, через который идёт обращение.
+Не путайте с запуском Linux (boot).</dd>
 <dt id="stack-protector">защита стека (stack protector)</dt><dd>Параметр компилятора
-(<code>-fstack-protector-strong</code>): рядом с буферами функции на стеке кладётся контрольное значение, и если при
-возврате из функции оно изменилось, программа аварийно завершается с сообщением «stack smashing detected». В записанной здесь сборке clang этот параметр выключен; с ним программа <a class="prog-ref" href="bugs.html#p04" title="04-stack-overflow · Переполнение буфера на стеке">04</a>, собранная clang, аварийно завершилась.</dd>
-<dt id="quarantine">карантин (quarantine)</dt><dd>ASan некоторое время не выдаёт освобождённую память повторно,
-чтобы устаревшие указатели попадали в отравленную (помеченную недоступной) память. С отключённым карантином об использовании после освобождения в программе <a class="prog-ref" href="bugs.html#p02" title="02-use-after-free · Использование после освобождения">02</a> отчёта не было (глава 5).</dd>
+(<code lang="en">-fstack-protector-strong</code>): рядом с буферами функции на стеке кладётся контрольное значение, и если при
+возврате из функции оно изменилось, программа аварийно завершается с сообщением «stack smashing detected». В записанной здесь сборке clang этот параметр выключен; с ним программа <a class="prog-ref" href="bugs.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a>, собранная clang, аварийно завершилась.</dd>
+<dt id="exception">исключение процессора (processor exception)</dt><dd>Процессор прерывает инструкцию, которую не может выполнить, например обращение, не разрешённое мандатом, и передаёт управление ядру; ядро записывает строку
+исключения и завершает программу (код завершения 139). Это не исключения C++ или Java.</dd>
+<dt id="stack-frame">кадр стека (stack frame)</dt><dd>Часть стека, которую занимает один вызов функции: её локальные
+переменные, сохранённые регистры и, если она вызывает другие функции, сохранённый адрес возврата. После возврата из функции этот участок занимают следующие вызовы.</dd>
+<dt id="quarantine">карантин (quarantine)</dt><dd>Период, в течение которого ASan держит освобождённую память отравленной
+(помеченной недоступной) и не выдаёт её повторно, чтобы устаревшие указатели попадали в такую память. С отключённым карантином об использовании после освобождения в программе <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a> отчёта не было (глава 5).</dd>
 <dt id="exit">код завершения 139 (exit status 139)</dt><dd>Так оболочка сообщает о программе, завершённой сигналом 11,
 SIGSEGV: 128 + 11. Код 134 — это 128 + 6, SIGABRT: программа аварийно завершила себя сама, как делает glibc, когда не проходит одна из её проверок.</dd>
 <dt id="control">контрольная программа (control program)</dt><dd>Заведомо исправная программа, которая запускается
-первой при каждой загрузке Linux (<code>smoke.dom</code>). Если она не возвращает ожидаемое значение (7), весь прогон
+первой при каждом запуске Linux (<code lang="en">smoke.dom</code>). Если она не возвращает ожидаемое значение (7), весь прогон
 получает VOID.</dd>
 <dt id="redzone">красная зона (redzone, guard bytes)</dt><dd>Байты, которые ASan размещает вокруг объектов и помечает как недоступные, чтобы переполнение, задевшее их, попало в отчёт. Индекс, который их перепрыгивает, в отчёт
-не попадает (программа <a class="prog-ref" href="bugs.html#p05" title="05-overflow-into-neighbour · Переполнение в соседний объект">05</a>).</dd>
+не попадает (программы <a class="prog-ref" href="bugs.html#p04" title="04-overflow-into-neighbour · Переполнение в соседний объект">04</a> и <a class="prog-ref" href="bugs.html#p10" title="10-overflow-between-locals · Переполнение между локальными массивами">10</a>).</dd>
 <dt id="cursor">курсор (cursor)</dt><dd>Адрес, на который мандат указывает сейчас. Арифметика его двигает; границы
 остаются на месте.</dd>
-<dt id="capability">мандат (capability)</dt><dd>Указатель, который несёт собственные границы, права и ссылку на время
-жизни своего объекта, а также тег, отмечающий его как подлинный. На Capstone так устроен каждый указатель на данные.
+<dt id="heap">куча (heap)</dt><dd>Память, которую программа запрашивает во время работы через <code lang="en">malloc</code> и возвращает через <code lang="en">free</code>; объект в ней живёт, пока его не освободят.</dd>
+<dt id="capability">мандат (capability)</dt><dd>Указатель, который несёт собственные границы и права, а также тег,
+который отличает его от обычных данных. На Capstone так устроен каждый указатель на данные, а мандат на объект в куче несёт ещё и ссылку на время жизни этого объекта. Такая ссылка — решение Capstone; в программном обеспечении CHERI, например в CheriBSD,
+временну́ю безопасность кучи обеспечивают карантин и проходы отзыва по памяти (глава 2).
 Не путайте с мандатным управлением доступом (mandatory access control, MAC): это другое понятие, и в учебнике оно не встречается.</dd>
+<dt id="image">образ программы (program image)</dt><dd>Программа в том виде, в каком она загружена в память: её код,
+константы и глобальные данные. Образы здесь скомпонованы с начальным адресом 0x10000 (см. адрес компоновки).</dd>
 <dt id="revoke">отзыв, отозвать (revocation, revoke)</dt><dd>Завершить время жизни объекта, чтобы с этого момента
-отклонялось обращение через любой мандат на него. На Capstone это делает <code>free</code>; возврат из функции —
+отклонялось обращение через любой мандат на него. На Capstone это делает <code lang="en">free</code>; возврат из функции —
 нет.</dd>
 <dt id="poisoned">отравленная память (poisoned memory)</dt><dd>Так ASan называет байты, которые его теневая память
 помечает недоступными: красные зоны и освобождённую память в карантине.</dd>
 <dt id="permissions">права (permissions)</dt><dd>Операции, которые мандат разрешает своему владельцу, например чтение
 или запись памяти. Права есть у каждого мандата; ни в одной программе учебника проверка прав не срабатывает.</dd>
+<dt id="prereg">предварительная регистрация (pre-registration)</dt><dd>Ожидаемый исход каждой программы, записанный и зафиксированный в репозитории до прогона на плате (<code lang="en">runs/2026-12-15/PREREG.md</code>).</dd>
 <dt id="cause">причина (cause)</dt><dd>Число в строке исключения, показывающее, какая проверка не прошла. В этом
 учебнике: 28 — выход за границы; 25 — мандат отозван; 24 — не мандат (у значения, используемого как указатель, нет
-действительного тега).</dd>
-<dt id="run-record">прогон, протокол (run, record)</dt><dd>Прогон — одно выполнение программ на одной машине (на Capstone — одна загрузка Linux). Протокол — сохранённый вывод прогона, в папке <code>runs/</code> репозитория; весь
+действительного тега). В открытом описании набора команд Capstone они названы «Capability out of bound» (28),
+«Invalid capability» (25) и «Unexpected operand type» (24).</dd>
+<dt id="addr-check">проверка адресов, проверка указателей (address check, pointer check)</dt><dd>Два способа
+проверить обращение. Проверка адресов спрашивает «можно ли обращаться к этому байту?» — так работает теневая память
+ASan; проверка указателей спрашивает «охватывает ли этот указатель этот байт?» — так работают границы мандата (их
+сравнивает глава 5).</dd>
+<dt id="run-record">прогон, протокол (run, record)</dt><dd>Прогон — одно выполнение программ на одной машине (на Capstone — один запуск Linux). Протокол — сохранённый вывод прогона, в папке <code lang="en">runs/</code> репозитория; весь
 вывод программ на этих страницах скопирован из протоколов.</dd>
 <dt id="provenance">происхождение указателя (provenance)</dt><dd>Откуда взялся указатель: из какого выделенного
-блока или мандата он получен, а вместе с этим — какие границы и права ему доступны. Мандат несёт своё происхождение с собой, целое число — нет (программа <a class="prog-ref" href="bugs.html#p08" title="08-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">08</a>).</dd>
+блока или мандата он получен, а вместе с этим — какие границы и права ему доступны. Мандат несёт своё происхождение с собой, целое число — нет (программа <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>).</dd>
 <dt id="recorded-model">ПРОТОКОЛ, МОДЕЛЬ (RECORDED, MODEL)</dt><dd>Пометки у значений в виджетах. ПРОТОКОЛ: значение
 скопировано из протокола. МОДЕЛЬ: оно выведено из правила машины, из исходного кода программы или из протокола похожего
 обращения, а не из прогона этой программы.</dd>
-<dt id="tag">тег (tag)</dt><dd>Бит, хранящийся рядом с каждым мандатом и отмечающий его как подлинный. У обычных данных
-действительного тега нет, поэтому их нельзя использовать как указатель (программа <a class="prog-ref" href="bugs.html#p08" title="08-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">08</a>: причина 24).</dd>
+<dt id="fault-line">строка исключения (fault line)</dt><dd>Строка, которую ядро записывает в журнал, когда процессор
+отклоняет обращение: причина, pc, адрес и то, куда загружен код программы (расшифровка — в главе 3). В QEMU есть ещё
+одна строка — собственная диагностика эмулятора, где названы регистр и границы мандата.</dd>
+<dt id="tag">тег (tag)</dt><dd>Бит, который отличает мандат от обычных данных. У обычных данных его нет, поэтому
+их нельзя использовать как указатель (программа <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>: причина 24). У отозванного мандата тег сохраняется: устаревший
+указатель программы <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a> отклонён с причиной 25, а не 24. В открытом
+описании набора команд Capstone сказано, что в каждой ячейке памяти лежит либо целое число, либо
+мандат и путать их нельзя. Не путайте с 4-битным тегом памяти Arm MTE (глава 0).</dd>
 <dt id="shadow">теневая память (shadow memory)</dt><dd>Карта ASan, показывающая, к каким байтам памяти можно
 обращаться: один теневой байт на каждые 8 байт.</dd>
+<dt id="exploit">эксплойт (exploit)</dt><dd>Входные данные или программа, которые используют ошибку, чтобы заставить
+программу сделать то, чего не задумывали её авторы, например перезаписать флаг или перехватить управление.</dd>
 <dt id="asan">AddressSanitizer (ASan)</dt><dd>Проверки, которые компилятор встраивает в программу, и библиотека
 времени выполнения; вместе они программно проверяют обращения к памяти с помощью теневой памяти, красных
 зон и карантина для освобождённой памяти.</dd>
+<dt id="cheri">CHERI</dt><dd>Capability Hardware Enhanced RISC Instructions — семейство архитектур с мандатами, в том числе
+CHERI-RISC-V и Arm Morello (глава 0). Capstone разделяет с ним мандаты с границами, но временем жизни распоряжается
+иначе (глава 2).</dd>
 <dt id="cincoffset">cincoffset, cincoffsetimm</dt><dd>Инструкции Capstone: сдвинуть курсор мандата на значение из регистра или на константу. Границы не сдвигаются.</dd>
 <dt id="dom">.dom</dt><dd>Расширение имени файла образа программы для Capstone, как его запускает загрузочный скрипт,
-например <code>smoke.dom</code> — контрольная программа. Строка ядра «… enters …, table …» отмечает запуск одного
+например <code lang="en">smoke.dom</code> — контрольная программа. Строка ядра «… enters …, table …» отмечает запуск одного
 образа.</dd>
 <dt id="edu">EDU_READY, EDU_SURVIVED, EDU_OK</dt><dd>Метки, которые печатают программы: прямо перед ошибкой, после того
-как прошли её, и в конце исправленной программы. Загрузочный скрипт добавляет <code>EDU_BEGIN</code>,
-<code>EDU_EXIT</code>, <code>EDU_FAULT</code> и после последней программы <code>EDU_DONE</code>.</dd>
+как прошли её, и в конце исправленной программы. Загрузочный скрипт добавляет <code lang="en">EDU_BEGIN</code>,
+<code lang="en">EDU_EXIT</code>, <code lang="en">EDU_FAULT</code> и после последней программы <code lang="en">EDU_DONE</code>.</dd>
 <dt id="fortify-source">_FORTIFY_SOURCE</dt><dd>Макрос, с которым glibc использует проверяющие версии некоторых
-библиотечных функций, например <code>strcpy</code>, когда компилятор знает размер приёмника; они аварийно завершают
+библиотечных функций, например <code lang="en">strcpy</code>, когда компилятор знает размер приёмника; они аварийно завершают
 программу с сообщением «buffer overflow detected». gcc из Ubuntu определяет его по умолчанию, записанная здесь сборка
-clang — нет. В сборке gcc проверяющая версия <code>strcpy</code> аварийно завершила
-программы <a class="prog-ref" href="bugs.html#p04" title="04-stack-overflow · Переполнение буфера на стеке">04</a> и <a class="prog-ref" href="bugs.html#p07" title="07-intra-object · Переполнение внутри структуры">07</a>.</dd>
+clang — нет. В сборке gcc проверяющая версия <code lang="en">strcpy</code> аварийно завершила
+программы <a class="prog-ref" href="bugs.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a> и <a class="prog-ref" href="bugs.html#p08" title="08-intra-object · Переполнение внутри структуры">08</a>.</dd>
 <dt id="fpga">FPGA-плата (FPGA board)</dt><dd>Плата с ПЛИС (FPGA) — микросхемой, логику которой можно
 перепрограммировать. Здесь в ПЛИС размещён процессор Capstone, так что программы выполняются на настоящей
 аппаратуре.</dd>
-<dt id="gp">gp</dt><dd>Регистр глобального указателя. На Capstone в нём лежит мандат на глобальные данные программы;
-из него компилятор получает мандаты для глобальных переменных и строковых констант (<code>scc</code>, затем
-<code>shrink</code>).</dd>
+<dt id="glibc">glibc</dt><dd>Библиотека C проекта GNU, обычная библиотека C в Linux; на машине x86-64 здесь — версии 2.39.
+Проверки аллокатора из главы 1 выполняют её <code lang="en">malloc</code> и <code lang="en">free</code>.</dd>
+<dt id="gp">gp</dt><dd>Регистр глобального указателя. На Capstone в нём лежит мандат на образ программы (её код, константы
+и глобальные данные);
+из него компилятор получает мандаты для глобальных переменных и строковых констант (<code lang="en">scc</code>, затем
+<code lang="en">shrink</code>).</dd>
 <dt id="ldc">ldc</dt><dd>Инструкция Capstone: загрузить из памяти в регистр мандат целиком (16 байт). Функция
-<code>main</code> программы <a class="prog-ref" href="bugs.html#p09" title="09-use-after-return · Использование после возврата">09</a> так загружает указатель, хранящийся в <code>saved</code>.</dd>
+<code lang="en">main</code> программы <a class="prog-ref" href="bugs.html#p07" title="07-use-after-return · Использование после возврата">07</a> так загружает указатель, хранящийся в <code lang="en">saved</code>.</dd>
 <dt id="movc">movc</dt><dd>Инструкция Capstone: скопировать мандат из одного регистра в другой вместе с границами.</dd>
+<dt id="musl">musl</dt><dd>Небольшая библиотека C для Linux. Программы для Capstone здесь скомпонованы с ней, так что её
+<code lang="en">malloc</code> и <code lang="en">free</code> — тот аллокатор, который задаёт границы в куче и отзывает объекты (глава 2).</dd>
 <dt id="pc">pc</dt><dd>Счётчик команд (program counter): адрес выполняемой инструкции. В строке исключения — адрес
 отклонённой инструкции.</dd>
-<dt id="qemu">QEMU</dt><dd>Эмулятор: программа, которая ведёт себя как процессор Capstone; здесь используется как
-вторая машина наряду с FPGA-платой.</dd>
+<dt id="qemu">QEMU</dt><dd>Эмулятор. Здесь на нём выполняется модель процессора Capstone — вторая машина наряду с FPGA-платой.</dd>
 <dt id="sb">sb, sd, lbu</dt><dd>Обычные загрузки и записи RISC-V: записать байт, записать 8 байт, загрузить байт. На Capstone в регистре с их адресом лежит мандат, и процессор проверяет обращение по нему.</dd>
 <dt id="scc">scc</dt><dd>Инструкция Capstone: получить из мандата новый с другим курсором, например мандат на адрес
-глобальной переменной из <code>gp</code>. Границы остаются границами исходного мандата.</dd>
+глобальной переменной из <code lang="en">gp</code>. Границы остаются границами исходного мандата.</dd>
 <dt id="shrink">shrink</dt><dd>Инструкция Capstone: сузить границы мандата до меньшего диапазона. Компилятор
 вставляет её для объектов на стеке и адресов глобальных переменных.</dd>
 <dt id="stc">stc</dt><dd>Инструкция Capstone: записать мандат целиком (16 байт) из регистра в память — так функция
 сохраняет регистры на стеке.</dd>
 <dt id="stpcpy">stpcpy</dt><dd>Процедура библиотеки C, которая в этих программах выполняет копирование для
-<code>strcpy</code>. Отклонённые записи в 04 и 06 находятся в ней.</dd>
+<code lang="en">strcpy</code>. Отклонённые записи в 02 и 03 находятся в ней.</dd>
 <dt id="tcache">tcache</dt><dd>Кэш glibc для недавно освобождённых небольших блоков, которые она выдаёт снова в первую
-очередь: на x86-64 программа <a class="prog-ref" href="bugs.html#p02" title="02-use-after-free · Использование после освобождения">02</a> получила для bob адрес счёта alice. Его дешёвая проверка двойного освобождения
-аварийно завершила программу <a class="prog-ref" href="bugs.html#p03" title="03-double-free · Двойное освобождение">03</a> («free(): double free detected in tcache 2»); двойное освобождение она пропускает, если
+очередь: на x86-64 программа <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a> получила для bob адрес счёта alice. Его дешёвая проверка двойного освобождения
+аварийно завершила программу <a class="prog-ref" href="bugs.html#p06" title="06-double-free · Двойное освобождение">06</a> («free(): double free detected in tcache 2»); двойное освобождение она пропускает, если
 между двумя вызовами free блок успели выдать снова.</dd>
 <dt id="verdicts">VOID, PASS, FAIL</dt><dd>Вердикты проверяющей программы. PASS: программа повела себя так, как
-предсказывает таблица ожиданий; для 07 и 09 это значит, что она не была остановлена. FAIL: не так. VOID: всему прогону
-нельзя доверять, потому что контрольная программа не вернула 7 или в протоколе нет строки
-<code>EDU_DONE</code>.</dd>
+предсказывает таблица ожиданий; для 07 и 08 это значит, что она не была остановлена. FAIL: не так. VOID: всему прогону
+нельзя доверять, потому что контрольная программа не вернула 7 или в протоколе нет строки <code lang="en">EDU_DONE</code>.</dd>
 </dl>
 
 <nav class="pager" aria-label="Предыдущая и следующая страницы"><a class="prev" href="instructors.html"><small>Назад</small>Для преподавателей</a></nav>
@@ -133,10 +173,9 @@ clang — нет. В сборке gcc проверяющая версия <cod
 <footer><div class="wrap">
 <p>Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing, NUS за предоставленный к ним доступ.</p>
 <p lang="en">This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
-<p>Все программы, протоколы и инструменты, стоящие за этими страницами, лежат в
-<a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Вывод программ скопирован из записанных прогонов, а не набран вручную.
-На этих страницах префикс журнала ядра показан как <code>capstone:</code>, префикс загрузочного скрипта
-<code>EDU_FAULT:&lt;program&gt;:</code> убран из строк исключений, а отчёты ASan сокращены: идентификаторы процессов и локальные пути заменены. Программы, исходные тексты и протоколы приведены в оригинале, на английском.
+<p>Все программы, протоколы и инструменты, стоящие за этими страницами, лежат в <a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Вывод программ скопирован из записанных прогонов, а не набран вручную.
+На этих страницах префикс журнала ядра показан как <code lang="en">capstone:</code>, префикс загрузочного скрипта
+<code lang="en">EDU_FAULT:&lt;program&gt;:</code> убран из строк исключений, а отчёты ASan сокращены: идентификаторы процессов и локальные пути заменены. Программы, исходные тексты и протоколы приведены в оригинале, на английском.
 <a href="../index.html">Английская версия</a> — основная. <a href="../v1/index.html">Первая версия этого учебника</a> сохранена без изменений.
 Текст и схемы: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; код: MIT
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">лицензия</a>).</p>

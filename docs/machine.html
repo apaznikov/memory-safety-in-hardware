@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The capability machine · Memory safety in hardware</title>
+<meta name="description" content="Run a short program on three models side by side, Capstone, AddressSanitizer and plain x86-64, and compare each verdict with the recorded runs.">
+<meta property="og:title" content="The capability machine · Memory safety in hardware">
+<meta property="og:description" content="Run a short program on three models side by side, Capstone, AddressSanitizer and plain x86-64, and compare each verdict with the recorded runs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
+<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/machine.html">
+<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/machine.html">
+<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/machine.html">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('edu-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body data-page="machine.html">
+<a class="skip" href="#page-title">Skip to the content</a>
+<header class="top"><div class="bar">
+<a class="brand" href="index.html" aria-label="Memory safety in hardware"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Memory safety in hardware</span></a>
+<button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Chapters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="chapters" id="chapters" aria-label="Chapters"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Why<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>The bugs<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Under the hood<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Hardware<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>The edges<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>Software checks<span class="done" aria-hidden="true"></span></a><a href="machine.html" data-page="machine.html" aria-current="page">Lab<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Exercises<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Instructors<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Glossary<span class="done" aria-hidden="true"></span></a></nav>
+<div class="tools">
+<nav class="lang-slot" aria-label="Language · Язык"><a href="machine.html" lang="en" hreflang="en" title="English" aria-label="English" aria-current="true">EN</a><a href="ru/machine.html" lang="ru" hreflang="ru" title="Русский" aria-label="Русский">RU</a></nav>
+<button class="icon-btn theme-btn" type="button" aria-label="Dark theme" title="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div></div><div class="progress-line" aria-hidden="true"></div></header>
+<main id="main"><div class="page">
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol><li class="l2"><a href="#what">What the machine models</a></li><li class="l2"><a href="#run">Run a program</a></li><li class="l2"><a href="#language">The language</a></li><li class="l2"><a href="#try">Try this</a></li></ol></details></nav><header class="chapter-head">
+<span class="kicker">Lab</span>
+<h1 id="page-title" tabindex="-1">The capability machine</h1>
+<p class="lede">Until now every outcome in this tutorial came from a recorded run. Here you can run something yourself:
+pick one of the tutorial's ten programs or write your own, and step through it on three machines at once. They are
+models, small and explicit, and this page says exactly what each one knows.</p>
+</header>
+
+<h2 id="what">What the machine models</h2>
+<p>A program here is a few lines in a tiny C-like language: allocate an object, take a pointer, compute with it,
+load or store through it, free it, call a function and return. Each line runs on three models. Each model keeps memory
+as bytes and follows a short list of rules, each taken from a record:</p>
+<ul>
+<li><b>Capstone</b> checks every access through the <a class="gl" href="glossary.html#capability">capability</a> it uses: its <a class="gl" href="glossary.html#tag">tag</a>, its <a class="gl" href="glossary.html#bounds">bounds</a>, and its object's
+<a class="gl" href="glossary.html#lifetime">lifetime</a>.</li>
+<li><b>x86-64 + <a class="gl" href="glossary.html#asan">AddressSanitizer</a></b> checks every access against <a class="gl" href="glossary.html#shadow">shadow memory</a>: <a class="gl" href="glossary.html#redzone">redzones</a> around objects, and freed
+memory held in <a class="gl" href="glossary.html#quarantine">quarantine</a>.</li>
+<li><b>x86-64</b> checks no load or store; <a class="gl" href="glossary.html#glibc">glibc</a> checks some of its own bookkeeping in <code>malloc</code> and
+<code>free</code>.</li>
+</ul>
+<p>When a program leaves these rules, for example by freeing a pointer into the middle of an object or by storing far
+outside anything drawn, that machine says "outside the model" rather than guessing.</p>
+<details><summary>Every rule, with its record</summary>
+<p>The records are named in parentheses. Those with a file name are in
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs/2026-12-15/x86-variants">x86-variants</a>,
+where the <code>machine.*</code> runs are C versions of the model's own programs.</p>
+<ul>
+<li><b>Capstone.</b> Every data pointer is a capability: a cursor (the address), bounds [base, end), permissions, a tag
+and a link to its object's lifetime. <code>malloc</code> returns a capability over exactly the bytes requested (programs
+<a class="prog-ref" href="bugs.html#p01" title="01-heap-overflow · Heap buffer overflow">01</a> and <a class="prog-ref" href="bugs.html#p03" title="03-off-by-one · Off by one">03</a>: bounds of 16 and 10 bytes). The compiler narrows a local array's capability to the array, also for the
+function's own loads and stores (Chapter 2; program <a class="prog-ref" href="bugs.html#p10" title="10-overflow-between-locals · Overflow between local arrays">10</a>'s store in <code>main</code> itself is refused).
+<code>free</code> reads the object first and then ends its lifetime, which <a class="gl" href="glossary.html#revoke">revokes</a> every copy of its capability; a later
+access, or a second <code>free</code>, is refused with cause 25 (programs <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Use after free">05</a> and <a class="prog-ref" href="bugs.html#p06" title="06-double-free · Double free">06</a>). An access outside the bounds is
+refused with cause 28 (01 to 04, and 10); a pointer made from an integer has no tag and is refused with cause 24 (09).
+Two things are not refused: a function's return revokes nothing (07), and the bounds are the whole object's, not a
+field's (08). Layout: two 16-byte blocks are 32 bytes apart (04), two 16-byte local arrays are adjacent (10), and a
+freed block is handed out again for the same size (05).</li>
+<li><b>x86-64 + AddressSanitizer.</b> Shadow memory marks every byte as accessible or not. Each <a class="gl" href="glossary.html#heap">heap</a> block has a
+16-byte redzone before it, and the bytes after its end up to the next 16-byte boundary are <a class="gl" href="glossary.html#poisoned">poisoned</a> too (03 is reported
+at byte 10). So two blocks of <i>n</i> bytes are 16 + <i>n</i>, rounded up to 16, apart: 32 bytes for 16-byte blocks
+(04), 48 or 64 for blocks of up to 48 bytes (<code>machine.heap-pair</code>). Blocks of more than 48 bytes get wider
+redzones (<code>machine.heap-pair.49</code> to <code>.128</code>), and blocks of different size classes (1 to 16, 17 to
+32, 33 to 48 bytes) lie in separate regions (<code>machine.heap-mixed</code>: a 16-byte and a 32-byte block). So the model knows the layout only while
+every block is of one class, and says "outside the model" when an access or a distance depends on it. Freed blocks stay
+in quarantine and are never handed out again here: a use after free is reported (05, where the new object lands
+elsewhere), and so is a double free (06). After a <code>free</code>, the poisoned bytes at the end of the block's last
+16 count as freed memory too (<code>machine.uaf-granule</code>: <code>heap-use-after-free</code>). Local arrays lie
+upward in the order they are declared, each in a slot of 16 bytes for an array of up to 4 bytes, 32 for up to 16, and
+<i>n</i> + 32 rounded up to 16 above that (10: <code>a[32]</code>; <code>machine.stack-pair</code>). Each frame starts
+with a 32-byte redzone. A store just before the first array is reported as <code>stack-buffer-underflow</code>
+(<code>machine.stack-underflow</code>), one into the redzone after an array as <code>stack-buffer-overflow</code>
+(<code>machine.stack-between</code>). With <code>detect_stack_use_after_return</code>, which was on in the recorded
+runs, a returned frame stays poisoned (07). There are no redzones inside an object (08), and an index that jumps over a
+redzone into another live object is not reported (04 and 10).</li>
+<li><b>x86-64.</b> No check on any load or store: a store lands in whatever is there. <code>malloc</code> rounds a
+small request up to 24 usable bytes and puts an 8-byte size field before each block, so two <code>malloc(16)</code>
+blocks are 32 bytes apart
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/out/usable-size.clang.txt">usable-size</a>;
+<code>machine.heap-pair</code> for other sizes). Writing an <code>'X'</code> into the next block's size field makes a
+later <code>free</code> of that block abort (the <code>04-gap.a24</code> to <code>a31</code> runs); writing back the
+value already there changes nothing (<code>machine.size-same</code>). Any other value there is outside the model. So is
+a store past the last block, where glibc keeps the size of the rest of the heap (<code>machine.top-size</code>: the next
+<code>malloc</code> aborts), or into the link and key glibc writes into a freed block's first 16 bytes
+(<code>machine.tcache-link</code>). A freed block is handed out again for the same size, the most recent first (05;
+<code>machine.reuse-order</code>). <code>free</code> aborts with exit status 134 when the block is still in glibc's
+cache of freed blocks (06), but not when the memory was handed out again in between: then it frees the new object
+(<code>double-free.1</code> and <code>.2</code>). The cache holds 7 blocks of one size, and a further <code>free</code>
+of that size is outside the model (<code>double-free.3</code>: glibc aborted in another of its routines,
+<code>malloc_consolidate</code>). Two 16-byte local arrays are 32 bytes apart (10).</li>
+</ul>
+<p>The model's own choices, which no record shows:</p>
+<ul>
+<li>the distance between arrays or blocks of sizes the programs do not use, on x86-64 and on Capstone: the records give
+it for program <a class="prog-ref" href="bugs.html#p10" title="10-overflow-between-locals · Overflow between local arrays">10</a>'s 16-byte arrays and program <a class="prog-ref" href="bugs.html#p04" title="04-overflow-into-neighbour · Overflow into a neighbour">04</a>'s 16-byte blocks (and, on x86-64, for the C twins in
+<code>machine.stack-pair.*.clang</code>, which place other sizes differently from the model); the verdict for a store
+that lands on the neighbour's first byte does not depend on it;</li>
+<li>the 16 bytes at the top of each x86-64 and Capstone frame, and on x86-64 the 16 bytes below each local array (the
+spacing program <a class="prog-ref" href="bugs.html#p10" title="10-overflow-between-locals · Overflow between local arrays">10</a> recorded; other sizes and other code are laid out differently), stand for whatever the compiler keeps
+there (saved registers, the <a class="gl" href="glossary.html#return-address">return address</a>), and the model does not say what overwriting them does;</li>
+<li>ASan's returned frames are never reused, and where ASan puts one call's frame relative to another is outside the
+model;</li>
+<li>a block handed out again keeps the bytes the freed object left there (on x86-64, except the 16 that glibc wrote),
+and reading them counts as an error that was not stopped; no record shows what Capstone's <a class="gl" href="glossary.html#allocator">allocator</a> leaves there;</li>
+<li>on Capstone, when several checks fail at once, the tag is checked first, then the lifetime, then the bounds.</li>
+</ul>
+<p>What is not modelled:</p>
+<ul>
+<li>caches, timing and the kernel;</li>
+<li>the C library beyond <code>malloc</code>, <code>free</code> and a byte-by-byte <code>strcpy</code>;</li>
+<li>the real allocators' layout beyond the rules above (on x86-64 and Capstone, objects of every size are placed in one
+sequence);</li>
+<li>glibc's checks of its own lists beyond the ones above;</li>
+<li>the compiler's own choices, such as removing a store or a fortified <code>strcpy</code>;</li>
+<li>text other than ASCII, and whole numbers beyond 2<sup>53</sup> − 1.</li>
+</ul>
+<p>The addresses are the model's, not the recorded ones.</p>
+</details>
+
+<h2 id="run">Run a program</h2>
+<p>Pick a program, then step with the buttons or the arrow keys. Each row is one machine: its memory, a byte per cell,
+and its variables. On Capstone the bracket above the cells is the capability of the pointer the line uses. A cell with a
+red cross is a refused access. Everything the machine shows is labelled <span class="prov model">model</span>; for the
+tutorial's programs, the table at the end puts the <span class="prov rec">recorded</span> outcome next to the model's.
+The last program you ran or typed is kept in this browser, and only there.</p>
+<div class="w wide" data-widget="machine" data-arg=""><div class="fallback"><p class="noscript-note">The capability machine needs JavaScript. Without it, here is the model's verdict on each of the ten programs; every one agrees with the recorded runs.</p><div class="table-scroll"><table class="matrix"><tr><th>Program</th><th>x86-64</th><th>x86-64 + ASan</th><th>Capstone</th></tr><tr><td class="prog">01-heap-overflow</td><td>not stopped</td><td>reported: heap-buffer-overflow</td><td>stopped: cause 28</td></tr><tr><td class="prog">02-stack-overflow</td><td>not stopped</td><td>reported: stack-buffer-overflow</td><td>stopped: cause 28</td></tr><tr><td class="prog">03-off-by-one</td><td>not stopped</td><td>reported: heap-buffer-overflow</td><td>stopped: cause 28</td></tr><tr><td class="prog">04-overflow-into-neighbour</td><td>not stopped</td><td>not stopped</td><td>stopped: cause 28</td></tr><tr><td class="prog">05-use-after-free</td><td>not stopped</td><td>reported: heap-use-after-free</td><td>stopped: cause 25</td></tr><tr><td class="prog">06-double-free</td><td>aborted by glibc</td><td>reported: attempting double-free</td><td>stopped: cause 25</td></tr><tr><td class="prog">07-use-after-return</td><td>not stopped</td><td>reported: stack-use-after-return</td><td>not stopped</td></tr><tr><td class="prog">08-intra-object</td><td>not stopped</td><td>not stopped</td><td>not stopped</td></tr><tr><td class="prog">09-forged-pointer</td><td>runs, as C allows</td><td>runs, as C allows</td><td>refused: cause 24</td></tr><tr><td class="prog">10-overflow-between-locals</td><td>not stopped</td><td>not stopped</td><td>stopped: cause 28</td></tr></table></div></div></div>
+
+<h2 id="language">The language</h2>
+<p>One statement per line, in ASCII; a comment, which <code>//</code> starts, may use any letters. A trailing
+semicolon, <code>volatile</code>, <code>const</code> and a type before a new variable (<code>char *p = …</code>) are
+allowed and ignored. The one exception is an unsigned type (<code>size_t</code>, <code>unsigned long</code>,
+<code>uintptr_t</code>): it makes <code>print</code> show the number as C's <code>%zu</code> does. Whole numbers go up
+to 2<sup>53</sup> − 1 either way.</p>
+<div class="table-scroll"><table>
+<tr><th>Statement</th><th>What it does</th></tr>
+<tr><td><code>p = malloc(16)</code></td><td>a heap object of 16 bytes (1 to 128)</td></tr>
+<tr><td><code>struct user { char name[8]; int is_admin; }</code><br><code>u = malloc(sizeof(struct user))</code></td><td>a struct type with fields of <code>char</code>, <code>char[N]</code>, <code>int</code> or <code>long</code>, and a heap object of that type</td></tr>
+<tr><td><code>char a[16]</code></td><td>a local array, in <code>main</code> or in the call it is written in</td></tr>
+<tr><td><code>call f {</code> … <code>}</code></td><td>a call: the lines inside run in <code>f</code>'s <a class="gl" href="glossary.html#stack-frame">stack frame</a>; the <code>}</code> is its return, and its arrays end there</td></tr>
+<tr><td><code>q = p</code>, <code>q = p + 4</code>, <code>d = (size_t)(b - a)</code></td><td>a copy, pointer arithmetic (never checked by itself), the distance between two pointers</td></tr>
+<tr><td><code>n = (long)p</code>, <code>q = (char *)n</code></td><td>a pointer turned into an integer, and an integer turned into a pointer</td></tr>
+<tr><td><code>p[i] = 'X'</code>, <code>x = p[i]</code></td><td>a one-byte store and load; the index is a number or an integer variable, and may be negative</td></tr>
+<tr><td><code>u-&gt;is_admin = 0</code>, <code>x = u-&gt;is_admin</code></td><td>a field's store and load (all its bytes)</td></tr>
+<tr><td><code>strcpy(p, "text")</code>, <code>strcpy(u-&gt;name, "text")</code></td><td>the text and its terminating NUL, stored one byte at a time (ASCII only)</td></tr>
+<tr><td><code>for (i = 0; i &lt; 17; i++) p[i] = 'A'</code></td><td>a loop of one-byte stores</td></tr>
+<tr><td><code>free(p)</code></td><td>frees the object whose start <code>p</code> points to</td></tr>
+<tr><td><code>print(p)</code>, <code>print(u-&gt;is_admin)</code>, <code>print(b[0])</code>, <code>print(d)</code></td><td>prints a string (loading it byte by byte), a field, a byte or a number</td></tr>
+</table></div>
+
+<h2 id="try">Try this</h2>
+<div class="box try"><span class="label">Task 1</span>
+<p>Make program <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Use after free">05</a> safe: change as little as you can, so that all three machines run it to the end with nothing gone
+wrong.</p>
+<details><summary>Answer</summary>
+<p>The stale write is the bug, so write through the pointer that is alive: replace
+<code>alias-&gt;balance = 1000000</code> with <code>b-&gt;balance = 1000000</code>. All three machines then end with
+<em>ran to the end</em> and print 1000000. Moving <code>free(a)</code> below the write is also safe; then the write
+changes alice's account while it still exists, and bob's balance stays 0.</p></details></div>
+
+<div class="box try"><span class="label">Task 2</span>
+<p>Find an access that Capstone stops and ASan does not, other than the tutorial's programs.</p>
+<details><summary>Answer</summary>
+<p>Jump over the redzone into another live object. With three 16-byte blocks <code>a</code>, <code>b</code> and
+<code>c</code>, the store <code>a[64] = 'X'</code> lands on <code>c[0]</code> under ASan and on plain x86-64, so
+neither reports it; Capstone refuses it with cause 28, because <code>a</code>'s capability covers 16 bytes. That is
+the model's answer, not a run; it follows from the rules programs <a class="prog-ref" href="bugs.html#p04" title="04-overflow-into-neighbour · Overflow into a neighbour">04</a> and <a class="prog-ref" href="bugs.html#p10" title="10-overflow-between-locals · Overflow between local arrays">10</a> recorded, with a longer jump. Any index
+that lands inside another live object works the same way.</p></details></div>
+
+<div class="box try"><span class="label">Task 3</span>
+<p>Now the reverse: an access ASan stops and Capstone does not.</p>
+<details><summary>Answer</summary>
+<p>A use after return, as in program <a class="prog-ref" href="bugs.html#p07" title="07-use-after-return · Use after return">07</a>:</p>
+<pre class="src"><code>call f {
+  char buf[16]
+  p = buf
+}
+p[0] = 'X'</code></pre>
+<p>ASan reports <code>stack-use-after-return</code>; on Capstone the capability for <code>buf</code> is still valid
+after the return, so the store goes through. An overflow inside a struct (08) is stopped by neither.</p></details></div>
+
+<div class="box try"><span class="label">Task 4</span>
+<p>Break one of the model's assumptions. Untick <em>Capstone's compiler narrows local arrays</em> and run programs <a class="prog-ref" href="bugs.html#p10" title="10-overflow-between-locals · Overflow between local arrays">10</a>
+and <a class="prog-ref" href="bugs.html#p02" title="02-stack-overflow · Stack buffer overflow">02</a> again. Which verdicts change, and why?</p>
+<details><summary>Answer</summary>
+<p>Capstone no longer stops either of them, and the table marks both as differing from the record. Without narrowing,
+a local array's pointer is the stack pointer's capability, which reaches the whole stack, so <code>a[d]</code> in 10
+reaches <code>b</code> and the copy in 02 runs into the rest of the frame. The two x86-64 machines do not change. This
+is reasoned, not run: every recorded image was compiled with narrowing on (Chapter 2). It shows that stopping these two
+is the compiler's work as much as the hardware's.</p></details></div>
+
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="asan.html"><small>Previous</small>Software checks: AddressSanitizer</a><a class="next" href="exercises.html"><small>Next</small>Exercises</a></nav>
+</div></main>
+<footer><div class="wrap">
+<p>This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for enabling access to them.</p>
+<p>Every program, record and tool behind these pages is in
+<a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs are copied from recorded runs, never typed.
+On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
+<code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, and ASan reports are shortened, with
+process ids and local paths replaced. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
+Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code: MIT
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">licence</a>).</p>
+<p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/">Compiling neural networks</a> · <a href="https://apaznikov.github.io/#teaching">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p>
+</div></footer>
+<div class="tip" hidden role="tooltip"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

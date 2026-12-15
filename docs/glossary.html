@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glossary · Memory safety in hardware</title>
-<meta name="description" content="Every term the tutorial uses, in one place.">
+<meta name="description" content="The tutorial&#x27;s terms, in one place.">
 <meta property="og:title" content="Glossary · Memory safety in hardware">
-<meta property="og:description" content="Every term the tutorial uses, in one place.">
+<meta property="og:description" content="The tutorial&#x27;s terms, in one place.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
 <link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/glossary.html">
 <link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/glossary.html">
@@ -16,84 +16,122 @@
 <link rel="stylesheet" href="site.css">
 </head>
 <body data-page="glossary.html">
-<a class="skip" href="#main">Skip to the content</a>
+<a class="skip" href="#page-title">Skip to the content</a>
 <header class="top"><div class="bar">
-<a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Memory safety in hardware</span></a>
+<a class="brand" href="index.html" aria-label="Memory safety in hardware"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Memory safety in hardware</span></a>
 <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Chapters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<nav class="chapters" id="chapters" aria-label="Chapters"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Why<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>The bugs<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Under the hood<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Hardware<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>The edges<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>Software checks<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Exercises<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Instructors<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html" aria-current="page">Glossary<span class="done" aria-hidden="true"></span></a></nav>
+<nav class="chapters" id="chapters" aria-label="Chapters"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Why<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>The bugs<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Under the hood<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Hardware<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>The edges<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>Software checks<span class="done" aria-hidden="true"></span></a><a href="machine.html" data-page="machine.html">Lab<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Exercises<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Instructors<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html" aria-current="page">Glossary<span class="done" aria-hidden="true"></span></a></nav>
 <div class="tools">
-<nav class="lang-slot" aria-label="Language · Язык"><a href="glossary.html" lang="en" hreflang="en" title="English" aria-current="true">EN</a><a href="ru/glossary.html" lang="ru" hreflang="ru" title="Русский">RU</a></nav>
-<button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme" title="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+<nav class="lang-slot" aria-label="Language · Язык"><a href="glossary.html" lang="en" hreflang="en" title="English" aria-label="English" aria-current="true">EN</a><a href="ru/glossary.html" lang="ru" hreflang="ru" title="Русский" aria-label="Русский">RU</a></nav>
+<button class="icon-btn theme-btn" type="button" aria-label="Dark theme" title="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 </div></div><div class="progress-line" aria-hidden="true"></div></header>
 <main id="main"><div class="page">
 <header class="chapter-head">
 <span class="kicker">Reference</span>
-<h1>Glossary</h1>
+<h1 id="page-title" tabindex="-1">Glossary</h1>
 <p class="lede">The tutorial's terms, in one place. Where an entry describes an instruction, it says what the
 instruction does in the listings shown here.</p>
 </header>
 
 <dl class="glossary">
+<dt id="addr-check">address check, pointer check</dt><dd>Two ways to check an access. An address check asks "may
+this byte be accessed?", as ASan's shadow memory does; a pointer check asks "may this pointer reach this byte?", as a
+capability's bounds do (Chapter 5 compares them).</dd>
 <dt id="addrspace">address space 200</dt><dd>In the compiler's intermediate representation, the address space of
 capability pointers. Every data pointer in a Capstone program lives there.</dd>
-<dt id="asan">AddressSanitizer (ASan)</dt><dd>Checks that the compiler inserts into a program, plus a run-time
-library, which together check memory accesses in software, using shadow memory, redzones and a quarantine for freed
-memory.</dd>
+<dt id="asan">AddressSanitizer (ASan)</dt><dd>Compiler-inserted checks plus a run-time library that together check
+memory accesses in software, using shadow memory, redzones and a quarantine for freed memory.</dd>
+<dt id="allocator">allocator</dt><dd>The library code that hands out heap memory (<code>malloc</code>) and takes it
+back (<code>free</code>). On Capstone it also sets a heap capability's bounds and ends its object's lifetime.</dd>
 <dt id="bounds">bounds</dt><dd>The range of addresses a capability may reach, written [base, end): base is the first
 byte it may reach, end the first byte it may not.</dd>
-<dt id="capability">capability</dt><dd>A pointer that carries its own bounds, permissions and a link to its object's
-lifetime, plus a tag that marks it as genuine. On Capstone every data pointer is one.</dd>
+<dt id="capability">capability</dt><dd>A pointer that carries its own bounds and permissions, plus a tag that marks
+it as a capability rather than plain data. On Capstone every data pointer is one, and a capability for a heap object also carries a link
+to that object's lifetime. That link is Capstone's design; CHERI software such as CheriBSD gets heap temporal
+safety from quarantine and revocation sweeps instead (Chapter 2).</dd>
 <dt id="cause">cause</dt><dd>The number in a fault line that says which check failed. In this tutorial: 28, out of
-bounds; 25, revoked; 24, not a capability (the value used as a pointer has no valid tag).</dd>
+bounds; 25, revoked; 24, not a capability (the value used as a pointer has no valid tag). The public Capstone ISA
+reference names them "Capability out of bound" (28), "Invalid capability" (25) and "Unexpected operand type" (24).</dd>
+<dt id="cheri">CHERI</dt><dd>Capability Hardware Enhanced RISC Instructions: a family of capability architectures,
+among them CHERI-RISC-V and Arm Morello (Chapter 0). Capstone shares its bounded capabilities and handles lifetimes
+differently (Chapter 2).</dd>
 <dt id="cincoffset">cincoffset, cincoffsetimm</dt><dd>Capstone instructions: move a capability's cursor by a register
 or by a constant. The bounds do not move.</dd>
 <dt id="control">control program</dt><dd>A known-good program run first in every boot (<code>smoke.dom</code>). If it
 does not return its expected value (7), the whole run is VOID.</dd>
 <dt id="cursor">cursor</dt><dd>The address a capability currently points at. Arithmetic moves it; the bounds stay.</dd>
-<dt id="dom">.dom</dt><dd>The file name ending of a Capstone program image as the boot script runs it, for example
+<dt id="dangling">dangling pointer</dt><dd>A pointer that still holds the address of an object whose lifetime
+has ended: after <code>free</code> (program <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Use after free">05</a>) or after its function returned (program <a class="prog-ref" href="bugs.html#p07" title="07-use-after-return · Use after return">07</a>).</dd>
+<dt id="dom">.dom</dt><dd>The file-name extension of a Capstone program image as the boot script runs it, for example
 <code>smoke.dom</code>, the control program. The kernel's line "… enters …, table …" marks one image starting.</dd>
 <dt id="edu">EDU_READY, EDU_SURVIVED, EDU_OK</dt><dd>Markers the programs print: just before the bug, after getting past
 it, and at the end of a fixed program. The boot script adds <code>EDU_BEGIN</code>, <code>EDU_EXIT</code>,
 <code>EDU_FAULT</code> and, after the last program, <code>EDU_DONE</code>.</dd>
 <dt id="exit">exit status 139</dt><dd>The shell's report for a program killed by signal 11, SIGSEGV: 128 + 11. Exit
 status 134 is 128 + 6, SIGABRT: a program that aborted itself, as glibc does when one of its checks fails.</dd>
+<dt id="exploit">exploit</dt><dd>An input or a program that uses a bug to make software do what its authors did
+not intend, such as overwrite a flag or take over its control flow.</dd>
+<dt id="fault-line">fault line</dt><dd>The line the kernel logs when the processor refuses an access: the cause,
+the pc, the address, and where the program's code was loaded (Chapter 3 decodes it). In QEMU a second line, the
+emulator's own diagnostic, also names the register and the capability's bounds.</dd>
 <dt id="fortify-source">_FORTIFY_SOURCE</dt><dd>A macro that makes glibc use checking versions of some library
 functions, such as <code>strcpy</code>, when the compiler knows the destination's size; they abort with "buffer
 overflow detected". Ubuntu's gcc defines it by default; the clang build recorded here did not. In the gcc build, its
-checking <code>strcpy</code> aborted programs <a class="prog-ref" href="bugs.html#p04" title="04-stack-overflow · Stack buffer overflow">04</a> and <a class="prog-ref" href="bugs.html#p07" title="07-intra-object · Overflow inside a struct">07</a>.</dd>
+checking <code>strcpy</code> aborted programs <a class="prog-ref" href="bugs.html#p02" title="02-stack-overflow · Stack buffer overflow">02</a> and <a class="prog-ref" href="bugs.html#p08" title="08-intra-object · Overflow inside a struct">08</a>.</dd>
 <dt id="fpga">FPGA board</dt><dd>A circuit board carrying an FPGA, a chip whose logic can be reprogrammed. Here the
 FPGA holds a Capstone processor, so the programs run on real hardware.</dd>
-<dt id="gp">gp</dt><dd>The global pointer register. On Capstone it holds a capability for the program's global data;
-the compiler derives capabilities for globals and string constants from it (<code>scc</code>, then
-<code>shrink</code>).</dd>
-<dt id="ldc">ldc</dt><dd>Capstone instruction: load a whole capability (16 bytes) from memory into a register. Program <a class="prog-ref" href="bugs.html#p09" title="09-use-after-return · Use after return">09</a>'s <code>main</code> uses it to load the pointer kept in <code>saved</code>.</dd>
+<dt id="glibc">glibc</dt><dd>The GNU C library, the usual C library on Linux: version 2.39 on the x86-64 machine
+here. Its <code>malloc</code> and <code>free</code> make the allocator checks of Chapter 1.</dd>
+<dt id="gp">gp</dt><dd>The global pointer register. On Capstone it holds a capability for the program's image (its
+code, constants and global data); the compiler derives capabilities for globals and string constants from it
+(<code>scc</code>, then <code>shrink</code>).</dd>
+<dt id="heap">heap</dt><dd>Memory a program asks for at run time with <code>malloc</code> and gives back with
+<code>free</code>; an object there lives until it is freed.</dd>
+<dt id="ldc">ldc</dt><dd>Capstone instruction: load a whole capability (16 bytes) from memory into a register. Program <a class="prog-ref" href="bugs.html#p07" title="07-use-after-return · Use after return">07</a>'s <code>main</code> uses it to load the pointer kept in <code>saved</code>.</dd>
 <dt id="lifetime">lifetime</dt><dd>For a heap object, the period from its allocation to the <code>free</code> that
-releases it; a capability for it is usable only during it. A stack buffer's lifetime in C ends when its function
-returns, but on this toolchain nothing revokes its capability then (program <a class="prog-ref" href="bugs.html#p09" title="09-use-after-return · Use after return">09</a>).</dd>
+releases it; a capability for it is usable only during that period. A stack buffer's lifetime in C ends when its function
+returns, but on this toolchain nothing revokes its capability then (program <a class="prog-ref" href="bugs.html#p07" title="07-use-after-return · Use after return">07</a>).</dd>
 <dt id="link-address">link address</dt><dd>The address a program image is built to start at: 0x10000 here. A
 fault's <code>pc</code>, minus the start of the code in memory, plus the link address, gives the address in the
 image's symbol table.</dd>
+<dt id="load-store">load, store</dt><dd>The two kinds of memory access: a load reads memory into a register, a
+store writes a register to memory. Capstone checks both against the capability they go through.</dd>
 <dt id="movc">movc</dt><dd>Capstone instruction: copy a capability from one register to another, bounds and all.</dd>
+<dt id="musl">musl</dt><dd>A small C library for Linux. The Capstone programs here are linked with it, so its
+<code>malloc</code> and <code>free</code> are the allocator that sets heap bounds and revokes (Chapter 2).</dd>
+<dt id="padding">padding</dt><dd>Bytes left unused, by the compiler to align data in a stack frame or a struct, or by
+the allocator when it rounds a request up. An overflow that lands only in padding changes nothing visible (programs
+<a class="prog-ref" href="bugs.html#p01" title="01-heap-overflow · Heap buffer overflow">01</a> and <a class="prog-ref" href="bugs.html#p02" title="02-stack-overflow · Stack buffer overflow">02</a> on x86-64).</dd>
 <dt id="pc">pc</dt><dd>Program counter: the address of the instruction being executed. In a fault line, the address of
 the refused instruction.</dd>
 <dt id="permissions">permissions</dt><dd>The operations a capability allows its holder, such as reading or
 writing memory. They are part of every capability; none of this tutorial's programs fails a permission check.</dd>
 <dt id="poisoned">poisoned memory</dt><dd>ASan's word for bytes that its shadow memory marks as not accessible:
 redzones and freed memory in quarantine.</dd>
+<dt id="prereg">pre-registration</dt><dd>The expected outcome of every program, written down and committed before
+the board run (<code>runs/2026-12-15/PREREG.md</code>).</dd>
+<dt id="exception">processor exception</dt><dd>The processor stopping an instruction it cannot complete, such as an
+access a capability does not allow, and handing control to the kernel, which logs a fault line and kills the program
+(exit status 139). Not the exceptions of C++ or Java.</dd>
+<dt id="image">program image</dt><dd>A program as it is loaded into memory: its code, constants and global data. The
+images here are linked to start at 0x10000 (see link address).</dd>
 <dt id="provenance">provenance</dt><dd>Where a pointer came from: the allocation, or the capability, it was derived
 from, and with it the bounds and permissions it may use. A capability carries its provenance; an integer does not
-(program <a class="prog-ref" href="bugs.html#p08" title="08-forged-pointer · A pointer rebuilt from an integer (legal C)">08</a>).</dd>
-<dt id="qemu">QEMU</dt><dd>An emulator: a program that behaves like the Capstone processor, used here as a second
-machine beside the FPGA board.</dd>
-<dt id="quarantine">quarantine</dt><dd>ASan does not hand freed memory out again for a while, so stale pointers hit
-poisoned memory. With the quarantine switched off, program <a class="prog-ref" href="bugs.html#p02" title="02-use-after-free · Use after free">02</a>'s use after free was not reported (Chapter 5).</dd>
+(program <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a>).</dd>
+<dt id="qemu">QEMU</dt><dd>An emulator. Here it runs a model of the Capstone processor, as a second machine beside
+the FPGA board.</dd>
+<dt id="quarantine">quarantine</dt><dd>The period during which ASan keeps freed memory poisoned and does not hand it
+out again, so stale pointers hit poisoned memory. With the quarantine switched off, program <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Use after free">05</a>'s use after free was not reported (Chapter 5).</dd>
 <dt id="recorded-model">RECORDED, MODEL</dt><dd>The badges on widget values. RECORDED: the value is copied from a
 record. MODEL: it follows from the machine's rule, the program's source, or a recorded run of a similar access, not from
 this program's own run.</dd>
 <dt id="redzone">redzone (guard bytes)</dt><dd>Bytes ASan places around objects and marks as not accessible, so that
-an overflow running into them is reported. An index that jumps over them is not (program <a class="prog-ref" href="bugs.html#p05" title="05-overflow-into-neighbour · Overflow into a neighbour">05</a>).</dd>
-<dt id="revoke">revoke, revocation</dt><dd>End an object's lifetime, so every capability for it is refused from then
-on. On Capstone <code>free</code> does it; returning from a function does not.</dd>
+an overflow running into them is reported. An index that jumps over them is not (programs <a class="prog-ref" href="bugs.html#p04" title="04-overflow-into-neighbour · Overflow into a neighbour">04</a> and <a class="prog-ref" href="bugs.html#p10" title="10-overflow-between-locals · Overflow between local arrays">10</a>).</dd>
+<dt id="return-address">return address</dt><dd>Where a function continues once the function it called returns.
+The call puts it in register <code>ra</code>; a function that calls others saves it in its stack frame. In these
+programs it is a plain integer, not a capability (Chapter 2).</dd>
+<dt id="revoke">revoke, revocation</dt><dd>End an object's lifetime, so every access through a capability for it is
+refused from then on. On Capstone <code>free</code> does it; returning from a function does not.</dd>
 <dt id="run-record">run, record</dt><dd>A run is one execution of the programs on one machine (on Capstone, one boot).
 A record is a run's saved output, under <code>runs/</code> in the repository; every program output on these pages is
 copied from one.</dd>
@@ -105,19 +143,25 @@ capability for a global's address from <code>gp</code>. The bounds stay those of
 bytes.</dd>
 <dt id="shrink">shrink</dt><dd>Capstone instruction: narrow a capability's bounds to a smaller range. The compiler inserts
 it for stack objects and global addresses.</dd>
+<dt id="stack-frame">stack frame</dt><dd>The part of the stack one function call uses: its local variables, saved
+registers and, if it calls other functions, the saved return address. Later calls reuse it once the function
+returns.</dd>
 <dt id="stack-protector">stack protector</dt><dd>A compiler option (<code>-fstack-protector-strong</code>) that puts a
-check value next to a function's stack buffers and aborts with "stack smashing detected" if it has changed when the
-function returns. Off in the clang build recorded here; with it, program <a class="prog-ref" href="bugs.html#p04" title="04-stack-overflow · Stack buffer overflow">04</a> built by clang aborted.</dd>
+guard value next to a function's stack buffers and aborts with "stack smashing detected" if it has changed when the
+function returns. Off in the clang build recorded here; with it, program <a class="prog-ref" href="bugs.html#p02" title="02-stack-overflow · Stack buffer overflow">02</a> built by clang aborted.</dd>
 <dt id="stc">stc</dt><dd>Capstone instruction: store a whole capability (16 bytes) from a register to memory, as a function does when it saves registers on the stack.</dd>
 <dt id="stpcpy">stpcpy</dt><dd>The C library routine that does the copying for <code>strcpy</code> in these
-programs. The refused stores of 04 and 06 are inside it.</dd>
-<dt id="tag">tag</dt><dd>A bit kept beside every capability, marking it as genuine. Ordinary data has no valid tag, so
-it cannot be used as a pointer (program <a class="prog-ref" href="bugs.html#p08" title="08-forged-pointer · A pointer rebuilt from an integer (legal C)">08</a>: cause 24).</dd>
+programs. The refused stores of 02 and 03 are inside it.</dd>
+<dt id="tag">tag</dt><dd>The bit that marks a value as a capability rather than plain data. Plain data has none, so
+it cannot be used as a pointer (program <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a>: cause 24). A revoked capability keeps its tag: program <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Use after free">05</a>'s stale pointer
+is refused with cause 25, not 24. The public Capstone ISA reference says that each memory location
+holds either an integer or a capability and that the two may not be confused. Not the same
+thing as Arm MTE's 4-bit memory tag (Chapter 0).</dd>
 <dt id="tcache">tcache</dt><dd>glibc's cache of recently freed small blocks, which it hands out again first: program
-<a class="prog-ref" href="bugs.html#p02" title="02-use-after-free · Use after free">02</a> got alice's address back for bob on x86-64. Its cheap double-free check aborted program <a class="prog-ref" href="bugs.html#p03" title="03-double-free · Double free">03</a> ("free(): double free
+<a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Use after free">05</a> got alice's address back for bob on x86-64. Its cheap double-free check aborted program <a class="prog-ref" href="bugs.html#p06" title="06-double-free · Double free">06</a> ("free(): double free
 detected in tcache 2"); it misses a double free when the block was handed out again in between.</dd>
-<dt id="verdicts">VOID, PASS, FAIL</dt><dd>The grader's verdicts. PASS: the program behaved as the expected table
-predicts, which for 07 and 09 means it was not stopped. FAIL: it did not. VOID: the whole run cannot be trusted,
+<dt id="verdicts">VOID, PASS, FAIL</dt><dd>The grader's verdicts. PASS: the program behaved as the table of expected
+outcomes predicts, which for 07 and 08 means it was not stopped. FAIL: it did not. VOID: the whole run cannot be trusted,
 because the control program did not return 7 or the log has no <code>EDU_DONE</code> line.</dd>
 </dl>
 
