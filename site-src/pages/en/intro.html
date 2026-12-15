@@ -119,8 +119,9 @@ experimental superscalar CHERI-ARM processor (based on the Neoverse N1), SoC, an
 code is defined in the <a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming
 Guide</a> (2020): it "utilizes CHERI capabilities for all memory accesses – including loads, stores, and instruction
 fetches", and in CHERI C/C++ "return addresses" are among the pointers "implemented using capabilities" (§1.1, §3).
-Capstone is described in the paper "Capstone: A Capability-based Foundation for Trustless Secure Memory Access"
-(32nd USENIX Security Symposium, 2023) and in its public
+Capstone is described in the paper
+<a href="https://www.usenix.org/conference/usenixsecurity23/presentation/yu-jason">"Capstone: A Capability-based Foundation for Trustless Secure Memory
+Access"</a> (32nd USENIX Security Symposium, 2023) and in its public
 <a href="https://github.com/project-starch/capstone-spec">ISA reference</a>. Both also define capability kinds this
 tutorial does not discuss, such as linear capabilities, which give their holder exclusive access to a region of
 memory. MTE's tag and
