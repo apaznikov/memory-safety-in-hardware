@@ -281,6 +281,54 @@
       return { rec: false, note: W.t('sc_p_rule_' + k) };
     }
 
+    /* ---- the recorded Capstone image, run in the emulator (EMULATED): with the value as its argument where the
+       program takes one (01's count, 02's name), else only as recorded. Never while Capstone is covered. ---- */
+    var emuCache = {};
+    function emuArgs(v) {
+      if (SP.emu === 'count') return [String(v)];
+      if (SP.emu === 'name') return [new Array(+v + 1).join('A')];   /* 0 letters: an empty argument, not none */
+      return String(v) === recV.cap ? [] : null;
+    }
+    function ensureEmu() {
+      var v = state.v, args = emuArgs(v);
+      if (!state.shown || !W.emuRun || !E.emu || args === null || emuCache[v]) return;
+      emuCache[v] = { pending: true };
+      var job = { name: P, args: args }, mut = root.getAttribute('data-emu-mutant');   /* set only by the tests */
+      if (mut) job.mutant = mut;
+      W.emuRun(job).then(function (msg) {
+        emuCache[v] = { msg: msg };
+        root.setAttribute('data-emu', v);
+        if (state.v === v) draw();
+      });
+    }
+    function emuLine(fr) {
+      var v = state.v, args = emuArgs(v), c = emuCache[v];
+      if (args === null || !c) return null;
+      var lead = SP.emu ? W.t('sc_emu_arg', { a: SP.emu === 'name' ? W.t('sc_emu_name', { n: v }) : v }) : W.t('sc_emu_rec');
+      var box = W.el('p', { class: 'sc-emu' }, [W.el('span', { class: 'prov emu', text: W.t('emulated') }), ' ' + lead + ': ']);
+      if (c.pending) { box.appendChild(document.createTextNode(W.t('sc_emu_running'))); return box; }
+      root.setAttribute('data-emu', v);   /* the tests wait on it */
+      if (c.msg.error) { box.appendChild(document.createTextNode(c.msg.error)); box.classList.add('sc-emu-error'); return box; }
+      var r = c.msg.result, an = NAME(SP.anchor), mk = state.data.m.cap, mr = mk.result, ms = mr.status;
+      var eo = r.kind === 'fault' ? { stop: true, cause: r.cause, off: r.fault && r.fault.cap && r.fault.cap.tag ? parseInt(r.fault.address, 16) - parseInt(r.fault.cap.base, 16) : null }
+        : r.kind === 'exit' ? { stop: false, status: r.status } : null;
+      var text = !eo ? W.t('sc_emu_other', { k: r.kind }) : eo.stop ? W.t(eo.off !== null ? 'sc_v_cap' : 'sc_v_cap_free', { c: eo.cause, at: fmtOff(eo.off, an) })
+        : W.t('sc_emu_exit', { s: eo.status });
+      box.appendChild(document.createTextNode(text + ' · '));
+      var mOff = null;
+      if (ms && ms.kind === 'cause') { var A = at('cap', last()); mOff = A.bad ? A.bad.addr - mk.base : null; }
+      var same = !eo || mr.verdict === 'unknown' ? null
+        : eo.stop ? (!!ms && ms.kind === 'cause' && ms.code === eo.cause && (eo.off === null || mOff === null || eo.off === mOff))
+          : (!ms && eo.status === 0);
+      if (same === null) box.appendChild(document.createTextNode(W.t('sc_emu_nomodel')));
+      else if (same) { box.appendChild(document.createTextNode(W.t('sc_emu_agrees'))); box.classList.add('sc-emu-agrees'); }
+      else {
+        box.appendChild(document.createTextNode(W.t('sc_emu_differs', { m: modelVerdict(at('cap', last())).text })));
+        box.classList.add('sc-emu-differs');
+      }
+      return box;
+    }
+
     /* ---- the pieces ---- */
     var ctl = null, ctlOut = null, ctlBox = null, ticks = null;
     var code = W.el('pre', { class: 'src excerpt sc-code', 'aria-label': W.t('sc_code_aria') });
@@ -342,7 +390,7 @@
       backBtn.addEventListener('click', function () { if (off(backBtn)) return; stop(); go(state.frame - 1); say(); });
       stepBtn.addEventListener('click', function () { if (off(stepBtn)) return; stop(); go(state.frame + 1); say(); });
       endBtn.addEventListener('click', function () { if (off(endBtn)) return; stop(); go(last()); say(); });
-      document.addEventListener('edu-predictions', function () { if (!state.shown && predicted()) { state.shown = true; draw(); } });
+      document.addEventListener('edu-predictions', function () { if (!state.shown && predicted()) { state.shown = true; draw(); ensureEmu(); } });
       window.addEventListener('beforeprint', function () { stop(); go(last()); });
       var rt = null;
       window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 120); });
@@ -350,6 +398,7 @@
       for (var d = root.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.addEventListener('toggle', function () { draw(); });
       state.shown = predicted();
       state.data = compute(state.v);
+      ensureEmu();
       if (ctl && ctl.type === 'range') ctl.value = state.v;
       if (W.reduced) go(last());
       else {
@@ -373,6 +422,7 @@
       state.v = String(v);
       state.data = compute(state.v);
       go(last());
+      ensureEmu();
       if (announce) say();
     }
     function go(fr) { state.frame = Math.max(0, Math.min(last(), fr)); draw(); }
@@ -668,6 +718,8 @@
         var note = W.el('p', { class: 'sc-pnote' }, [p.note]);
         if (p.src) note.appendChild(W.el('span', null, [' ', W.el('a', { href: REPO + p.src, text: p.src.split('/').pop() })]));
         if (out) rows.appendChild(note);
+        var em = k === 'cap' && out ? emuLine(fr) : null;
+        if (em) rows.appendChild(em);
       });
     }
     function mini(A) {
@@ -689,7 +741,7 @@
       cover.innerHTML = '';
       if (state.shown) return;
       var btn = W.el('button', { class: 'btn', type: 'button', text: W.t('sc_show') });
-      btn.addEventListener('click', function () { state.shown = true; draw(); say(); var r = rows.querySelector('[data-m="asan"]'); if (r) r.focus(); });
+      btn.addEventListener('click', function () { state.shown = true; draw(); ensureEmu(); say(); var r = rows.querySelector('[data-m="asan"]'); if (r) r.focus(); });
       cover.appendChild(W.el('p', null, [W.t(SP.grid ? 'sc_cover' : 'sc_cover_ask') + ' ', btn]));
     }
     /* the live region: the outcomes, said once per reader action */

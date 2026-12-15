@@ -200,6 +200,7 @@ def main():
         test_nav(b)
         test_resume(b)
         test_scene(b)
+        test_scene_emu(b)
         b.close()
     print(f'{len(fails)} failure(s)')
     return 1 if fails else 0
@@ -688,6 +689,71 @@ def test_scene(b):
     sw = pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')
     check(sw[0] <= sw[1] and pg.locator('.w[data-widget=scene].scene-closed').count() == 0,
           f'scenes at 390 px, all open: no horizontal page scroll (scrollWidth {sw[0]})')
+    ctx.close()
+
+
+def test_scene_emu(b):
+    """The Capstone line of every scene runs the recorded image in the emulator (EMULATED): 01 and 02 with every value
+    of their control as the argument, the others as recorded. Each run must agree with the model's Capstone verdict and
+    stop offset. Positive control: the emulator's nobounds mutant must show a disagreement, with the model's verdict."""
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/bugs.html')
+    pg.wait_for_timeout(300)
+    E = pg.evaluate('window.EDU')
+    SC = E['scenes']['scenes']
+    pg.evaluate("""() => { const p = {}; for (const r of window.EDU.matrix) for (let j = 0; j < 3; j++) p[r.prog + ':' + j] = 'caught';
+        localStorage.setItem('edu-predictions', JSON.stringify(p)); }""")
+    pg.reload()
+    pg.wait_for_timeout(300)
+    for q in pg.locator('.quiz[data-quiz] .opt[data-right="1"]').all():
+        q.click()
+    pg.evaluate('() => document.querySelectorAll("main details").forEach(d => d.open = true)')
+    pg.wait_for_timeout(200)
+    for _ in range(20):
+        if not pg.locator('.w[data-widget=scene] .sc-gate .btn').count():
+            break
+        pg.locator('.w[data-widget=scene] .sc-gate .btn').first.click()
+    for _ in range(20):
+        if not pg.locator('.w[data-widget=scene] .sc-cover .btn').count():
+            break
+        pg.locator('.w[data-widget=scene] .sc-cover .btn').first.click()
+    def emu_state(w, v):
+        w.page.wait_for_function('([w, v]) => w.getAttribute("data-emu") === v', arg=[w.element_handle(), v], timeout=20000)
+        return (w.locator('.sc-emu.sc-emu-agrees').count(), w.locator('.sc-emu.sc-emu-differs').count(), w.locator('.sc-emu').text_content())
+    bad, runs = [], 0
+    for P, sp in SC.items():
+        w = pg.locator(f'.w[data-widget=scene][data-arg^="{P}"]')
+        vals = sp['values'] if sp['emu'] else [sp['rec']['cap']]
+        for v in vals:
+            if sp['control']['kind'] in ('count', 'length', 'index'):
+                w.locator('input[type=range]').fill(v)
+            elif sp['control']['kind'] == 'choice':
+                w.locator(f'.sc-choice [data-v="{v}"]').click()
+            try:
+                ok, differ, text = emu_state(w, v)
+            except Exception as e:
+                bad.append((P, v, 'no result', str(e)[:60]))
+                continue
+            runs += 1
+            if ok != 1 or differ:
+                bad.append((P, v, text))
+    check(not bad and runs == sum(len(sp['values']) if sp['emu'] else 1 for sp in SC.values()),
+          f'scene: the recorded Capstone images, {runs} runs (01 and 02 over their whole range), agree with the model ({bad[:3]})')
+    ctx.close()
+    # the positive control: a mutant emulator without bounds checks must show a disagreement
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/bugs.html')
+    pg.wait_for_timeout(300)
+    w = pg.locator('.w[data-widget=scene][data-arg^="01-"]')
+    w.evaluate('w => w.setAttribute("data-emu-mutant", "nobounds")')
+    pg.locator('.quiz[data-quiz="q01-x86"] .opt[data-right="1"]').click()
+    w.locator('.sc-cover .btn').click()
+    rec = SC['01-heap-overflow']['rec']['cap']
+    _, differ, text = emu_state(w, rec)
+    check(differ == 1 and E['i18n']['sc_emu_differs'].split('{')[0] in text,
+          f'scene: with the nobounds mutant the Capstone line shows both and flags the disagreement ({text[:90]})')
     ctx.close()
 
 

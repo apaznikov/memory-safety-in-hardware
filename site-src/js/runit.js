@@ -24,6 +24,37 @@
     return diff;
   }
 
+  /* W.emuRun(job): run a recorded image in a worker shared by every caller on the page (the memory scenes), one job at a
+     time. job = {name, args, mutant?}; resolves to the worker's answer ({result} or {error}). */
+  var shared = null, queue = [], busyJob = null, sseq = 0;
+  function pump() {
+    if (busyJob || !queue.length) return;
+    busyJob = queue.shift();
+    var X = W.EDU.emu;
+    try {
+      if (location.protocol === 'file:') throw new Error(W.t('emu_needs_http'));
+      if (!shared) {
+        shared = new Worker(X.dir + 'emu/emu.js');
+        shared.onmessage = function (e) { if (busyJob && e.data.id === busyJob.job.id) finish(e.data); };
+        shared.onerror = function (e) { finish({ error: e.message || 'worker error' }); };
+      }
+      busyJob.timer = setTimeout(function () { if (shared) { shared.terminate(); shared = null; } finish({ error: W.t('emu_timeout', { s: TIMEOUT_S }) }); }, TIMEOUT_S * 1000);
+      shared.postMessage(busyJob.job);
+    } catch (e) { finish({ error: String(e.message || e) }); }
+  }
+  function finish(msg) {
+    var b = busyJob;
+    busyJob = null;
+    if (b) { clearTimeout(b.timer); b.resolve(msg); }
+    pump();
+  }
+  W.emuRun = function (job) {
+    return new Promise(function (resolve) {
+      queue.push({ job: Object.assign({ id: 's' + (++sseq) }, job), resolve: resolve });
+      pump();
+    });
+  };
+
   W.register('emu', function (root, only) {
     var E = W.EDU, X = E.emu;
     if (!X) throw new Error('no emulator data');

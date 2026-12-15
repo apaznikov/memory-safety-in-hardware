@@ -622,5 +622,14 @@
   "sc_cover": "ASan and Capstone are covered: the grid at the end of this chapter asks you to predict them for this program. Fill in those two cells first, or",
   "sc_cover_ask": "ASan and Capstone are covered: decide what you expect first, or",
   "sc_narr_cover": "ASan and Capstone stay covered until you predict them for this program in the grid at the end of this chapter.",
-  "sc_narr_cover_ask": "ASan and Capstone stay covered until you ask to see them."
+  "sc_narr_cover_ask": "ASan and Capstone stay covered until you ask to see them.",
+  "sc_emu_arg": "the recorded image with argument {a}",
+  "sc_emu_name": "{n} letters A",
+  "sc_emu_rec": "the recorded image, run here",
+  "sc_emu_running": "running…",
+  "sc_emu_exit": "ran to the end, exit status {s}",
+  "sc_emu_other": "stopped: {k}",
+  "sc_emu_agrees": "the same as the model",
+  "sc_emu_differs": "differs from the model, which says: {m}",
+  "sc_emu_nomodel": "the model does not follow the program this far"
 }

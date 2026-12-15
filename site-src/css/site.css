@@ -1009,3 +1009,6 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
   .sc-left { display: contents; }
   .sc-code { order: 1; } .sc-n { order: 2; } .sc-right { order: 3; } .sc-narr { order: 4; }
 }
+.sc-emu { margin: -2px 0 8px 10px; font-size: .8rem; color: var(--ink-2); }
+.sc-emu.sc-emu-differs { color: var(--refuse); font-weight: 600; }
+.sc-emu.sc-emu-error { color: var(--warn); }
