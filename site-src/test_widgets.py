@@ -400,9 +400,9 @@ def test_nav(b):
     ctx = b.new_context()
     pg = ctx.new_page()
     pg.goto(f'{BASE}/asan.html')
-    check(pg.locator('.pager .next').get_attribute('href') == 'machine.html', 'pager: Chapter 5 leads to the lab')
-    pg.goto(f'{BASE}/machine.html')
-    check(pg.locator('.pager .next').get_attribute('href') == 'exercises.html', 'pager: the lab leads to Chapter 6')
+    check(pg.locator('.pager .next').get_attribute('href') == 'exercises.html', 'pager: Chapter 5 leads to the exercises')
+    pg.goto(f'{BASE}/exercises.html')
+    check(pg.locator('.pager .next').get_attribute('href') == 'machine.html', 'pager: the exercises lead to the labs')
     ctx.close()
 
 
