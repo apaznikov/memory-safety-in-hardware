@@ -977,6 +977,8 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
 .sc-row.covered .tag { grid-column: 3; grid-row: 1; justify-self: end; }
 .sc-row.covered { cursor: default; opacity: .8; grid-template-columns: 8.5em minmax(60px, 1fr) auto; }
 .sc-row.covered .tag { white-space: nowrap; }
+.sc-transport { flex-wrap: wrap; }
+.sc-reset { margin-left: auto; }
 .sc-mini { width: 100%; height: 14px; display: block; }
 .sc-mini-q { font: 700 .9rem "JetBrains Mono", monospace; color: var(--muted); text-align: center; border: 1px dashed var(--line); border-radius: 4px; height: auto; }
 .sc-m { fill: var(--panel); stroke: var(--cell-line); stroke-width: .6; }
@@ -1007,6 +1009,7 @@ h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var(--ink)); 
   .sc-row.covered { grid-template-columns: 1fr auto; }
   .sc-row.covered .sc-mini-q { grid-column: 1 / -1; grid-row: 2; }
   .sc-row.covered .tag { grid-column: 2; grid-row: 1; }
+  .sc-reset { margin-left: 0; }
   .sc-code { font-size: 11.5px; }
   .sc-code .sc-chip:not(.hot) { display: none; }
   .sc-transport .sc-word { display: none; }

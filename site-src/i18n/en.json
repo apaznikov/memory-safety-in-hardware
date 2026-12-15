@@ -650,5 +650,7 @@
   "sc_w_asan": "{r} ({a}) at {at}, exit status {s}",
   "sc_w_asan_noat": "{r} ({a}), exit status {s}",
   "sc_w_fault": "cause {c} at {at}",
-  "sc_w_fault_noat": "cause {c}"
+  "sc_w_fault_noat": "cause {c}",
+  "sc_reset": "Start over",
+  "sc_reset_aria": "Start over: the first step, the recorded value, x86-64 drawn"
 }

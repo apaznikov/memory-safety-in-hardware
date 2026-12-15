@@ -349,6 +349,7 @@
     var backBtn = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('prev_step') }, ['← ', W.el('span', { class: 'sc-word', text: W.t('back') })]);
     var stepBtn = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('next_step') }, [W.el('span', { class: 'sc-word', text: W.t('step') }), ' →']);
     var endBtn = W.el('button', { class: 'btn', type: 'button', 'aria-label': W.t('mc_to_end') }, [W.el('span', { class: 'sc-word', text: W.t('mc_to_end') }), ' ⇥']);
+    var resetBtn = W.el('button', { class: 'btn sc-reset', type: 'button', 'aria-label': W.t('sc_reset_aria') }, [W.el('span', { 'aria-hidden': 'true', text: '↺ ' }), W.t('sc_reset')]);
     var narr = W.el('div', { class: 'narr sc-narr' });
     var figure = W.el('div', { class: 'mem sc-fig', 'data-label': W.t('sc_title') });
     var ptrs = W.el('p', { class: 'sc-ptrs' });
@@ -394,7 +395,7 @@
     }
     function build() {
       var cbox = buildControl();
-      var left = W.el('div', { class: 'sc-left' }, [code, cbox, W.el('div', { class: 'controls sc-transport' }, [playBtn, backBtn, stepBtn, endBtn]), narr]);
+      var left = W.el('div', { class: 'sc-left' }, [code, cbox, W.el('div', { class: 'controls sc-transport' }, [playBtn, backBtn, stepBtn, endBtn, resetBtn]), narr]);
       var right = W.el('div', { class: 'sc-right' }, [figure, ptrs, rows, cover]);
       body.appendChild(W.el('div', { class: 'sc-grid' }, [left, right]));
       body.appendChild(live);
@@ -403,6 +404,7 @@
       backBtn.addEventListener('click', function () { if (off(backBtn)) return; stop(); go(state.frame - 1); say(); });
       stepBtn.addEventListener('click', function () { if (off(stepBtn)) return; stop(); go(state.frame + 1); say(); });
       endBtn.addEventListener('click', function () { if (off(endBtn)) return; stop(); go(last()); say(); });
+      resetBtn.addEventListener('click', startOver);
       document.addEventListener('edu-predictions', function () { if (!state.shown && predicted()) { state.shown = true; draw(); ensureEmu(); } });
       window.addEventListener('beforeprint', function () { stop(); go(last()); });
       var rt = null;
@@ -423,6 +425,19 @@
           io.observe(figure);
         } else go(last());
       }
+    }
+    /* Start over: step 0, the recorded value, the first machine drawn. What the reader has opened (the scene, the
+       machines shown) stays open. */
+    function startOver() {
+      stop();
+      state.v = recV.x86;
+      if (ctl && ctl.type === 'range') ctl.value = state.v;
+      state.sel = 'x86';
+      state.data = compute(state.v);
+      go(0);
+      ensureEmu();
+      say();
+      resetBtn.focus();
     }
     function predicted() {
       if (!SP.grid) return false;

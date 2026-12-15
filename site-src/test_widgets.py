@@ -644,6 +644,17 @@ def test_scene(b):
     check(w.locator('.sc-nval').text_content() == str(int(recN) + 1), 'scene 01: ArrowRight on the slider writes one byte more')
     said = w.locator('[aria-live]').text_content()
     check(all(I[k] in said for k in ('m_x86', 'm_asan', 'm_cap')), f'scene 01: the live region names every machine ({said[:80]})')
+    # Start over: a moved scene goes back to step 0, the recorded value and x86-64, and stays open and shown
+    w.locator('input[type=range]').fill('25')
+    w.locator('button.sc-row[data-m="cap"]').click()
+    tr = w.locator('.sc-transport .btn')
+    tr.nth(1).click()
+    w.locator('.sc-reset').click()
+    st = w.evaluate('''w => [w.querySelector('input[type=range]').value, (w.querySelector('.sc-row[aria-pressed="true"]') || {}).dataset.m,
+        w.querySelectorAll('.sc-transport .btn')[1].getAttribute('aria-disabled'), w.classList.contains('scene-closed'),
+        w.querySelectorAll('button.sc-row').length, document.activeElement === w.querySelector('.sc-reset')]''')
+    check(st == [recN, 'x86', 'true', False, 3, True],
+          f'scene 01: Start over returns to step 0, n = {recN} and x86-64, keeps the scene open and the machines shown, keeps focus ({st})')
     # 02: the recorded crash wins over the model's "not stopped", and says so
     w = pg.locator('.w[data-widget=scene][data-arg^="02-"]')
     w.locator('input[type=range]').fill('40')
