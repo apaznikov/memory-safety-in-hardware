@@ -1,6 +1,6 @@
 <section class="hero-v2 wide" style="max-width:1120px">
 <span class="kicker">An interactive tutorial</span>
-<h1>Memory safety <span class="glow">in&nbsp;hardware</span></h1>
+<h1>Memory safety <span class="glow">with hardware capabilities</span></h1>
 <p class="lede">Ten short C programs, nine with a classic memory error and one legal one, run on an ordinary machine and on a processor where
 every data pointer carries its own bounds and a pointer to a heap object also carries that object's lifetime. The
 hardware refuses any access outside them. Some of the bugs break neither rule, and the chapters show which.
@@ -86,6 +86,18 @@ argument, the text says what it does. Chapter 2 has a short guide to reading the
 <li>It helps if you have seen how these bugs become an exploit: an overflow that overwrites a neighbouring object, a
 dangling pointer that ends up pointing at a new object. If not, <a href="intro.html">Chapter 0</a> introduces them.</li>
 <li>You need nothing installed. Every program output shown is a recorded one, every widget runs in your browser, and
-the grader checks the recorded logs. To run the programs yourself you need the Capstone toolchain and emulator (see
-<a href="instructors.html">For instructors</a>); the x86-64 runs need only Linux and clang.</li>
+the grader checks the recorded logs. To run the programs yourself, see <a href="machine.html#lab3">Lab 3</a>; the x86-64 runs need only
+Linux and clang.</li>
 </ul>
+
+<h2 id="author">Author</h2>
+<div class="author-card">
+<img src="img/author.webp" alt="Alexey Paznikov" width="120" height="160" loading="lazy">
+<div><p class="author-name">Alexey Paznikov</p>
+<p>Author of this tutorial: its programs, recorded runs, text and widgets.
+<a href="https://apaznikov.github.io/">apaznikov.github.io</a></p></div>
+</div>
+
+<h2 id="thanks">Acknowledgements</h2>
+<p>This tutorial was developed with the help of AI tools (Claude). We thank the NUS School of Computing for access to
+them through its educational grants.</p>

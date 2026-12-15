@@ -137,7 +137,7 @@
     rows.forEach(function (r) {
       var tr = W.el('tr', null, W.el('th', { class: 'prog', scope: 'row' }, [W.el('span', { text: r.prog.slice(0, 2) + ' \u00b7 ' + r.title })]));
       [0, 1, 2].forEach(function (j) {
-        var key = r.prog + ':' + j, b = W.el('button', { type: 'button' });
+        var key = r.prog + ':' + j, b = W.el('button', { type: 'button', 'data-key': key });   /* the memory scenes jump here */
         paint(b, r, j, preds[key]);
         b.addEventListener('click', function () {
           var v = preds[key] === undefined ? 'caught' : preds[key] === 'caught' ? 'missed' : undefined;

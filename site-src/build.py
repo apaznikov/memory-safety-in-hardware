@@ -46,10 +46,11 @@ import scenes as SC       # noqa: E402
 ROOT = HERE.parent
 OUT = ROOT / 'docs'
 REPO = 'https://github.com/apaznikov/memory-safety-in-hardware'
-ACK = ('This material was developed with the help of AI tools (Claude); we thank the School of Computing, NUS for '
-       'enabling access to them.')
+AUTHOR_NAME = 'Alexey Paznikov'   # shown on the start page with the author's portrait
+ACK = ('This material was developed with the help of AI tools (Claude); we thank the NUS School of Computing for access '
+       'to them through its educational grants.')
 PAGES = [  # file, nav label, chapter, title, description
-    ('index.html', 'Start', '', 'Memory safety in hardware',
+    ('index.html', 'Start', '', 'Memory Safety with Hardware Capabilities',
      'An interactive tutorial: C memory errors run on Capstone, a RISC-V processor that checks every data pointer in hardware.'),
     ('intro.html', 'Why', '0', 'Why memory safety',
      'What a memory-safety error is, why it matters, the defences in use today, and where this tutorial fits.'),
@@ -94,7 +95,7 @@ LANGS = [('en', 'EN', 'English'), ('ru', 'RU', 'Русский')]
 HOME = 'https://apaznikov.github.io/'
 COURSES = [('gpu-from-the-inside', 'GPU from the inside'),
            ('compiling-neural-networks', 'Compiling neural networks'),
-           ('memory-safety-in-hardware', 'Memory safety in hardware')]
+           ('memory-safety-in-hardware', 'Memory Safety with Hardware Capabilities')]
 ME = 'memory-safety-in-hardware'
 
 
@@ -682,7 +683,7 @@ def page_html(i, page, body, lang, strings):
     pager = (f'<nav class="pager" aria-label="{bt("pager", "Previous and next")}">'
              + (f'<a class="prev" href="{prev_[0]}"><small>{pv}</small>{esc(prev_[3])}</a>' if prev_ else '<span></span>')
              + (f'<a class="next" href="{next_[0]}"><small>{nx}</small>{esc(next_[3])}</a>' if next_ else '') + '</nav>')
-    brand = bt('brand', 'Memory safety in hardware')
+    brand = bt('brand', 'Memory Safety with Hardware Capabilities')
     full_title = title if fname == 'index.html' else f'{title} · {brand}'
     switch, alternates = lang_links(fname)
     up = '' if LANG == 'en' else '../'
@@ -973,6 +974,9 @@ def build(lang, run, dev, pending=False):
     if missing:
         raise BuildError(f'site.css names fonts that do not exist: {missing}')
     (out / 'site.css').write_text(css, encoding='utf-8')
+    (out / 'img').mkdir(exist_ok=True)          # pictures the pages name (the author's portrait)
+    for f in (HERE / 'img').iterdir():
+        shutil.copy2(f, out / 'img' / f.name)
     js = []
     for n in JS_ORDER:
         p = HERE / 'js' / f'{n}.js'
@@ -1020,6 +1024,8 @@ def audit_output(out):
         if f.suffix not in ('.html', '.js', '.css'):
             continue
         t = f.read_text(encoding='utf-8')
+        # the author's name on the start page (the lead's decision, 2026-12-15) is the one allowed use of the word
+        t = re.sub(re.escape(AUTHOR_NAME), '', t, flags=re.I)
         for word, what in banned:
             # names in any letter case; paths as written (a URL such as chromium.org/Home/ is not a local path)
             if word in (t if word.startswith('/') else t.lower()):
@@ -1046,6 +1052,15 @@ def emu_images():
                 raise BuildError(f'{run}/images/{f.name}: sha256 differs from {run}/SHA256SUMS.overlay')
             out.setdefault(f.stem, f)
     return out
+
+
+def publish_previews():
+    """preview/<design>/ (alternative designs for the lead to judge) is copied to docs/preview/ as it is."""
+    src, dst = ROOT / 'preview', OUT / 'preview'
+    if dst.exists():
+        shutil.rmtree(dst)
+    if src.is_dir():
+        shutil.copytree(src, dst)
 
 
 def publish_emu():
@@ -1147,6 +1162,7 @@ def main():
     a = ap.parse_args()
     try:
         publish_emu()
+        publish_previews()
         for lang in a.lang.split(','):
             build(lang, a.run, a.dev, a.pending)
         if {'en', 'ru'} <= set(a.lang.split(',')):
