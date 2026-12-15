@@ -629,10 +629,8 @@
   "sc_g_local": "bytes on the stack: {n}",
   "sc_g_freed": "freed",
   "sc_g_dead": "its function has returned",
-  "sc_covered": "predict it first",
-  "sc_show": "Show them now",
-  "sc_cover": "ASan and Capstone are covered: the grid at the end of this chapter asks you to predict them for this program. Fill in those two cells first, or",
-  "sc_cover_ask": "ASan and Capstone are covered: decide what you expect first, or",
+  "sc_covered": "Covered until you predict it in the grid at the end of this chapter.",
+  "sc_show": "Show anyway",
   "sc_narr_cover": "ASan and Capstone stay covered until you predict them for this program in the grid at the end of this chapter.",
   "sc_narr_cover_ask": "ASan and Capstone stay covered until you ask to see them.",
   "sc_emu_arg": "the recorded image with argument {a}",
@@ -651,6 +649,9 @@
   "sc_w_asan_noat": "{r} ({a}), exit status {s}",
   "sc_w_fault": "cause {c} at {at}",
   "sc_w_fault_noat": "cause {c}",
+  "sc_covered_ask": "Covered. Decide what you expect first.",
+  "sc_predict": "Predict now",
+  "sc_predict_aria": "Predict {m} for this program in the grid at the end of this chapter",
   "sc_reset": "Start over",
   "sc_reset_aria": "Start over: the first step, the recorded value, x86-64 drawn"
 }

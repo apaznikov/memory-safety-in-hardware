@@ -561,6 +561,16 @@ def test_scene(b):
         check(not w.evaluate('w => w.classList.contains("scene-closed")'), f'scene {P}: its answer opens it')
         check(w.locator('button.sc-row').count() == 1 and w.locator('.sc-row.covered').count() == 2, f'scene {P}: x86-64 shown, ASan and Capstone covered')
         before = w.evaluate(leak_js)
+        # each covered row says what unlocks it and offers both ways in (the grid, or showing anyway)
+        rowsok = all(r.locator('.sc-show').count() == 1 and r.locator('.sc-predict').count() == (1 if sp['grid'] else 0)
+                     and r.locator('.sc-unlock').inner_text().strip() != '' for r in w.locator('.sc-row.covered').all())
+        check(rowsok, f'scene {P}: each covered row explains itself and offers {"Predict now and " if sp["grid"] else ""}Show anyway')
+        if P == '02-stack-overflow':
+            w.locator('.sc-row.covered').nth(1).locator('.sc-predict').click()
+            pg.wait_for_timeout(400)
+            key = pg.evaluate('document.activeElement && document.activeElement.getAttribute("data-key")')
+            check(key == f'{P}:2', f'scene {P}: "Predict now" on the Capstone row focuses its cell in the grid (got {key})')
+            check(w.locator('.sc-row.covered').count() == 2, f'scene {P}: "Predict now" alone uncovers nothing')
         if P == '01-heap-overflow':
             # the grid path: one of the two predictions is not enough, both open the cover
             cells = pg.locator('[data-widget=predict] .pcell')
@@ -569,7 +579,7 @@ def test_scene(b):
             cells.nth(2).click()
             pg.wait_for_timeout(100)
         else:
-            w.locator('.sc-cover .btn').click()
+            w.locator('.sc-row.covered .sc-show').first.click()
         check(w.locator('button.sc-row').count() == 3, f'scene {P}: all three machines shown once asked for')
         # what only ASan and Capstone say (an outcome they share with x86-64 is no secret): absent before, present after
         x86 = w.locator('button.sc-row[data-m="x86"] .tag').text_content()
@@ -655,6 +665,11 @@ def test_scene(b):
         w.querySelectorAll('button.sc-row').length, document.activeElement === w.querySelector('.sc-reset')]''')
     check(st == [recN, 'x86', 'true', False, 3, True],
           f'scene 01: Start over returns to step 0, n = {recN} and x86-64, keeps the scene open and the machines shown, keeps focus ({st})')
+    # "Show anyway" is remembered: after a reload, 02 opens with all three machines (its quiz answer is stored too)
+    pg.reload()
+    pg.wait_for_timeout(400)
+    w2 = pg.locator('.w[data-widget=scene][data-arg^="02-"]')
+    check(w2.locator('button.sc-row').count() == 3, 'scene 02: "Show anyway" is remembered after a reload')
     # 02: the recorded crash wins over the model's "not stopped", and says so
     w = pg.locator('.w[data-widget=scene][data-arg^="02-"]')
     w.locator('input[type=range]').fill('40')
@@ -704,9 +719,9 @@ def test_scene(b):
     pg.evaluate('() => document.querySelectorAll("main details").forEach(d => d.open = true)')
     pg.wait_for_timeout(200)
     for _ in range(20):   # each click removes its cover
-        if not pg.locator('.w[data-widget=scene] .sc-cover .btn').count():
+        if not pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').count():
             break
-        pg.locator('.w[data-widget=scene] .sc-cover .btn').first.click()
+        pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').first.click()
     sw = pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')
     check(sw[0] <= sw[1] and pg.locator('.w[data-widget=scene].scene-closed').count() == 0,
           f'scenes at 390 px, all open: no horizontal page scroll (scrollWidth {sw[0]})')
@@ -736,9 +751,9 @@ def test_scene_emu(b):
             break
         pg.locator('.w[data-widget=scene] .sc-gate .btn').first.click()
     for _ in range(20):
-        if not pg.locator('.w[data-widget=scene] .sc-cover .btn').count():
+        if not pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').count():
             break
-        pg.locator('.w[data-widget=scene] .sc-cover .btn').first.click()
+        pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').first.click()
     def emu_state(w, v):
         w.page.wait_for_function('([w, v]) => w.getAttribute("data-emu") === v', arg=[w.element_handle(), v], timeout=20000)
         return (w.locator('.sc-emu.sc-emu-agrees').count(), w.locator('.sc-emu.sc-emu-differs').count(), w.locator('.sc-emu').text_content())
@@ -770,7 +785,7 @@ def test_scene_emu(b):
     w = pg.locator('.w[data-widget=scene][data-arg^="01-"]')
     w.evaluate('w => w.setAttribute("data-emu-mutant", "nobounds")')
     pg.locator('.quiz[data-quiz="q01-x86"] .opt[data-right="1"]').click()
-    w.locator('.sc-cover .btn').click()
+    w.locator('.sc-row.covered .sc-show').first.click()
     rec = SC['01-heap-overflow']['rec']['cap']
     _, differ, text = emu_state(w, rec)
     check(differ == 1 and E['i18n']['sc_emu_differs'].split('{')[0] in text,

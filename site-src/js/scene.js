@@ -411,7 +411,7 @@
       window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 120); });
       /* a scene inside a closed fold has no width yet: draw again when it opens */
       for (var d = root.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.addEventListener('toggle', function () { draw(); });
-      state.shown = predicted();
+      state.shown = predicted() || shownStored();
       state.data = compute(state.v);
       ensureEmu();
       if (ctl && ctl.type === 'range') ctl.value = state.v;
@@ -438,6 +438,21 @@
       ensureEmu();
       say();
       resetBtn.focus();
+    }
+    /* "Show anyway", remembered per program on this device */
+    function shownStored() { return !!(W.store.get('scene-shown', {}) || {})[P]; }
+    function showAnyway(focusK) {
+      var m = W.store.get('scene-shown', {}) || {};
+      m[P] = true; W.store.set('scene-shown', m);
+      state.shown = true; draw(); ensureEmu(); say();
+      var r = rows.querySelector('[data-m="' + (focusK || 'asan') + '"]'); if (r) r.focus();
+    }
+    /* "Predict now": the program's cell for this machine in the chapter's grid */
+    function predictNow(k) {
+      var cell = document.querySelector('[data-widget=predict] [data-key="' + P + ':' + MCOL[k] + '"]');
+      if (!cell) { var g = document.getElementById('predict'); if (g) g.scrollIntoView(); return; }
+      cell.scrollIntoView({ block: 'center', behavior: W.reduced ? 'auto' : 'smooth' });
+      cell.focus({ preventScroll: true });
     }
     function predicted() {
       if (!SP.grid) return false;
@@ -739,8 +754,12 @@
       KINDS.forEach(function (k) {
         var on = visible().indexOf(k) >= 0, sel = state.sel === k;
         if (!on) {
-          rows.appendChild(W.el('div', { class: 'sc-row covered' }, [W.el('span', { class: 'sc-rname', text: W.t(MS[k]) }),
-            W.el('span', { class: 'sc-mini sc-mini-q', 'aria-hidden': 'true', text: '?' }), W.el('span', { class: 'tag plain', text: W.t('sc_covered') })]));
+          var acts = W.el('span', { class: 'sc-unlock' }, [W.el('span', { text: W.t(SP.grid ? 'sc_covered' : 'sc_covered_ask') })]);
+          if (SP.grid) acts.appendChild(W.el('button', { type: 'button', class: 'btn sc-predict', 'aria-label': W.t('sc_predict_aria', { m: W.t(MS[k]) }),
+            on: { click: function () { predictNow(k); } } }, [W.t('sc_predict'), W.el('span', { 'aria-hidden': 'true', text: ' ↓' })]));
+          acts.appendChild(W.el('button', { type: 'button', class: 'btn sc-show', on: { click: function () { showAnyway(k); } } }, [W.t('sc_show')]));
+          rows.appendChild(W.el('div', { class: 'sc-row covered', role: 'group', 'aria-label': W.t(MS[k]) }, [W.el('span', { class: 'sc-rname', text: W.t(MS[k]) }),
+            W.el('span', { class: 'sc-mini sc-mini-q', 'aria-hidden': 'true', text: '?' }), acts]));
           return;
         }
         /* the provenance belongs to the outcome: it shows once this machine's outcome is drawn */
@@ -773,13 +792,7 @@
       if (V[0] < 0) s.appendChild(W.svg('line', { class: 'sc-m-zero', x1: -V[0] * CWm, x2: -V[0] * CWm, y1: 0, y2: Hm }));
       return s;
     }
-    function drawCover() {
-      cover.innerHTML = '';
-      if (state.shown) return;
-      var btn = W.el('button', { class: 'btn', type: 'button', text: W.t('sc_show') });
-      btn.addEventListener('click', function () { state.shown = true; draw(); ensureEmu(); say(); var r = rows.querySelector('[data-m="asan"]'); if (r) r.focus(); });
-      cover.appendChild(W.el('p', null, [W.t(SP.grid ? 'sc_cover' : 'sc_cover_ask') + ' ', btn]));
-    }
+    function drawCover() { cover.innerHTML = ''; }   /* the covered rows say what unlocks them */
     /* the live region: the outcomes, said once per reader action */
     function say() {
       var fr = state.frame, out = [VALUED ? W.t('sc_c_' + P.slice(0, 2)) + ': ' + state.v + '.' : ''];
