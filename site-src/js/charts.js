@@ -118,7 +118,7 @@
         if (g && sk && !depends(r.prog, j)) { tot++; if (g === sk) hits++; }
       });
     });
-    if (mine) {
+    if (mine && tot) {
       f.body.appendChild(W.el('p', { class: 'score', html: W.t('score_line', { h: hits, t: tot }) }));
     } else {
       f.body.appendChild(W.el('p', { class: 'score', html: W.t('score_none') }));
@@ -272,7 +272,7 @@
       if (only) {
         var P = rows[0].prog, c = checks()[P];
         check.setAttribute('aria-disabled', !c && ready(P) ? 'false' : 'true');
-        if (c) { check.textContent = W.t('pred_checked_btn'); clear.hidden = true; }
+        if (c) { check.textContent = W.t(c.how === 'shown' ? 'pred_shown_btn' : 'pred_checked_btn'); clear.hidden = true; }
         msg = c ? W.t(c.how === 'shown' ? 'pred_done_shown' : 'pred_done_row') : ready(P) ? W.t('pred_ready') : W.t('pred_need');
       } else {
         var p = preds(), n = 0;

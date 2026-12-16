@@ -1078,9 +1078,10 @@ h2 .pnum, h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var
 /* ---------- round 4: layout at 320 px, touch targets, forced colours, contrast ---------- */
 /* long words in a chapter title (RU «Пространственная», «непоследовательные») and a bare URL wrap instead of widening
    the page (WCAG 1.4.10 at 320 px) */
-h1 { overflow-wrap: break-word; hyphens: auto; }
+h1 { overflow-wrap: break-word; }
+html[lang="ru"] h1 { hyphens: auto; }   /* the long Russian words; English titles never hyphenate */
 @media (max-width: 360px) { h1 { font-size: 1.75rem; } }
-#handout-box li, #handout-box p, .legend > span { overflow-wrap: anywhere; }
+#handout-box li, #handout-box p, .legend > span, .w-foot { overflow-wrap: anywhere; }
 .matrix td .tag, .matrix .guess { overflow-wrap: anywhere; }
 /* the matrix as cards at 320 px: the machine name above its outcome, never under it */
 @media (max-width: 360px) {
@@ -1111,11 +1112,14 @@ h1 { overflow-wrap: break-word; hyphens: auto; }
 @media (max-width: 700px) { .fig svg.fig-2row { min-width: 520px; } }
 /* touch: every control at least 44 px tall (24 px for a checkbox, whose label is the target) */
 @media (pointer: coarse), (max-width: 760px) {
-  .gate-cover .btn, .actions .btn, .sc-tick, .fl button, .toc li a, details > summary, .chapters a, .emu-arg, .sc-unlock .btn, .sc-pm { min-height: 44px; }
-  .sc-tick, .toc li a, .fl button { display: inline-flex; align-items: center; }
-  details > summary { display: flex; align-items: center; }
+  .gate-cover .btn, .actions .btn, .sc-tick, .toc li a, details > summary, .chapters a, .emu-arg, .sc-unlock .btn, .sc-pm { min-height: 44px; }
+  .sc-tick, .toc li a { display: inline-flex; align-items: center; }
+  details > summary { align-content: center; }   /* a block: its inline code and spaces stay as they are */
+  /* a decoder field sits inside a line of text: its target grows by padding, which does not move the line */
+  .fl button { padding-top: 12px; padding-bottom: 12px; margin-top: -12px; margin-bottom: -12px; }
   .mc-check input { width: 24px; height: 24px; }
-  .code-title a { display: inline-block; padding: 12px 4px; margin: -12px -4px; }
+  .code-title a { display: inline-block; padding: 14px 4px; margin: -14px -4px; }
+  .access-btn, .noprint .btn, .brand { min-height: 44px; }
 }
 /* forced colours (Windows High Contrast) drop backgrounds and box shadows: what is selected or current gets an outline */
 @media (forced-colors: active) {

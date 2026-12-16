@@ -85,8 +85,9 @@
       }
       s.appendChild(pinned);
       s.setAttribute('data-focus', ((X(step) + 20) / Wd).toFixed(4));
-      /* from event 4 on, the note "same address as alice's" stands left of bob's bar: keep its start in view */
-      if (step >= 3) s.setAttribute('data-focus-lo', ((X(3) - 22 - (same ? W.t('tl_same') : W.t('tl_diff')).length * 6.6) / Wd).toFixed(4));
+      /* at event 4 the note "same address as alice's" appears left of bob's bar: keep its start in view (at event 5
+         the view follows the outcome instead) */
+      if (step === 3) s.setAttribute('data-focus-lo', ((X(3) - 22 - (same ? W.t('tl_same') : W.t('tl_diff')).length * 6.6) / Wd).toFixed(4));
       fig.innerHTML = ''; fig.appendChild(s); W.focusScroll(fig);
       range.setAttribute('aria-valuetext', W.t('tl_valuetext', { n: step + 1, e: W.t(EVENTS[step] + '_s') }));
       note.innerHTML = '';

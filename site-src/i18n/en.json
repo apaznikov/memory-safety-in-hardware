@@ -701,5 +701,6 @@
   "xg_here": "{p} (this chapter)",
   "xg_label": "Covered until you check your predictions for the programs it uses",
   "xg_opened": "The exercise is open.",
-  "pred_recall": "recall, not scored"
+  "pred_recall": "recall, not scored",
+  "pred_shown_btn": "Shown anyway"
 }
