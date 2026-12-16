@@ -47,26 +47,26 @@ ROOT = HERE.parent
 OUT = ROOT / 'docs'
 REPO = 'https://github.com/apaznikov/memory-safety-in-hardware'
 AUTHOR_NAME = 'Alexey Paznikov'   # shown on the start page with the author's portrait
-ACK = ('This material was developed with the help of AI tools (Claude); we thank the NUS School of Computing for access '
-       'to them through its educational grants.')
+ACK = ('This material was developed with the help of AI tools (Claude). The authors thank NUS School of Computing for the '
+       'generous AI Tools grant which facilitated exploration and creation of the content.')
 PAGES = [  # file, nav label, chapter, title, description
     ('index.html', 'Start', '', 'Memory Safety with Hardware Capabilities',
      'An interactive tutorial: C memory errors run on Capstone, a RISC-V processor that checks every data pointer in hardware.'),
-    ('intro.html', 'Why', '0', 'Why memory safety, and what a hardware capability is',
+    ('intro.html', 'Motivation', '0', 'Motivation: memory safety and hardware capabilities',
      'What a memory-safety error is, how often such errors are behind real attacks, the defences in use today, what a '
      'hardware capability is, how to read the assembly, what ran, and the ten programs by kind of error.'),
-    ('spatial.html', 'Past the end', '1', 'Spatial safety: past the end',
-     'Three overflows past the end of a buffer, on the heap and on the stack: what each does on x86-64, your prediction, '
-     'what Capstone recorded, how to read its fault line, and where its bounds come from.'),
-    ('non-linear.html', 'Non-linear', '2', 'Spatial safety: non-linear and intra-object overflows',
+    ('spatial.html', 'Spatial safety I', '1', 'Spatial safety I: buffer overflows',
+     'Three buffer overflows, on the heap and on the stack: what each does on x86-64, your prediction, what Capstone '
+     'recorded, how to read its fault line, and how malloc and the compiler set the bounds.'),
+    ('non-linear.html', 'Spatial safety II', '2', 'Spatial safety II: non-adjacent and intra-object overflows',
      'An index that jumps to another heap object, a write into the next local array, and an overflow inside one struct.'),
-    ('temporal.html', 'Temporal', '3', 'Temporal safety',
+    ('temporal.html', 'Temporal safety', '3', 'Temporal safety: use after free, double free, use after return',
      'Using memory after its lifetime has ended: use after free and what free does to every copy of a pointer, then '
      'double free and use after return.'),
-    ('integrity.html', 'Integrity', '4', 'Pointer integrity and type safety',
+    ('integrity.html', 'Pointer integrity', '4', 'Pointer integrity: pointers made from integers',
      'A legal program that rebuilds a pointer from an integer, what the tag does and does not tell apart, and the code '
      'pointers that stay plain integers in these programs.'),
-    ('compared.html', 'Compared', '5', 'Compared: ASan, CHERI and the cost',
+    ('compared.html', 'Comparison', '5', 'Comparison with ASan and CHERI',
      'The same ten programs under AddressSanitizer, the four machines side by side with your predictions, what stopping a '
      'program does and does not give you, the cost, and how Capstone differs from CHERI.'),
     ('labs.html', 'Labs', '·', 'Labs',
@@ -82,9 +82,9 @@ CHAPTER_PAGE = {p[2]: p[0] for p in PAGES if p[2].isdigit()}   # '0'..'5' -> pag
 PROG_PAGE = {'01': 'spatial.html', '02': 'spatial.html', '03': 'spatial.html', '04': 'non-linear.html',
              '10': 'non-linear.html', '08': 'non-linear.html', '05': 'temporal.html', '06': 'temporal.html',
              '07': 'temporal.html', '09': 'integrity.html'}
-PROG_KIND = {'01': ('spatial: past the end', 'k_past'), '02': ('spatial: past the end', 'k_past'),
-             '03': ('spatial: past the end', 'k_past'), '04': ('spatial: non-linear overflow', 'k_nonlinear'),
-             '10': ('spatial: non-linear overflow', 'k_nonlinear'), '08': ('spatial: inside one object', 'k_inside'),
+PROG_KIND = {'01': ('spatial: buffer overflow', 'k_past'), '02': ('spatial: buffer overflow', 'k_past'),
+             '03': ('spatial: buffer overflow', 'k_past'), '04': ('spatial: non-adjacent overflow', 'k_nonlinear'),
+             '10': ('spatial: non-adjacent overflow', 'k_nonlinear'), '08': ('spatial: inside one object', 'k_inside'),
              '05': ('temporal: use after free', 'k_uaf'), '06': ('temporal: double free', 'k_dfree'),
              '07': ('temporal: use after return', 'k_uar'), '09': ('pointer integrity', 'k_integrity')}
 

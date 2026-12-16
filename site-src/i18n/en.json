@@ -70,7 +70,7 @@
   "what_02": "use after free",
   "what_03": "double free",
   "what_04": "stack buffer overflow",
-  "what_05": "non-linear heap overflow",
+  "what_05": "non-adjacent heap overflow",
   "what_06": "off-by-one error",
   "what_07": "intra-object overflow",
   "what_08": "pointer from an integer",
