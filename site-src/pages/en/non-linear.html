@@ -1,15 +1,15 @@
 <header class="chapter-head">
 <span class="kicker">Chapter 2</span>
-<h1>Spatial safety: non-linear and intra-object overflows</h1>
+<h1>Spatial safety II: non-adjacent and intra-object overflows</h1>
 <p class="lede">This chapter takes an index that jumps to another heap object, a write into the next local array, and an overflow inside one
 struct.</p>
 </header>
 
-<h2 id="p04"><span class="pnum">04</span>Non-linear overflow into another heap object</h2>
+<h2 id="p04"><span class="pnum">04</span>Non-adjacent overflow into another heap object</h2>
 <p>Two 16-byte buffers, <code>a</code> and <code>b</code>. The program writes to <code>a</code> with an index that
 jumps over the gap between them into <code>b</code>, which holds a secret. Every address it touches is ordinary,
 allocated memory. An out-of-bounds access whose index jumps straight into another object, instead of running off the
-end of one, is called a non-linear overflow.</p>
+end of one, is called a non-adjacent (or non-linear) overflow.</p>
 <!--@src 04-overflow-into-neighbour mark=[distance]~=~'X' hide-for-grid=The~index~jumps|bytes~between~them|so~a~checker|A~pointer~that~carries-->
 <p>The program computes the index from the two addresses only so that the store lands on <code>b[0]</code> on every
 machine, whatever gap each allocator leaves. No real program does this. In ISO C, subtracting pointers to two
@@ -28,7 +28,7 @@ it. Such an index can jump over any gap and land in another live object, as this
 <!--@widget predict 04-overflow-into-neighbour-->
 
 <h3 id="cap-04">04 · On Capstone</h3>
-<p class="was-title"><b>04 · Non-linear overflow: valid memory, wrong pointer</b></p>
+<p class="was-title"><b>04 · Non-adjacent overflow: valid memory, wrong pointer</b></p>
 <p>The write lands on allocated memory, inside <code>b</code>. It is refused anyway, because it goes through
 <code>a</code>, and <code>a</code>'s capability does not reach <code>b</code>. The check uses the bounds of the pointer
 the store goes through, and the location of <code>b</code> plays no part. An index outside <code>a</code>'s 16 bytes
@@ -36,7 +36,7 @@ is outside them wherever <code>b</code> lies, so with <code>b</code> allocated f
 <span class="prov reason">reasoned</span>.</p>
 <!--@widget replay 04-overflow-into-neighbour-->
 
-<h2 id="p10"><span class="pnum">10</span>Non-linear overflow into another local array</h2>
+<h2 id="p10"><span class="pnum">10</span>Non-adjacent overflow into another local array</h2>
 <p>Program 04's jump again, now between two arrays, <code>a</code> and <code>b</code>, on the stack of one function.
 <code>main</code> calls only <code>printf</code> and <code>fflush</code>, and passes neither array's address to them.
 Why that matters on Capstone is shown below, in this chapter.</p>

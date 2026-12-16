@@ -1,6 +1,6 @@
 <header class="chapter-head">
 <span class="kicker">Глава 5</span>
-<h1>Сравнение: ASan, CHERI и цена</h1>
+<h1>Сравнение с ASan и CHERI</h1>
 <p class="lede">Те же десять программ под AddressSanitizer, четыре машины рядом с вашими прогнозами, что даёт и чего
 не даёт остановка программы, цена и чем Capstone отличается от CHERI.</p>
 </header>
@@ -174,7 +174,7 @@ use-after-free of heap memory, but prohibits exploitable memory aliasing by disa
 компиляторе и правило аппаратуры. <code>uintptr_t</code> здесь обычное целое число, поэтому при преобразовании туда и
 обратно мандат теряется, а процессор использует как указатель только мандат с тегом.</p></details></div>
 
-<h2 id="side-by-side">Сравнение</h2>
+<h2 id="side-by-side">ASan и Capstone рядом</h2>
 <div class="table-scroll"><table>
 <tr><th></th><th>AddressSanitizer</th><th>Capstone</th></tr>
 <tr><td>спрашивает</td><td>можно ли обращаться к этому байту памяти?</td><td>охватывает ли мандат этого указателя этот байт и жив ли его объект?</td></tr>

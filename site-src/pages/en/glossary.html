@@ -79,7 +79,7 @@ writes a register to memory, and Capstone checks both against the capability the
 <dt id="movc">movc</dt><dd>Capstone instruction: copy a capability from one register to another, bounds and all.</dd>
 <dt id="musl">musl</dt><dd>A small C library for Linux. The Capstone programs here are linked with it, so its
 <code>malloc</code> and <code>free</code> are the allocator that sets heap bounds and revokes (Chapters 1 and 3).</dd>
-<dt id="non-linear">non-linear overflow</dt><dd>An out-of-bounds access whose index jumps straight into another
+<dt id="non-linear">non-adjacent overflow (non-linear overflow)</dt><dd>An out-of-bounds access whose index jumps straight into another
 object instead of running off the end of one, as in programs 04 and 10.</dd>
 <dt id="padding">padding</dt><dd>Bytes left unused, by the compiler to align data in a stack frame or a struct, or by
 the allocator when it rounds a request up. An overflow that lands only in padding changes nothing visible, as in
