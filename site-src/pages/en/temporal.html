@@ -68,9 +68,10 @@ example. Linear capabilities are out of scope here.</p></div>
 </div>
 
 <h3 id="cap-05">05 · On Capstone</h3>
+<!--@widget replay 05-use-after-free-->
 <div class="qgate" data-quiz="q-uth-stale"><p class="was-title"><b>05 · Use after free: right bounds, ended lifetime</b></p>
 <p>The stale pointer's bounds are fine. Its object's lifetime has ended.</p>
-<!--@widget replay 05-use-after-free--><p>QEMU's line for the refused store shows <code>imm = 16</code> from a cursor at the start of 24-byte bounds, and that
+<p>QEMU's line for the refused store shows <code>imm = 16</code> from a cursor at the start of 24-byte bounds, and that
 store was refused by the lifetime check (cause 25), not by the bounds check.</p></div>
 
 

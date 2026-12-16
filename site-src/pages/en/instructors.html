@@ -82,8 +82,7 @@ allocator does not clear freed memory, and the records do not show whether it do
 (<a href="compared.html#cheri">Chapter 5</a>), if the student notes that the padding reaches no other object.</li>
 </ul>
 The worked answer on the page is marked <span class="prov reason">reasoned</span>. <a href="labs.html#lab1">The capability
-machine</a> can check only some of these answers: a struct field overflowed (as in 08), a stale stack pointer (as in
-07) and a read of a reused block. It reads an overflow between array elements or between pieces of one
+machine</a> can check only some of these answers: a struct field overflowed (as in 08), a stale stack pointer (as in 07) and, on Capstone only, a read of a reused block. It reads an overflow between array elements or between pieces of one
 <code>malloc</code> block as "no memory error the model can see", the same verdict as a correct program, so do not take
 that verdict as a student's answer being wrong.</li>
 </ul>
