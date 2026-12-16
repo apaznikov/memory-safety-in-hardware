@@ -1,0 +1,218 @@
+<header class="chapter-head">
+<span class="kicker">Chapter 5</span>
+<h1>Compared: ASan, CHERI and the cost</h1>
+<p class="lede">The same ten programs under AddressSanitizer, the four machines side by side with your predictions, what
+stopping a program does and does not give you, the cost, and how Capstone differs from CHERI.</p>
+</header>
+
+<h2 id="asan-runs">ASan in these runs</h2>
+<p>How ASan works is in <a href="intro.html#how">Chapter 0</a>.</p>
+<p>The recorded ASan runs of the ten programs used ASan's default options, with leak checking off; <code>detect_stack_use_after_return</code> is on by default in the ASan used here. Two of its catches
+depend on those defaults, 05 (below) and 07 (Chapter 3), and the records show both. With the quarantine switched off
+(<code>ASAN_OPTIONS=quarantine_size_mb=0</code>), program 05 got the same address back for bob, wrote through the
+stale pointer and ran to the end, with no report:</p>
+<!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.asan-no-quarantine.txt 1-2-->
+<p>With the quarantine off, program 06's double free was still reported, under another name ("attempting free on
+address which was not malloc()-ed"). A double free that comes after the memory was handed out again would release its
+new owner's object instead <span class="prov reason">reasoned</span>. We ran that case only without ASan, where glibc did not catch it and the
+program ran to the end (Chapter 3).</p>
+
+<h2 id="asan-04">Program 04: an index that jumps</h2>
+<p>Under ASan, program 04's store <code>a[distance] = 'X'</code> lands on <code>b[0]</code>, and nothing is reported.
+The program printed <code>b is now "Xecret"</code> and exited with status 0 (Chapter 2 shows the run).</p>
+<!--@quiz q-asan-store
+Q: With ASan's default options, which of these stores would ASan report?
+* a[16] = 'X': the byte just past a.
+- a[distance] = 'X' as in 04, but with b allocated before a.
+- The same jump from one local array into the next on the stack, as program 10 makes.
+A: ASan asks whether a byte may be accessed. a[16] is the first byte after a and lies in a redzone; program 01 makes this store, its 17th byte, and ASan reported it as heap-buffer-overflow. With b allocated first, the index still lands on b[0], a byte that may be accessed, and that run ended normally (record <code>04-reversed.asan</code> in <code>runs/2026-12-15/x86-variants/</code>). Program 10's arrays lie 32 bytes apart with a redzone between them (the frame layout is in its <code>asan-pointer-pairs</code> record). Its index jumps over the redzone in the same way and was not reported (record <code>asan-x86/10-overflow-between-locals</code>). On Capstone all three stores go through a's capability, which ends at a[15]. The stores of 01 and 10 were refused in the recorded runs, and the reversed layout would be refused too <span class="prov reason">reasoned</span>. ASan's pointer-pair check, off by default, stops 04 and 10 at <code>b - a</code>, before the store (below).
+<!--@end-->
+<details><summary>The recorded ASan run of 04, and Capstone's</summary><!--@log asan 04-overflow-into-neighbour--><!--@log qemu 04-overflow-into-neighbour--></details>
+<details><summary>After you answer: an ASan check that is off by default</summary>
+<p>ASan has one more check, off by default, that does stop this program. With
+<code>-fsanitize=address,pointer-subtract</code> and <code>ASAN_OPTIONS=detect_invalid_pointer_pairs=1</code> it reported
+<code>invalid-pointer-pair</code> on the line that computes <code>b - a</code>, before the store. That subtraction is
+the demonstration's own trick (Chapter 2 explains it), and an index that came from an attacker involves no such
+subtraction, so it would not trip the check.</p>
+<!--@file runs/2026-12-15/x86-variants/out/04-overflow-into-neighbour.asan-pointer-pairs.txt--></details>
+<p>Move the index and see where the three machines disagree.</p>
+<!--@widget lab q-asan-store-->
+<!--@svg two-questions-->
+
+<h2 id="asan-05">Program 05: a different address</h2>
+<p>Under ASan, program 05 printed that bob's account was at <em>a different</em> address from alice's, because the
+freed memory was still in quarantine. ASan reported the stale write as heap-use-after-free. On Capstone the allocator
+reused the address at once, and the write through the stale capability was still refused, because the lifetime it
+belongs to had ended.</p>
+<div class="box check"><span class="label">Checkpoint</span>
+<p>For a use after free, name a way to get past a check that only asks "may this byte be accessed?".</p>
+<details><summary>Answer</summary><p>Wait until the freed memory leaves quarantine and is handed out again. The stale
+pointer then leads into valid, newly allocated memory, and the check has nothing to object to <span class="prov reason">reasoned</span>. The run with the
+quarantine switched off, above, shows this with the same address and no report. A capability's lifetime does not come back when the memory
+does.</p></details></div>
+
+<h2 id="predict">Your predictions</h2>
+<p>You made your predictions in Chapters 1 to 4, one program at a time. The grid below holds them all, and you can
+fill in any you skipped. The machines are x86-64 as built in Chapter 0, x86-64 with AddressSanitizer, software checks
+the compiler adds (above), and Capstone. Program 09 is legal C: for it, stopped means the machine refused its access. The note above the grid says
+what counts as stopped.</p>
+<!--@widget predict-->
+
+<div class="box think"><span class="label">Think it through</span>
+<p>Most of these programs ran to the end on x86-64. For each of them, what would an attacker overwrite next? Which
+would you expect an <em>address check</em>, one that asks "may this byte be accessed?", to catch, and which need a
+<em>pointer check</em>, one that asks "may this pointer reach this byte?"</p>
+<details><summary>A reasoned answer (open it once the grid is filled in; the table below checks it against the runs)</summary>
+<p>Next targets: the neighbouring block's data or the allocator's bookkeeping (01, 03), the saved registers and return
+address (02), the secret in the other object (04, 10), the new owner's account (05), the allocator's lists of free
+memory (06), a later call's stack frame (07), and the flag next to the name (08).</p>
+<p>An address check can catch the overflows that run into memory no object owns (01, 02, 03), and the stale accesses
+(05, 06, 07) for as long as the freed or returned memory stays marked as not accessible. The stores of 04 and 10 land
+in another live object, so every byte they touch may be accessed, and only a pointer check can refuse them. 08 stays
+inside one object, so a pointer check sees it only if the pointer's bounds are the field's and not the whole struct's.
+09 is legal C, but only a check that can tell a pointer from a number refuses it.</p>
+</details></div>
+
+<h2 id="matrix">The ten programs, four machines</h2>
+<p>These are the recorded results. If you made predictions in Chapters 1 to 4, or in the grid above, they are scored below each cell;
+cells marked † are not scored.</p>
+<!--@widget matrix-->
+<p>ASan reports more of these bugs than glibc's own checks, and its report names the kind of bug, the faulting line
+and a stack trace. That makes it the right tool while you develop. Look at the rows where it says
+<span class="tag missed">not stopped</span>, and ask why.</p>
+
+<h2 id="crash">Stopped is not the same as safe</h2>
+<p>Each bug that Capstone stopped ended the program with a signal at the refused access, before that access changed
+any memory <span class="prov reason">reasoned</span>, so an attacker cannot use it to steer the program. 07 and 08 were not stopped. 08 overwrites the flag
+next to the name, and 07's stale pointer can overwrite the 16 bytes its capability covers, wherever a later call reuses them; a
+function called from <code>main</code> saves its return address there <span class="prov reason">reasoned</span>. A stopped bug is still a crash, and an attacker who can trigger it can take the service
+down.</p>
+
+<h2 id="cost">What the checks cost</h2>
+<p>ASan pays for its checks in software, with extra instructions before each access (Chapter 1 shows them), shadow
+memory, redzones and quarantine. We measured two simple loops on this x86-64 host, each built with and without
+ASan:</p>
+<!--@widget cost-->
+<p>Both are streaming loops over 64 MiB, on one core of one host, and other code will see other ratios. ASan also
+needs memory for shadow memory, redzones and quarantine, which we did not measure. <a href="#capstone-cost">The next section</a> lists where Capstone's costs come from.</p>
+
+<h3 id="capstone-cost">What it costs</h3>
+<p>This tutorial measures only correctness, so it shows no performance numbers for Capstone. The records still show
+three costs. Every data pointer is 16 bytes instead of 8, and the compiled code saves and restores them 16 bytes at a
+time. The compiler adds <code>shrink</code> instructions for stack objects and global addresses. And
+<code>free</code> revokes. Two more costs follow from the public ISA reference
+(<a href="https://github.com/project-starch/capstone-spec">Capstone-RISC-V specification</a>) <span class="prov reason">reasoned</span>. Every access through a capability also checks that the capability has not been revoked (its
+<code>valid</code> field), and the reference notes that an implementation may keep that field apart from the
+capability. Memory also has to record which locations hold a capability and which hold plain data. ASan's cost, which
+we did measure on our x86-64 host, is <a href="#cost">above</a>.</p>
+
+<h2 id="trust">What you are trusting</h2>
+<p>The hardware enforces whatever bounds and lifetimes it is given, as long as its own implementation is correct, and
+software gives them. The allocator sets heap
+bounds and revokes on <code>free</code>. The compiler narrows the capabilities of stack objects and global addresses.
+The kernel and loader hand the program its first capabilities, from which all others are derived; globals come from
+the global pointer, <code>gp</code>. A bug in any of these would hand out wrong bounds or leave a capability
+unrevoked, and the processor, or the emulator standing in for it, would faithfully enforce the wrong thing.</p>
+<p>The allocator also decides what a reused block still holds. The records do not show whether Capstone's
+<code>malloc</code> or <code>free</code> clears freed memory, or the capabilities stored in it. A program that reads a
+new block before writing it reads whatever the previous owner left there, and no check applies, because the read is
+inside the new block's bounds and its lifetime has not ended <span class="prov reason">reasoned</span>. The capability machine, a model,
+lets such a read through.</p>
+<p>Arena and pool allocators carve their own objects out of one <code>malloc</code> block and hand out pointers derived
+from that block's capability. Every object carved from it shares the block's bounds and lifetime. An overflow from one
+object into the next stays inside the bounds, and the program's own "free" of one object revokes nothing
+<span class="prov reason">reasoned</span>. To give each object its own bounds, such an allocator would have to narrow each pointer itself, with
+<code>shrink</code>; none of this tutorial's programs does.</p>
+
+<h2 id="cheri">Capstone and CHERI</h2>
+<p>Capstone belongs to a family of capability architectures, of which CHERI is the best known (Chapter 0). Both give
+each pointer its bounds. They differ in several places this tutorial touches. None of the ten programs was run on a
+CHERI system. Every statement about CHERI in this list comes from CHERI's own documents.</p>
+<ul>
+<li><b>Rounded bounds.</b> CHERI stores bounds in compressed form, so the bounds of an allocation may include padding
+beyond the requested size; the padding still reaches no other allocation, and allocations above a few kilobytes may
+be rounded up (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming Guide</a>, §3.2 and §7.5). Program 03's bounds were exact
+(<a href="spatial.html#exact">Chapter 1</a>).</li>
+<li><b>Fields.</b> CHERI C/C++ can narrow a pointer to a struct field, as an option: "Subobject bounds are not
+enabled by default as they may require additional source code changes for compatibility" (§4.3.3). The guide names
+the <code>container_of</code> pattern among the code that needs changes. Program 08 is the case this option is
+for <span class="prov reason">reasoned</span>.</li>
+<li><b>Stack pointers that escape.</b> A CHERI capability can be marked local, and a local capability can be stored
+only through a capability that permits storing local ones. Software can use this to enforce a policy such as "stack
+capabilities cannot be written to global data structures" (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-987.pdf">CHERI ISA, version 9</a>, §2.3.10, which
+describes the feature as still under development, and §2.4.2). Under such a policy, program 07's
+<code>saved = local</code> would be refused <span class="prov reason">reasoned</span>.</li>
+<li><b>Pointers kept in integers.</b> In CHERI C/C++, <code>uintptr_t</code> and <code>intptr_t</code> "are similarly
+implemented using architectural capabilities, so that casts through these types can retain capability properties"
+(§4.2). Program 09's round trip would keep its capability there <span class="prov reason">reasoned</span>.</li>
+<li><b>Code pointers.</b> In CHERI C/C++, return addresses and function pointers are capabilities too (§3). In the
+programs here they are plain integers (<a href="integrity.html#code-pointers">Chapter 4</a>).</li>
+<li><b>Heap lifetimes.</b> Capstone ends an object's lifetime at <code>free</code>, and 05's first stale store was
+refused. CheriBSD, a CHERI operating system, instead holds freed memory in quarantine and later sweeps memory to
+invalidate the stale capabilities; this was a prototype when the guide was written in 2020 (§3.2). A stale pointer never
+reaches a new object, but its first use after <code>free</code> is not necessarily refused. That model "does permit
+non-exploitable use-after-free of heap memory, but prohibits exploitable memory aliasing by disallowing
+use-after-reallocation" (§4.5).</li>
+</ul>
+
+<div class="box check"><span class="label">Checkpoint</span>
+<p>For each of 03, 07, 08 and 09, name the rule that decided the outcome, and whose rule it is: the hardware's, the
+compiler's or the allocator's.</p>
+<details><summary>Answer</summary><p>03, the allocator's and the hardware's. <code>malloc</code> gave <code>copy</code>
+bounds exact to the byte for this size, and the processor refused the 11th byte, outside them. 07, the compiler's and
+runtime's. Nothing revokes a frame on return. Only <code>free</code>, the allocator's, revokes, and a returning
+function frees nothing, so the buffer of a function that has returned stays reachable through its narrowed capability.
+08, the compiler's. The capability it passed to <code>strcpy</code> covered the whole struct, so a write that runs
+from one field into the next stays inside its bounds. 09, the compiler's C dialect and the hardware's.
+<code>uintptr_t</code> is a plain integer, so the round trip loses the capability, and the processor uses only a
+tagged capability as a pointer.</p></details></div>
+
+<h2 id="side-by-side">Side by side</h2>
+<div class="table-scroll"><table>
+<tr><th></th><th>AddressSanitizer</th><th>Capstone</th></tr>
+<tr><td>asks</td><td>may this byte of memory be accessed?</td><td>may this pointer reach this byte, and is its object alive?</td></tr>
+<tr><td>stopped here</td><td><!--@set asan caught--></td><td><!--@set qemu caught--></td></tr>
+<tr><td>not stopped here</td><td><!--@set asan missed--></td><td><!--@set qemu missed--> (<a href="non-linear.html#cap-08">Chapter 2</a>, <a href="temporal.html#cap-07">Chapter 3</a>)</td></tr>
+<tr><td>tells you</td><td>the kind of bug, the line, a stack trace</td><td>the check that failed, the instruction, the address</td></tr>
+<tr><td>costs</td><td>measured above on this host</td><td>sources listed <a href="#capstone-cost">above</a></td></tr>
+<tr><td>runs on</td><td>supported platforms (here x86-64), recompiled</td><td>a Capstone processor, recompiled</td></tr>
+</table></div>
+
+<div class="box think"><span class="label">Think it through</span>
+<p>ASan and Capstone are not rivals. Which would you use while developing, and which while running deployed code?
+What does each tell you that the other cannot?</p>
+<details><summary>A reasoned answer</summary><p>Use ASan while developing. It names the kind of bug and the source
+line and runs on ordinary machines, so every test run can use it, while its cost in time and memory and its dependence
+on options such as the quarantine keep it a testing tool. Use capability hardware in deployment. Once the program is
+recompiled, the processor checks every access, and a number cannot be used as a pointer to data (Chapter 4 says what
+this does not cover). Only a pointer
+check refuses 04 and 10, whose stores land in valid memory, and only ASan, with its default options, reported 07, the
+buffer of a function that has returned. ASan tells you where the bug is in the source; Capstone tells you which check
+failed and at which instruction.</p></details></div>
+
+<h2 id="ex5">Exercise 5: is the result real?</h2>
+<p class="ex-meta">Practises Chapters 0 and 5 · about 15 min</p>
+<p>The grader below applies the same rules as <code>grader/grade.py</code>. Each doctored log is the recorded QEMU
+run with one line changed, and the grader shows which line.</p>
+<ol>
+<li>Pick Doctored log A.</li>
+<li>Before you press Grade, predict the verdict and name the rule that decides it.</li>
+<li>Press Grade and compare.</li>
+<li>Repeat with logs B and C.</li>
+</ol>
+<p>To grade a log of your own, pick "Paste your own log". The grader then says what a log must contain.</p>
+<!--@widget grader-->
+<details><summary>Answer</summary><p>Doctored log A is graded FAIL. Its <code>EDU_READY</code> line is missing, so
+the program never reached its bug, and a crash before the bug could have any cause. Doctored log B is graded FAIL
+because the fault's cause differs from the one the expected table names, so the run did not show the check the table
+predicts. Doctored log C makes the run VOID, not FAIL, because the control program did not return 7. When a
+known-good program misbehaves, nothing else in that boot can be trusted, neither its stops nor its survivals. A run is
+also VOID without its last line, <code>EDU_DONE</code>, which the boot script prints after the last program (the
+grader's <code>done=False</code>). In the recorded runs, 07 and 08 PASS because they ran to the end as predicted for a
+documented limitation. PASS means "as predicted", not "protected".</p></details>
+<p>From the command line, the same check grades the two recorded runs, QEMU's and the board's. Each command prints
+<code>ALL PASS (19 programs)</code>.</p>
+<pre>python3 grader/grade.py runs/2026-12-15/qemu.result-lines.txt runs/2026-12-15/expected.tsv
+python3 grader/grade.py runs/2026-12-15/board.result-lines.txt runs/2026-12-15/expected.tsv</pre>
+<p>Without its second argument, <code>grade.py</code> uses the same table, <code>runs/2026-12-15/expected.tsv</code>.
+Every program in the table is graded, and a log that leaves one out FAILs it as "did not run".</p>

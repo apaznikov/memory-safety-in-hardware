@@ -1,4 +1,4 @@
-/* scene.js: the memory scenes of Chapter 1. A program's memory, 8 bytes to a row (glibc's size fields are 8 bytes,
+/* scene.js: the memory scenes of Chapters 1 to 4, one in each program's section. A program's memory, 8 bytes to a row (glibc's size fields are 8 bytes,
    ASan's shadow has one byte per 8), drawn as offsets from one object (the anchor), one machine at a time, with every
    machine's outcome in a line under the drawing.
 
@@ -11,8 +11,8 @@
 
    The page writes "widget scene PROGRAM [QUIZ]". The scene stays folded until the program's answer is on the page:
    its quiz answered, or (gate "fold") its record fold opened. ASan and Capstone stay covered until the reader has
-   predicted them for this program in the chapter's grid, or asks to see them (09, which the grid leaves out, only on
-   asking): nothing about their outcome is in the page before that. */
+   predicted them for this program in its row of the grid (the predict widget just below the scene), or asks to see them ("Show anyway",
+   shared with the covered sections below the row, gate.js): nothing about their outcome is in the page before that. */
 (function () {
   'use strict';
   var W = window.W, M = window.Machine;
@@ -406,6 +406,8 @@
       endBtn.addEventListener('click', function () { if (off(endBtn)) return; stop(); go(last()); say(); });
       resetBtn.addEventListener('click', startOver);
       document.addEventListener('edu-predictions', function () { if (!state.shown && predicted()) { state.shown = true; draw(); ensureEmu(); } });
+      /* "Show anyway" pressed on this program's covered sections below (gate.js) shows the scene's machines too */
+      document.addEventListener('edu-shown', function (ev) { if (!state.shown && ev.detail === P) { state.shown = true; draw(); ensureEmu(); } });
       window.addEventListener('beforeprint', function () { stop(); go(last()); });
       var rt = null;
       window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 120); });
@@ -444,10 +446,11 @@
     function showAnyway(focusK) {
       var m = W.store.get('scene-shown', {}) || {};
       m[P] = true; W.store.set('scene-shown', m);
+      document.dispatchEvent(new CustomEvent('edu-shown', { detail: P }));   /* gate.js opens this program's covered sections */
       state.shown = true; draw(); ensureEmu(); say();
       var r = rows.querySelector('[data-m="' + (focusK || 'asan') + '"]'); if (r) r.focus();
     }
-    /* "Predict now": the program's cell for this machine in the chapter's grid */
+    /* "Predict now": the program's cell for this machine in its row of the grid, below the scene */
     function predictNow(k) {
       var cell = document.querySelector('[data-widget=predict] [data-key="' + P + ':' + MCOL[k] + '"]');
       if (!cell) { var g = document.getElementById('predict'); if (g) g.scrollIntoView(); return; }

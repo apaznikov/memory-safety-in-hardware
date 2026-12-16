@@ -1,4 +1,4 @@
-"""scenes.py: the memory scenes of Chapter 1, one per program, and the records behind each of their outcomes.
+"""scenes.py: the memory scenes of Chapters 1 to 4, one per program, each in its program's chapter, and the records behind each of their outcomes.
 
 A scene runs the capability machine's model (machine_model.py; js/machine.js in the page) on the program's preset,
 with one thing the reader can change (a byte count, a name's length, an index, a choice), and draws each machine's
@@ -84,7 +84,7 @@ SPECS = [
      'control': {'kind': 'length', 'lo': 0, 'hi': 23, 'ticks': [7, 9, 11, 12, 23]},
      'code': lambda v: subst('08-intra-object', [('"mallory!!"', f'"{word08(v)}"')]),
      'rec': (r'copying (\d+) bytes', lambda s: int(s) - 1), 'anchor': 'u', 'names': {}, 'view': (-8, 32), 'emu': None},
-    {'program': '09-forged-pointer', 'gate': {'fold': True}, 'grid': False,
+    {'program': '09-forged-pointer', 'gate': {'fold': True}, 'grid': True,
      'control': {'kind': 'choice', 'values': ['forged', 'secret']},
      'code': lambda v: subst('09-forged-pointer', [("forged[0] = 'X'", f"{v}[0] = 'X'")]),
      'rec': (r'(rebuilt from an integer)', lambda s: 'forged'), 'anchor': 'secret', 'names': {}, 'view': None, 'emu': None},

@@ -52,30 +52,82 @@ ACK = ('This material was developed with the help of AI tools (Claude); we thank
 PAGES = [  # file, nav label, chapter, title, description
     ('index.html', 'Start', '', 'Memory Safety with Hardware Capabilities',
      'An interactive tutorial: C memory errors run on Capstone, a RISC-V processor that checks every data pointer in hardware.'),
-    ('intro.html', 'Why', '0', 'Why memory safety',
-     'What a memory-safety error is, why it matters, the defences in use today, and where this tutorial fits.'),
-    ('bugs.html', 'The bugs', '1', 'The bugs',
-     'Nine short C programs with classic memory errors and one legal one, what they do on an ordinary machine, and '
-     'your predictions.'),
-    ('under-the-hood.html', 'Under the hood', '2', 'Under the hood',
-     'What a capability is, where its bounds come from, and how freeing an object revokes it.'),
-    ('hardware.html', 'Capstone', '3', 'Capstone',
-     'Step through five of the bugs Capstone stops, on the heap and the stack, in QEMU and on an FPGA board, decode the exception each raises, and see program 10\'s store refused inside one function.'),
-    ('limits.html', 'The edges', '4', 'The edges',
-     'What capabilities do not catch, what they refuse that ordinary code relies on, and what they cost.'),
-    ('asan.html', 'ASan', '5', 'Software checks: AddressSanitizer',
-     'The same programs under AddressSanitizer: what it catches, what it misses, and what it costs.'),
-    ('exercises.html', 'Exercises', '6', 'Exercises',
-     'Decode a fault, fix the bugs, predict a program before you see its Capstone run, find a bug Capstone misses, and check a result.'),
-    ('machine.html', 'Labs', '·', 'Labs',
+    ('intro.html', 'Why', '0', 'Why memory safety, and what a hardware capability is',
+     'What a memory-safety error is, how often such errors are behind real attacks, the defences in use today, what a '
+     'hardware capability is, how to read the assembly, what ran, and the ten programs by kind of error.'),
+    ('spatial.html', 'Past the end', '1', 'Spatial safety: past the end',
+     'Three overflows past the end of a buffer, on the heap and on the stack: what each does on x86-64, your prediction, '
+     'what Capstone recorded, how to read its fault line, and where its bounds come from.'),
+    ('non-linear.html', 'Non-linear', '2', 'Spatial safety: non-linear and intra-object overflows',
+     'An index that jumps to another heap object, a write into the next local array, and an overflow inside one struct.'),
+    ('temporal.html', 'Temporal', '3', 'Temporal safety',
+     'Using memory after its lifetime has ended: use after free and what free does to every copy of a pointer, then '
+     'double free and use after return.'),
+    ('integrity.html', 'Integrity', '4', 'Pointer integrity and type safety',
+     'A legal program that rebuilds a pointer from an integer, what the tag does and does not tell apart, and the code '
+     'pointers that stay plain integers in these programs.'),
+    ('compared.html', 'Compared', '5', 'Compared: ASan, CHERI and the cost',
+     'The same ten programs under AddressSanitizer, the four machines side by side with your predictions, what stopping a '
+     'program does and does not give you, the cost, and how Capstone differs from CHERI.'),
+    ('labs.html', 'Labs', '·', 'Labs',
      'Three labs: a model of three machines, the recorded images in an in-browser emulator, and the real '
      'toolchain on QEMU or an FPGA board.'),
     ('instructors.html', 'Instructors', '', 'For instructors',
      'Learning objectives, lesson plans, an answer key and a printable handout.'),
     ('glossary.html', 'Glossary', '', 'Glossary', 'The tutorial\'s terms, in one place.'),
 ]
+CHAPTER_PAGE = {p[2]: p[0] for p in PAGES if p[2].isdigit()}   # '0'..'5' -> page
+
+# Each program's whole story is on one chapter page: its x86-64 run, the reader's prediction, its Capstone record.
+PROG_PAGE = {'01': 'spatial.html', '02': 'spatial.html', '03': 'spatial.html', '04': 'non-linear.html',
+             '10': 'non-linear.html', '08': 'non-linear.html', '05': 'temporal.html', '06': 'temporal.html',
+             '07': 'temporal.html', '09': 'integrity.html'}
+PROG_KIND = {'01': ('spatial: past the end', 'k_past'), '02': ('spatial: past the end', 'k_past'),
+             '03': ('spatial: past the end', 'k_past'), '04': ('spatial: non-linear overflow', 'k_nonlinear'),
+             '10': ('spatial: non-linear overflow', 'k_nonlinear'), '08': ('spatial: inside one object', 'k_inside'),
+             '05': ('temporal: use after free', 'k_uaf'), '06': ('temporal: double free', 'k_dfree'),
+             '07': ('temporal: use after return', 'k_uar'), '09': ('pointer integrity', 'k_integrity')}
+
+# The pages before the strand chapters (16 December 2026) keep working: each old page is a stub that sends every
+# #anchor it had to the anchor's new place ('' is the page itself). Built from every id in the old built pages.
+MOVED = {
+    'bugs.html': {'': 'intro.html#programs', 'page-title': 'intro.html#programs', 'tc-t': 'intro.html#tc-t', 'arr': 'intro.html#arr',
+                  'integrity': 'integrity.html', 'p09': 'integrity.html#p09', 'past-the-end': 'spatial.html',
+                  'p01': 'spatial.html#p01', 'p02': 'spatial.html#p02', 'p03': 'spatial.html#p03', 'p04': 'non-linear.html#p04',
+                  'after-gone': 'temporal.html', 'p05': 'temporal.html#p05', 'p06': 'temporal.html#p06', 'p07': 'temporal.html#p07',
+                  'inside': 'non-linear.html#p08', 'p08': 'non-linear.html#p08', 'locals': 'non-linear.html#p10',
+                  'p10': 'non-linear.html#p10', 'predict': 'compared.html#predict'},
+    'under-the-hood.html': {'': 'intro.html#capability', 'page-title': 'intro.html#capability', 'capability': 'intro.html#capability',
+                            'cap-anat-t': 'intro.html#cap-anat-t', 'asm-primer': 'intro.html#asm-primer', 'loop': 'spatial.html#loop',
+                            'bounds': 'non-linear.html#bounds', 'bs-t': 'non-linear.html#bs-t', 'heap-bounds': 'spatial.html#heap-bounds',
+                            'stack-bounds': 'spatial.html#stack-bounds', 'lifetimes': 'temporal.html#lifetimes',
+                            'double-free': 'temporal.html#double-free'},
+    'hardware.html': {'': 'intro.html#what-ran', 'page-title': 'intro.html#what-ran', 'rp-t': 'intro.html#rp-t', 'arr2': 'intro.html#arr2',
+                      'heap': 'spatial.html#cap-01', 'replay-01-heap-overflow': 'spatial.html#replay-01-heap-overflow',
+                      'stack': 'spatial.html#cap-02', 'replay-02-stack-overflow': 'spatial.html#replay-02-stack-overflow',
+                      'neighbour': 'non-linear.html#cap-04', 'replay-04-overflow-into-neighbour': 'non-linear.html#replay-04-overflow-into-neighbour',
+                      'uaf': 'temporal.html#cap-05', 'replay-05-use-after-free': 'temporal.html#replay-05-use-after-free',
+                      'dfree': 'temporal.html#cap-06', 'replay-06-double-free': 'temporal.html#replay-06-double-free',
+                      'locals': 'non-linear.html#cap-10', 'decode': 'spatial.html#decode', 'fixed': 'temporal.html#fixed',
+                      'what-ran': 'intro.html#what-ran', 'run': 'labs.html#emulator', 'break-it': 'spatial.html#break-it'},
+    'limits.html': {'': 'intro.html#programs', 'page-title': 'intro.html#programs', 'exact': 'spatial.html#exact',
+                    'replay-03-off-by-one': 'spatial.html#replay-03-off-by-one', 'inside': 'non-linear.html#cap-08',
+                    'replay-08-intra-object': 'non-linear.html#replay-08-intra-object', 'return': 'temporal.html#cap-07',
+                    'replay-07-use-after-return': 'temporal.html#replay-07-use-after-return', 'integrity': 'integrity.html#integrity',
+                    'forged': 'integrity.html#forged', 'replay-09-forged-pointer': 'integrity.html#replay-09-forged-pointer',
+                    'code-pointers': 'integrity.html#code-pointers', 'crash': 'compared.html#crash', 'cost': 'compared.html#capstone-cost',
+                    'trust': 'compared.html#trust', 'cheri': 'compared.html#cheri'},
+    'asan.html': {'': 'compared.html', 'page-title': 'compared.html', 'how': 'intro.html#how', 'neighbour': 'compared.html#asan-04',
+                  'tq-t': 'compared.html#tq-t', 'uaf': 'compared.html#asan-05', 'matrix': 'compared.html#matrix',
+                  'cost': 'compared.html#cost', 'side-by-side': 'compared.html#side-by-side'},
+    'exercises.html': {'': 'index.html#chapter-list', 'page-title': 'index.html#chapter-list', 'ex1': 'non-linear.html#ex1',
+                       'ex2': 'temporal.html#ex2', 'ex3': 'spatial.html#ex3', 'ex4': 'integrity.html#ex4', 'ex5': 'compared.html#ex5'},
+    'machine.html': {'': 'labs.html', 'page-title': 'labs.html', 'lab1': 'labs.html#lab1', 'what': 'labs.html#what',
+                     'run': 'labs.html#run', 'language': 'labs.html#language', 'try': 'labs.html#try', 'lab2': 'labs.html#lab2',
+                     'lab3': 'labs.html#lab3'},
+}
 JS_ORDER = ['core', 'theme', 'resume', 'memstrip', 'replay', 'hero', 'lab', 'timeline', 'decoder', 'splice', 'asmx', 'grader',
-            'quiz', 'charts', 'machine', 'runit', 'scene']
+            'quiz', 'charts', 'machine', 'runit', 'scene', 'gate']
 
 
 class BuildError(Exception):
@@ -163,7 +215,7 @@ def src_block(name, data, hl=(), strip=()):
     label = {'quiz': bt('hide_quiz', 'comment hidden until you answer'),
              'grid': bt('hide_grid', 'comment hidden until you predict')}
     show, why = bt('hide_show', 'show'), bt('hide_title', 'This comment gives away the answer to a question on this page (or to the '
-                                                     'prediction grid at the end of the chapter). It appears when you '
+                                                     'prediction grid below). It appears when you '
                                                      'answer; choose it to show it now. The full file is behind the "source" '
                                                      'link.')
     style = ('font:inherit;font-style:italic;color:var(--muted);background:var(--panel-2);border:1px dashed '
@@ -291,6 +343,230 @@ def matrix(data):
     return rows
 
 
+def programs_table(data):
+    """Chapter 0's table of the ten programs: number and name, kind of error, chapter. No outcome, so every prediction
+    stays open."""
+    titles = {r['program'][:2]: r['title'] for r in data['catalog']}
+    if sorted(titles) != sorted(PROG_PAGE):
+        raise BuildError(f'@programs: the catalog {sorted(titles)} and PROG_PAGE {sorted(PROG_PAGE)} differ')
+    chap = {f: c for c, f in CHAPTER_PAGE.items()}
+    rows = ''
+    for n in sorted(titles):
+        page = PROG_PAGE[n]
+        en_kind, key = PROG_KIND[n]
+        rows += (f'<tr><td class="prog"><a href="{page}#p{n}">{n} · {esc(titles[n])}</a></td><td>{esc(bt(key, en_kind))}</td>'
+                 f'<td><a href="{page}">{bt("chapter_n", "Chapter {n}").format(n=chap[page])}</a></td></tr>')
+    head = (f'<tr><th>{bt("th_program", "Program")}</th><th>{bt("th_kind", "Kind of error")}</th>'
+            f'<th>{bt("th_chapter", "Chapter")}</th></tr>')
+    return f'<div class="table-scroll"><table class="programs">{head}{rows}</table></div>'
+
+
+# ---------- chapter references: every "Chapter N" names a chapter, and a link that says "Chapter N" goes to its page ----------
+CH_REF = {
+    'en': re.compile(r'\bChapters?(?:\s|&nbsp;|\u00a0)+(\d+)((?:\s*(?:,|and|to|or|–)\s*\d+)*)'),
+    'ru': re.compile(r'(?<![а-яё])[Гг]лав[а-яё]*(?:\s|&nbsp;|\u00a0)+(\d+)((?:\s*(?:,|и|или|–|—)\s*\d+)*)'),
+}
+
+
+def chapter_refs(html, lang, fname):
+    """Problems with the chapter references in one rendered page (or string): a number that is not a chapter; a link
+    whose text names one chapter and whose target is another page; a link followed by "(Chapter N)" whose target is not
+    chapter N's page. Returns (problems, references checked, links checked)."""
+    html = re.sub(r'<(script|style)\b.*?</\1>', ' ', html, flags=re.S)
+    probs, n_ref, n_link = [], 0, 0
+    text = re.sub(r'<[^>]+>', ' ', re.sub(r'</(?:td|th|tr|li|p|h[1-6]|div|summary|dt|dd)>', ' | ', html))
+    for m in CH_REF[lang].finditer(text):
+        n_ref += 1
+        for d in re.findall(r'\d+', m[0]):
+            if d not in CHAPTER_PAGE:
+                probs.append(f'{fname}: "{m[0]}" names no chapter ({d})')
+
+    def target_ok(href, n):
+        if href.startswith(('http:', 'https:', 'mailto:')):
+            return True
+        page = href.split('#')[0] or fname
+        return CHAPTER_PAGE.get(n) == page
+    for m in re.finditer(r'<a\b[^>]*\bhref="([^"]*)"[^>]*>(.*?)</a>(\s*\((?:[^()<]{0,12}?)(?:Chapters?|[Гг]лав[а-яё]*)(?:\s|&nbsp;|\u00a0)+(\d+)\))?', html, flags=re.S):
+        inner = re.sub(r'<[^>]+>', ' ', m[2])
+        hits = list(CH_REF[lang].finditer(inner))
+        if len(hits) == 1 and not hits[0][2]:
+            n_link += 1
+            if not target_ok(m[1], hits[0][1]):
+                probs.append(f'{fname}: link "{inner.strip()[:40]}" goes to {m[1]}, not to Chapter {hits[0][1]} ({CHAPTER_PAGE.get(hits[0][1])})')
+        elif m[4] and not hits and not re.match(r'<a\b[^>]*\bclass="(?:gl|prog-ref)"', m[0]):   # a glossary or program link is not the place cited
+            n_link += 1
+            if not target_ok(m[1], m[4]):
+                probs.append(f'{fname}: link to {m[1]} is followed by "(Chapter {m[4]})", whose page is {CHAPTER_PAGE.get(m[4])}')
+    return probs, n_ref, n_link
+
+
+def chapter_refs_selftest():
+    """The gate must fire: each bad sample must give a problem, each good one none."""
+    bad = [('en', 'see Chapter 6 for more'), ('en', '<a href="temporal.html#x">Chapter 1</a>'),
+           ('en', '<a href="limits.html#cheri">CHERI</a> (Chapter 5)'), ('ru', 'см. главу 7'),
+           ('ru', '<a href="spatial.html">главе 3</a>'), ('en', 'Chapters 2 to 9')]
+    good = [('en', '<a href="spatial.html#exact">Chapter 1</a>'), ('en', '<a href="compared.html#cheri">CHERI</a> (Chapter 5)'),
+            ('ru', 'в главах 1–4'), ('en', 'Chapters 2 and 3')]
+    missed = [s for lang, s in bad if not chapter_refs(s, lang, 'intro.html')[0]]
+    wrong = [s for lang, s in good if chapter_refs(s, lang, 'intro.html')[0]]
+    if missed or wrong:
+        raise BuildError(f'chapter-reference gate selftest: missed {missed}, false alarms {wrong}')
+
+
+# ---------- predict first: nothing before a program's prediction states its outcome ----------
+# The rule (the course's method; Exercise 3's fold is one instance): in reading order (the start page, then Chapters 0
+# to 5), no position before program N's prediction may state N's outcome on any machine. N's prediction is its row of
+# the grid (widget predict N); 09, which the grid leaves out, is predicted at its scene; Exercise 3's program (11) at
+# the fold that holds its records. Inside N's own section (from its heading to its prediction) the x86-64 run is the
+# given the prediction starts from, so only an ASan or Capstone outcome is a leak there.
+READING = ['index.html', 'intro.html', 'spatial.html', 'non-linear.html', 'temporal.html', 'integrity.html', 'compared.html']
+PF_PROG = re.compile(r'(?<![\w.:/#=-])(?<!that is )(0[1-9]|1[01])(?![\w.:/-])(?!\s*(?:-?bytes?|bits?|letters?|characters?|min\b|minutes|'
+                     r'байт|бит|букв|символ|мин))')
+PF_OUT = {
+    'en': re.compile(r'cause\s*=?\s*2\d|refus\w*|revoked|\bstop(?:s|ped)?\b|\blet\w*\s+(?:it|the\s+\w+)\s+through|'
+                     r'\breport(?:s|ed)?\b|\bcaught\b|\bcatch(?:es)?\b|abort\w*|\bran to the end|runs? to the end|survived|'
+                     r'EDU_SURVIVED|exit(?:ed)? with status|heap-buffer-overflow|heap-use-after-free|stack-use-after-return|'
+                     r'stack-buffer-overflow|double-free|invalid-pointer-pair|is_admin=\d|balance=\d|not\s+cover\w*|'
+                     r'\bmiss(?:es|ed)?\b', re.I),
+    'ru': re.compile(r'причин\w*\s*=?\s*2\d|cause\s*=?\s*2\d|отклон\w*|отозван\w*|пресек\w*|пресеч\w*|остановл\w*|пропуст\w*|'
+                     r'сообщ\w*|в отч[её]т\w*|аварийн\w*|дош[её]?л\w*\s+до\s+конца|EDU_SURVIVED|код\w*\s+завершени\w*|'
+                     r'heap-buffer-overflow|heap-use-after-free|stack-use-after-return|stack-buffer-overflow|double-free|'
+                     r'invalid-pointer-pair|is_admin=\d|balance=\d|не\s+охватыва\w*', re.I),
+}
+PF_X86 = {'en': re.compile(r'x86|glibc|\bgcc\b|\bclang\b|EDU_SURVIVED|exit(?:ed)? with status|printed|balance=|is_admin=', re.I),
+          'ru': re.compile(r'x86|glibc|\bgcc\b|\bclang\b|EDU_SURVIVED|код\w*\s+завершени\w*|напечата\w*|balance=|is_admin=', re.I)}
+PF_CAP = {'en': re.compile(r'Capstone|QEMU|FPGA|ASan|AddressSanitizer|cause|refus|revok|capabilit|bounds|lifetime', re.I),
+          'ru': re.compile(r'Capstone|QEMU|FPGA|ASan|AddressSanitizer|причин|cause|отклон|отозв|мандат|границ|времени жизни|время жизни', re.I)}
+FAULTING = ['01', '02', '03', '04', '05', '06', '09', '10']
+
+
+def pf_directive(kind, args):
+    """(programs, machine class) that a directive's output states an outcome of: 'x86', or 'cap' for ASan or Capstone."""
+    n = lambda s: s[:2]
+    if kind == 'widget':
+        w, a = args[0], args[1:]
+        if w in ('replay', 'emu') and a:
+            return {n(a[0])}, 'cap'
+        if w == 'decoder':
+            return (set(a[0].split(',')) if a else set(FAULTING)), 'cap'
+        if w in ('matrix', 'splice'):
+            return set(PROG_PAGE), 'cap'
+        if w == 'timeline':
+            return {'05'}, 'cap'
+        if w == 'lab':
+            return {'04'}, 'cap'
+        return set(), None
+    if kind == 'log':
+        return {n(args[1])}, ('x86' if args[0] == 'x86' else 'cap')
+    if kind == 'set':
+        return set(PROG_PAGE), 'cap'
+    if kind == 'val':
+        m = re.match(r'(qemu|board)\.programs\.(\d\d)|sites\.(\d\d)|(asan|x86)\.(\d\d)', args[0])
+        if m:
+            return {m[2] or m[3] or m[5]}, ('x86' if m[4] == 'x86' else 'cap')
+        return set(), None
+    if kind in ('excerpt', 'file'):
+        path = args[0]
+        base = path.rsplit('/', 1)[-1]
+        if 'overread' in path and ('result-lines' in base or '.asan' in base or '.plain' in base):
+            return {'11'}, 'cap'
+        m = re.match(r'(\d\d)-', base)
+        if m and re.search(r'\.fault|result-lines', base):
+            return {m[1]}, 'cap'
+        if m and 'x86-variants/out/' in path:
+            return {m[1]}, ('cap' if '.asan' in base else 'x86')
+        return set(), None
+    return set(), None
+
+
+def pf_units(text, lang):
+    """The page source as units in order: (offset, programs, class or None, what). A directive is one unit; prose is cut
+    into sentences, quiz lines and table cells. Offsets are into the source."""
+    units = []
+    blank = list(text)
+
+    def wipe(a, b, ch=' '):
+        for i in range(a, b):
+            if blank[i] != '\n':
+                blank[i] = ch
+    for m in re.finditer(r'<!--@quiz [\w-]+|<!--@end-->', text):   # a quiz's lines are prose: only its markers go
+        wipe(m.start(), m.end())
+    text_q = ''.join(blank)
+    for m in re.finditer(r'<!--@([\w-]+) ?(.*?)-->', text_q):
+        progs, cls = pf_directive(m[1], m[2].split())
+        if progs and cls:
+            units.append((m.start(), progs, cls, m[0][:70]))
+        wipe(m.start(), m.end())
+    s = ''.join(blank)
+    for m in re.finditer(r'<!--.*?-->|<[^>]+>', s, flags=re.S):   # what is left: tags and plain comments
+        block = re.match(r'</?(?:p|li|td|th|tr|div|h\d|summary|details|ol|ul|table|pre|dd|dt|header|section)\b', m[0])
+        s = s[:m.start()] + ('\n\n' if block else ' ').ljust(m.end() - m.start()) + s[m.end():]
+    # a unit of prose is a block (a paragraph, list item, cell or quiz line), not a sentence: the program a sentence
+    # is about is often named in the sentence before
+    for m in re.finditer(r'[^\n]+(?:\n(?!\s*\n|\s*[-*] |\s*[QA]: )[^\n]+)*', s):
+        sent = m[0]
+        progs = set(PF_PROG.findall(sent))
+        if not progs or not PF_OUT[lang].search(sent):
+            continue
+        cls = 'x86' if PF_X86[lang].search(sent) and not PF_CAP[lang].search(sent) else 'cap'
+        units.append((m.start(), progs, cls, ' '.join(sent.split())[:110]))
+    return sorted(units, key=lambda u: u[0])
+
+
+def predict_first(pages_src, lang):
+    """pages_src: [(file, source)] in reading order. Returns the leaks: (file, program, what)."""
+    seq, points, starts = [], {}, {}
+    for k, (f, src) in enumerate(pages_src):
+        for m in re.finditer(r'<!--@widget predict (\d\d)-', src):
+            points[m[1]] = (k, m.start())
+        m = re.search(r'<!--@widget scene 09-', src)
+        if m:
+            points.setdefault('09', (k, m.start()))
+        m = re.search(r'id="ex3"', src)
+        if m:
+            d = src.find('<details>', m.end())
+            points['11'] = (k, d)
+            starts['11'] = (k, m.start())
+        for m in re.finditer(r'id="p(\d\d)"', src):
+            starts[m[1]] = (k, m.start())
+        seq += [(k, f) + u for u in pf_units(src, lang)]
+    leaks = []
+    for k, f, off, progs, cls, what in seq:
+        for n in sorted(progs):
+            pt = points.get(n)
+            if pt is None:
+                continue
+            st = starts.get(n, pt)
+            if (k, off) < st or ((k, off) < pt and cls == 'cap'):
+                leaks.append((f, n, what))
+    missing = sorted(set(PROG_PAGE) - set(points))
+    if missing:
+        leaks.append(('-', ','.join(missing), 'no prediction point'))
+    return leaks
+
+
+def predict_first_selftest():
+    """The gate must fire on a planted leak and stay quiet on the same sentence after the prediction."""
+    head = '<h2 id="p07">07</h2>\n<p>x86-64 printed EDU_SURVIVED.</p>\n'
+    leak = [('a.html', '<p>Program 07 is not stopped on Capstone.</p>\n'),
+            ('b.html', head + '<!--@widget predict 07-use-after-return-->\n')]
+    ok = [('a.html', '<p>Nothing here.</p>\n'),
+          ('b.html', head + '<!--@widget predict 07-use-after-return-->\n<p>Program 07 is not stopped on Capstone.</p>\n')]
+    got_leak = [x for x in predict_first(leak, 'en') if x[1] == '07']
+    got_ok = [x for x in predict_first(ok, 'en') if x[1] == '07']
+    if not got_leak or got_ok:
+        raise BuildError(f'predict-first gate selftest: planted leak found {got_leak}, false alarm {got_ok}')
+
+
+def predict_first_gate(lang):
+    src = [(f, (HERE / 'pages' / lang / f).read_text(encoding='utf-8')) for f in READING]
+    leaks = predict_first(src, lang)
+    if leaks:
+        raise BuildError(f'predict first ({lang}): {len(leaks)} outcome(s) stated before the program\'s prediction:\n  '
+                         + '\n  '.join(f'{f}: {n}: {w}' for f, n, w in leaks))
+    return sum(len(pf_units(s, lang)) for _, s in src)
+
+
 def tag_html(c):
     if c is None:
         return f'<span class="tag plain">{bt("pending", "pending")}</span>'
@@ -313,9 +589,10 @@ def fb_cost(d):
 
 def fb_hero(d):
     rows = [('p[15] = \'A\'', bt('allowed', 'allowed'), '01-heap-overflow')]
-    # the other three accesses are left as questions here too: the reader predicts them at the end of Chapter 1
-    for code in ("p[16] = 'A'", "free(p); p[0] = 'A'", "p = (char *)addr; p[0] = 'A'"):
-        rows.append((code, '?', bt('hero_nojs_later', 'the program in Chapter 1, its run in Chapter 3 or 4')))
+    # the other three accesses are left as questions here too: the reader predicts each in its program's chapter
+    for code, prog in (("p[16] = 'A'", '01'), ("free(p); p[0] = 'A'", '05'), ("p = (char *)addr; p[0] = 'A'", '09')):
+        ch = next(c for c, f in CHAPTER_PAGE.items() if f == PROG_PAGE[prog])
+        rows.append((code, '?', bt('hero_nojs_later', 'program {p} and its run, in Chapter {c}').format(p=prog, c=ch)))
     body = ''.join(f'<tr><td><code>{esc(c)}</code></td><td>{esc(r)}</td><td>{esc(g)}</td></tr>' for c, r, g in rows)
     return (f'<div class="table-scroll"><table><tr><th>{bt("th_access", "Access through p")}</th><th>{bt("th_on_cap", "On Capstone")}</th>'
             f'<th>{bt("th_recorded_by", "Outcome recorded by (a similar access)")}</th></tr>'
@@ -462,24 +739,44 @@ def val(data, path):
 
 # ---------- reading time: estimated from the page source (word count and widget count), not measured ----------
 WPM = 200   # prose words per minute
-MIN_PER = {'quiz': 1.5, 'replay': 2, 'scene': 3, 'decoder': 3, 'emu': 3, 'splice': 2, 'timeline': 1, 'predict': 5,
+MIN_PER = {'quiz': 1.5, 'replay': 2, 'scene': 3, 'decoder': 3, 'emu': 3, 'splice': 2, 'timeline': 1, 'predict': 5, 'predict-row': 0.5,
            'grader': 5, 'lab': 4, 'matrix': 2, 'strips': 1, 'cost': 1, 'hero': 0, 'machine': 0, 'src': 1, 'excerpt': 0.5,
            'log': 0.5, 'svg': 0.5}
 
 
+EX_START = re.compile(r'<h2 id="ex\d"')
+
+
 def page_minutes(lang, fname):
-    """Estimated minutes to work through a page: its prose at WPM plus a fixed time per listing, widget and question. Rounded
-    up to 5; a page that is mostly a tool (the lab) counts only its prose."""
+    """Estimated minutes to read a page: its prose at WPM plus a fixed time per listing, widget and question. Rounded
+    up to 5; a page that is mostly a tool (the lab) counts only its prose. A chapter's exercises (each ends its chapter)
+    are not read: ex_minutes gives their time."""
     t = (HERE / 'pages' / lang / fname).read_text(encoding='utf-8')
+    m = EX_START.search(t)
+    if m:
+        t = t[:m.start()]
     quizzes = len(re.findall(r'<!--@quiz ', t))
     t = re.sub(r'<!--@quiz .*?<!--@end-->', ' ', t, flags=re.S)
     extra = quizzes * MIN_PER['quiz']
-    for m in re.finditer(r'<!--@(\w+) ?([\w-]*)', t):
+    for m in re.finditer(r'<!--@(\w+) ?([\w-]*) ?([\w-]*)', t):
         k = m[2] if m[1] == 'widget' else m[1]
+        if k == 'predict' and m[3]:
+            k = 'predict-row'   # one program's row of the grid, in its chapter: 3 cells of the grid's 27
         extra += MIN_PER.get(k, 0)
     words = len(re.sub(r'<!--.*?-->|<[^>]+>', ' ', t, flags=re.S).split())
     m = words / WPM + extra
     return max(5, int(-(-m // 5) * 5))
+
+
+def ex_minutes(fname):
+    """The time each exercise on a page states for itself ("about N min" in its line under the heading), summed. Read
+    from the English page, which the other languages mirror."""
+    t = (HERE / 'pages' / 'en' / fname).read_text(encoding='utf-8')
+    heads = len(EX_START.findall(t))
+    mins = [int(x) for x in re.findall(r'<p class="ex-meta">[^<]*?about (\d+) min</p>', t)]
+    if len(mins) != heads:
+        raise BuildError(f'{fname}: {heads} exercises, {len(mins)} stated times')
+    return sum(mins)
 
 
 def render_body(text, data, sc):
@@ -525,12 +822,16 @@ def render_body(text, data, sc):
             return f'<pre class="log">{esc(D.display(p.read_text(encoding="utf-8")))}</pre>'
         if kind == 'val':
             return val(data, args[0])
-        if kind == 'minutes-total':   # the chapters' measured time (Chapters 0 to 5), in this language
-            return str(sum(page_minutes(LANG, p[0]) for p in PAGES if p[2] in ('0', '1', '2', '3', '4', '5')))
-        if kind == 'minutes':   # @minutes PAGE: that page's measured time in this language
+        if kind == 'minutes-total':   # the chapters' reading time (Chapters 0 to 5), in this language
+            return str(sum(page_minutes(LANG, f) for f in CHAPTER_PAGE.values()))
+        if kind == 'exminutes-total':   # the exercises' stated time, all chapters
+            return str(sum(ex_minutes(f) for f in CHAPTER_PAGE.values()))
+        if kind in ('minutes', 'exminutes'):   # @minutes PAGE: its reading time in this language; @exminutes: its exercises
             if not (HERE / 'pages' / LANG / args[0]).exists():
-                raise BuildError(f'@minutes: no page {args[0]}')
-            return str(page_minutes(LANG, args[0]))
+                raise BuildError(f'@{kind}: no page {args[0]}')
+            return str(page_minutes(LANG, args[0]) if kind == 'minutes' else ex_minutes(args[0]))
+        if kind == 'programs':   # the ten programs by kind of error: number and name, kind, chapter (no outcome)
+            return programs_table(data)
         if kind == 'excerpt':
             return excerpt(args)
         if kind == 'set':
@@ -557,12 +858,14 @@ NO_LINK = {'a', 'code', 'pre', 'button', 'h1', 'h2', 'h3', 'summary', 'script', 
 
 def link_programs(body, fname, catalog):
     """Turn every "program 03" (and "programs 01, 02 and 04") in the prose into links to that program's section in
-    Chapter 1, titled with its name. Text inside links, code, headings, buttons and diagrams is left alone."""
+    its chapter (PROG_PAGE), titled with its name. Text inside links, code, headings, buttons and diagrams is left alone."""
     titles = {r['program'][:2]: f"{r['program']} · {r['title']}" for r in catalog}
-    href = '' if fname == 'bugs.html' else 'bugs.html'
+
+    def href(n):
+        return ('' if PROG_PAGE[n] == fname else PROG_PAGE[n]) + f'#p{n}'
 
     def nums(m):
-        return m[1] + re.sub(r'0[1-9]|10', lambda n: (f'<a class="prog-ref" href="{href}#p{n[0]}" title="{esc(titles[n[0]])}">{n[0]}</a>'
+        return m[1] + re.sub(r'0[1-9]|10', lambda n: (f'<a class="prog-ref" href="{href(n[0])}" title="{esc(titles[n[0]])}">{n[0]}</a>'
                                                      if n[0] in titles else n[0]), m[2])
     out, skip = [], 0
     for part in re.split(r'(<[^>]+>)', body):
@@ -603,8 +906,8 @@ def add_toc(body, fname, ids=None, collect=None, sections=None):
         else:
             hid = idm[1] if idm else slug(inner)
         k[0] += 1
-        while hid in seen:
-            hid += '-x'
+        if hid in seen:
+            raise BuildError(f'{fname}: two headings with the id {hid!r}')
         seen.add(hid)
         if not idm:
             attrs = f' id="{hid}"' + attrs
@@ -627,6 +930,58 @@ def add_toc(body, fname, ids=None, collect=None, sections=None):
     toc = (f'<nav class="toc" aria-label="{otp}"><details open><summary>{otp}</summary><ol>{lis}</ol>'
            f'</details></nav>')
     return toc + body
+
+
+# ---------- reveal gating: what states a program's outcome after its prediction row stays covered until it is predicted ----------
+ZONE_END = re.compile(r'<h2 id="(?:p\d\d|ex[^"]*)"')
+HEADING = re.compile(r'<h[23]\b[^>]*>.*?</h[23]>', re.S)
+
+
+def gate_zones(body, fname):
+    """Each program's zone runs from its prediction row to the next program or exercise heading. The content between the
+    zone's headings is wrapped in <div class="pgate" data-prog=P>; gate.js covers it until the reader has predicted P for
+    ASan and Capstone (or asks to see it), as the memory scenes do. The headings stay outside, so the page's contents
+    list works; they are neutral ("06 · On Capstone"), and each old title opens the covered body."""
+    out, pos = [], 0
+    for m in re.finditer(r'<div class="w wide" data-widget="predict" data-arg="(\d\d-[\w-]+)">', body):
+        end_row = body.index('</div></div>', m.end()) + len('</div></div>')
+        z = ZONE_END.search(body, end_row)
+        zend = z.start() if z else len(body)
+        out.append(body[pos:end_row])
+        zone, first, k = body[end_row:zend], True, 0
+        parts = []
+        for h in list(HEADING.finditer(zone)) + [None]:
+            seg = zone[k:h.start() if h else len(zone)]
+            if seg.strip():
+                # a part is wrapped whole: it must open and close as many <div>s as it holds, or the wrapper would cut
+                # across another element (a box, a widget) and cover the wrong text
+                if len(re.findall(r'<div\b', seg)) != seg.count('</div>'):
+                    raise BuildError(f'{fname}: the covered part after {m[1]}\'s row does not nest: {seg.strip()[:80]!r}')
+                lead = len(seg) - len(seg.lstrip())
+                parts.append(seg[:lead] + f'<div class="pgate" data-prog="{m[1]}"{" data-first" if first else ""}>' + seg[lead:].rstrip() + '</div>\n')
+                first = False
+            else:
+                parts.append(seg)
+            if h:
+                parts.append(h[0])
+                k = h.end()
+        out.append(''.join(parts))
+        pos = zend
+    out.append(body[pos:])
+    return ''.join(out)
+
+
+def gate_zones_selftest():
+    """gate_zones must refuse a part that does not nest (here a box that a heading cuts in two)"""
+    row = '<div class="w wide" data-widget="predict" data-arg="01-x"><div class="fallback"><p>x</p></div></div>'
+    ok = row + '<h3 id="a">A</h3><div class="box"><p>fine</p></div><h2 id="p02">B</h2>'
+    bad = row + '<div class="box"><p>half</p><h3 id="a">A</h3><p>other half</p></div><h2 id="p02">B</h2>'
+    gate_zones(ok, 'selftest')
+    try:
+        gate_zones(bad, 'selftest')
+    except BuildError:
+        return
+    raise BuildError('gate_zones selftest: a part that does not nest was not refused')
 
 
 ICONS = {
@@ -825,7 +1180,7 @@ GLOSSARY_TERMS = {  # id: (English pattern, Russian pattern); the first mention 
     'cheri': (r'CHERI', r'CHERI'),
     'heap': (r'heap', r'куч(?:а|и|е|у|ей)'),
 }
-GLOSS_PAGE_SKIP = {'intro.html': {'tag'}}   # every tag on that page is Arm MTE's memory tag, not a capability's
+GLOSS_PAGE_SKIP = {'intro.html': {'tag'}}   # the page's first "tag" is Arm MTE's memory tag (the defences table), not a capability's
 GLOSS_SKIP = ('a', 'code', 'pre', 'script', 'style', 'button', 'summary', 'svg', 'h1', 'h2', 'h3', 'h4', 'label', 'dt',
               'th', 'textarea', 'kbd', 'samp', 'figcaption', 'title')
 
@@ -993,6 +1348,8 @@ def build(lang, run, dev, pending=False):
     public['matrix'] = matrix(data)
     public['machine'] = {'presets': [{'program': p['program'], 'code': p['code']} for p in MM.PRESETS]}
     public['scenes'] = SC.public(data)   # the memory scenes: every record against the model (fails the build)
+    public['prog_page'] = PROG_PAGE      # where each program's story is (program links, replays, the prediction rows)
+    public['moved'] = MOVED              # old page#anchor -> new (the redirect stubs, and resume.js's one-time migration)
     public['i18n'] = {k: ru_typography(v) if lang == 'ru' and isinstance(v, str) else v for k, v in strings.items()}
     rendered, public['pages'] = [], []
     for i, page in enumerate(pages()):
@@ -1002,6 +1359,7 @@ def build(lang, run, dev, pending=False):
         secs = []
         body = add_toc(link_programs(render_body(src.read_text(encoding='utf-8'), data, sc), page[0], data['catalog']),
                        page[0], ids[page[0]] if ids else None, sections=secs)
+        body = gate_zones(body, page[0])
         html = page_html(i, page, link_glossary(body, lang, page[0]), lang, strings)
         rendered.append((page[0], ru_typography(html) if lang == 'ru' else html))
         # the start page's "Continue" button names another page's section: every page's headings, in this language
@@ -1011,10 +1369,65 @@ def build(lang, run, dev, pending=False):
     (out / '.nojekyll').write_text('')
     for fname, html in rendered:
         (out / fname).write_text(html, encoding='utf-8')
+    probs, n_ref, n_link = [], 0, 0
+    for fname, html in rendered:
+        a, b, c = chapter_refs(html, lang, fname)
+        probs += a; n_ref += b; n_link += c
+    for k, v in sorted(strings.items()):
+        if isinstance(v, str):
+            a, b, c = chapter_refs(v, lang, f'i18n:{k}')
+            probs += a; n_ref += b; n_link += c
+    if probs:
+        raise BuildError('chapter references:\n  ' + '\n  '.join(probs))
+    n_stub = write_moved(out, rendered, public['pages'])
+    n_pf = predict_first_gate(lang)
     audit_output(out)
     print(f'built {len(PAGES)} pages ({lang}) from {run} into {out.relative_to(ROOT)}; machine model agrees with '
-          f'{compared} recorded outcomes'
+          f'{compared} recorded outcomes; chapter references: {n_ref} checked, {n_link} links to a chapter; '
+          f'{n_stub} old pages redirect {sum(len(v) for v in MOVED.values())} anchors; predict first: {n_pf} outcome statements, none before its prediction'
           + ('' if data['board'] else (' (FPGA run pending)' if pending else ' (DEV PREVIEW: no board record)')))
+
+
+def write_moved(out, rendered, pages_):
+    """A stub for each page that the strand chapters replaced: a script sends each #anchor the old page had to its new
+    place (MOVED), and without JavaScript the list of new places is shown. Every target must exist."""
+    ids = {f: set(re.findall(r'\sid="([^"]+)"', h)) for f, h in rendered}
+    labels = {p['file']: (p['title'], dict(map(tuple, p['sections']))) for p in pages_}
+    bad = []
+    for old, m in MOVED.items():
+        if old in ids:
+            raise BuildError(f'{old} is both a page and a moved page')
+        if '' not in m:
+            raise BuildError(f'MOVED[{old!r}] has no default')
+        for a, to in m.items():
+            page, _, frag = to.partition('#')
+            if page not in ids or (frag and frag not in ids[page]):
+                bad.append(f'{old}#{a} -> {to}')
+    if bad:
+        raise BuildError('moved anchors whose target does not exist: ' + ', '.join(bad))
+    for old, m in MOVED.items():
+        default = m['']
+        items = ''
+        for a, to in m.items():
+            page, _, frag = to.partition('#')
+            title, secs = labels[page]
+            where = title + (' · ' + secs[frag] if frag in secs else '')
+            items += f'<li><a href="{to}">{esc(where)}</a>{" (#" + esc(a) + ")" if a else ""}</li>'
+        html = (f'<!doctype html>\n<html lang="{LANG}">\n<head>\n<meta charset="utf-8">\n'
+                f'<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex">\n'
+                f'<title>{esc(bt("moved_title", "This page has moved"))}</title>\n'
+                f'<link rel="canonical" href="{SITE}{"" if LANG == "en" else LANG + "/"}{default.split("#")[0]}">\n'
+                f'<link rel="stylesheet" href="site.css">\n'
+                f'<script>(function(){{var m={json.dumps(m, separators=(",", ":"))};'
+                f'var h=location.hash.slice(1);try{{h=decodeURIComponent(h)}}catch(e){{}}'
+                f'location.replace(Object.prototype.hasOwnProperty.call(m,h)?m[h]:m[""]);}})();</script>\n'
+                f'</head>\n<body data-moved="{old}">\n<main id="main"><div class="page">\n'
+                f'<h1>{esc(bt("moved_title", "This page has moved"))}</h1>\n'
+                f'<p>{bt("moved_text", "The chapters are now arranged by kind of memory error. This page is now <a href={to}>{where}</a>.").format(to=chr(34) + default + chr(34), where=esc(labels[default.split("#")[0]][0]))}</p>\n'
+                f'<noscript><p>{bt("moved_list", "Each part of the old page, and where it is now:")}</p><ul>{items}</ul></noscript>\n'
+                f'</div></main>\n</body>\n</html>\n')
+        (out / old).write_text(html, encoding='utf-8')
+    return len(MOVED)
 
 
 def audit_output(out):
@@ -1083,7 +1496,7 @@ def publish_emu():
 
 
 EMU_ARG_LABEL = {'01-heap-overflow': 'emu_arg_count', '02-stack-overflow': 'emu_arg_name', '02-stack-overflow-fixed': 'emu_arg_name'}
-EMU_ONLY_AFTER = {'11-over-read'}   # Exercise 3's program: offered only inside its answer fold, never in the Chapter 3 panel
+EMU_ONLY_AFTER = {'11-over-read'}   # Exercise 3's program: offered only inside its answer fold, never in Lab 2's panel
 
 
 def emu_public(data, lang):
@@ -1134,6 +1547,25 @@ def emu_gate():
     return out.split('\n')[-1]
 
 
+def predict_gate_run():
+    """Run site-src/predict_gate.py on docs/: predict first, on what the reader sees (Playwright, like the emulator gate).
+    Its exit status decides; a gate that fails to start fails the build."""
+    py = os.environ.get('EMU_GATE_PYTHON')
+    if not py:
+        try:
+            import playwright  # noqa: F401
+            py = sys.executable
+        except ImportError:
+            py = os.path.expanduser('~/.venvs/shots/bin/python')
+    if not Path(py).exists():
+        raise BuildError(f'predict gate: no Python with Playwright ({py}); set EMU_GATE_PYTHON')
+    r = subprocess.run([py, str(HERE / 'predict_gate.py'), str(OUT)], capture_output=True, text=True)
+    out = (r.stdout + r.stderr).strip()
+    if r.returncode != 0:
+        raise BuildError(f'predict gate (exit {r.returncode}):\n' + out)
+    return out.split('\n')[-1]
+
+
 def same_program_refs():
     """Every page must cite the same programs in both languages: a page that names program 10 in English and never in
     Russian is a translation that lost a fact. Counts differ legitimately (a Russian sentence may say «в 05 и 06» where
@@ -1146,6 +1578,8 @@ def same_program_refs():
     bad = []
     for en in sorted(out.glob('*.html')):
         ru = out / 'ru' / en.name
+        if en.name in MOVED:
+            continue
         if ru.exists():
             a, b = cited(en), cited(ru)
             if a != b:
@@ -1162,6 +1596,9 @@ def main():
     ap.add_argument('--pending', action='store_true', help='publish before the board record exists: FPGA marked pending')
     a = ap.parse_args()
     try:
+        chapter_refs_selftest()
+        gate_zones_selftest()
+        predict_first_selftest()
         publish_emu()
         publish_previews()
         for lang in a.lang.split(','):
@@ -1169,6 +1606,8 @@ def main():
         if {'en', 'ru'} <= set(a.lang.split(',')):
             same_program_refs()
         print(emu_gate())
+        if {'en', 'ru'} <= set(a.lang.split(',')):
+            print(predict_gate_run())
     except (BuildError, D.RecordError, scenarios.ScenarioError, SC.SceneError, OSError, KeyError) as e:
         print(f'build failed: {type(e).__name__}: {e}', file=sys.stderr)
         return 1

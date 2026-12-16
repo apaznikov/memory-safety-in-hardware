@@ -5,11 +5,13 @@
   var W = window.W;
   var FIELDS = ['cause', 'pc', 'address', 'pid', 'comm', 'ra', 'fp', 'entry', 'code'];
 
-  W.register('decoder', function (root) {
-    var E = W.EDU, items = [];
+  /* "widget decoder 01,02" offers only those programs: a chapter decodes only programs the reader has already
+     predicted (build.py's predict-first gate) */
+  W.register('decoder', function (root, only) {
+    var E = W.EDU, items = [], allow = only ? only.split(',') : null;
     Object.keys(E.qemu.programs).forEach(function (p) {
       var q = E.qemu.programs[p];
-      if (!q.faults.length) return;
+      if (!q.faults.length || (allow && allow.indexOf(p.slice(0, 2)) < 0)) return;
       var b = E.board && E.board.programs[p];
       items.push({ prog: p, qemu: q.faults[0], board: b && b.faults.length ? b.faults[0] : null, diag: q.diag[0] || null });
     });

@@ -3,7 +3,7 @@
 
     python site-src/emu_gate.py docs      # needs Playwright with Chromium; build.py calls it after building docs/
 
-The emulator (DOCS/emu/emu.js) runs in a Web Worker in headless Chromium, exactly as the Chapter 3 panel runs it, on
+The emulator (DOCS/emu/emu.js) runs in a Web Worker in headless Chromium, exactly as the Lab 2 panel (labs.html) runs it, on
 the images the site serves (DOCS/emu/*.dom), each with its recorded arguments (none) and the boot script's file name.
 
 The records. Each run's qemu.result-lines.txt keeps, of the QEMU boot log, the lines that contain "EDU_" or start

@@ -22,14 +22,23 @@
       W.el('span', { class: 'sr-only', text: ' (' + W.t('not_scored') + ')' })]);
   }
 
-  /* where each program's replay is: core.js keeps the table (REPLAY_PAGE). Program 10 has no replay; its section in
-     Chapter 3 shows the store and the records. */
+  /* where each program's replay is: core.js finds it (EDU.prog_page). Program 10 has no replay; its Capstone section in
+     Chapter 2 shows the store and the records. */
   function progHref(prog) { return W.replayHref(prog); }   /* one table of replay pages, in core.js */
   W.progHref = progHref;
 
   /* the detection matrix. Memory errors are counted and come first; legal C (program 09) is shown after them, apart,
      and not counted. With opts.predictions it also shows the reader's own predictions next to the records and scores
      them. */
+  /* what a prediction is scored against: a memory error's caught or missed; for legal C (09), stopped where the machine
+     refused it and not stopped where it ran, as C allows */
+  function scoreKind(r, c) {
+    if (!c) return null;
+    if (r.kind === 'memory-error') return c.kind === 'caught' || c.kind === 'missed' ? c.kind : null;
+    if (c.kind === 'legal') return c.cause !== undefined ? 'caught' : 'missed';
+    return null;
+  }
+  W.scoreKind = scoreKind;
   function matrixTable(rows, opts) {
     rows = rows.filter(function (r) { return r.kind === 'memory-error'; })
       .concat(rows.filter(function (r) { return r.kind !== 'memory-error'; }));
@@ -62,13 +71,14 @@
           td.appendChild(tag);
           if (r.kind === 'memory-error' && depends(r.prog, j)) td.appendChild(depMark());
         }
-        if (opts && opts.predictions && r.kind === 'memory-error' && c && (c.kind === 'caught' || c.kind === 'missed')) {
+        var sk = j < 3 ? scoreKind(r, c) : null;
+        if (opts && opts.predictions && sk) {
           var guess = opts.predictions[r.prog + ':' + j];
           if (guess && depends(r.prog, j)) {
             td.appendChild(W.el('span', { class: 'guess', title: W.t('dep_title') }, [W.el('span', { class: 'sr-only', text: W.t('your_guess') + ': ' }), W.t('you_' + guess) + ' \u00b7 ' + W.t('dep_word')]));
           } else if (guess) {
             /* the prediction in words: a cross on this site means "stopped", so a wrong prediction is not marked with one */
-            var hit = guess === c.kind;
+            var hit = guess === sk;
             td.appendChild(W.el('span', { class: 'guess ' + (hit ? 'hit' : 'miss'), title: W.t('your_guess') }, [
               W.el('span', { class: 'sr-only', text: W.t('your_guess') + ': ' }),
               hit ? W.el('span', { 'aria-hidden': 'true', text: '\u2713 ' }) : null,
@@ -91,11 +101,10 @@
     /* only this matrix's cells count: a key left by an older version of the grid is ignored */
     var mine = null, hits = 0, tot = 0;
     if (preds) rows.forEach(function (r) {
-      if (r.kind !== 'memory-error') return;
       r.cells.forEach(function (c, j) {
-        var g = preds[r.prog + ':' + j];
+        var g = preds[r.prog + ':' + j], sk = j < 3 ? scoreKind(r, c) : null;
         if (g && j < 3) mine = preds;
-        if (g && c && (c.kind === 'caught' || c.kind === 'missed') && !depends(r.prog, j)) { tot++; if (g === c.kind) hits++; }
+        if (g && sk && !depends(r.prog, j)) { tot++; if (g === sk) hits++; }
       });
     });
     if (mine) {
@@ -110,15 +119,21 @@
       W.el('span', { html: '<span class="tag legal">' + W.t('lg_legal') + '</span>' })]));
   });
 
-  /* the end of Chapter 1: predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. A cell in
-     DEPENDS can be predicted for the stated build, but is marked and not scored. */
-  W.register('predict', function (root) {
-    var rows = W.EDU.matrix.filter(function (r) { return r.kind === 'memory-error'; });
+  /* Predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. A cell in DEPENDS can be
+     predicted for the stated build, but is marked and not scored. "widget predict PROGRAM" is that program's row alone,
+     in its own chapter, before its Capstone record; Chapter 5's grid (no argument) collects every row. Both keep the
+     answers under the same keys, so a prediction made in one shows in the other. */
+  W.register('predict', function (root, only) {
+    var rows = W.EDU.matrix.filter(function (r) { return !only || r.prog === only; });
+    if (only && rows.length !== 1) throw new Error('predict: no program ' + only);
     var preds = W.store.get('predictions', {}) || {};
-    /* the instructions come before the 27 cells (they were the footer, after them) and describe the table */
-    var f = W.shell(root, W.t('pred_title'));
+    /* the instructions come before the 27 cells (they were the footer, after them) and describe the table; a single
+       row keeps them in a fold, since every program's chapter has one */
+    /* legal C (09) has no bug to stop: its row asks which machine refuses the access */
+    var f = W.shell(root, W.t(only && rows[0].kind !== 'memory-error' ? 'pred_title_legal' : 'pred_title'));
     var howId = W.nextId('pred-how');
-    f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_foot') }));
+    var how = W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_foot') });
+    f.body.appendChild(only ? W.el('details', { class: 'pred-fold' }, [W.el('summary', { text: W.t('pred_how') }), how]) : how);
     var tb = W.el('table', { class: 'matrix predict', 'aria-describedby': howId }, W.el('caption', { class: 'sr-only', text: W.t('pred_title') }));
     tb.appendChild(W.el('tr', null, [W.el('th', { scope: 'col', text: W.t('g_program') })].concat(COLS.slice(0, 3).map(function (c, j) { return W.el('th', { scope: 'col', class: j >= 2 ? 'cap-col' : '', text: W.t(j === 2 ? 'm_cap' : c) }); }))));
     var count = W.el('span', { class: 'mono', role: 'status', style: 'font-size:.85rem;color:var(--muted)' });
@@ -140,6 +155,8 @@
         var key = r.prog + ':' + j, b = W.el('button', { type: 'button', 'data-key': key });   /* the memory scenes jump here */
         paint(b, r, j, preds[key]);
         b.addEventListener('click', function () {
+          /* read, merge, write: another row on this page (or another tab) may have saved since this grid was drawn */
+          preds = W.store.get('predictions', {}) || {};
           var v = preds[key] === undefined ? 'caught' : preds[key] === 'caught' ? 'missed' : undefined;
           if (v) preds[key] = v; else delete preds[key];
           W.store.set('predictions', preds);
@@ -152,6 +169,7 @@
       tb.appendChild(tr);
     });
     f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, tb));
+    if (only) return;   /* one row: no count, no Clear (it would clear the other chapters' rows), no link away */
     var reset = W.el('button', { class: 'btn', type: 'button', text: W.t('pred_reset') });
     reset.addEventListener('click', function () {
       preds = {}; W.store.set('predictions', preds); root.innerHTML = ''; W.mount(root); document.dispatchEvent(new CustomEvent('edu-predictions'));
@@ -160,7 +178,7 @@
       if (first) first.focus();
       if (st) setTimeout(function () { st.textContent = W.t('pred_cleared') + ' \u00b7 ' + st.textContent; }, 60);
     });
-    f.body.appendChild(W.el('div', { class: 'controls' }, [count, reset, W.el('a', { class: 'btn primary', href: 'asan.html#matrix', text: W.t('pred_check') })]));
+    f.body.appendChild(W.el('div', { class: 'controls' }, [count, reset, W.el('a', { class: 'btn primary', href: '#matrix', text: W.t('pred_check') })]));
     upd();
   });
 

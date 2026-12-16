@@ -44,9 +44,16 @@
   /* Keys carry this tutorial's own prefix: on a host shared with other tutorials (one origin), a generic prefix would
      collide. Readers of the GitHub Pages site kept their progress under 'edu-'; it moves over once, there only. */
   var PFX = 'msih-';
+  /* What this page wrote is also kept in memory, so the page works when storage is blocked (the localStorage getter
+     throws) or refuses to write (setItem throws: private mode, a full quota): a prediction cycles and a covered section
+     opens; only keeping it for the next visit is lost. */
+  var mem = {};
   var store = {
-    get: function (k, d) { try { var v = localStorage.getItem(PFX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+    get: function (k, d) {
+      if (Object.prototype.hasOwnProperty.call(mem, k)) return JSON.parse(mem[k]);
+      try { var v = localStorage.getItem(PFX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; }
+    },
+    set: function (k, v) { var s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem(PFX + k, s); } catch (e) { /* kept in memory */ } }
   };
   (function movePrefix() {
     try {
@@ -70,6 +77,56 @@
     if (p) store.set('predictions', q);
     try { localStorage.removeItem(PFX + 'quiz'); } catch (e) { /* private mode */ }
     store.set('schema', 3);
+  })();
+  /* 16 December 2026: the chapters were rearranged by kind of memory error, and the old pages became stubs that send each
+     #anchor to its new place (EDU.moved). Progress kept per page moves once: the place a reader reached on an old page
+     ("continue where you left off") goes to the page and section it moved to, the latest one where several old pages
+     land on one new page, unless that page already has its own; a new page counts as read when every old page that
+     contributes to it was read. The old entries are kept. */
+  (function migrateStrands() {
+    var M = EDU.moved, pages = EDU.pages;
+    if (!M || !pages || store.get('schema', 0) >= 4) return;
+    var info = {};
+    pages.forEach(function (p) { info[p.file] = (p.sections || []).map(function (s) { return s[0]; }); });
+    function to(old, id) {
+      var m = M[old], t = (m && (m[id] !== undefined ? m[id] : m[''])) || '';
+      var i = t.indexOf('#');
+      return { file: i < 0 ? t : t.slice(0, i), id: i < 0 ? '' : t.slice(i + 1) };
+    }
+    var r = store.get('resume', null);
+    if (r && r.pages && typeof r.pages === 'object') {
+      var moved = {};
+      Object.keys(r.pages).forEach(function (old) {
+        var e = r.pages[old];
+        if (!M[old] || !e || !e.id) return;
+        var d = to(old, e.id), secs = info[d.file];
+        if (!secs || r.pages[d.file]) return;   /* not a chapter page, or the new page has its own progress */
+        var at = secs.indexOf(d.id);
+        var ne = { id: at >= 0 ? d.id : secs[0], i: Math.max(0, at), n: secs.length, done: false, t: e.t || 0, from: old };
+        if (!secs.length) return;
+        if (!moved[d.file] || (ne.t > moved[d.file].t)) moved[d.file] = ne;
+      });
+      Object.keys(moved).forEach(function (f) { r.pages[f] = moved[f]; });
+      store.set('resume', r);
+    }
+    var seen = store.get('seen', null);
+    if (seen && typeof seen === 'object') {
+      var from = {};
+      Object.keys(M).forEach(function (old) {
+        Object.keys(M[old]).forEach(function (id) {   /* a section that moved, not the page's default landing */
+          if (id === '' || id === 'page-title') return;
+          var d = to(old, id).file; (from[d] = from[d] || {})[old] = 1;
+        });
+      });
+      Object.keys(from).forEach(function (f) {
+        if (f === 'index.html' || seen[f]) return;
+        var olds = Object.keys(from[f]);
+        if (f === 'intro.html') olds.push('intro.html');   /* the old Chapter 0 kept its name */
+        if (olds.every(function (o) { return seen[o]; })) seen[f] = true;
+      });
+      store.set('seen', seen);
+    }
+    store.set('schema', 4);
   })();
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -221,16 +278,19 @@
     box.scrollLeft = Math.max(0, parseFloat(s.getAttribute('data-focus')) * box.scrollWidth - box.clientWidth / 2);
     pin(box);
   }
-  /* where a program's replay lives: this page if it has one, else the chapter that has it. Program 10 has no replay;
-     its section in Chapter 3 shows the refused store. Keep in step with the @widget replay lines in hardware.html and
-     limits.html. */
-  var REPLAY_PAGE = { '01': 'hardware.html', '02': 'hardware.html', '04': 'hardware.html', '05': 'hardware.html', '06': 'hardware.html',
-    '03': 'limits.html', '07': 'limits.html', '08': 'limits.html', '09': 'limits.html' };
+  /* where a program's replay lives: this page if it has one, else its chapter (EDU.prog_page, from build.py's PROG_PAGE:
+     each program's story, its replay included, is on one page). Program 10 has no replay; its Capstone section (#cap-10)
+     shows the refused store. */
+  var PROG_PAGE = EDU.prog_page || {};
+  function progPage(n) {
+    var p = PROG_PAGE[n] || '';
+    return p === document.body.getAttribute('data-page') ? '' : p;
+  }
   function replayHref(prog) {
     if (document.getElementById('replay-' + prog)) return '#replay-' + prog;
     var n = prog.slice(0, 2);
-    if (!REPLAY_PAGE[n]) return (document.body.getAttribute('data-page') === 'hardware.html' ? '' : 'hardware.html') + '#locals';
-    return REPLAY_PAGE[n] + '#replay-' + prog;
+    if (n === '10') return progPage(n) + '#cap-10';
+    return progPage(n) + '#replay-' + prog;
   }
   var widgets = {};
   function register(kind, fn) { widgets[kind] = fn; }
@@ -269,7 +329,6 @@
     } });
     var hits = [], n;
     while ((n = walker.nextNode())) hits.push(n);
-    var here = document.body.getAttribute('data-page') === 'bugs.html' ? '' : 'bugs.html';
     hits.forEach(function (node) {
       var s = node.nodeValue, m = PROG_RE.exec(s);
       if (!m) return;
@@ -277,7 +336,7 @@
       frag.appendChild(document.createTextNode(s.slice(0, start)));
       m[2].split(/(0[1-9]|10)/).forEach(function (part) {
         if (/^(0[1-9]|10)$/.test(part) && progTitle[part]) {
-          frag.appendChild(el('a', { class: 'prog-ref', href: here + '#p' + part, title: progTitle[part], 'aria-label': progTitle[part], text: part }));
+          frag.appendChild(el('a', { class: 'prog-ref', href: progPage(part) + '#p' + part, title: progTitle[part], 'aria-label': progTitle[part], text: part }));
         } else if (part) frag.appendChild(document.createTextNode(part));
       });
       var rest = document.createTextNode(s.slice(start + m[2].length));
