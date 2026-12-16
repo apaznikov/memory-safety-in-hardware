@@ -6,7 +6,7 @@
                                                   # prediction must pass
 
 The rule: in reading order (the start page, then Chapters 0 to 5), nothing before program N's prediction may state N's
-outcome on any machine. N's prediction is its row of the grid; Exercise 3's program (11) is predicted before the fold
+outcome on any machine. N's prediction is its row of the grid; Exercise 1's program (11) is predicted before the fold
 that holds its records. Inside N's own section, before its row, the x86-64 run is the given, so only an ASan or
 Capstone outcome counts there.
 
@@ -20,7 +20,7 @@ are wrapped in .pgate and open only when that program is predicted.
 
 A statement about program N is a block that names N (its number, a name only N uses, or, with no number in the block,
 a chapter that holds N) and says an outcome (refused, stopped, reported, a cause, ran to the end, ...). Widgets that show
-outcomes count for their programs (a replay, a decoder's programs, the matrix, the lifetime timeline, the bounds lab).
+outcomes count for their programs (a replay, a decoder's programs, the matrix, the lifetime timeline, the bounds explorer).
 """
 import json
 import re
@@ -33,6 +33,9 @@ PROG_PAGE = {'01': 'spatial.html', '02': 'spatial.html', '03': 'spatial.html', '
              '08': 'non-linear.html', '05': 'temporal.html', '06': 'temporal.html', '07': 'temporal.html', '09': 'integrity.html'}
 CHAPTER_PAGE = {'0': 'intro.html', '1': 'spatial.html', '2': 'non-linear.html', '3': 'temporal.html', '4': 'integrity.html',
                 '5': 'compared.html'}
+# a program's heading (p01) or an exercise's (ex1, ex2-more, ex-09); not any id that starts with ex ("exact" is 03's)
+EX_OR_PROG = r'p\d\d|ex(?:\d|-)[\w-]*'
+EX_PAGES = {'spatial.html', 'non-linear.html', 'temporal.html', 'integrity.html'}
 FAULTING = ['01', '02', '03', '04', '05', '06', '09', '10']
 PROG = re.compile(r'(?<![\w.:/#=+−-])(?<!that is )(?<!bytes: )(?<!байт: )(?<!signal )(?<!сигналом )(?<!сигнал )(?<!сигнала )(0[1-9]|1[01])(?![\w./-]|:\S)(?!\s*(?:-?bytes?|bits?|'
                   r'letters?|characters?|min\b|minutes|байт|бит|букв|символ|мин|\+\s*NUL))')
@@ -76,6 +79,13 @@ EXTRACT = r'''() => {
   const BLOCK = 'h1,h2,h3,h4,p,li,td,th,dd,dt,summary,figcaption,caption,pre,.label,.tag,.q,.opt,.reveal,.verdict-word,svg';
   const skip = el => el.closest('script,style,.hid-cmt,.gate-cover,nav.chapters,.lang-slot,footer');
   const vis = el => el.checkVisibility ? el.checkVisibility({visibilityProperty: true}) : el.offsetParent !== null;
+  // what covers an element: the programs of every .pgate around it, any .qgate, and the quiz it is part of
+  const ex = el => {
+    const gates = [];
+    for (let g = el.closest('.pgate'); g; g = g.parentElement && g.parentElement.closest('.pgate')) gates.push((g.getAttribute('data-prog') || '').slice(0, 2));
+    const q = el.closest('.quiz[data-quiz]');
+    return {gated: gates.length > 0, gates, qgated: !!el.closest('.qgate'), inquiz: q ? q.getAttribute('data-quiz') : '', vis: vis(el)};
+  };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
   let el;
   while ((el = walker.nextNode())) {
@@ -83,17 +93,18 @@ EXTRACT = r'''() => {
     const w = el.getAttribute('data-widget');
     if (w) {
       const opts = [...el.querySelectorAll('select option')].map(o => o.textContent.trim());
-      out.push({k: 'widget', t: w, arg: el.getAttribute('data-arg') || '', opts, gated: !!el.closest('.pgate'), vis: vis(el)});
+      out.push(Object.assign({k: 'widget', t: w, arg: el.getAttribute('data-arg') || '', opts}, ex(el)));
     }
     if (el.matches('h2[id],h3[id]')) out.push({k: 'anchor', t: el.id});
-    if (el.matches('a.gl')) out.push({k: 'gloss', t: (el.getAttribute('href') || '').split('#')[1] || ''});
-    for (const a of ['title', 'aria-label', 'alt']) { const v = el.getAttribute(a); if (v && !el.matches('a.prog-ref')) push('attr', v, {gated: !!el.closest('.pgate'), vis: vis(el)}); }
+    if (el.matches('.quiz[data-quiz]')) out.push({k: 'quiz', t: el.getAttribute('data-quiz')});
+    if (el.matches('a.gl')) out.push(Object.assign({k: 'gloss', t: (el.getAttribute('href') || '').split('#')[1] || ''}, ex(el)));
+    for (const a of ['title', 'aria-label', 'alt']) { const v = el.getAttribute(a); if (v && !el.matches('a.prog-ref')) push('attr', v, ex(el)); }
     if (el.matches('.toc a')) { push('toc', el.textContent, {gated: false, vis: true}); continue; }
     if (!el.matches(BLOCK)) {
       // text a script put straight into a div or span, outside any block (a widget's label, a caption)
       if (!el.parentElement || !el.parentElement.closest(BLOCK)) {
         const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ');
-        push('text', own, {gated: !!el.closest('.pgate'), vis: vis(el)});
+        push('text', own, ex(el));
       }
       continue;
     }
@@ -103,7 +114,7 @@ EXTRACT = r'''() => {
     const t = el.matches('svg') ? [...el.querySelectorAll('text,title,desc')].map(n => n.textContent).join(' ') : el.textContent;
     const src = el.matches('pre[data-src]') ? el.getAttribute('data-src') : '';
     const raw = src ? [...el.querySelectorAll('.ln')].map(l => l.textContent).join('\n') : '';
-    push(el.matches('h1,h2,h3,h4') ? 'heading' : el.matches('pre') ? 'pre' : 'block', t, {src, raw, gated: !!el.closest('.pgate'), vis: vis(el)});
+    push(el.matches('h1,h2,h3,h4') ? 'heading' : el.matches('pre') ? 'pre' : 'block', t, Object.assign({src, raw}, ex(el)));
   }
   return out;
 }'''
@@ -150,14 +161,14 @@ ALLOW = {
            "An overflow within one 16-byte granule is not seen, and Android's default mode has a slightly reduced chance of catching a use after free.",
            'The guide also says that MTE "helps detect use-after-free and buffer-overflow bugs" and that its default mode "has a slightly reduced chance to detect use-after-free bugs".',
            'A use after free is reported while the memory is still in quarantine.',
-           'An access to a buffer whose function has returned is caught only with the run-time option detect_stack_use_after_return.'],
+           'An access to a buffer whose function has returned is caught only with the run-time option detect_stack_use_after_return, which is on by default (Linux, clang 18) in the ASan used here.'],
     'ru': ['Ошибка, которую компилятор удалил, «выживает» под любой проверкой.',
            'Обнаруживает выход за границы в куче, на стеке и в глобальных переменных, использование после освобождения, после возврата и двойное освобождение.',
            'Теги назначаются и при выделении, и при освобождении памяти, поэтому MTE помогает обнаружить и использование после освобождения.',
            'Переполнение внутри одной 16-байтовой гранулы не видно, а в режиме Android по умолчанию вероятность поймать использование после освобождения несколько ниже.',
            'Там же сказано, что MTE «helps detect use-after-free and buffer-overflow bugs» (помогает обнаруживать использование после освобождения и переполнения буфера) и что режим по умолчанию «has a slightly reduced chance to detect use-after-free bugs» (обнаруживает использование после освобождения с несколько меньшей вероятностью).',
            'Использование после освобождения попадает в отчёт, пока память ещё в карантине.',
-           'Обращение к буферу функции, которая уже вернула управление, ASan ловит только с параметром времени выполнения detect_stack_use_after_return.'],
+           'Обращение к буферу функции, которая уже вернула управление, ASan ловит только с параметром времени выполнения detect_stack_use_after_return, который в используемой здесь версии ASan (Linux, clang 18) включён по умолчанию.'],
 }
 
 
@@ -208,15 +219,19 @@ def statements(items, lang, gloss):
 def check(stream, lang, gloss):
     """stream: [(page, item)] in reading order. Returns the leaks: (page, program, what)."""
     items = [it for _, it in stream]
-    points, starts = {}, {}
+    points, starts, quizzes = {}, {}, {}
     for i, it in enumerate(items):
+        if it['k'] == 'quiz':
+            m = re.fullmatch(r'q(\d\d)-x86', it['t'])
+            if m:
+                quizzes[m[1]] = i
         if it['k'] == 'widget' and it['t'] == 'predict' and it.get('arg'):
             points.setdefault(it['arg'][:2], i)
         if it['k'] == 'anchor':
             m = re.fullmatch(r'p(\d\d)', it['t'])
             if m:
                 starts.setdefault(m[1], i)
-            if it['t'] == 'ex3':
+            if it['t'] == 'ex1':
                 starts['11'] = i
                 for j in range(i + 1, len(items)):
                     if items[j]['k'] == 'block' and items[j]['t'].startswith(('The records', 'Записи', 'Протокол')):
@@ -227,9 +242,31 @@ def check(stream, lang, gloss):
     zone_end = {}
     for n, pt in points.items():
         zone_end[n] = next((j for j in range(pt + 1, len(items)) if items[j]['k'] == 'anchor'
-                            and re.fullmatch(r'p\d\d|ex.*', items[j]['t'])), len(items))
+                            and re.fullmatch(EX_OR_PROG, items[j]['t'])), len(items))
+    # an exercise in Chapters 1 to 4, from its heading to the next program's or exercise's heading: an ASan or Capstone
+    # outcome of program N there must be covered by N's own .pgate (a reader may come straight to it from the chapter's
+    # contents), and hidden on a fresh load
+    in_ex, cur = {}, None
+    for i, it in enumerate(items):
+        if it['k'] == 'anchor' and re.fullmatch(EX_OR_PROG, it['t']):
+            cur = it['t'] if it['t'].startswith('ex') and stream[i][0] in EX_PAGES else None
+        if i and stream[i][0] != stream[i - 1][0]:
+            cur = None
+        if cur:
+            in_ex[i] = cur
     leaks = []
     for i, ps, cls, what in statements(items, lang, gloss):
+        if i in in_ex and cls == 'cap':
+            for n in sorted(ps - {'11'}):
+                if n not in items[i].get('gates', []) or items[i].get('vis'):
+                    leaks.append((stream[i][0], n, f'in exercise {in_ex[i]}, not covered by {n}\'s own gate: ' + what))
+        # N's x86-64 quiz asks for the x86-64 outcome: between the quiz and N's row, that outcome is covered by the
+        # quiz (.qgate) until it is answered
+        for n in sorted(ps):
+            qi, pt = quizzes.get(n), points.get(n)
+            if qi is not None and pt is not None and qi < i < pt and items[i].get('inquiz') != f'q{n}-x86' \
+                    and (not items[i].get('qgated') or items[i].get('vis')):
+                leaks.append((stream[i][0], n, 'after its x86-64 quiz, not covered until it is answered: ' + what))
         for n in sorted(ps):
             pt = points.get(n)
             if pt is not None and pt <= i < zone_end[n] and cls == 'cap' and n != '11' and (not items[i].get('gated') or items[i].get('vis')):
@@ -292,7 +329,12 @@ def selftest(browser):
         cases = [(name, leak, placed, want) for name, leak in SELFTEST.items() for placed, want in (('before', True), ('after', False))]
         cases += [('outcome right under the row, not covered', '<p>07 is not stopped on Capstone.</p>', 'zone', True),
                   ('outcome under the row, in .pgate but visible', '<div class="pgate"><p>07 is not stopped on Capstone.</p></div>', 'zone', True),
-                  ('outcome under the row, covered and hidden', '<div class="pgate"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'zone', False)]
+                  ('outcome under the row, covered and hidden', '<div class="pgate"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'zone', False),
+                  ('exercise, not covered', '<p>07 is not stopped on Capstone.</p>', 'exercise', True),
+                  ('exercise, covered by another program', '<div class="pgate" data-prog="05-x"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'exercise', True),
+                  ('exercise, covered by its own program', '<div class="pgate" data-prog="05-x"><div class="pgate" data-prog="07-x"><div hidden><p>07 is not stopped on Capstone.</p></div></div></div>', 'exercise', False),
+                  ('x86 answer after its quiz, not covered', '<p>07 on x86-64 printed EDU_SURVIVED.</p>', 'quiz', True),
+                  ('x86 answer after its quiz, covered by it', '<div class="qgate"><div hidden><p>07 on x86-64 printed EDU_SURVIVED.</p></div></div>', 'quiz', False)]
         for name, leak, placed, want in cases:
             pages = {f: '<!doctype html><body><main>' for f in READING}
             pages['index.html'] += rows_all.replace('"07-x"', '"--"')
@@ -301,8 +343,13 @@ def selftest(browser):
                 pages['temporal.html'] += row
             elif placed == 'zone':
                 pages['temporal.html'] += row + leak
-            else:   # after the program's zone (the next exercise heading ends it)
+            elif placed == 'exercise':
                 pages['temporal.html'] += row + '<h2 id="ex2">Exercise 2</h2>' + leak
+            elif placed == 'quiz':
+                pages['temporal.html'] += ('<h2 id="p07">07</h2><div class="quiz" data-quiz="q07-x86"><div class="reveal" hidden><p>07 on '
+                                           'x86-64 printed EDU_SURVIVED.</p></div></div>' + leak + row[len('<h2 id="p07">07</h2>'):])
+            else:   # after the program's zone (the next program's heading ends it)
+                pages['temporal.html'] += row + '<h2 id="p08">08</h2>' + leak
             for f, h in pages.items():
                 (d / f).write_text(h + '</main></body>')
             stream, gloss = render(d, 'en', browser)
@@ -325,9 +372,15 @@ def main():
             b.close()
             print('predict_gate: the selftest failed, so the check proves nothing')
             return 2
-        docs = sys.argv[1] if len(sys.argv) > 1 else 'docs'
+        args = sys.argv[1:]
+        langs = ['en', 'ru']
+        if '--langs' in args:   # the languages the build made: each one built is checked, none is skipped silently
+            i = args.index('--langs')
+            langs = args[i + 1].split(',')
+            del args[i:i + 2]
+        docs = args[0] if args else 'docs'
         bad, n = [], {}
-        for lang in ('en', 'ru'):
+        for lang in langs:
             stream, gloss = render(docs, lang, b)
             n[lang] = len(statements([it for _, it in stream], lang, gloss))
             seen = ' '.join(it['t'] for _, it in stream)
@@ -338,9 +391,9 @@ def main():
         b.close()
     for x in bad:
         print('LEAK', ' | '.join(x))
-    print(f'predict_gate: {n.get("en")} EN and {n.get("ru")} RU outcome statements on what the reader sees, {len(bad)} before '
+    print(f'predict_gate ({",".join(langs)}): {n.get("en")} EN and {n.get("ru")} RU outcome statements on what the reader sees, {len(bad)} before '
           f'their prediction or uncovered after it; selftest: {len(SELFTEST)} shapes caught before the row and quiet after the '
-          f'program\'s sections, an uncovered outcome under the row caught and a covered one quiet')
+          f'program\'s sections, uncovered outcomes under a row, in an exercise and after an x86-64 quiz caught and covered ones quiet')
     return 1 if bad else 0
 
 

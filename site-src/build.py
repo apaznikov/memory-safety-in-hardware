@@ -96,7 +96,8 @@ MOVED = {
                   'p01': 'spatial.html#p01', 'p02': 'spatial.html#p02', 'p03': 'spatial.html#p03', 'p04': 'non-linear.html#p04',
                   'after-gone': 'temporal.html', 'p05': 'temporal.html#p05', 'p06': 'temporal.html#p06', 'p07': 'temporal.html#p07',
                   'inside': 'non-linear.html#p08', 'p08': 'non-linear.html#p08', 'locals': 'non-linear.html#p10',
-                  'p10': 'non-linear.html#p10', 'predict': 'compared.html#predict'},
+                  'p10': 'non-linear.html#p10', 'predict': 'compared.html#predict',
+                  'pointer-rules': 'non-linear.html#p08'},   # a group heading of an earlier version (08 and 09)
     'under-the-hood.html': {'': 'intro.html#capability', 'page-title': 'intro.html#capability', 'capability': 'intro.html#capability',
                             'cap-anat-t': 'intro.html#cap-anat-t', 'asm-primer': 'intro.html#asm-primer', 'loop': 'spatial.html#loop',
                             'bounds': 'non-linear.html#bounds', 'bs-t': 'non-linear.html#bs-t', 'heap-bounds': 'spatial.html#heap-bounds',
@@ -109,19 +110,27 @@ MOVED = {
                       'uaf': 'temporal.html#cap-05', 'replay-05-use-after-free': 'temporal.html#replay-05-use-after-free',
                       'dfree': 'temporal.html#cap-06', 'replay-06-double-free': 'temporal.html#replay-06-double-free',
                       'locals': 'non-linear.html#cap-10', 'decode': 'spatial.html#decode', 'fixed': 'temporal.html#fixed',
-                      'what-ran': 'intro.html#what-ran', 'run': 'labs.html#emulator', 'break-it': 'spatial.html#break-it'},
+                      'what-ran': 'intro.html#what-ran', 'run': 'labs.html#emulator', 'break-it': 'spatial.html#break-it',
+                      # replays of the version before the programs were renumbered (15 December 2026)
+                      'replay-02-use-after-free': 'temporal.html#replay-05-use-after-free',
+                      'replay-03-double-free': 'temporal.html#replay-06-double-free',
+                      'replay-04-stack-overflow': 'spatial.html#replay-02-stack-overflow',
+                      'replay-05-overflow-into-neighbour': 'non-linear.html#replay-04-overflow-into-neighbour'},
     'limits.html': {'': 'intro.html#programs', 'page-title': 'intro.html#programs', 'exact': 'spatial.html#exact',
                     'replay-03-off-by-one': 'spatial.html#replay-03-off-by-one', 'inside': 'non-linear.html#cap-08',
                     'replay-08-intra-object': 'non-linear.html#replay-08-intra-object', 'return': 'temporal.html#cap-07',
                     'replay-07-use-after-return': 'temporal.html#replay-07-use-after-return', 'integrity': 'integrity.html#integrity',
                     'forged': 'integrity.html#forged', 'replay-09-forged-pointer': 'integrity.html#replay-09-forged-pointer',
                     'code-pointers': 'integrity.html#code-pointers', 'crash': 'compared.html#crash', 'cost': 'compared.html#capstone-cost',
-                    'trust': 'compared.html#trust', 'cheri': 'compared.html#cheri'},
+                    'trust': 'compared.html#trust', 'cheri': 'compared.html#cheri',
+                    'replay-06-off-by-one': 'spatial.html#replay-03-off-by-one', 'replay-07-intra-object': 'non-linear.html#replay-08-intra-object',
+                    'replay-08-forged-pointer': 'integrity.html#replay-09-forged-pointer',
+                    'replay-09-use-after-return': 'temporal.html#replay-07-use-after-return'},
     'asan.html': {'': 'compared.html', 'page-title': 'compared.html', 'how': 'intro.html#how', 'neighbour': 'compared.html#asan-04',
                   'tq-t': 'compared.html#tq-t', 'uaf': 'compared.html#asan-05', 'matrix': 'compared.html#matrix',
                   'cost': 'compared.html#cost', 'side-by-side': 'compared.html#side-by-side'},
-    'exercises.html': {'': 'index.html#chapter-list', 'page-title': 'index.html#chapter-list', 'ex1': 'non-linear.html#ex1',
-                       'ex2': 'temporal.html#ex2', 'ex3': 'spatial.html#ex3', 'ex4': 'integrity.html#ex4', 'ex5': 'compared.html#ex5'},
+    'exercises.html': {'': 'index.html#chapter-list', 'page-title': 'index.html#chapter-list', 'ex1': 'non-linear.html#ex2',
+                       'ex2': 'temporal.html#ex3', 'ex3': 'spatial.html#ex1', 'ex4': 'integrity.html#ex4', 'ex5': 'compared.html#ex5'},
     'machine.html': {'': 'labs.html', 'page-title': 'labs.html', 'lab1': 'labs.html#lab1', 'what': 'labs.html#what',
                      'run': 'labs.html#run', 'language': 'labs.html#language', 'try': 'labs.html#try', 'lab2': 'labs.html#lab2',
                      'lab3': 'labs.html#lab3'},
@@ -298,10 +307,33 @@ def quiz(qid, text):
     items = ''.join(f'<button type="button" class="opt" data-right="{int(c)}" aria-pressed="false">'
                     f'<span class="key">{letters[i]}</span><span>{o}</span></button>' for i, (o, c) in enumerate(opts))
     right = next(letters[i] for i, (_, c) in enumerate(opts) if c)
-    return (f'<div class="box check quiz" data-quiz="{esc(qid)}"><span class="label">{bt("predict", "Predict")}</span>'
+    return (f'<div class="box check quiz" data-quiz="{esc(qid)}" id="quiz-{esc(qid)}"><span class="label">{bt("predict", "Predict")}</span>'
             f'<div class="q">{q}</div><div class="opts" role="group" aria-label="{bt("your_prediction", "Your prediction")}">{items}</div>'
             f'<details class="fallback"><summary>{bt("answer", "Answer")}</summary><p><b>{right}.</b> {" ".join(ans)}</p></details>'
             f'<div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> {" ".join(ans)}</p></div></div>')
+
+
+QUIZ_SEEN = []   # (page, id, question html, number of options, right letter), filled as the pages of one language render
+
+
+def collect_quizzes(fname, body):
+    for m in re.finditer(r'<div class="box check quiz" data-quiz="([^"]+)" id="quiz-[^"]+">.*?<div class="q">(.*?)</div>'
+                         r'<div class="opts"[^>]*>(.*?)</div><details class="fallback"><summary>[^<]*</summary><p><b>(.)\.</b>', body, re.S):
+        QUIZ_SEEN.append((fname, m[1], m[2], m[3].count('class="opt"'), m[4]))
+
+
+def quizzes_table():
+    chapters = {p[0]: p for p in pages() if p[2] and p[2] not in ('·',)}
+    rows = [q for q in QUIZ_SEEN if q[0] in chapters and q[0] != 'index.html']
+    if not rows:
+        raise BuildError('@quizzes: no chapter has been rendered before this page, so the table would be empty')
+    if max(q[3] for q in rows) > 4:
+        raise BuildError('@quizzes: a question has more than four answers, but the page says four or fewer')
+    head = f'<tr><th>{bt("q_where", "Where")}</th><th>{bt("q_q", "Question")}</th><th>{bt("q_a", "Answer")}</th></tr>'
+    unlink = re.compile(r'<a\b[^>]*>|</a>')   # a link inside the question would sit beside the row's own link
+    body = ''.join(f'<tr><td><a href="{f}#quiz-{esc(i)}">{bt("q_ch", "Chapter")} {esc(chapters[f][2])}</a></td>'
+                   f'<td>{unlink.sub("", q)}</td><td>{a}</td></tr>' for f, i, q, _, a in rows)
+    return f'<div class="table-scroll"><table class="quizzes">{head}{body}</table></div>'
 
 
 # ---------- the detection matrix (also a static fallback) ----------
@@ -414,9 +446,9 @@ def chapter_refs_selftest():
 
 
 # ---------- predict first: nothing before a program's prediction states its outcome ----------
-# The rule (the course's method; Exercise 3's fold is one instance): in reading order (the start page, then Chapters 0
+# The rule (the course's method; Exercise 1's fold is one instance): in reading order (the start page, then Chapters 0
 # to 5), no position before program N's prediction may state N's outcome on any machine. N's prediction is its row of
-# the grid (widget predict N); 09, which the grid leaves out, is predicted at its scene; Exercise 3's program (11) at
+# the grid (widget predict N); 09, which the grid leaves out, is predicted at its scene; Exercise 1's program (11) at
 # the fold that holds its records. Inside N's own section (from its heading to its prediction) the x86-64 run is the
 # given the prediction starts from, so only an ASan or Capstone outcome is a leak there.
 READING = ['index.html', 'intro.html', 'spatial.html', 'non-linear.html', 'temporal.html', 'integrity.html', 'compared.html']
@@ -522,7 +554,7 @@ def predict_first(pages_src, lang):
         m = re.search(r'<!--@widget scene 09-', src)
         if m:
             points.setdefault('09', (k, m.start()))
-        m = re.search(r'id="ex3"', src)
+        m = re.search(r'id="ex1"', src)
         if m:
             d = src.find('<details>', m.end())
             points['11'] = (k, d)
@@ -658,7 +690,7 @@ STATIC_FALLBACK = {
     'splice': lambda d, a: (f'<pre class="log">{esc(splice_excerpt(d["board_raw"]))}</pre>' if d['board_raw']
                             else fb_text(bt('fb_pending', 'The FPGA run of this version is pending.'))),
     'grader': lambda d, a: fb_text(bt('fb_grader', 'The in-browser grader needs JavaScript. <code>python3 grader/grade.py</code> does the same.')),
-    'lab': lambda d, a: fb_text(bt('fb_lab', 'The bounds lab needs JavaScript.')),
+    'lab': lambda d, a: fb_text(bt('fb_lab', 'The bounds explorer needs JavaScript.')),
     'timeline': lambda d, a: fb_text(bt('fb_timeline', 'The lifetime timeline needs JavaScript.')),
     'asmx': lambda d, a: fb_text(bt('fb_asmx', 'The assembly explorer needs JavaScript; the listings are in the repository under runs/.')),
     'hero': lambda d, a: fb_hero(d),
@@ -741,10 +773,10 @@ def val(data, path):
 WPM = 200   # prose words per minute
 MIN_PER = {'quiz': 1.5, 'replay': 2, 'scene': 3, 'decoder': 3, 'emu': 3, 'splice': 2, 'timeline': 1, 'predict': 5, 'predict-row': 0.5,
            'grader': 5, 'lab': 4, 'matrix': 2, 'strips': 1, 'cost': 1, 'hero': 0, 'machine': 0, 'src': 1, 'excerpt': 0.5,
-           'log': 0.5, 'svg': 0.5}
+           'log': 0.5, 'svg': 0.5, 'file': 0.5}
 
 
-EX_START = re.compile(r'<h2 id="ex\d"')
+EX_START = re.compile(r'<h2 id="ex(?:\d|-)[\w-]*"')   # an exercise, or an exercise's continuation in a later chapter
 
 
 def page_minutes(lang, fname):
@@ -758,9 +790,13 @@ def page_minutes(lang, fname):
     quizzes = len(re.findall(r'<!--@quiz ', t))
     t = re.sub(r'<!--@quiz .*?<!--@end-->', ' ', t, flags=re.S)
     extra = quizzes * MIN_PER['quiz']
-    for m in re.finditer(r'<!--@(\w+) ?([\w-]*) ?([\w-]*)', t):
-        k = m[2] if m[1] == 'widget' else m[1]
-        if k == 'predict' and m[3]:
+    for m in re.finditer(r'<!--@([\w-]+)((?:\s+(?:(?!-->)\S)+)*)\s*-->', t):
+        args = m[2].split()
+        k = (args[0] if args else '') if m[1] == 'widget' else m[1]
+        if k not in MIN_PER and m[1] not in ('val', 'end', 'set', 'minutes', 'exminutes', 'minutes-total', 'exminutes-total',
+                                             'programs', 'ifboard', 'else', 'endif', 'xgate', 'xgate-end', 'svg-text'):
+            raise BuildError(f'{fname}: the time estimate has no figure for @{m[1]} {k}')
+        if k == 'predict' and len(args) > 1:
             k = 'predict-row'   # one program's row of the grid, in its chapter: 3 cells of the grid's 27
         extra += MIN_PER.get(k, 0)
     words = len(re.sub(r'<!--.*?-->|<[^>]+>', ' ', t, flags=re.S).split())
@@ -830,6 +866,8 @@ def render_body(text, data, sc):
             if not (HERE / 'pages' / LANG / args[0]).exists():
                 raise BuildError(f'@{kind}: no page {args[0]}')
             return str(page_minutes(LANG, args[0]) if kind == 'minutes' else ex_minutes(args[0]))
+        if kind == 'quizzes':    # the chapters' PREDICT questions, for polls: chapter, question (linked), answer letter
+            return quizzes_table()
         if kind == 'programs':   # the ten programs by kind of error: number and name, kind, chapter (no outcome)
             return programs_table(data)
         if kind == 'excerpt':
@@ -840,6 +878,8 @@ def render_body(text, data, sc):
                 raise BuildError(f'@set: unknown kind {args[1]}')
             hits = [r['prog'][:2] for r in matrix(data) if r['cells'][col] and r['cells'][col]['kind'] == args[1]]
             return esc(', '.join(hits) if hits else bt('none', 'none'))
+        if kind in ('xgate', 'xgate-end'):   # kept for exercise_gates, which runs after the page's sections are known
+            return f'<!--{kind}{" " + args[0] if args else ""}-->'
         raise BuildError(f'unknown directive @{kind}')
 
     text = re.sub(r'<!--@([\w-]+) ?(.*?)-->', one, text)
@@ -933,7 +973,7 @@ def add_toc(body, fname, ids=None, collect=None, sections=None):
 
 
 # ---------- reveal gating: what states a program's outcome after its prediction row stays covered until it is predicted ----------
-ZONE_END = re.compile(r'<h2 id="(?:p\d\d|ex[^"]*)"')
+ZONE_END = re.compile(r'<h2 id="(?:p\d\d|ex(?:\d|-)[^"]*)"')
 HEADING = re.compile(r'<h[23]\b[^>]*>.*?</h[23]>', re.S)
 
 
@@ -969,6 +1009,36 @@ def gate_zones(body, fname):
         pos = zend
     out.append(body[pos:])
     return ''.join(out)
+
+
+XGATE = re.compile(r'<!--xgate ([\d,]+)-->(.*?)<!--xgate-end-->', re.S)
+
+
+def exercise_gates(body, fname, catalog):
+    """An exercise that states the outcomes of programs is covered until each of them is predicted (or shown):
+    <!--@xgate 04,08,10--> ... <!--@xgate-end--> (in the source) becomes one <div class="pgate" data-prog=P> per program, nested,
+    the earliest program in reading order outermost (a reader going in order has it open already). A layer whose
+    program is predicted on this page carries data-first (the cover's buttons); a layer for an earlier chapter's
+    program only says what it waits for."""
+    full = {r['program'][:2]: r['program'] for r in catalog}
+
+    def one(m):
+        nums = m[1].split(',')
+        bad = [n for n in nums if n not in full]
+        if bad:
+            raise BuildError(f'{fname}: @xgate names no program {bad}')
+        inner = m[2]
+        if len(re.findall(r'<div\b', inner)) != inner.count('</div>'):
+            raise BuildError(f'{fname}: the part @xgate {m[1]} covers does not nest')
+        order = [n for n in PROG_PAGE if n in nums]          # PROG_PAGE lists the programs in reading order
+        for n in reversed(order):
+            first = ' data-first' if PROG_PAGE[n] == fname else ''
+            inner = f'<div class="pgate xgate" data-prog="{full[n]}"{first}>' + inner + '</div>'
+        return inner
+    body = XGATE.sub(one, body)
+    if '<!--xgate' in body:
+        raise BuildError(f'{fname}: an @xgate without its @xgate-end, or inside another')
+    return body
 
 
 def gate_zones_selftest():
@@ -1063,7 +1133,7 @@ def page_html(i, page, body, lang, strings):
 <meta property="og:description" content="{esc(desc)}">
 <link rel="icon" href="{FAVICON}">
 {alternates}
-<script>document.documentElement.classList.add('js');try{{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}}catch(e){{}}</script>
+{alias_script(fname)}<script>document.documentElement.classList.add('js');try{{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}}catch(e){{}}</script>
 <link rel="preload" href="fonts/{'plex-sans-400.woff2' if LANG == 'en' else 'plex-sans-var-cyr.woff2'}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 </head>
@@ -1092,6 +1162,16 @@ def page_html(i, page, body, lang, strings):
 </body>
 </html>
 '''
+
+
+def alias_script(fname):
+    """An id this page no longer has, sent on to its new place (ALIASES); a stub does this for pages that are gone."""
+    al = ALIASES.get(fname)
+    if not al:
+        return ''
+    return ('<script>(function(){var m=' + json.dumps(al, separators=(',', ':')) + ';function go(){var h=location.hash.slice(1);'
+            'try{h=decodeURIComponent(h)}catch(e){}if(Object.prototype.hasOwnProperty.call(m,h))location.replace(m[h]);}'
+            'go();window.addEventListener("hashchange",go);})();</script>\n')
 
 
 def svg_text(svg, name):
@@ -1233,7 +1313,8 @@ def ru_text(t):
     a number and its unit, and between a counted word and its number, so a line never ends on «в» or «главе», or starts
     with «—», «байт» or «6». t is one text node: a short word at its end is followed by an inline tag («в <code>»), so it
     binds too ($); a placeholder «{n} Б» binds like a number."""
-    t = re.sub(rf'(?<![\w\-.])({RU_SHORT})[ \n]+(?=\S|$)', '\\1\u00a0', t, flags=re.I)
+    # a stress mark (U+0301) is part of the word before it: the «я» of «Временна́я» is not the pronoun
+    t = re.sub(rf'(?<![\w\-.\u0301])({RU_SHORT})[ \n]+(?=\S|$)', '\\1\u00a0', t, flags=re.I)
     t = re.sub(r'[ \n]+—', '\u00a0—', t)
     t = re.sub(rf'(\d|\}})[ \n]+({RU_UNIT})(?![\w])', '\\1\u00a0\\2', t)
     t = re.sub(rf'(?<![\w\-])({RU_NUMBERED})[ \n]+(?=\d|$)', '\\1\u00a0', t, flags=re.I)
@@ -1285,18 +1366,23 @@ def english_ids(data):
     try:
         sc = scenarios.build(data, 'en')
         ids = {}
+        QUIZ_SEEN.clear()
         for page in PAGES:
             got = []
-            add_toc(render_body((HERE / 'pages' / 'en' / page[0]).read_text(encoding='utf-8'), data, sc), page[0], collect=got)
+            rb = render_body((HERE / 'pages' / 'en' / page[0]).read_text(encoding='utf-8'), data, sc)
+            collect_quizzes(page[0], rb)
+            add_toc(rb, page[0], collect=got)
             ids[page[0]] = got
         return ids
     finally:
+        QUIZ_SEEN.clear()
         LANG = saved
 
 
 def build(lang, run, dev, pending=False):
     global DEV, LANG, BT, SVG_T
     DEV = dev
+    QUIZ_SEEN.clear()
     data = D.load(run)
     if not data['board'] and not (dev or pending):
         raise BuildError(f'{run}: no board record (use --pending to publish with the FPGA run marked pending)')
@@ -1357,9 +1443,11 @@ def build(lang, run, dev, pending=False):
         if not src.exists():
             raise BuildError(f'missing pages/{lang}/{page[0]}')
         secs = []
-        body = add_toc(link_programs(render_body(src.read_text(encoding='utf-8'), data, sc), page[0], data['catalog']),
+        rb = render_body(src.read_text(encoding='utf-8'), data, sc)
+        collect_quizzes(page[0], rb)
+        body = add_toc(link_programs(rb, page[0], data['catalog']),
                        page[0], ids[page[0]] if ids else None, sections=secs)
-        body = gate_zones(body, page[0])
+        body = exercise_gates(gate_zones(body, page[0]), page[0], data['catalog'])
         html = page_html(i, page, link_glossary(body, lang, page[0]), lang, strings)
         rendered.append((page[0], ru_typography(html) if lang == 'ru' else html))
         # the start page's "Continue" button names another page's section: every page's headings, in this language
@@ -1381,11 +1469,27 @@ def build(lang, run, dev, pending=False):
         raise BuildError('chapter references:\n  ' + '\n  '.join(probs))
     n_stub = write_moved(out, rendered, public['pages'])
     n_pf = predict_first_gate(lang)
-    audit_output(out)
     print(f'built {len(PAGES)} pages ({lang}) from {run} into {out.relative_to(ROOT)}; machine model agrees with '
           f'{compared} recorded outcomes; chapter references: {n_ref} checked, {n_link} links to a chapter; '
           f'{n_stub} old pages redirect {sum(len(v) for v in MOVED.values())} anchors; predict first: {n_pf} outcome statements, none before its prediction'
           + ('' if data['board'] else (' (FPGA run pending)' if pending else ' (DEV PREVIEW: no board record)')))
+
+
+# Every id the published old pages had (read from the history of main's docs/, every version since the first): a
+# redirect must cover each, or the build fails. ALIASES covers ids a page that still exists has lost.
+PUBLISHED_IDS = json.loads((HERE / 'published_ids.json').read_text(encoding='utf-8'))
+ALIASES = {'intro.html': {'needs': 'index.html#before'},   # the old Chapter 0's "What you need" is the start page's "Before you start"
+           # the exercises, renumbered in reading order on 16 December 2026 (old 3 -> 1, 1 -> 2, 2 -> 3)
+           'spatial.html': {'ex3': 'spatial.html#ex1'}, 'non-linear.html': {'ex1': 'non-linear.html#ex2'},
+           'temporal.html': {'ex1-more': 'temporal.html#ex2-more', 'ex2': 'temporal.html#ex3'}}
+
+
+def moved_complete():
+    """Every published id of a page that is now a stub has a redirect; every published id of a page that still exists
+    is on it again, or has an alias (checked after the build, in write_moved)."""
+    missing = [f'{page}#{i}' for page, ids in PUBLISHED_IDS.items() if page in MOVED for i in ids if i not in MOVED[page]]
+    if missing:
+        raise BuildError('published anchors with no redirect: ' + ', '.join(missing))
 
 
 def write_moved(out, rendered, pages_):
@@ -1403,6 +1507,14 @@ def write_moved(out, rendered, pages_):
             page, _, frag = to.partition('#')
             if page not in ids or (frag and frag not in ids[page]):
                 bad.append(f'{old}#{a} -> {to}')
+    for page, al in ALIASES.items():
+        for a, to in al.items():
+            pg, _, frag = to.partition('#')
+            if a in ids.get(page, set()) or pg not in ids or (frag and frag not in ids[pg]):
+                bad.append(f'alias {page}#{a} -> {to}')
+    for page, pub in PUBLISHED_IDS.items():
+        if page in ids:
+            bad += [f'{page}#{i} (published, now gone, no alias)' for i in pub if i not in ids[page] and i not in ALIASES.get(page, {})]
     if bad:
         raise BuildError('moved anchors whose target does not exist: ' + ', '.join(bad))
     for old, m in MOVED.items():
@@ -1430,20 +1542,28 @@ def write_moved(out, rendered, pages_):
     return len(MOVED)
 
 
+BANNED = [('sub' + 'let', 'the kernel prefix'), ('/mnt/', 'a local path'), ('/home/', 'a local path'),
+          ('alex' + 'ey', 'a username'), ('<!--@', 'an unresolved directive'), ('trap' + 'k', 'a work directory')]
+
+
 def audit_output(out):
-    """Refuse to publish text that must never appear on the site (in any letter case)."""
-    banned = [('sub' + 'let', 'the kernel prefix'), ('/mnt/', 'a local path'), ('/home/', 'a local path'),
-              ('alex' + 'ey', 'a username'), ('<!--@', 'an unresolved directive'), ('trap' + 'k', 'a work directory')]
-    for f in sorted(list(out.glob('*')) + list(out.glob('emu/*'))):
-        if f.suffix not in ('.html', '.js', '.css'):
+    """Refuse to publish text that must never appear on the site (in any letter case), in every file the build would
+    publish, read as bytes (pages, scripts, styles, data, licence texts, fonts, images). docs/v1/ is the first version,
+    kept as it was, and is not read."""
+    n = 0
+    for f in sorted(out.rglob('*')):
+        if not f.is_file() or 'v1' in f.relative_to(out).parts[:1]:
             continue
-        t = f.read_text(encoding='utf-8')
+        n += 1
+        b = f.read_bytes()
         # the author's name on the start page (the lead's decision, 2026-12-15) is the one allowed use of the word
-        t = re.sub(re.escape(AUTHOR_NAME), '', t, flags=re.I)
-        for word, what in banned:
+        b = re.sub(re.escape(AUTHOR_NAME.encode()), b'', b, flags=re.I)
+        for word, what in BANNED:
+            w = word.encode()
             # names in any letter case; paths as written (a URL such as chromium.org/Home/ is not a local path)
-            if word in (t if word.startswith('/') else t.lower()):
-                raise BuildError(f'{f.name} contains {what} ({word!r})')
+            if w in (b if word.startswith('/') else b.lower()):
+                raise BuildError(f'{f.relative_to(out)} contains {what} ({word!r})')
+    return n
 
 
 # ---------- the in-browser emulator: its script and the recorded images it runs ----------
@@ -1479,11 +1599,11 @@ def publish_previews():
 
 def publish_emu():
     """docs/emu/: emu.js (the Web Worker) and the images. One copy serves both languages."""
+    imgs = emu_images()   # every image's checksum first: a bad image stops the build before anything is removed
     d = OUT / 'emu'
     if d.exists():
         shutil.rmtree(d)
     d.mkdir(parents=True)
-    imgs = emu_images()
     for name, f in imgs.items():
         shutil.copyfile(f, d / f.name)
     shutil.copyfile(HERE / 'js' / 'emu.js', d / 'emu.js')
@@ -1496,7 +1616,7 @@ def publish_emu():
 
 
 EMU_ARG_LABEL = {'01-heap-overflow': 'emu_arg_count', '02-stack-overflow': 'emu_arg_name', '02-stack-overflow-fixed': 'emu_arg_name'}
-EMU_ONLY_AFTER = {'11-over-read'}   # Exercise 3's program: offered only inside its answer fold, never in Lab 2's panel
+EMU_ONLY_AFTER = {'11-over-read'}   # Exercise 1's program (read past the end): offered only inside its answer fold, never in Lab 2's panel
 
 
 def emu_public(data, lang):
@@ -1528,9 +1648,7 @@ def emu_public(data, lang):
     return {'dir': '' if lang == 'en' else '../', 'programs': progs, 'args': args, 'records': records}
 
 
-def emu_gate():
-    """Run site-src/emu_gate.py on docs/ (it needs Playwright: this Python's, $EMU_GATE_PYTHON's, or the shots venv's).
-    Its exit status decides; a gate that fails to start fails the build."""
+def gate_python():
     py = os.environ.get('EMU_GATE_PYTHON')
     if not py:
         try:
@@ -1539,30 +1657,16 @@ def emu_gate():
         except ImportError:
             py = os.path.expanduser('~/.venvs/shots/bin/python')
     if not Path(py).exists():
-        raise BuildError(f'emulator gate: no Python with Playwright ({py}); set EMU_GATE_PYTHON')
-    r = subprocess.run([py, str(HERE / 'emu_gate.py'), str(OUT)], capture_output=True, text=True)
-    out = (r.stdout + r.stderr).strip()
-    if r.returncode != 0:
-        raise BuildError(f'emulator gate (exit {r.returncode}):\n' + out)
-    return out.split('\n')[-1]
+        raise BuildError(f'no Python with Playwright ({py}); set EMU_GATE_PYTHON')
+    return py
 
 
-def predict_gate_run():
-    """Run site-src/predict_gate.py on docs/: predict first, on what the reader sees (Playwright, like the emulator gate).
-    Its exit status decides; a gate that fails to start fails the build."""
-    py = os.environ.get('EMU_GATE_PYTHON')
-    if not py:
-        try:
-            import playwright  # noqa: F401
-            py = sys.executable
-        except ImportError:
-            py = os.path.expanduser('~/.venvs/shots/bin/python')
-    if not Path(py).exists():
-        raise BuildError(f'predict gate: no Python with Playwright ({py}); set EMU_GATE_PYTHON')
-    r = subprocess.run([py, str(HERE / 'predict_gate.py'), str(OUT)], capture_output=True, text=True)
+def run_gate(what, args, py=None):
+    """Run a gate script; its exit status decides, and a gate that fails to start fails the build."""
+    r = subprocess.run([py or sys.executable] + [str(a) for a in args], capture_output=True, text=True)
     out = (r.stdout + r.stderr).strip()
     if r.returncode != 0:
-        raise BuildError(f'predict gate (exit {r.returncode}):\n' + out)
+        raise BuildError(f'{what} (exit {r.returncode}):\n' + out[-3000:])
     return out.split('\n')[-1]
 
 
@@ -1570,7 +1674,7 @@ def same_program_refs():
     """Every page must cite the same programs in both languages: a page that names program 10 in English and never in
     Russian is a translation that lost a fact. Counts differ legitimately (a Russian sentence may say «в 05 и 06» where
     the English links "programs 05 and 06"), so the check compares which programs a page cites, not how often."""
-    out = ROOT / 'docs'
+    out = OUT
 
     def cited(f):
         t = re.sub(r'<(script|style|pre)[^>]*>.*?</\1>', '', f.read_text(encoding='utf-8'), flags=re.S)
@@ -1589,28 +1693,50 @@ def same_program_refs():
 
 
 def main():
+    """Build into .docs-build/ (a copy of docs/, so a language not built and docs/v1/ stay as they are), run every gate
+    on it, and only then put it in place of docs/. A build that fails leaves docs/ exactly as it was."""
+    global OUT
     ap = argparse.ArgumentParser()
     ap.add_argument('--lang', default='en,ru', help='comma-separated; en goes to docs/, any other to docs/<lang>/')
     ap.add_argument('--run', default='runs/2026-12-15')
     ap.add_argument('--dev', action='store_true')
     ap.add_argument('--pending', action='store_true', help='publish before the board record exists: FPGA marked pending')
     a = ap.parse_args()
+    langs = a.lang.split(',')
+    final, tmp, prev = ROOT / 'docs', ROOT / '.docs-build', ROOT / '.docs-prev'
+    if not final.exists() and prev.exists():   # a run stopped between its two renames: the last good site is put back
+        os.rename(prev, final)
     try:
         chapter_refs_selftest()
         gate_zones_selftest()
         predict_first_selftest()
+        moved_complete()
+        for d in (tmp, prev):
+            if d.exists():
+                shutil.rmtree(d)
+        shutil.copytree(final, tmp, symlinks=True)
+        OUT = tmp
         publish_emu()
         publish_previews()
-        for lang in a.lang.split(','):
+        for lang in langs:
             build(lang, a.run, a.dev, a.pending)
-        if {'en', 'ru'} <= set(a.lang.split(',')):
+        if {'en', 'ru'} <= set(langs):
             same_program_refs()
-        print(emu_gate())
-        if {'en', 'ru'} <= set(a.lang.split(',')):
-            print(predict_gate_run())
+        n_files = audit_output(OUT)
+        py = gate_python()
+        print(f'audit: {n_files} files read as bytes, nothing that must not be published')
+        print(run_gate('link check', [HERE / 'link_check.py', OUT]))
+        print(run_gate('emulator gate', [HERE / 'emu_gate.py', OUT], py))
+        print(run_gate('machine gate', [HERE / 'machine_gate.py', OUT], py))
+        print(run_gate('predict gate', [HERE / 'predict_gate.py', OUT, '--langs', ','.join(langs)], py))
     except (BuildError, D.RecordError, scenarios.ScenarioError, SC.SceneError, OSError, KeyError) as e:
         print(f'build failed: {type(e).__name__}: {e}', file=sys.stderr)
+        print('docs/ is unchanged; the failed build is in .docs-build/', file=sys.stderr)
         return 1
+    os.rename(final, prev)
+    os.rename(tmp, final)
+    shutil.rmtree(prev)
+    print('docs/ replaced by the build that passed every gate')
     return 0
 
 

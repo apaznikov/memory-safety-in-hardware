@@ -2,7 +2,7 @@
 <span class="kicker">An interactive tutorial</span>
 <h1>Memory safety <span class="glow">with hardware capabilities</span></h1>
 <p class="lede">Ten short C programs, nine with a classic memory error and one legal one, run on an ordinary machine and on a processor where
-every data pointer carries its own bounds and a pointer to a heap object also carries that object's lifetime. The
+every data pointer carries its own bounds and a pointer to a heap object also carries a link to that object's lifetime. The
 hardware refuses any access outside them. Some of the bugs break neither rule, and the chapters show which.
 Below are one pointer and four accesses through it, each tied to a recorded program.</p>
 <!--@widget hero-->
@@ -15,9 +15,8 @@ Below are one pointer and four accesses through it, each tied to a recorded prog
 <p><b>Capstone</b> is an extension of the RISC-V instruction set, and a processor that implements it. On Capstone a
 pointer to data is a <em>hardware capability</em> (not a Linux capability such as <code>CAP_NET_ADMIN</code>). It holds
 an address, the range of memory it may reach, a tag that marks it as a pointer and, for a heap object, a link to that
-object's lifetime. The processor checks it on every access. The programs ran in QEMU, an emulator of the
-processor, on a Capstone processor implemented on an FPGA board, and on an ordinary x86-64 machine with and without
-AddressSanitizer (ASan).</p>
+object's lifetime. The processor checks it on every access. The programs ran in three places: in QEMU, an emulator of the processor; on a Capstone processor implemented on an FPGA
+board; and on an ordinary x86-64 machine, with and without AddressSanitizer (ASan).</p>
 <p>For each program the tutorial asks whether any check stops it, which check and on which machine, and why the
 others miss it. The answer differs from program to program, and not every bug is stopped. You predict the answer for
 each program in its own chapter, after its run on x86-64 and before its run on Capstone. Chapter 5 scores your
@@ -39,7 +38,7 @@ kept it, and the known-good control program behaved as expected.</li>
 </ol>
 <p class="plan">The six chapters take about <!--@minutes-total--> minutes to read, and their exercises about
 <!--@exminutes-total--> minutes. The three labs take from 20 minutes to several hours. Each card below gives its own
-time. Chapters 1 to 4 each take one kind of error: spatial, temporal, pointer integrity.</p>
+time, estimated at 200 words a minute plus a fixed time for each listing, question and interactive figure. Chapters 1 and 2 take spatial errors, Chapter 3 temporal ones, Chapter 4 pointer integrity.</p>
 </section>
 
 <h2 id="vocabulary">How to read the pictures</h2>
@@ -82,7 +81,7 @@ frame are.</li>
 <li>Some listings are RISC-V or x86-64 assembly. You only need to read them. Where an instruction matters to the
 argument, the text says what it does. <a href="intro.html#asm-primer">Chapter 0</a> has a short guide to reading the assembly, and the
 <a href="glossary.html">glossary</a> lists the main Capstone instructions.</li>
-<li>Exercise 1 asks for a little hexadecimal arithmetic: subtracting and adding addresses.</li>
+<li>Exercise 2 asks for a little hexadecimal arithmetic: subtracting and adding addresses.</li>
 <li>It helps if you have seen how these bugs become an exploit: an overflow that overwrites a neighbouring object, a
 dangling pointer that ends up pointing at a new object. If not, <a href="intro.html">Chapter 0</a> introduces them.</li>
 <li>You need nothing installed. Every program output shown is a recorded one, every widget runs in your browser, and

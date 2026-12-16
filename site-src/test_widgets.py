@@ -57,6 +57,9 @@ def main():
                 if kind == 'splice' and not board:
                     continue
                 check(live, f'{name}: widget {kind} {arg or ""} mounted')
+            # a part that answers a quiz (an x86-64 run's fold, 05's Capstone section) opens with that quiz: "Show anyway" on
+            # each, so the widgets inside can be driven (test_gates checks the covers themselves)
+            pg.evaluate("() => document.querySelectorAll('.qgate > .gate-cover .gate-show').forEach(b => b.click())")
             # replays: the last step shows the recorded outcome
             for kind, arg, live in widgets:
                 if kind != 'replay' or not live:
@@ -85,7 +88,7 @@ def main():
                 check(qid in ids, f'{name}: quiz {qid} is on the page')
             for i in range(qs.count()):
                 q = qs.nth(i)
-                # a quiz may sit in a folded answer (Exercise 3 asks about its records only after you open them)
+                # a quiz may sit in a folded answer (Exercise 1 asks about its records only after you open them)
                 q.evaluate("q => { for (let d = q.parentElement.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; }")
                 first = q.locator('.opt').first
                 right = first.get_attribute('data-right') == '1'
@@ -212,7 +215,7 @@ def main():
                     check(needle in tl.locator('.narr').inner_text(), f'timeline on {label}: {needle}')
             if name == 'labs.html':
                 test_machine(pg, E, I)
-            # Exercise 3's program is offered nowhere before Exercise 3's records, and there only inside their fold
+            # Exercise 1's program is offered nowhere before Exercise 1's records, and there only inside their fold
             early = pg.locator('[data-arg="11-over-read"], option[value="11-over-read"]').count()
             if name != 'spatial.html':
                 check(early == 0, f'{name}: 11-over-read is not offered (got {early})')
@@ -309,18 +312,18 @@ def test_emu(pg, E, I):
 
 def test_emu_ex3(pg, E, I):
     w = pg.locator('[data-widget=emu][data-arg="11-over-read"]')
-    check(w.count() == 1, 'spatial: Exercise 3 has the emulator for 11-over-read')
-    # on a fresh load (the quizzes above opened every fold): inside Exercise 3's closed fold, after #ex3, the chapter's
-    # last section, and before the pager (nothing follows Exercise 3 in its chapter)
+    check(w.count() == 1, 'spatial: Exercise 1 has the emulator for 11-over-read')
+    # on a fresh load (the quizzes above opened every fold): inside Exercise 1's closed fold, after #ex1, the chapter's
+    # last section, and before the pager (nothing follows Exercise 1 in its chapter)
     fresh = pg.context.new_page()
     fresh.goto(pg.url)
     fresh.wait_for_timeout(300)
     folded = fresh.locator('[data-widget=emu][data-arg="11-over-read"]').evaluate(
-        "el => { const d = el.closest('details'), a = document.getElementById('ex3'), b = document.querySelector('main .pager');"
+        "el => { const d = el.closest('details'), a = document.getElementById('ex1'), b = document.querySelector('main .pager');"
         " const hs = [...document.querySelectorAll('main h2, main h3')], last = hs[hs.length - 1];"
         " return !!d && !d.open && last === a && !!(a.compareDocumentPosition(el) & 4) && !!(el.compareDocumentPosition(b) & 4); }")
     fresh.close()
-    check(folded, 'spatial: the 11-over-read panel is inside a closed fold of Exercise 3, the last section of Chapter 1')
+    check(folded, 'spatial: the 11-over-read panel is inside a closed fold of Exercise 1, the last section of Chapter 1')
     w.evaluate("el => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; }")
     out = emu_run(pg, w)
     rec = E['emu']['records']['11-over-read']['faults'][0]
@@ -475,12 +478,12 @@ def test_gates(b):
     check(all(w not in h for h in heads for w in ('not stopped', 'не пресечено', 'inside one object', 'внутри одного объекта')) and len(heads) == 2,
           f'gates: 08\'s heading and its contents-list entry are neutral ({heads})')
     # Predict now goes to the first cell still open, ASan before Capstone
-    pg.locator(f'.pgate[data-prog="{P}"][data-first] .gate-predict').click()
+    pg.locator(f'.pgate[data-prog="{P}"][data-first]:not(.xgate) .gate-predict').click()
     pg.wait_for_timeout(300)
     check(pg.evaluate('document.activeElement.getAttribute("data-key")') == f'{P}:1', 'gates: Predict now focuses the ASan cell first')
     row = pg.locator(f'[data-widget=predict][data-arg="{P}"] .pcell')
     row.nth(1).click()
-    pg.locator(f'.pgate[data-prog="{P}"][data-first] .gate-predict').click()
+    pg.locator(f'.pgate[data-prog="{P}"][data-first]:not(.xgate) .gate-predict').click()
     pg.wait_for_timeout(300)
     check(pg.evaluate('document.activeElement.getAttribute("data-key")') == f'{P}:2', 'gates: then the Capstone cell')
     check(all(b for b, _ in state(f'.pgate[data-prog="{P}"]')), 'gates: one of the two predictions (ASan) is not enough')
@@ -492,7 +495,7 @@ def test_gates(b):
     said = pg.evaluate("() => [...document.querySelectorAll('[aria-live=polite]')].map(e => e.textContent).join(' | ')")
     check(I['pg_opened'].replace('{p}', '08') in said, f'gates: the opening is announced ({said[:80]})')
     # Show anyway, on 04's covered part, opens them and 04's memory scene
-    pg.locator('.pgate[data-prog="04-overflow-into-neighbour"][data-first] > .gate-cover .gate-show').focus()
+    pg.locator('.pgate[data-prog="04-overflow-into-neighbour"][data-first]:not(.xgate) > .gate-cover .gate-show').focus()
     pg.keyboard.press('Enter')
     pg.wait_for_timeout(150)
     foc = pg.evaluate("() => !!document.activeElement.closest('.pgate[data-prog=\"04-overflow-into-neighbour\"]') && document.activeElement.classList.contains('gate-body')")
@@ -562,7 +565,7 @@ def test_storage_failure(b):
         pg.wait_for_timeout(150)
         opened = pg.evaluate("() => [...document.querySelectorAll('.pgate[data-prog=\"01-heap-overflow\"] > .gate-body')].every(b => getComputedStyle(b).display !== 'none')")
         check(len(set(labels)) == 3 and opened, f'storage {mode}: the ASan cell cycles ({labels}) and predicting opens 01\'s sections ({opened})')
-        pg.locator('.pgate[data-prog="02-stack-overflow"][data-first] .gate-show').click()
+        pg.locator('.pgate[data-prog="02-stack-overflow"][data-first]:not(.xgate) > .gate-cover .gate-show').click()
         pg.wait_for_timeout(150)
         opened = pg.evaluate("() => [...document.querySelectorAll('.pgate[data-prog=\"02-stack-overflow\"] > .gate-body')].every(b => getComputedStyle(b).display !== 'none')")
         check(opened and not errs, f'storage {mode}: Show anyway opens 02\'s sections, no page errors ({errs[:1]})')
@@ -597,6 +600,22 @@ def test_moved(b):
     pg.goto(f'{BASE}/hardware.html#no-such-anchor')
     pg.wait_for_url(lambda u: 'hardware.html' not in u, timeout=5000)
     check(pg.url.endswith(M['hardware.html']['']), f'moved: an unknown anchor lands on the default ({pg.url})')
+    # anchors a page that still exists has lost (the exercises renumbered in reading order, the old "What you need"):
+    # the page sends each on to its new place
+    bad = []
+    for url, want in (('spatial.html#ex3', 'spatial.html#ex1'), ('non-linear.html#ex1', 'non-linear.html#ex2'),
+                      ('temporal.html#ex1-more', 'temporal.html#ex2-more'), ('temporal.html#ex2', 'temporal.html#ex3'),
+                      ('intro.html#needs', 'index.html#before')):
+        pg.goto(f'{BASE}/{url}')
+        try:
+            pg.wait_for_url(lambda u: u.endswith('/' + want), timeout=5000)
+        except Exception:
+            bad.append((url, pg.url))
+            continue
+        frag = want.split('#')[1]
+        if pg.locator(f'[id="{frag}"]').count() != 1:
+            bad.append((url, 'no element', frag))
+    check(not bad, f'moved: 5 old anchors on pages that still exist reach their new place ({bad[:3]})')
     ctx.close()
     ctx = b.new_context(java_script_enabled=False)
     pg = ctx.new_page()

@@ -14,19 +14,26 @@ by number.</p>
 <h2 id="plans">Lesson plans</h2>
 <div class="table-scroll"><table class="plan">
 <tr><th>Plan</th><th>Segment</th><th>Time</th><th>Objectives</th></tr>
-<tr><td rowspan="6">One 50-minute class</td><td>Before class: read Chapter 0 and each program's x86-64 run in Chapters 1 to 4, with its row of the prediction grid</td><td>reading</td><td>5</td></tr>
-<tr><td>Chapters 0 and 1: the capability figure, <code>malloc</code>'s bounds for 01, the <code>shrink</code> listing for 02; the replay of 01, and its fault line decoded together</td><td>15 min</td><td>2, 3, 4</td></tr>
-<tr><td>Chapters 2 and 3: the replays of 04 and 05, the lifetime widget on 05; one limit, 08 (Chapter 2) or 07 (Chapter 3), discussed</td><td>20 min</td><td>1, 2, 6</td></tr>
-<tr><td>Chapter 5: program 04 in the bounds lab; the matrix, which scores the grid</td><td>10 min</td><td>5</td></tr>
-<tr><td>Slack for questions</td><td>5 min</td><td></td></tr>
-<tr><td>Homework: <a href="labs.html#lab1">the capability machine</a>, Tasks 1 to 4; Exercises 3 and 4</td><td>at home</td><td>5, 6</td></tr>
+<tr><td rowspan="7">One 50-minute class</td><td>Before class: read Chapter 0 and each program's x86-64 run in Chapters 1 to 4. Predict only the
+x86-64 cell of each row: predicting ASan and Capstone opens the answers, which the class is for</td><td>reading</td><td>5</td></tr>
+<tr><td>The <a href="index.html">start page</a>'s sheet, one pointer and four accesses, revealed together: bounds, lifetime and
+tag, one check each</td><td>3 min</td><td>1, 2</td></tr>
+<tr><td>Chapters 0 and 1: <a href="intro.html#capability">A pointer is a capability</a>, <a href="spatial.html#heap-bounds">Heap: malloc</a>
+for 01, <a href="spatial.html#stack-bounds">Stack: shrink</a> for 02; the replay of 01, and its fault line decoded together
+(<a href="spatial.html#decode">Reading a fault line</a>)</td><td>15 min</td><td>2, 3, 4</td></tr>
+<tr><td>Chapters 2 and 3: the replays of 04 and 05, the timeline under <a href="temporal.html#lifetimes">Lifetimes: what free does</a>;
+one limit, 08 (Chapter 2) or 07 (Chapter 3), discussed</td><td>20 min</td><td>1, 2, 6</td></tr>
+<tr><td>Chapter 5: the bounds explorer under <a href="compared.html#asan-04">Program 04: an index that jumps</a>;
+<a href="compared.html#matrix">The ten programs, four machines</a>, which scores the grid</td><td>10 min</td><td>5</td></tr>
+<tr><td>Slack for questions</td><td>2 min</td><td></td></tr>
+<tr><td>Homework: <a href="labs.html#lab1">the capability machine</a>, Tasks 1 to 4; Exercises 1, 4 and 5</td><td>at home</td><td>5, 6, 7</td></tr>
 <tr><td rowspan="7">Two 50-minute classes</td><td>Before Class 1: read Chapter 0</td><td>reading</td><td></td></tr>
 <tr><td>Class 1: Chapter 1, programs 01 to 03 on x86-64 with their predictions, bounds and <code>shrink</code>, and 01's fault line decoded</td><td>25 min</td><td>2, 3, 4, 5</td></tr>
 <tr><td>Class 1: Chapter 2, programs 04, 10 and 08 with their predictions and Capstone records</td><td>25 min</td><td>1, 5, 6</td></tr>
 <tr><td>Class 2: Chapter 3, programs 05 to 07 with their predictions, and revocation</td><td>15 min</td><td>1, 2, 6</td></tr>
 <tr><td>Class 2: Chapter 4 (09), then Chapter 5</td><td>25 min</td><td>1, 5, 6</td></tr>
 <tr><td>Class 2: Exercise 5 in pairs</td><td>10 min</td><td>7</td></tr>
-<tr><td>Homework: <a href="labs.html#lab1">the capability machine</a>, Tasks 1 to 4; Exercises 1, 3 and 4</td><td>at home</td><td>1, 4, 5, 6</td></tr>
+<tr><td>Homework: <a href="labs.html#lab1">the capability machine</a>, Tasks 1 to 4; Exercises 1, 2 and 4</td><td>at home</td><td>1, 4, 5, 6</td></tr>
 </table></div>
 <p>Times are for class. Chapter 0 and the x86-64 parts of Chapters 1 to 4 are long, with a listing for every program and
 several questions, so for the one-class plan students need half an hour or more to read them before class. Students install nothing, because every
@@ -35,15 +42,28 @@ output is recorded and every widget runs in the browser.</p>
 the convention that exit status 139 means "killed by signal 11, SIGSEGV". Assembly helps but is not required; Chapter
 0 has a short guide for the few listings.</p>
 
+<h2 id="classroom">In the classroom</h2>
+<ul>
+<li><b>What a prediction opens.</b> Once ASan and Capstone are predicted for a program, its covered sections open, and
+they stay open in that browser. Students who predicted everything before class have seen the answers; ask them to
+predict only the x86-64 cells at home, or treat the class as a discussion of answers already seen.</li>
+<li><b>Presenting.</b> The browser keeps predictions and every "Show anyway" between visits. Present from a private
+window, which starts with nothing predicted and nothing shown. When projecting, zoom the browser to about 150%; the
+pages reflow to fit.</li>
+<li><b>Polls.</b> Every PREDICT question below has four or fewer answers and explains its answer once answered, so
+each works as a show of hands or a clicker question. The link opens the question on its page.</li>
+</ul>
+<!--@quizzes-->
+
 <h2 id="answers">Answer key</h2>
 <p>Each quiz question explains its answer once a student answers it. Every checkpoint, the "Think it through" boxes in
-Chapters 2 and 5, Exercises 1, 3, 4 and 5, the Exercise 2 checkpoint and the capability machine's four tasks have a
+Chapters 2 and 5, Exercises 1, 2, 4 and 5, the Exercise 3 checkpoint and the capability machine's four tasks have a
 collapsed answer on the page. The notes below add what to accept in the open exercises.</p>
 <ul>
 <li><b>"Think it through" in Chapters 2 and 5.</b> The collapsed answers under the boxes in
-<a href="non-linear.html#cap-08">Chapter 2</a>, after program 08, and, in Chapter 5, under <a href="compared.html#predict">Your
+<a href="non-linear.html#bounds">Chapter 2</a>, after program 10's row, and, in Chapter 5, under <a href="compared.html#predict">Your
 predictions</a> and <a href="compared.html#side-by-side">Side by side</a> are complete.</li>
-<li><b>Exercise 3.</b> Every answer under the exercise is recorded, for x86-64 with and without ASan and for Capstone
+<li><b>Exercise 1.</b> Every answer under the exercise is recorded, for x86-64 with and without ASan and for Capstone
 in QEMU and on the FPGA board. On Capstone the load <code>lb a1, 0x10(a0)</code> was refused with cause 28 at p's
 base + 16
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15-overread/BOARD-RUN.md">run log</a>).
@@ -61,10 +81,16 @@ allocator does not clear freed memory, and the records do not show whether it do
 <li>an argued case such as a write into the padding of rounded-up bounds, which exists on CHERI
 (<a href="compared.html#cheri">Chapter 5</a>), if the student notes that the padding reaches no other object.</li>
 </ul>
-The worked answer on the page is marked <span class="prov reason">reasoned</span>.</li>
+The worked answer on the page is marked <span class="prov reason">reasoned</span>. <a href="labs.html#lab1">The capability
+machine</a> can check only some of these answers: a struct field overflowed (as in 08), a stale stack pointer (as in
+07) and a read of a reused block. It reads an overflow between array elements or between pieces of one
+<code>malloc</code> block as "no memory error the model can see", the same verdict as a correct program, so do not take
+that verdict as a student's answer being wrong.</li>
 </ul>
 
 <h2 id="expected">What students will see</h2>
+<p>Each student's predictions are kept and scored in that student's own browser. The table below shows
+the recorded runs, with this browser's predictions if any were made.</p>
 <!--@widget matrix-->
 <p>Fixed programs that ran to completion with no fault: x86-64 <!--@val fixed_summary.x86_ok--> of
 <!--@val fixed_summary.total-->, ASan <!--@val fixed_summary.asan_ok--> of <!--@val fixed_summary.total-->, QEMU
@@ -79,7 +105,7 @@ the bug, so before trusting a "survived", check that the bug is still in the com
 rather than counting call instructions. When it is a load or a store, find that instruction in the disassembly, which a
 list of calls cannot show. It happened to us four times with calls: 05 and 06 lost a <code>malloc</code> or a
 <code>free</code> in the first run, 03 and 08 lost their <code>strcpy</code> in the second. Loads and stores can go
-too. Exercise 3 shows a read the compiler deleted, and Ubuntu's gcc at <code>-O2</code> printed
+too. Exercise 1 shows a read the compiler deleted, and Ubuntu's gcc at <code>-O2</code> printed
 <code>balance=0</code> for program 05, but <code>balance=1000000</code> with dead-store elimination turned off
 (records <code>05-use-after-free.gcc</code> and <code>.gcc-no-dse</code> in
 <code>runs/2026-12-15/x86-variants/</code>). The 07 image that ran on Capstone does contain its stale store
@@ -89,7 +115,7 @@ not cover, in Chapters 2 to 5, are not optional.</li>
 <li>The cause names the check, not the bug. Students often map 28 to "heap overflow", but program 02 is a stack buffer
 overflow and program 04 lands in valid memory, and both are 28.</li>
 <li>Students may take exact bounds for granted. <a href="spatial.html#exact">Chapter 1</a> says what the
-records show, and <a href="compared.html#cheri">Capstone and CHERI</a> how CHERI's compressed bounds differ.</li>
+records show, and <a href="compared.html#cheri">Capstone and CHERI</a> says how CHERI's compressed bounds differ.</li>
 </ul>
 
 <h2 id="numbers">Old program numbers</h2>
@@ -98,17 +124,21 @@ records show, and <a href="compared.html#cheri">Capstone and CHERI</a> how CHERI
 16 December 2026, reader feedback included, use the old numbers. The records in <code>runs/2026-12-15</code> and this
 version use the new ones:</p>
 <div class="table-scroll"><table><tr><th>old</th><th>new</th><th>program</th></tr><tr><td>01</td><td>01</td><td>Heap buffer overflow</td></tr><tr><td>04</td><td>02</td><td>Stack buffer overflow</td></tr><tr><td>06</td><td>03</td><td>Off-by-one error</td></tr><tr><td>05</td><td>04</td><td>Non-adjacent overflow into another heap object</td></tr><tr><td>02</td><td>05</td><td>Use after free</td></tr><tr><td>03</td><td>06</td><td>Double free</td></tr><tr><td>09</td><td>07</td><td>Use after return</td></tr><tr><td>07</td><td>08</td><td>Intra-object overflow</td></tr><tr><td>08</td><td>09</td><td>A pointer rebuilt from an integer</td></tr><tr><td>—</td><td>10</td><td>Non-adjacent overflow into another local array (new)</td></tr></table></div>
+<p>The exercises were renumbered on 16 December 2026, to follow the reading order: old Exercise 3 (a read past the
+end, Chapter 1) is now Exercise 1, old Exercise 1 (from fault line to instruction, Chapter 2) is now Exercise 2, and old
+Exercise 2 (fix the bugs, Chapter 3) is now Exercise 3. Exercises 4 and 5 keep their numbers. Links to the old
+exercise anchors still arrive at the same exercise.</p>
 
 <h2 id="questions">Questions students ask</h2>
 <details><summary>Is a crash better than corruption?</summary><p>For security, yes, and Chapter 5 answers this in
 <a href="compared.html#crash">"Stopped is not the same as safe"</a>.</p></details>
 <details><summary>What does it cost?</summary><p><a href="compared.html#cost">Chapter 5</a> gives ASan's measured cost on
-one host, and lists <a href="compared.html#capstone-cost">where Capstone's costs come from</a>.</p></details>
+one host, and lists <a href="compared.html#capstone-cost">where Capstone's costs come from</a>. The tutorial gives no measured
+slowdown for capability hardware.</p></details>
 <details><summary>Does existing C code run unchanged?</summary><p>The tutorial cannot answer that, because ten small
 programs are not evidence about real codebases. It shows one pattern that does break, keeping pointers in integers
 (program 09), and that the compiler warns about it.</p></details>
-<details><summary>Can an attacker forge a capability?</summary><p>Not out of plain data. Program 09 shows that a
-number with the right address is refused. The public ISA reference
+<details><summary>Can an attacker forge a capability?</summary><p>Not out of plain data. A pointer rebuilt from an integer is refused; program 09, which is legal C, shows it. The public ISA reference
 (<a href="https://github.com/project-starch/capstone-spec">Capstone-RISC-V specification</a>) states that memory keeps
 track of which locations hold a capability and which hold plain data, and that the two cannot be confused, so writing
 bytes cannot make a capability. By the architecture's design, user code can also derive a capability only from one it
@@ -116,7 +146,8 @@ already holds, never with wider bounds. The tutorial's records show the refusal;
 claim.</p></details>
 
 <h2 id="environment">Running the programs yourself</h2>
-<p>The toolchain (<a href="https://github.com/project-starch/llvm-capstone">llvm-capstone</a>) is public. The QEMU model
+<p>The toolchain (<a href="https://github.com/project-starch/llvm-capstone/tree/29027126">llvm-capstone</a>, at the commit that compiled these
+programs) is public; <a href="labs.html#lab3">Lab 3</a> lists everything a run needs. The QEMU model
 is not yet public. Instructors who want students to build and run their own programs can ask for a ready-to-run
 environment, with the toolchain, QEMU, a Linux image and the boot script, by opening an issue in
 <a href="https://github.com/apaznikov/memory-safety-in-hardware/issues">the tutorial's repository</a>. One boot runs
@@ -144,7 +175,7 @@ refused afterwards.</li>
 <li><b>Fault line</b>: <code>cause</code> = which check failed (28 out of bounds, 25 revoked, 24 not a capability); <code>pc</code> = the refused
 instruction; <code>address</code> = what it tried to reach; <code>code=start-end</code> = where the program
 was loaded.</li>
-<li><b>pc to function</b>: pc − code start + 0x10000, then look the result up with the decoder (Exercise 1) or in the
+<li><b>pc to function</b>: pc − code start + 0x10000, then look the result up with the decoder (Exercise 2) or in the
 program's symbol table (<code>runs/2026-12-15/disasm/</code>).</li>
 <li><b>Worked example</b> (program 01, QEMU): <code>cause=<!--@val qemu.programs.01-heap-overflow.faults.0.cause-->
 pc=<!--@val qemu.programs.01-heap-overflow.faults.0.pc--> address=<!--@val qemu.programs.01-heap-overflow.faults.0.address-->
@@ -168,15 +199,15 @@ program 08, and ASan with its default options reported the second.</li>
 <p>This tutorial grew out of research on Capstone, a capability extension of RISC-V, its compiler and its hardware
 implementation. It is a short, self-contained teaching artefact: a web tutorial with hands-on exercises and a grader
 for boot logs, built on runs recorded for it on an emulator, on an FPGA board and on x86-64.</p>
-<p>The capability machine of Lab 1 is checked too: at every build its model must give each program's recorded outcome on
-every machine. The in-browser grader is a JavaScript port of <code>grader/grade.py</code>, and a test runs both on the
-same logs and requires identical output.</p>
 <p>It was made with AI assistance (Claude): writing and checking the programs, running and recording the experiments,
 building the site and its interactive pieces, and reviewing the result. Every program output, and every value in the
 replays and widgets, is read from a recorded run by the site generator; numbers quoted in the prose were checked
 against the records by hand. The generator also checks the records against each other: it refuses to build the site
 if the FPGA board's record differs from QEMU's in any program (exit status, or a fault's cause, instruction offset or
 address). The review passes and what they changed are recorded in the repository's <code>audit/</code> folder.</p>
+<p>The capability machine of Lab 1 is checked too: at every build its model must give each program's recorded outcome on
+every machine. The in-browser grader is a JavaScript port of <code>grader/grade.py</code>, and a test runs both on the
+same logs and requires identical output.</p>
 <p>The in-browser emulator of Lab 2 is checked the same way. At every build it runs every image with its recorded
 arguments (none) and must reproduce QEMU's record line for line: the <code>EDU_</code> lines, QEMU's
 <code>[CAPSTONE]</code> diagnostic, the exit status and the fault line. Three copies of it, each with one check
@@ -188,6 +219,6 @@ end that lifetime, the format of lifetimes, or the loader for <code>.dom</code> 
 the QEMU model and the Linux kernel that ran the recorded programs. The environment strings the programs start with
 are not in the records. Only their total size shows, because it moves the stack, and the emulator sets it to match
 the records.</p>
-<p><b>Acknowledgement.</b> This material was developed with the help of AI tools (Claude); we thank the School of
-Computing, NUS for enabling access to them.</p>
+<p><b>Acknowledgement.</b> This material was developed with the help of AI tools (Claude). The authors thank NUS School
+of Computing for the generous AI Tools grant which facilitated exploration and creation of the content.</p>
 <p>Licence: text and diagrams <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, code MIT.</p>

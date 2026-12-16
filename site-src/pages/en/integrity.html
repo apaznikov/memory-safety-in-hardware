@@ -43,7 +43,7 @@ integer does not. The run did not test whether the result still compares equal. 
 longer access memory, because the processor refused to use it as a pointer:</p>
 <!--@widget replay 09-forged-pointer-->
 <p>Cause <!--@val qemu.programs.09-forged-pointer.faults.0.cause--> means the value is not a capability. The compiler
-saw this coming and warned three times, the last time in Capstone's own words:</p>
+saw this coming and warned three times, the last time with a warning specific to Capstone:</p>
 <!--@excerpt runs/2026-12-15/compile-warnings.txt 1-3-->
 <p>The refusal comes from this toolchain's C dialect. Capabilities as such do not require it, and another dialect
 keeps the capability in <code>uintptr_t</code> (see <a href="compared.html#cheri">Capstone and CHERI</a> in Chapter 5). On this toolchain, the
@@ -73,8 +73,9 @@ call through a code capability (<code>CJALR</code>) and save <code>ra</code> as 
 bug that overwrote a saved return address, or a function pointer kept in memory, could send control to any instruction within PCC's bounds, but not outside them <span class="prov reason">reasoned</span>. No program
 here overwrites a code pointer, and PCC's bounds are not in the records.</p>
 
-<h2 id="ex-09">Exercises 1 and 2, continued: 09</h2>
-<p>Answer the four questions of <a href="non-linear.html#ex1">Exercise 1</a> for program 09. For 09, say what the register
+<h2 id="ex-09">Exercises 2 and 3, continued: 09</h2>
+<p class="ex-meta">Practises Chapters 0 to 4 · about 15 min</p>
+<!--@xgate 09--><p>Answer the four questions of <a href="non-linear.html#ex2">Exercise 2</a> for program 09. For 09, say what the register
 held instead of a capability.</p>
 <!--@widget decoder 09-->
 <details><summary>Answer key</summary>
@@ -84,12 +85,12 @@ held instead of a capability.</p>
 </table></div>
 <p>In 09, <code>s3</code> held no capability, only the integer address. QEMU's line prints it as <code>value</code>,
 with no bounds.</p></details>
-<p>Then write your own fixed version of 09, as in <a href="temporal.html#ex2">Exercise 2</a>. A fixed 09 still changes the
+<p>Then write your own fixed version of 09, as in <a href="temporal.html#ex3">Exercise 3</a>. A fixed 09 still changes the
 secret's first letter through a second variable, which is now a pointer instead of an integer.</p>
 <details><summary>The provided fix (spoiler)</summary>
 <!--@src 09-forged-pointer-fixed-->
 </details>
-<p>Running your fix needs the Capstone toolchain and QEMU; see <a href="instructors.html">For instructors</a>. Without
+<p>Running your fix needs the Capstone toolchain and QEMU; see <a href="labs.html#lab3">Lab 3</a>. Without
 them, check the fix on x86-64:</p>
 <ol>
 <li>ASan never reported the original 09, which is legal C and correct on x86-64, so a clean ASan run says nothing
@@ -97,14 +98,14 @@ about its fix.</li>
 <li>For 09, read your fix and check that no pointer is rebuilt from an integer. The Capstone compiler warns about
 every such conversion (the warnings are <a href="#forged">above</a>); on x86-64 nothing
 warns.</li>
-</ol>
+</ol><!--@xgate-end-->
 
 <h2 id="ex4">Exercise 4: break the detector</h2>
 <p class="ex-meta">Practises Chapters 2 to 4 · about 25 min</p>
-<ol>
+<!--@xgate 07,08--><ol>
 <li>Compare the first guess you wrote at the end of Chapter 1 with what Chapters 2 and 3 show.</li>
-<li>Write a program with a real memory error that Capstone does not stop, different from the ones Chapters 2
-and 3 show.</li>
+<li>Write a program, other than 07 and 08, with a real memory error that Capstone does not stop; it may fail for the same
+reason as one of them.</li>
 <li>Explain from the mechanism why Capstone does not stop it.</li>
 </ol>
 <p>A good answer names the check that should have fired, bounds or lifetime, and says why it did not. It says what
@@ -142,4 +143,4 @@ The copy writes bytes 0 to 19, all inside those 24, so <code>stpcpy</code>'s sto
 <code>users[1].name</code> becomes <code>mallory</code>. The <code>volatile</code> pointers keep the compiler from
 computing the copy at compile time. A run that confirms this would show the <code>EDU_READY</code> and
 <code>EDU_SURVIVED</code> lines, exit status 0 and no fault line, and the disassembly would show the call to
-<code>strcpy</code> receiving the array's capability.</p></details>
+<code>strcpy</code> receiving the array's capability.</p></details><!--@xgate-end-->

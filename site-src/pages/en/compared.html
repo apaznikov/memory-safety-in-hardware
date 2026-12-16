@@ -53,8 +53,8 @@ does.</p></details></div>
 
 <h2 id="predict">Your predictions</h2>
 <p>You made your predictions in Chapters 1 to 4, one program at a time. The grid below holds them all, and you can
-fill in any you skipped. The machines are x86-64 as built in Chapter 0, x86-64 with AddressSanitizer, software checks
-the compiler adds (above), and Capstone. Program 09 is legal C: for it, stopped means the machine refused its access. The note above the grid says
+fill in any you skipped. The three machines are x86-64 as built in Chapter 0, x86-64 with AddressSanitizer (software checks the compiler adds; see
+<a href="intro.html#how">Chapter 0</a>), and Capstone. Program 09 is legal C: for it, stopped means the machine refused its access. The note above the grid says
 what counts as stopped.</p>
 <!--@widget predict-->
 
@@ -74,21 +74,22 @@ inside one object, so a pointer check sees it only if the pointer's bounds are t
 </details></div>
 
 <h2 id="matrix">The ten programs, four machines</h2>
-<p>These are the recorded results. If you made predictions in Chapters 1 to 4, or in the grid above, they are scored below each cell;
-cells marked † are not scored.</p>
+<p>These are the recorded results. If you made predictions in Chapters 1 to 4, or in the grid above, they are scored below each cell. Only the ASan and Capstone cells are scored: each chapter shows the x86-64 run before
+you predict, so that column is recall, and cells marked † are not scored either.</p>
 <!--@widget matrix-->
+<p>These counts are not detection rates: the programs were chosen to show where each check ends.</p>
 <p>ASan reports more of these bugs than glibc's own checks, and its report names the kind of bug, the faulting line
 and a stack trace. That makes it the right tool while you develop. Look at the rows where it says
 <span class="tag missed">not stopped</span>, and ask why.</p>
 
 <h2 id="crash">Stopped is not the same as safe</h2>
-<p>Each bug that Capstone stopped ended the program with a signal at the refused access, before that access changed
+<p>Whenever Capstone stopped a bug, the program ended with a signal at the refused access, before that access changed
 any memory <span class="prov reason">reasoned</span>, so an attacker cannot use it to steer the program. 07 and 08 were not stopped. 08 overwrites the flag
 next to the name, and 07's stale pointer can overwrite the 16 bytes its capability covers, wherever a later call reuses them; a
 function called from <code>main</code> saves its return address there <span class="prov reason">reasoned</span>. A stopped bug is still a crash, and an attacker who can trigger it can take the service
 down.</p>
 
-<h2 id="cost">What the checks cost</h2>
+<h2 id="cost">What ASan's checks cost</h2>
 <p>ASan pays for its checks in software, with extra instructions before each access (Chapter 1 shows them), shadow
 memory, redzones and quarantine. We measured two simple loops on this x86-64 host, each built with and without
 ASan:</p>
@@ -96,19 +97,18 @@ ASan:</p>
 <p>Both are streaming loops over 64 MiB, on one core of one host, and other code will see other ratios. ASan also
 needs memory for shadow memory, redzones and quarantine, which we did not measure. <a href="#capstone-cost">The next section</a> lists where Capstone's costs come from.</p>
 
-<h3 id="capstone-cost">What it costs</h3>
+<h3 id="capstone-cost">What Capstone costs</h3>
 <p>This tutorial measures only correctness, so it shows no performance numbers for Capstone. The records still show
 three costs. Every data pointer is 16 bytes instead of 8, and the compiled code saves and restores them 16 bytes at a
-time. The compiler adds <code>shrink</code> instructions for stack objects and global addresses. And
-<code>free</code> revokes. Two more costs follow from the public ISA reference
+time. The compiler adds <code>shrink</code> instructions for stack objects and global addresses. And <code>free</code> has to revoke. Two more costs follow from the public ISA reference
 (<a href="https://github.com/project-starch/capstone-spec">Capstone-RISC-V specification</a>) <span class="prov reason">reasoned</span>. Every access through a capability also checks that the capability has not been revoked (its
 <code>valid</code> field), and the reference notes that an implementation may keep that field apart from the
 capability. Memory also has to record which locations hold a capability and which hold plain data. ASan's cost, which
 we did measure on our x86-64 host, is <a href="#cost">above</a>.</p>
 
 <h2 id="trust">What you are trusting</h2>
-<p>The hardware enforces whatever bounds and lifetimes it is given, as long as its own implementation is correct, and
-software gives them. The allocator sets heap
+<p>Software sets the bounds and lifetimes; the hardware enforces whatever it is given, provided the hardware itself is
+implemented correctly. The allocator sets heap
 bounds and revokes on <code>free</code>. The compiler narrows the capabilities of stack objects and global addresses.
 The kernel and loader hand the program its first capabilities, from which all others are derived; globals come from
 the global pointer, <code>gp</code>. A bug in any of these would hand out wrong bounds or leave a capability
@@ -126,8 +126,8 @@ object into the next stays inside the bounds, and the program's own "free" of on
 
 <h2 id="cheri">Capstone and CHERI</h2>
 <p>Capstone belongs to a family of capability architectures, of which CHERI is the best known (Chapter 0). Both give
-each pointer its bounds. They differ in several places this tutorial touches. None of the ten programs was run on a
-CHERI system. Every statement about CHERI in this list comes from CHERI's own documents.</p>
+each pointer its bounds. They differ in several places this tutorial touches. None of the ten programs was run on a CHERI system. Every statement about CHERI in this list comes from CHERI's own
+documents (for CHERIoT, its book).</p>
 <ul>
 <li><b>Rounded bounds.</b> CHERI stores bounds in compressed form, so the bounds of an allocation may include padding
 beyond the requested size; the padding still reaches no other allocation, and allocations above a few kilobytes may
@@ -140,8 +140,11 @@ for <span class="prov reason">reasoned</span>.</li>
 <li><b>Stack pointers that escape.</b> A CHERI capability can be marked local, and a local capability can be stored
 only through a capability that permits storing local ones. Software can use this to enforce a policy such as "stack
 capabilities cannot be written to global data structures" (<a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-987.pdf">CHERI ISA, version 9</a>, §2.3.10, which
-describes the feature as still under development, and §2.4.2). Under such a policy, program 07's
-<code>saved = local</code> would be refused <span class="prov reason">reasoned</span>.</li>
+describes the feature as still under development, and §2.4.2). Under such a policy, program 07's <code>saved = local</code> would be refused <span class="prov reason">reasoned</span>.
+CHERIoT, a CHERI design for small embedded systems, has such a rule by default: capabilities derived from the stack
+lack the global permission, and one without it can be stored only on the stack
+(<a href="https://cheriot.org/book/concepts.html">CHERIoT book</a>, §2.4). There, 07's <code>saved = local</code> would be
+refused at the store <span class="prov reason">reasoned</span>.</li>
 <li><b>Pointers kept in integers.</b> In CHERI C/C++, <code>uintptr_t</code> and <code>intptr_t</code> "are similarly
 implemented using architectural capabilities, so that casts through these types can retain capability properties"
 (§4.2). Program 09's round trip would keep its capability there <span class="prov reason">reasoned</span>.</li>
@@ -152,7 +155,11 @@ refused. CheriBSD, a CHERI operating system, instead holds freed memory in quara
 invalidate the stale capabilities; this was a prototype when the guide was written in 2020 (§3.2). A stale pointer never
 reaches a new object, but its first use after <code>free</code> is not necessarily refused. That model "does permit
 non-exploitable use-after-free of heap memory, but prohibits exploitable memory aliasing by disallowing
-use-after-reallocation" (§4.5).</li>
+use-after-reallocation" (§4.5). CHERIoT does it differently again: its load filter "clears the tag bit if the
+capability points to freed memory" (<a href="https://cheriot.org/book/memory.html">CHERIoT book</a>, §9.3). Program 05
+reloads its stale pointer from memory before the store, so the store would be refused there too
+<span class="prov reason">reasoned</span>; the filter acts on loads, so a stale copy already held in a register is
+not covered by it.</li>
 </ul>
 
 <div class="box check"><span class="label">Checkpoint</span>
@@ -172,7 +179,7 @@ tagged capability as a pointer.</p></details></div>
 <tr><th></th><th>AddressSanitizer</th><th>Capstone</th></tr>
 <tr><td>asks</td><td>may this byte of memory be accessed?</td><td>may this pointer reach this byte, and is its object alive?</td></tr>
 <tr><td>stopped here</td><td><!--@set asan caught--></td><td><!--@set qemu caught--></td></tr>
-<tr><td>not stopped here</td><td><!--@set asan missed--></td><td><!--@set qemu missed--> (<a href="non-linear.html#cap-08">Chapter 2</a>, <a href="temporal.html#cap-07">Chapter 3</a>)</td></tr>
+<tr><td>not stopped here</td><td><!--@set asan missed--></td><td><!--@set qemu missed--> (<a href="temporal.html#cap-07">Chapter 3</a>, <a href="non-linear.html#cap-08">Chapter 2</a>)</td></tr>
 <tr><td>tells you</td><td>the kind of bug, the line, a stack trace</td><td>the check that failed, the instruction, the address</td></tr>
 <tr><td>costs</td><td>measured above on this host</td><td>sources listed <a href="#capstone-cost">above</a></td></tr>
 <tr><td>runs on</td><td>supported platforms (here x86-64), recompiled</td><td>a Capstone processor, recompiled</td></tr>
@@ -202,8 +209,7 @@ run with one line changed, and the grader shows which line.</p>
 </ol>
 <p>To grade a log of your own, pick "Paste your own log". The grader then says what a log must contain.</p>
 <!--@widget grader-->
-<details><summary>Answer</summary><p>Doctored log A is graded FAIL. Its <code>EDU_READY</code> line is missing, so
-the program never reached its bug, and a crash before the bug could have any cause. Doctored log B is graded FAIL
+<details><summary>Answer</summary><p>Doctored log A is graded FAIL. Its <code>EDU_READY</code> line is missing, so nothing shows that the program reached its bug, and a crash before the bug could have any cause. Doctored log B is graded FAIL
 because the fault's cause differs from the one the expected table names, so the run did not show the check the table
 predicts. Doctored log C makes the run VOID, not FAIL, because the control program did not return 7. When a
 known-good program misbehaves, nothing else in that boot can be trusted, neither its stops nor its survivals. A run is
