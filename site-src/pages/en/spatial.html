@@ -1,0 +1,234 @@
+<header class="chapter-head">
+<span class="kicker">Chapter 1</span>
+<h1>Spatial safety: past the end</h1>
+<p class="lede">Three overflows past the end of a buffer, on the heap and on the stack: what each does on x86-64, your
+prediction, what Capstone recorded, and where its bounds come from.</p>
+</header>
+
+<h2 id="p01"><span class="pnum">01</span>Heap buffer overflow</h2>
+<p>A 16-byte heap buffer receives 17 bytes. Heap exploits often start with an overflow like this.</p>
+<!--@src 01-heap-overflow mark=]~=~'A' hide-comment=]~=~'A'-->
+<!--@quiz q01-x86
+Q: On x86-64, built as described in Chapter 0 with no sanitizer, what happens when the loop writes the byte at index 16?
+- The processor raises an exception and the kernel kills the program.
+- The C library notices the damage and aborts the program.
+* Nothing you can see: the loop finishes and the program exits normally.
+A: Nothing checks the 17th byte. The program printed <code>EDU_SURVIVED</code> and exited with status 0. glibc hands out 24 usable bytes for a 16-byte request (recorded below), so the byte landed in spare bytes of buf's own block and overwrote nothing. A longer overflow reaches the next block's bookkeeping or data, and the damage shows up later, somewhere else, or never.
+<!--@end-->
+<details><summary>The recorded x86-64 run, and glibc's usable sizes</summary><!--@log x86 01-heap-overflow-->
+<p class="cite"><code>malloc_usable_size</code> for a few requests, and the distance between two 16-byte blocks
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/usable-size.c">source</a>):</p>
+<!--@file runs/2026-12-15/x86-variants/out/usable-size.clang.txt--></details>
+<!--@widget scene 01-heap-overflow q01-x86-->
+
+<!--@widget predict 01-heap-overflow-->
+
+<h3 id="cap-01">01 · Heap overflow: the 17th byte</h3>
+<p>Step through the program. The capability <code>malloc</code> returned covers 16 bytes, and the loop's 17th store is
+the first one outside it.</p>
+<!--@widget replay 01-heap-overflow-->
+
+<h3 id="bounds">Where the bounds come from</h3>
+<!--@svg bounds-sources-->
+
+<h3 id="heap-bounds">Heap: malloc</h3>
+<p>Program 01's capability came out of <code>malloc(16)</code>. QEMU's diagnostic line in the recorded run gives its
+bounds as <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.0--></code> up to, but not including,
+<code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.1--></code>. The range is 16 bytes, and the refused
+store's address was its end.</p>
+<!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 31-36 68-72 hl=70-->
+
+<h3 id="loop">The loop of program 01, three ways</h3>
+<p>Below is the loop that writes the bytes, as each compiler emitted it. On x86-64 nothing checks the store. With
+AddressSanitizer the compiler adds a check before every store. On Capstone there is no check instruction.</p>
+<!--@widget strips-->
+<p>The x86-64 compilers unrolled this loop eight times and the Capstone
+compiler did not, so here Capstone spends more instructions per byte than plain x86-64. The Capstone loop has no
+compare against 16 and no call to a checker.</p>
+
+<details><summary>The same loop in LLVM IR (optional)</summary>
+<p>In the compiler's intermediate representation every data pointer lives in address space 200, the capability address
+space. <code>malloc</code> returns a capability, and the store goes through one. There is no comparison against 16
+here either.</p>
+<!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.ll 25-25 43-44 hl=44-->
+<p class="cite">This IR was produced with the toolchain's clang directly, without the code-generation options the
+recorded builds used. The lines quoted do not depend on them (see the README next to the file).</p>
+</details>
+
+<h2 id="p02"><span class="pnum">02</span>Stack buffer overflow</h2>
+<p><code>strcpy</code> copies a 24-byte string into a 16-byte buffer on the stack. Classic stack smashing starts this
+way, with the bytes past the buffer overwriting whatever the stack frame keeps there.</p>
+<!--@src 02-stack-overflow mark=strcpy(buf,~name)-->
+<!--@quiz q02-x86
+Q: On x86-64, built as described in Chapter 0 (clang -O2, no stack protector, no _FORTIFY_SOURCE), what checks the copy of 24 bytes into buf?
+* Nothing: no part of this build checks it.
+- strcpy: it stops writing at the end of buf.
+- The processor: the store past buf faults.
+A: Nothing in this build checks the copy, and <code>strcpy</code> does not know how large <code>buf</code> is. The compiler reserved 24 bytes for the frame, so the 8 extra bytes fell into padding, and the program printed the full greeting and exited with status 0. A longer name would have reached the saved registers and the return address. Three of the four other builds on the same machine end differently; all four runs are below. With clang's <code>-fstack-protector-strong</code> the program aborts with "stack smashing detected". With <code>-D_FORTIFY_SOURCE=2</code>, or with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the checked <code>strcpy</code> aborts it with "buffer overflow detected". gcc's own stack protector, with <code>_FORTIFY_SOURCE</code> turned off, let it through. A stack protector notices only a write that reaches its guard value, so whether the 8 extra bytes are caught depends on where each compiler put the guard in the frame <span class="prov reason">reasoned</span>.
+<!--@end-->
+<details><summary>The recorded x86-64 run, the compiled frame, and the other builds</summary><!--@log x86 02-stack-overflow-->
+<!--@excerpt runs/2026-12-15/disasm/02-main.x86.txt 4-4 19-22 hl=4,19-->
+<p class="cite"><code>sub rsp,0x18</code> reserves 24 bytes and <code>buf</code> starts at <code>rsp</code>. No call
+to a stack-protector check appears anywhere in <code>main</code>.</p>
+<p class="cite">clang -O2 -fstack-protector-strong:</p>
+<!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.clang-ssp.txt-->
+<p class="cite">clang -O2 -D_FORTIFY_SOURCE=2:</p>
+<!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.clang-fortify2.txt-->
+<p class="cite">gcc 13 -O2, Ubuntu's defaults (<code>_FORTIFY_SOURCE=3</code>, <code>-fstack-protector-strong</code>):</p>
+<!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc.txt-->
+<p class="cite">gcc 13 -O2 -U_FORTIFY_SOURCE (its stack protector still on):</p>
+<!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc-nofortify.txt--></details>
+<!--@widget scene 02-stack-overflow q02-x86-->
+
+<!--@widget predict 02-stack-overflow-->
+
+<h3 id="cap-02">02 · Stack overflow: inside strcpy</h3>
+<p>The refused store is in the C library, in <code>stpcpy</code>, the function <code>strcpy</code> calls to do the copying. This
+ordinary library code, compiled for Capstone, was handed a capability ending where <code>buf</code> ends.</p>
+<!--@widget replay 02-stack-overflow-->
+
+<h3 id="stack-bounds">Stack: shrink</h3>
+<p>A stack buffer's capability is carved out of the stack pointer's. Before <code>buf</code>'s address is handed to
+<code>strcpy</code>, the compiler narrows it to the buffer's 16 bytes with <code>shrink</code> (program 02, where
+<code>greet</code> is inlined into <code>main</code>):</p>
+<!--@excerpt runs/2026-12-15/compiler-view/02-stack-overflow.s 64-73 hl=69-->
+<p>Register <code>s2</code> starts as an address 112 bytes below the frame pointer, still with the stack's bounds.
+<code>mv a1, s2</code> takes that address as an integer, <code>add</code> computes <code>buf + 16</code> into
+<code>s4</code>, which held 16, and <code>shrink s2, a1, s4</code> narrows <code>s2</code> to [<code>buf</code>,
+<code>buf + 16</code>). <code>movc a0, s2</code> passes the capability to
+<code>strcpy</code> as its first argument. <code>strcpy</code> needs to know nothing about this. It cannot write the
+17th byte, because the only pointer it was given does not reach it. The compiler narrows other addresses the same
+way. In program 01 it takes the address of a string constant with an <code>scc</code> from the global pointer, then a
+<code>shrink</code>:</p>
+<!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 44-45 hl=45-->
+<p>Now read one yourself. Program 07 (Chapter 3) has a function that keeps the address of its local buffer in a
+global pointer variable, <code>saved</code>:</p>
+<pre lang="en"><code>char local[16];
+strcpy(local, "temporary");
+saved = local;</code></pre>
+<p>The function as it ran on Capstone follows. The compiler removed the copy, which nothing reads, and kept the
+rest:</p>
+<!--@excerpt runs/2026-12-15/disasm/07-remember.capstone.txt 1-17-->
+<!--@quiz q-uth-shrink
+Q: Which instruction gives <code>local</code>'s capability its bounds, and which register holds that capability when <code>stc</code> stores it into <code>saved</code>?
+- <code>shrink a3, a0, a2</code> (line 10), and <code>stc</code> stores it from <code>a3</code>.
+- <code>shrink a3, a0, a2</code> (line 10), and <code>stc</code> stores it from <code>a0</code>.
+- <code>shrink a0, a2, a1</code> (line 14), and <code>stc</code> stores it from <code>a3</code>.
+* <code>shrink a0, a2, a1</code> (line 14), and <code>stc</code> stores it from <code>a0</code>.
+A: Line 11 makes <code>a0</code> from <code>sp</code>, the stack pointer's capability, at <code>local</code>'s address. <code>mv a2, a0</code> takes that address as an integer, <code>add a1, a2, a1</code> adds the 16 that <code>a1</code> holds, and <code>shrink a0, a2, a1</code> narrows <code>a0</code> to [<code>local</code>, <code>local + 16</code>), its 16 bytes, as with <code>buf</code> in program 02. <code>stc a0, 0x0(a3)</code> stores the capability in <code>a0</code> at the address in <code>a3</code>, the way <code>sb a1, 0(a2)</code> stores <code>a1</code> at the address in <code>a2</code>. The register in parentheses gives the destination, and the one before it holds the value stored. Line 10 is the other <code>shrink</code>. It narrows <code>a3</code>, made from <code>gp</code> (<code>scc a3, gp, a0</code>), the capability for the program's global data, to <code>saved</code>: the 16 bytes that hold one capability, as with program 01's string constant. Chapter 3 comes back to this function.
+<!--@end-->
+
+<div class="box think"><span class="label">Think it through</span>
+<p>In program 02 the <code>shrink</code> comes just before <code>buf</code>'s address is handed to
+<code>strcpy</code>. Is narrowing there enough? Suppose <code>greet</code> had a second local array next to
+<code>buf</code>, and <code>greet</code>'s own code wrote past the end of <code>buf</code> into it, without calling
+anything. Would that store be refused?</p>
+<details><summary>Answer (recorded)</summary>
+<p>Yes. Program 10 is this case, and it was run. Its <code>main</code> has two local arrays and passes neither
+address to any function. Each array gets a capability narrowed to its own 16 bytes, and the store
+<code>a[distance] = 'X'</code> goes through <code>a</code>'s. <code>shrink s3, a2, a3</code> narrows <code>a</code>,
+<code>cincoffset a0, s3, a0</code> moves the cursor by <code>distance</code>, and <code>sb a1, 0x0(a0)</code>
+stores. The store was refused with cause 28 at that instruction, by the same check as program 04's on the heap
+(Chapter 2 shows the listing and the fault).</p>
+<p>The compiler therefore narrows every pointer to a local array, and every load or store base derived from one, to
+that object, whether or not the address leaves the function <span class="prov reason">reasoned</span>.</p>
+<p>Narrowing does not cover the compiler's own slots, such as saved registers and arguments passed on the stack,
+which C code cannot name. It does not cover an overflow inside one object, such as from one field of a struct into the
+next (program 08, Chapter 2). Nor does it cover hand-written assembly, which can use <code>sp</code> directly.
+Narrowing is the compiler's decision; the hardware does not require it.</p>
+</details></div>
+
+<h2 id="p03"><span class="pnum">03</span>Off-by-one error</h2>
+<p>The buffer is sized with <code>strlen</code>, which does not count the terminating NUL byte. Ten letters fit, and
+the NUL goes one byte past the end. Off-by-one errors are common in real code because they look right at a
+glance.</p>
+<!--@src 03-off-by-one mark=malloc(strlen(word))|strcpy(copy,~word)-->
+<p>On x86-64 it ran to the end. glibc rounds the 10-byte request up to 24 usable bytes (the table under program 01), so
+the NUL landed in spare bytes of the block. With a 24-letter word the NUL goes past those 24 bytes, where glibc keeps
+the header of the next block <span class="prov reason">reasoned</span>. That run also exited normally. Whether the C library
+ever notices depends on what lies there.</p>
+<details><summary>The recorded x86-64 run, and the 24-letter variant</summary><!--@log x86 03-off-by-one-->
+<p class="cite">Program 03 with <code>"abcdefghijklmnopqrstuvwx"</code> as the word
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/03-word24.c">source</a>):</p>
+<!--@file runs/2026-12-15/x86-variants/out/03-word24.clang.txt--></details>
+<!--@widget scene 03-off-by-one-->
+
+<!--@widget predict 03-off-by-one-->
+
+<h3 id="exact">How exact are the bounds?</h3>
+<p>Program 03 allocates <code>strlen("capability")</code> bytes, that is 10, which is not a multiple of 8 or 16. Had
+the allocator rounded this up to 16, the terminating NUL would have landed inside the bounds and nobody would notice.
+QEMU's diagnostic shows a capability from <code>0x<!--@val qemu.programs.03-off-by-one.diag.0.bounds.0--></code>
+to <code>0x<!--@val qemu.programs.03-off-by-one.diag.0.bounds.1--></code>, 10 bytes. The store of the 11th byte was
+refused with cause <!--@val qemu.programs.03-off-by-one.faults.0.cause-->, inside the C library's copy routine.</p>
+<!--@widget replay 03-off-by-one-->
+<p>In these runs the bounds were exact to the byte. Whether this Capstone implementation rounds bounds up for other
+sizes was not measured.</p>
+
+<div class="box try" id="break-it"><span class="label">Before Chapter 2: break the detector</span>
+<p>You have now seen the bounds check fire. Before turning the page, write down a memory error that you
+think Capstone would <em>not</em> stop, and the reason: which check should fire, and why would it not? Chapters 2 and 3
+show the ones we found, and Exercise 4 (Chapter 4) asks you to compare yours with them. After Chapter 5 you can also
+test it in <a href="labs.html#lab1">the capability machine</a>. It is a model, so compare what it says with Chapters 2
+and 3.</p></div>
+
+<h2 id="ex3">Exercise 3: a read past the end</h2>
+<p class="ex-meta">Practises Chapters 0 and 1 · about 15 min</p>
+<p>This program (numbered 11; not one of the ten) reads one byte past the end of a buffer instead of writing it.
+Before you open the records:</p>
+<ol>
+<li>predict what each machine does;</li>
+<li>name the rule behind each prediction;</li>
+<li>say what you would need to see in a recorded run to be sure.</li>
+</ol>
+<!--@excerpt runs/2026-12-15/x86-overread/overread-volatile.c 7-18 hl=14-->
+<details><summary>The records, and two questions on them</summary>
+<p>Capstone ran this program in a second boot, after the ten programs, in QEMU and on the FPGA board, with identical results
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15-overread/BOARD-RUN.md">run log</a>).
+The program printed its <code>EDU_READY</code> line and no <code>EDU_SURVIVED</code> line, and it was killed with exit
+status 139. QEMU printed its diagnostic line for the refused access. The board's fault line has the same cause,
+<code>pc</code> and address as QEMU's:</p>
+<!--@excerpt runs/2026-12-15-overread/qemu.result-lines.txt 4-6-->
+<!--@excerpt runs/2026-12-15-overread/board.result-lines.txt 10-11-->
+<!--@quiz q-ex3-bounds
+Q: The fault line gives <code>cause=28</code>, the bounds check, and <code>address=0x3ff7fdb050</code>; QEMU's line gives <code>cursor&nbsp;=&nbsp;3ff7fdb040</code>, <code>imm&nbsp;=&nbsp;16</code>, <code>size&nbsp;=&nbsp;1</code> and <code>bounds&nbsp;=&nbsp;(3ff7fdb040, 3ff7fdb050)</code>. What in these numbers shows that the load is out of bounds?
+- The cursor, 0x3ff7fdb040, lies outside the bounds, so nothing could be read through p.
+- The address is 16 bytes past the cursor, and no access may reach that far from its cursor.
+* The address, 0x3ff7fdb050, is where the bounds end: the first byte they leave out.
+A: QEMU's bounds cover p's 16 bytes, from 0x3ff7fdb040 up to 0x3ff7fdb050, which they exclude (Heap: malloc, above). The load's address is 0x3ff7fdb040 + 16 = 0x3ff7fdb050, the first byte past the end. Program 01's refused store went to the same address, through a capability with the same bounds. The cursor lies inside the bounds, and the program used p before the read, calling <code>memset(p, 'A', 16)</code> and printing <code>EDU_READY</code>. The distance from the cursor is allowed while the address stays inside the bounds. In program 05, QEMU's line for the refused store shows <code>imm = 16</code> from a cursor at the start of 24-byte bounds, and that store was refused by the lifetime check (cause 25), not by the bounds check.
+<!--@end-->
+<p>x86-64. The plain build ran to the end and printed <code>c=0</code>. The ASan build reported a heap-buffer-overflow READ of size 1.</p>
+<!--@excerpt runs/2026-12-15/x86-overread/volatile.plain.txt 1-3-->
+<!--@excerpt runs/2026-12-15/x86-overread/volatile.asan.txt 3-4-->
+<!--@quiz q-ex3-kept
+Q: The plain x86-64 build printed <code>c=0</code> and exited normally. Which record shows that this build read <code>p[16]</code>, and that the compiler did not leave the read out?
+- Its list of the functions <code>main</code> calls, which includes <code>malloc</code> and <code>free</code>.
+* Its <code>main</code> in the disassembly, which loads one byte at offset 16 from p.
+- Its output line <code>EDU_SURVIVED:11-over-read c=0</code>, which prints the byte it read.
+- The ASan build's report of a READ of size 1, from a build of the same source.
+A: The read shows only as a load, <code>movsx esi,BYTE PTR [rax+0x10]</code>, in this build's <code>main</code> (below). A list of calls cannot show a read; <code>malloc</code> in it shows only that the buffer was kept. The output cannot show it either. Built without <code>volatile</code>, the program printed the same <code>c=0</code> with no load in its <code>main</code>, only the constant 0 (<code>xor esi,esi</code>). The ASan build is another compiled program. Even without <code>volatile</code> it read p[16] and reported it (record <code>plain.asan</code>), while the plain build had deleted the read. On Capstone, the image that ran has the load <code>lb a1, 0x10(a0)</code> in <code>main</code> at 0x11a4c, and the fault's <code>pc</code>, offset 0x1a4c into the code, points at it.
+<!--@end-->
+<details><summary>After you answer: why the <code>volatile</code>, and the load in each image</summary>
+<p>Built without <code>volatile</code> at <code>-O2</code>, the plain program's <code>main</code> does not call
+<code>malloc</code>. The compiler deleted the buffer, the <code>memset</code> and the read, and the program still
+printed <code>EDU_SURVIVED</code>, so printing <code>c</code> did not keep the read. The call lists show the buffer
+disappearing. Only the disassembly shows the read. With <code>volatile</code>, <code>main</code> of the plain build
+loads one byte at offset 16 from p (<code>movsx esi,BYTE PTR [rax+0x10]</code>). Without it there is no such load,
+and <code>c</code> is the constant 0 (<code>xor esi,esi</code>):</p>
+<!--@excerpt runs/2026-12-15/x86-overread/plain.plain.calls.txt 1-1-->
+<!--@excerpt runs/2026-12-15/x86-overread/volatile.plain.calls.txt 1-1-->
+<!--@excerpt runs/2026-12-15/x86-overread/volatile.plain.main.txt 17-18 hl=18-->
+<!--@excerpt runs/2026-12-15/x86-overread/plain.plain.main.txt 8-11 hl=9-->
+<p>The Capstone image was built from the same <code>volatile</code> source. Its <code>main</code> loads the pointer p
+from its <code>volatile</code> slot with <code>ldc</code>, then the byte at offset 16 through p with
+<code>lb</code>. The fault's <code>pc</code> names that instruction, by the arithmetic of Reading a fault line in Chapter 0
+(0x3ff7fe1a4c − 0x3ff7fe0000 + 0x10000 = 0x11a4c):</p>
+<!--@excerpt runs/2026-12-15-overread/disasm/11-main.capstone.txt 59-65 hl=65-->
+<p>The runs show everything the prediction needed: the <code>EDU_READY</code> line, no <code>EDU_SURVIVED</code>
+line, exit status 139, one fault line with cause 28 at p's end, and the load in <code>main</code>. A load out of
+bounds is refused like a store.</p>
+</details>
+<p>The Capstone image of this exercise also runs in the emulator of <a href="labs.html#emulator">Lab 2</a>. Run it
+and compare its output with the records above.</p>
+<!--@widget emu 11-over-read-->
+</details>

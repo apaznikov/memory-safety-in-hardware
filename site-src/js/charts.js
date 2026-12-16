@@ -22,8 +22,8 @@
       W.el('span', { class: 'sr-only', text: ' (' + W.t('not_scored') + ')' })]);
   }
 
-  /* where each program's replay is: core.js keeps the table (REPLAY_PAGE). Program 10 has no replay; its section in
-     Chapter 3 shows the store and the records. */
+  /* where each program's replay is: core.js finds it (EDU.prog_page). Program 10 has no replay; its Capstone section in
+     Chapter 2 shows the store and the records. */
   function progHref(prog) { return W.replayHref(prog); }   /* one table of replay pages, in core.js */
   W.progHref = progHref;
 
@@ -110,15 +110,20 @@
       W.el('span', { html: '<span class="tag legal">' + W.t('lg_legal') + '</span>' })]));
   });
 
-  /* the end of Chapter 1: predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. A cell in
-     DEPENDS can be predicted for the stated build, but is marked and not scored. */
-  W.register('predict', function (root) {
-    var rows = W.EDU.matrix.filter(function (r) { return r.kind === 'memory-error'; });
+  /* Predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. A cell in DEPENDS can be
+     predicted for the stated build, but is marked and not scored. "widget predict PROGRAM" is that program's row alone,
+     in its own chapter, before its Capstone record; Chapter 5's grid (no argument) collects every row. Both keep the
+     answers under the same keys, so a prediction made in one shows in the other. */
+  W.register('predict', function (root, only) {
+    var rows = W.EDU.matrix.filter(function (r) { return r.kind === 'memory-error' && (!only || r.prog === only); });
+    if (only && rows.length !== 1) throw new Error('predict: no memory-error program ' + only);
     var preds = W.store.get('predictions', {}) || {};
-    /* the instructions come before the 27 cells (they were the footer, after them) and describe the table */
+    /* the instructions come before the 27 cells (they were the footer, after them) and describe the table; a single
+       row keeps them in a fold, since every program's chapter has one */
     var f = W.shell(root, W.t('pred_title'));
     var howId = W.nextId('pred-how');
-    f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_foot') }));
+    var how = W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_foot') });
+    f.body.appendChild(only ? W.el('details', { class: 'pred-fold' }, [W.el('summary', { text: W.t('pred_how') }), how]) : how);
     var tb = W.el('table', { class: 'matrix predict', 'aria-describedby': howId }, W.el('caption', { class: 'sr-only', text: W.t('pred_title') }));
     tb.appendChild(W.el('tr', null, [W.el('th', { scope: 'col', text: W.t('g_program') })].concat(COLS.slice(0, 3).map(function (c, j) { return W.el('th', { scope: 'col', class: j >= 2 ? 'cap-col' : '', text: W.t(j === 2 ? 'm_cap' : c) }); }))));
     var count = W.el('span', { class: 'mono', role: 'status', style: 'font-size:.85rem;color:var(--muted)' });
@@ -152,6 +157,7 @@
       tb.appendChild(tr);
     });
     f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, tb));
+    if (only) return;   /* one row: no count, no Clear (it would clear the other chapters' rows), no link away */
     var reset = W.el('button', { class: 'btn', type: 'button', text: W.t('pred_reset') });
     reset.addEventListener('click', function () {
       preds = {}; W.store.set('predictions', preds); root.innerHTML = ''; W.mount(root); document.dispatchEvent(new CustomEvent('edu-predictions'));
@@ -160,7 +166,7 @@
       if (first) first.focus();
       if (st) setTimeout(function () { st.textContent = W.t('pred_cleared') + ' \u00b7 ' + st.textContent; }, 60);
     });
-    f.body.appendChild(W.el('div', { class: 'controls' }, [count, reset, W.el('a', { class: 'btn primary', href: 'asan.html#matrix', text: W.t('pred_check') })]));
+    f.body.appendChild(W.el('div', { class: 'controls' }, [count, reset, W.el('a', { class: 'btn primary', href: '#matrix', text: W.t('pred_check') })]));
     upd();
   });
 

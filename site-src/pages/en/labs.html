@@ -42,7 +42,7 @@ where the <code>machine.*</code> runs are C versions of the model's own programs
 <li><b>Capstone.</b> Every data pointer is a capability: a cursor (the address), bounds [base, end), permissions, a tag
 and a link to its object's lifetime. <code>malloc</code> returns a capability whose bounds are the requested size (programs
 01 and 03: bounds of 16 and 10 bytes). The compiler narrows a local array's capability to the array, also for the
-function's own loads and stores (Chapter 2; program 10's store in <code>main</code> itself is refused).
+function's own loads and stores (Chapter 1; program 10's store in <code>main</code> itself is refused).
 <code>free</code> reads the object first and then ends its lifetime, which revokes every copy of its capability; a later
 access, or a second <code>free</code>, is refused with cause 25 (programs 05 and 06). An access outside the bounds is
 refused with cause 28 (01 to 04, and 10); a pointer made from an integer has no tag and is refused with cause 24 (09).
@@ -179,11 +179,25 @@ and 02 again. Which verdicts change, and why?</p>
 <p>Capstone no longer stops either of them, and the table marks both as differing from the record. Without narrowing,
 a local array's pointer is the stack pointer's capability, which reaches all of the stack, so <code>a[d]</code> in 10
 reaches <code>b</code> and the copy in 02 runs into the rest of the frame <span class="prov reason">reasoned</span>. Every recorded image was compiled with
-narrowing on (the <code>shrink</code> before each stack buffer in the listings of Chapter 2). The two x86-64 machines do not change.</p></details></div>
+narrowing on (the <code>shrink</code> before each stack buffer in the listings of Chapter 1). The two x86-64 machines do not change.</p></details></div>
 
 <h2 id="lab2">Lab 2: the in-browser emulator (the recorded images)</h2>
 <p>This lab runs the program images that ran on the FPGA board in an emulator of the Capstone processor inside your
-browser. <a href="hardware.html#run">Chapter 3</a> says what the emulator models. Programs 01 and 02 take an argument, the number of bytes to write and the name to copy.</p>
+browser. <a href="#emulator">The section below</a> says what the emulator models. Programs 01 and 02 take an argument, the number of bytes to write and the name to copy.</p>
+
+<h3 id="emulator">In-browser emulator: run the recorded programs</h3>
+<p>The panel below runs the program images that ran on the board, in an emulator inside your browser. Run a program as
+recorded, or give 01 another byte count or 02 another name, and see what the checks do with it. Its results carry their
+own badge, EMULATED, because your browser computes them rather than copying them from a record. Every build of this
+site checks the emulator against the QEMU records.</p>
+<p>The checks and their cause numbers follow the
+<a href="https://github.com/project-starch/capstone-spec">public Capstone ISA reference</a>, and what it does not
+describe, such as the allocator's lifetime instructions, follows the QEMU model that ran the recorded programs
+(<a href="instructors.html#about">About this material</a> has the details).</p>
+<p>The emulator does not model timing, or anything no recorded run does, such as another system call or another
+exception; the run then stops with a message instead of a guess. Its fault line has no process id and no time stamp,
+because no kernel runs in your browser.</p>
+
 <ol>
 <li>Run 01 with 16, then with 17. Which count is refused, and where is the refused address relative to the
 capability's bounds?</li>
@@ -219,7 +233,7 @@ the paper that describes it; until then, and for board access, ask the tutorial 
 <ol>
 <li>Check that your setup reproduces the records. Boot, run the control program and then the ten programs, and grade
 the output with <code>grader/grade.py</code> against <code>runs/2026-12-15/expected.tsv</code>
-(<a href="exercises.html#ex5">Exercise 5</a> explains the grader).</li>
+(<a href="compared.html#ex5">Exercise 5</a> explains the grader).</li>
 <li>Change a program, for example the byte count in 01 or the field sizes in 08.</li>
 <li>Predict the result, then run the program.</li>
 </ol>

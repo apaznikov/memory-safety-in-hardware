@@ -38,7 +38,8 @@
     var btn = document.querySelector('main .actions .btn.primary');
     if (!btn) return;
     var last = null, file;
-    Object.keys(r.pages).forEach(function (f) { var e = r.pages[f]; if (e && e.id && (!last || (e.t || 0) > (last.t || 0))) { last = e; file = f; } });
+    /* only this site's pages: a page that moved (core.js's migrateStrands) keeps its old entry, which names no page now */
+    Object.keys(r.pages).forEach(function (f) { var e = r.pages[f]; if (e && e.id && pageInfo(f) && (!last || (e.t || 0) > (last.t || 0))) { last = e; file = f; } });
     if (!last) return;
     var info = pageInfo(file);
     if (!info) return;

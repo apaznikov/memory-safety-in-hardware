@@ -19,8 +19,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import machine_model as MM   # noqa: E402  the Python twin of js/machine.js
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765').rstrip('/')
-PAGES = ['index.html', 'intro.html', 'bugs.html', 'under-the-hood.html', 'hardware.html', 'limits.html', 'asan.html', 'machine.html',
-         'exercises.html', 'instructors.html', 'glossary.html']
+PAGES = ['index.html', 'intro.html', 'spatial.html', 'non-linear.html', 'temporal.html', 'integrity.html', 'compared.html',
+         'labs.html', 'instructors.html', 'glossary.html']
+# the pages the strand chapters replaced (16 December 2026): each is a stub that sends its old #anchors on (EDU.moved)
+OLD_PAGES = ['bugs.html', 'under-the-hood.html', 'hardware.html', 'limits.html', 'asan.html', 'exercises.html', 'machine.html']
 fails = []
 
 
@@ -70,7 +72,7 @@ def main():
                 check(want in w.locator('.narr').inner_text().upper(), f'{name}: replay {arg} steps back')
             # quizzes: answering reveals the explanation
             qs = pg.locator('.quiz[data-quiz]')
-            NEW = {'intro.html': ['q-intro-kind'], 'under-the-hood.html': ['q-uth-shrink'], 'exercises.html': ['q-ex3-bounds', 'q-ex3-kept']}
+            NEW = {'intro.html': ['q-intro-kind', 'q-uth-check'], 'spatial.html': ['q-uth-shrink', 'q-ex3-bounds', 'q-ex3-kept']}
             ids = [qs.nth(i).get_attribute('data-quiz') for i in range(qs.count())]
             for qid in NEW.get(name, []):
                 check(qid in ids, f'{name}: quiz {qid} is on the page')
@@ -89,7 +91,7 @@ def main():
                     check(q.locator('.reveal').is_hidden() and q.locator('.opt[aria-disabled=true]').count() == 0,
                           f'{name}: quiz {q.get_attribute("data-quiz")} can be tried again')
                     q.locator('.opt').first.click()
-            if name == 'exercises.html':
+            if name == 'compared.html':
                 sel = pg.locator('#grader-pick')
                 want = {'qemu': 'ALL PASS', 'board': 'ALL PASS', 'noready': 'FAIL', 'cause': 'FAIL', 'control': 'VOID'}
                 for opt, verdict in want.items():
@@ -100,7 +102,7 @@ def main():
                     pg.wait_for_timeout(100)
                     got = pg.locator('[data-widget=grader] .verdict .tag').first.inner_text()
                     check(got == verdict, f'grader on "{opt}" reads {verdict} (got {got})')
-            if name == 'hardware.html':
+            if name == 'intro.html':
                 d = pg.locator('[data-widget=decoder]').first
                 for prog, fl in [(k, v['faults'][0]) for k, v in E['qemu']['programs'].items() if v['faults']]:
                     d.locator('select').select_option(label=prog)
@@ -108,7 +110,7 @@ def main():
                     math = d.locator('.explain .math').inner_text()
                     site = E['sites'].get(prog, {}).get('symbol', '')
                     check(fl['objdump'] in math and site in math, f'decoder {prog}: pc -> {fl["objdump"]} in {site}')
-            if name == 'asan.html':
+            if name == 'compared.html':
                 # the matrix: memory errors first, legal C (09) after the band; † on 7 cells; every program link lands
                 progs = pg.eval_on_selector_all('[data-widget=matrix] table.matrix tr', 'trs => trs.map(t => t.classList.contains("group") ? "band" : (t.querySelector(".prog a") || {}).textContent || "")')
                 progs = [x for x in progs if x]
@@ -143,17 +145,37 @@ def main():
                     lab.locator('input[type=range]').fill(str(idx))
                     tags = lab.locator('.capcard .tag').all_inner_texts()
                     check((I['refused'] in tags[2]) == cap_refused, f'lab a[{idx}]: Capstone {"refuses" if cap_refused else "allows"}')
-            if name == 'bugs.html':
+            if name == 'compared.html':
                 cells = pg.locator('[data-widget=predict] .pcell')
-                check(cells.count() == 27, f'prediction grid has 27 cells (got {cells.count()})')
+                check(pg.locator('[data-widget=predict]').count() == 1 and cells.count() == 27, f'compared: one prediction grid, 27 cells (got {cells.count()})')
                 cells.first.click()
                 check(pg.evaluate("JSON.parse(localStorage.getItem('msih-predictions'))") is not None, 'a prediction is saved')
+                pg.evaluate("() => localStorage.removeItem('msih-predictions')")
+            rows = pg.eval_on_selector_all('[data-widget=predict]', 'ws => ws.map(w => w.dataset.arg).filter(a => a)')
+            if name in ('spatial.html', 'non-linear.html', 'temporal.html', 'integrity.html'):
+                # each program's prediction is in its chapter: one row (3 cells) after its scene, before its Capstone section
+                want = sorted(s for s, sp in E['scenes']['scenes'].items() if sp['grid'] and E['prog_page'][s[:2]] == name)
+                check(sorted(rows) == want, f'{name}: a prediction row for each program with a grid row ({rows} vs {want})')
+                for prog in rows:
+                    ok = pg.evaluate('''p => { const w = document.querySelector('[data-widget=predict][data-arg="' + p + '"]');
+                        const s = document.querySelector('.w[data-widget=scene][data-arg^="' + p + '"]'), h = document.getElementById('p' + p.slice(0, 2));
+                        const cap = document.getElementById('cap-' + p.slice(0, 2)) || document.getElementById('exact');
+                        return w.querySelectorAll('.pcell').length === 3 && !!(s.compareDocumentPosition(w) & 4) && !!(h.compareDocumentPosition(w) & 4)
+                               && !!(w.compareDocumentPosition(cap) & 4); }''', prog)
+                    check(ok, f'{name}: {prog}: its row has 3 cells, after its scene, before its Capstone section')
+            if name == 'non-linear.html':
                 check(pg.locator('button.hid-cmt[data-kind=quiz]').count() == 0, 'answering a quiz shows the comments hidden for it')
                 hid = pg.locator('button.hid-cmt')
                 n_hid = hid.count()
-                check(n_hid >= 1, f'bugs.html: {n_hid} hidden comments')
+                check(n_hid >= 1, f'non-linear.html: {n_hid} hidden comments')
                 hid.first.click()
                 check(pg.locator('button.hid-cmt').count() == n_hid - 1, 'a hidden comment shows on click')
+                # a hidden comment of kind "grid" comes back once its program's row is predicted on all three machines
+                g = pg.locator('button.hid-cmt[data-kind=grid]').first.get_attribute('data-prog')
+                for j in range(3):
+                    pg.locator(f'[data-widget=predict][data-arg="{g}"] .pcell').nth(j).click()
+                check(pg.locator(f'button.hid-cmt[data-kind=grid][data-prog="{g}"]').count() == 0, f'non-linear.html: predicting {g} in its row shows its hidden comments')
+                pg.evaluate("() => localStorage.removeItem('msih-predictions')")
             if name == 'index.html':
                 btns = pg.locator('.access-btn')
                 for k in range(btns.count()):
@@ -164,7 +186,7 @@ def main():
                         show.click()
                 last = E['qemu']['programs']['09-forged-pointer']['faults'][0]['cause']
                 check(pg.locator('.sheet .svg-stamp .st-num').count() == 1 and pg.locator('.sheet .svg-stamp .st-num').text_content() == str(last), f'hero ends on a refusal stamp, cause {last}')
-            if name == 'under-the-hood.html':
+            if name == 'temporal.html':
                 tl = pg.locator('[data-widget=timeline]')
                 first = I['step_n'].replace('{n}', '1').replace('{of}', '5').upper()
                 check(first in tl.locator('.narr').inner_text().upper(), 'timeline opens on event 1')
@@ -172,15 +194,15 @@ def main():
                 for label, needle in [('Capstone · QEMU', I['revoked_word']), ('x86-64', 'balance=1000000'), ('x86-64 + ASan', 'heap-use-after-free')]:
                     tl.get_by_role('tab', name=label, exact=True).click()
                     check(needle in tl.locator('.narr').inner_text(), f'timeline on {label}: {needle}')
-            if name == 'machine.html':
+            if name == 'labs.html':
                 test_machine(pg, E, I)
             # Exercise 3's program is offered nowhere before Exercise 3's records, and there only inside their fold
             early = pg.locator('[data-arg="11-over-read"], option[value="11-over-read"]').count()
-            if name != 'exercises.html':
+            if name != 'spatial.html':
                 check(early == 0, f'{name}: 11-over-read is not offered (got {early})')
             else:
                 test_emu_ex3(pg, E, I)
-            if name == 'hardware.html':
+            if name == 'labs.html':
                 test_emu(pg, E, I)
             pg.locator('.theme-btn').click()
             th = pg.evaluate('document.documentElement.getAttribute("data-theme")')
@@ -190,15 +212,17 @@ def main():
         # the machine at phone width: nothing wider than the screen
         ctx = b.new_context(viewport={'width': 390, 'height': 844})
         pg = ctx.new_page()
-        pg.goto(f'{BASE}/machine.html')
+        pg.goto(f'{BASE}/labs.html')
         pg.wait_for_timeout(300)
         pg.select_option('.mc-pick', '05-use-after-free')
         pg.locator('.mc-side .btn').nth(2).click()
         sw = pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')
-        check(sw[0] <= sw[1], f'machine.html at 390 px: no horizontal page scroll (scrollWidth {sw[0]})')
+        check(sw[0] <= sw[1], f'labs.html at 390 px: no horizontal page scroll (scrollWidth {sw[0]})')
         ctx.close()
         test_nav(b)
+        test_moved(b)
         test_resume(b)
+        test_migrate(b)
         test_scene(b)
         test_scene_emu(b)
         b.close()
@@ -223,7 +247,7 @@ def emu_run(pg, w, prog=None, arg=None):
 
 def test_emu(pg, E, I):
     w = pg.locator('[data-widget=emu]')
-    check(w.count() == 1, 'hardware: one emulator panel')
+    check(w.count() == 1, 'labs: one emulator panel')
     opts = w.locator('select.emu-pick option').evaluate_all('os => os.map(o => o.value)')
     check(sorted(opts) == sorted(E['emu']['programs']) and len(opts) == 19, f'emulator: the picker offers the 19 programs of the run ({len(opts)})')
     said = w.locator('[role=status]')
@@ -267,21 +291,23 @@ def test_emu(pg, E, I):
 
 def test_emu_ex3(pg, E, I):
     w = pg.locator('[data-widget=emu][data-arg="11-over-read"]')
-    check(w.count() == 1, 'exercises: Exercise 3 has the emulator for 11-over-read')
-    # on a fresh load (the quizzes above opened every fold): inside Exercise 3's closed fold, between #ex3 and #ex4
+    check(w.count() == 1, 'spatial: Exercise 3 has the emulator for 11-over-read')
+    # on a fresh load (the quizzes above opened every fold): inside Exercise 3's closed fold, after #ex3, the chapter's
+    # last section, and before the pager (nothing follows Exercise 3 in its chapter)
     fresh = pg.context.new_page()
     fresh.goto(pg.url)
     fresh.wait_for_timeout(300)
     folded = fresh.locator('[data-widget=emu][data-arg="11-over-read"]').evaluate(
-        "el => { const d = el.closest('details'), a = document.getElementById('ex3'), b = document.getElementById('ex4');"
-        " return !!d && !d.open && !!(a.compareDocumentPosition(el) & 4) && !!(el.compareDocumentPosition(b) & 4); }")
+        "el => { const d = el.closest('details'), a = document.getElementById('ex3'), b = document.querySelector('main .pager');"
+        " const hs = [...document.querySelectorAll('main h2, main h3')], last = hs[hs.length - 1];"
+        " return !!d && !d.open && last === a && !!(a.compareDocumentPosition(el) & 4) && !!(el.compareDocumentPosition(b) & 4); }")
     fresh.close()
-    check(folded, 'exercises: the 11-over-read panel is inside a closed fold of Exercise 3')
+    check(folded, 'spatial: the 11-over-read panel is inside a closed fold of Exercise 3, the last section of Chapter 1')
     w.evaluate("el => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; }")
     out = emu_run(pg, w)
     rec = E['emu']['records']['11-over-read']['faults'][0]
     check(f'address={rec["address"]}' in out and 'cause=28' in out and w.locator('.emu-claim .prov.rec').count() == 1,
-          'exercises: 11-over-read emulated as recorded: cause 28, matches the record')
+          'spatial: 11-over-read emulated as recorded: cause 28, matches the record')
 
 
 def test_machine(pg, E, I):
@@ -385,24 +411,64 @@ def test_machine(pg, E, I):
 
 
 def test_nav(b):
-    """The header: the lab is in the bar, between Chapters 5 and 6 in the pager, and the bar never hides a link it lays
-    out (its scrollbar is invisible, so clipping would be silent)."""
+    """The header: the six chapters and the labs are in the bar, the pager walks the chapters in order and then the
+    labs, and the bar never hides a link it lays out (its scrollbar is invisible, so clipping would be silent)."""
     for width in (1081, 1240, 1241, 1440, 1920):
         ctx = b.new_context(viewport={'width': width, 'height': 800})
         pg = ctx.new_page()
-        pg.goto(f'{BASE}/machine.html')
+        pg.goto(f'{BASE}/labs.html')
         pg.wait_for_timeout(200)
         n = pg.evaluate('''() => { const c = document.querySelector('.chapters');
-                                   return [c.scrollWidth, c.clientWidth, !!c.querySelector('a[data-page="machine.html"]')]; }''')
+                                   return [c.scrollWidth, c.clientWidth, !!c.querySelector('a[data-page="labs.html"]')]; }''')
         check(n[0] <= n[1] + 1 and n[2], f'nav at {width} px: the lab link is in the bar and nothing is clipped ({n[0]} > {n[1]})'
               if n[0] > n[1] + 1 else f'nav at {width} px: the lab link is in the bar and nothing is clipped')
         ctx.close()
     ctx = b.new_context()
     pg = ctx.new_page()
-    pg.goto(f'{BASE}/asan.html')
-    check(pg.locator('.pager .next').get_attribute('href') == 'exercises.html', 'pager: Chapter 5 leads to the exercises')
-    pg.goto(f'{BASE}/exercises.html')
-    check(pg.locator('.pager .next').get_attribute('href') == 'machine.html', 'pager: the exercises lead to the labs')
+    order = PAGES[:8]   # the start page, Chapters 0 to 5, the labs
+    for a, nxt in zip(order, order[1:]):
+        pg.goto(f'{BASE}/{a}')
+        got = pg.locator('.pager .next').get_attribute('href')
+        check(got == nxt, f'pager: {a} leads to {nxt} (got {got})')
+    nav = pg.eval_on_selector_all('.chapters a', 'as => as.map(a => a.getAttribute("href"))')
+    check(nav[:7] == order[1:8], f'nav: the chapters in order, then the labs ({nav})')
+    ctx.close()
+
+
+def test_moved(b):
+    """Old URLs keep working: every page the strand chapters replaced sends each #anchor it had (EDU.moved) to a page
+    and element that exist, in this language; an unknown anchor lands on the page's default; without JavaScript the
+    stub lists the new places."""
+    ctx = b.new_context()
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/index.html')
+    M = pg.evaluate('window.EDU.moved')
+    check(sorted(M) == sorted(OLD_PAGES), f'moved: a map for each old page ({sorted(M)})')
+    bad, n = [], 0
+    for old, m in M.items():
+        for a, to in m.items():
+            pg.goto(f'{BASE}/{old}' + (f'#{a}' if a else ''))
+            page, _, frag = to.partition('#')
+            try:
+                pg.wait_for_url(lambda u: u.split('#')[0].endswith('/' + page), timeout=5000)
+            except Exception:
+                bad.append((old, a, 'no redirect', pg.url))
+                continue
+            n += 1
+            h = pg.evaluate('location.hash.slice(1)')
+            if h != frag or (frag and pg.locator(f'[id="{frag}"]').count() != 1):
+                bad.append((old, a, to, pg.url))
+    check(not bad and n == sum(len(m) for m in M.values()) and n > 80,
+          f'moved: {n} old page#anchor URLs land on an existing new anchor ({bad[:3]})')
+    pg.goto(f'{BASE}/hardware.html#no-such-anchor')
+    pg.wait_for_url(lambda u: 'hardware.html' not in u, timeout=5000)
+    check(pg.url.endswith(M['hardware.html']['']), f'moved: an unknown anchor lands on the default ({pg.url})')
+    ctx.close()
+    ctx = b.new_context(java_script_enabled=False)
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/limits.html#cheri')
+    links = pg.eval_on_selector_all('noscript a, main li a', 'as => as.map(a => a.getAttribute("href"))')
+    check('compared.html#cheri' in links and len(links) == len(M['limits.html']), f'moved, no JavaScript: the stub lists every new place ({len(links)})')
     ctx.close()
 
 
@@ -431,7 +497,7 @@ def test_resume(b):
 
     # no saved progress: no bar, and the start page keeps its own button
     reset()
-    pg.goto(f'{BASE}/under-the-hood.html')
+    pg.goto(f'{BASE}/spatial.html')
     pg.wait_for_timeout(200)
     check(pg.locator('.resume-bar').count() == 0, 'resume: no bar without saved progress')
     pg.goto(f'{BASE}/index.html')
@@ -440,22 +506,22 @@ def test_resume(b):
     check(not primary.inner_text().startswith(start) and primary.get_attribute('href') == 'intro.html',
           f'resume: the start page keeps "{primary.inner_text()}" without saved progress')
     # a round trip: read to a section in the other language, come back here, and continue there
-    pg.goto(f'{other}/under-the-hood.html')
+    pg.goto(f'{other}/spatial.html')
     pg.wait_for_timeout(200)
     pg.evaluate("() => document.getElementById('stack-bounds').scrollIntoView()")
     pg.mouse.wheel(0, 40)
     pg.wait_for_timeout(300)
     on = pg.evaluate("() => (document.querySelector('.toc a.on') || {getAttribute: () => '#'}).getAttribute('href').slice(1)")
     saved = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-resume') || 'null')")
-    got = saved and saved['pages'].get('under-the-hood.html', {}).get('id')
+    got = saved and saved['pages'].get('spatial.html', {}).get('id')
     check(on and got == on, f'resume: scrolling records the section the contents list marks ({got} vs {on})')
     pg.goto(f'{BASE}/index.html')
     pg.wait_for_timeout(200)
     text, href = primary.inner_text(), primary.get_attribute('href')
-    want = label('under-the-hood.html', on)
-    check(text.startswith(start) and want in text and href == f'under-the-hood.html#{on}',
-          f'resume: the start page continues at Chapter 2 · {want} ({text!r}, {href})')
-    pg.goto(f'{BASE}/under-the-hood.html')
+    want = label('spatial.html', on)
+    check(text.startswith(start) and want in text and href == f'spatial.html#{on}',
+          f'resume: the start page continues at Chapter 1 · {want} ({text!r}, {href})')
+    pg.goto(f'{BASE}/spatial.html')
     pg.wait_for_timeout(300)
     bar = pg.locator('.resume-bar')
     check(bar.count() == 1 and want in bar.inner_text(), f'resume: the page offers to continue at {want}')
@@ -466,47 +532,48 @@ def test_resume(b):
           'resume: the bar is two buttons, continue and a named dismiss')
     bar.locator('button.resume-go').focus()
     pg.keyboard.press('Enter')
-    pg.wait_for_timeout(1200)
+    # a smooth scroll over a long chapter takes longer than a second: wait until it has stopped (at most 6 s)
+    pg.wait_for_function('() => { const y = window.scrollY, s = window.__ys; window.__ys = y; return s === y; }', polling=300, timeout=6000)
     focus = pg.evaluate('document.activeElement && document.activeElement.id')
     top = pg.evaluate(f"() => document.getElementById('{on}').getBoundingClientRect().top")
     check(focus == on and 0 <= top < 200, f'resume: the jump lands on the heading and focuses it (focus {focus}, top {top:.0f})')
     check(pg.locator('.resume-bar').count() == 0, 'resume: the bar goes once used')
-    # seeded progress survives the migration from an earlier version (no schema yet), and dismissing it sticks
+    # seeded progress survives the migrations from earlier versions (no schema yet), and dismissing it sticks
     reset()
-    pg.evaluate("() => { localStorage.setItem('msih-quiz', '{}'); localStorage.setItem('msih-resume', JSON.stringify({pages: {'hardware.html': {id: 'uaf', i: 3, n: 9, done: false, t: Date.now()}}})); }")
-    pg.goto(f'{BASE}/hardware.html')
+    pg.evaluate("() => { localStorage.setItem('msih-quiz', '{}'); localStorage.setItem('msih-resume', JSON.stringify({pages: {'temporal.html': {id: 'cap-05', i: 3, n: 9, done: false, t: Date.now()}}})); }")
+    pg.goto(f'{BASE}/temporal.html')
     pg.wait_for_timeout(300)
     bar = pg.locator('.resume-bar')
-    check(bar.count() == 1 and label('hardware.html', 'uaf') in bar.inner_text() and pg.evaluate("localStorage.getItem('msih-schema')") == '3',
-          'resume: progress saved before the migration to schema 3 still offers its bar')
+    check(bar.count() == 1 and label('temporal.html', 'cap-05') in bar.inner_text() and pg.evaluate("localStorage.getItem('msih-schema')") == '4',
+          'resume: progress saved before the migrations (schema 3, then 4) still offers its bar')
     bar.locator('button.resume-x').click()
     check(pg.locator('.resume-bar').count() == 0 and pg.evaluate("document.activeElement.tagName") == 'H1', 'resume: dismiss removes the bar and focuses the title')
-    pg.goto(f'{BASE}/hardware.html')
+    pg.goto(f'{BASE}/temporal.html')
     pg.wait_for_timeout(200)
     check(pg.locator('.resume-bar').count() == 0, 'resume: a dismissed bar stays dismissed')
     # no bar when the reader arrives at a section, at the first section, or after reading to the end
-    for entry, url, what in [({'id': 'uaf', 'i': 3, 'n': 9, 'done': False}, 'hardware.html#heap', 'a link to a section'),
-                             ({'id': 'heap', 'i': 0, 'n': 9, 'done': False}, 'hardware.html', 'the first section'),
-                             ({'id': 'uaf', 'i': 3, 'n': 9, 'done': True}, 'hardware.html', 'a page read to the end')]:
+    for entry, url, what in [({'id': 'cap-05', 'i': 3, 'n': 9, 'done': False}, 'temporal.html#lifetimes', 'a link to a section'),
+                             ({'id': 'lifetimes', 'i': 0, 'n': 9, 'done': False}, 'temporal.html', 'the first section'),
+                             ({'id': 'cap-05', 'i': 3, 'n': 9, 'done': True}, 'temporal.html', 'a page read to the end')]:
         reset()
-        pg.evaluate('e => localStorage.setItem("msih-resume", JSON.stringify({pages: {"hardware.html": Object.assign(e, {t: Date.now()})}}))', entry)
+        pg.evaluate('e => localStorage.setItem("msih-resume", JSON.stringify({pages: {"temporal.html": Object.assign(e, {t: Date.now()})}}))', entry)
         pg.goto(f'{BASE}/{url}')
         pg.wait_for_timeout(200)
         check(pg.locator('.resume-bar').count() == 0, f'resume: no bar for {what}')
     # arriving at a section (a #link) and scrolling within it records that section
     reset()
-    pg.goto(f'{BASE}/hardware.html#uaf')
+    pg.goto(f'{BASE}/temporal.html#cap-05')
     pg.wait_for_timeout(300)
     pg.mouse.wheel(0, 40)
     pg.wait_for_timeout(300)
-    got = pg.evaluate("() => ((JSON.parse(localStorage.getItem('msih-resume') || 'null') || {pages: {}}).pages['hardware.html'] || {}).id")
-    check(got == 'uaf', f'resume: a page opened at #uaf and scrolled within it records uaf (got {got})')
-    pg.evaluate('e => localStorage.setItem("msih-resume", JSON.stringify({pages: {"hardware.html": Object.assign(e, {t: Date.now()})}}))',
-                {'id': 'uaf', 'i': 3, 'n': 9, 'done': True})
+    got = pg.evaluate("() => ((JSON.parse(localStorage.getItem('msih-resume') || 'null') || {pages: {}}).pages['temporal.html'] || {}).id")
+    check(got == 'cap-05', f'resume: a page opened at #cap-05 and scrolled within it records cap-05 (got {got})')
+    pg.evaluate('e => localStorage.setItem("msih-resume", JSON.stringify({pages: {"temporal.html": Object.assign(e, {t: Date.now()})}}))',
+                {'id': 'cap-05', 'i': 3, 'n': 9, 'done': True})
     pg.goto(f'{BASE}/index.html')
     pg.wait_for_timeout(200)
-    nxt = pages['limits.html']
-    check(primary.get_attribute('href') == 'limits.html' and nxt['title'] in primary.inner_text(),
+    nxt = pages['integrity.html']
+    check(primary.get_attribute('href') == 'integrity.html' and nxt['title'] in primary.inner_text(),
           f'resume: after Chapter 3 read to the end, the start page continues with Chapter 4 ({primary.inner_text()!r})')
     check(not errs, f'resume: no page errors {errs[:2]}')
     ctx.close()
@@ -514,8 +581,8 @@ def test_resume(b):
     ctx = b.new_context(viewport={'width': 390, 'height': 844})
     pg = ctx.new_page()
     pg.goto(f'{BASE}/index.html')
-    pg.evaluate("() => localStorage.setItem('msih-resume', JSON.stringify({pages: {'limits.html': {id: 'return', i: 2, n: 8, done: false, t: Date.now()}}}))")
-    pg.goto(f'{BASE}/limits.html')
+    pg.evaluate("() => localStorage.setItem('msih-resume', JSON.stringify({pages: {'temporal.html': {id: 'cap-07', i: 7, n: 12, done: false, t: Date.now()}}}))")
+    pg.goto(f'{BASE}/temporal.html')
     pg.wait_for_timeout(300)
     box = pg.locator('.resume-bar').bounding_box()
     sw = pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')
@@ -524,8 +591,54 @@ def test_resume(b):
     ctx.close()
 
 
+def test_migrate(b):
+    """Progress kept under the old pages moves once to the new ones (core.js, schema 4): the place reached on an old page
+    goes to the page and section it moved to (the latest where two old pages land on one), the old entries are kept, and
+    a new page counts as read only when every old page that contributes to it was read. Positive control: the same
+    seed with schema 4 already set must not move."""
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/glossary.html')
+    I = pg.evaluate('window.EDU.i18n')
+    start = I['resume_start'].split('{')[0]
+    t0 = 1765850000000
+    seed = {'pages': {'hardware.html': {'id': 'uaf', 'i': 3, 'n': 11, 'done': False, 't': t0},
+                      'under-the-hood.html': {'id': 'stack-bounds', 'i': 5, 'n': 8, 'done': False, 't': t0 + 1000},
+                      'limits.html': {'id': 'exact', 'i': 0, 'n': 10, 'done': False, 't': t0 + 500}}}
+    seen = {'bugs.html': True, 'hardware.html': True, 'under-the-hood.html': True, 'intro.html': True}
+
+    def run(schema):
+        pg.evaluate('() => localStorage.clear()')
+        pg.evaluate('([r, s, v]) => { localStorage.setItem("msih-resume", JSON.stringify(r)); localStorage.setItem("msih-seen", JSON.stringify(s));'
+                    ' if (v) localStorage.setItem("msih-schema", String(v)); }', [seed, seen, schema])
+        pg.goto(f'{BASE}/index.html')
+        pg.wait_for_timeout(250)
+        return (pg.evaluate("JSON.parse(localStorage.getItem('msih-resume'))"), pg.evaluate("JSON.parse(localStorage.getItem('msih-seen'))"),
+                pg.locator('main .actions .btn.primary'))
+    r, s, btn = run(None)
+    P = r['pages']
+    check(P.get('temporal.html', {}).get('id') == 'cap-05' and P.get('spatial.html', {}).get('id') == 'stack-bounds'
+          and all(k in P for k in seed['pages']), f'migrate: old places move to temporal#cap-05 and spatial#stack-bounds, the old entries stay ({sorted(P)})')
+    check(P['spatial.html'].get('from') == 'under-the-hood.html', 'migrate: two old pages land on spatial.html; the later place wins')
+    check(btn.get_attribute('href') == 'spatial.html#stack-bounds' and btn.inner_text().startswith(start),
+          f'migrate: the start page continues at the latest migrated place ({btn.get_attribute("href")})')
+    check(s.get('intro.html') is True and s.get('labs.html') is not True and s.get('spatial.html') is not True and s.get('bugs.html') is True,
+          f'migrate: Chapter 0 counts as read (its old pages were); the labs (machine.html unread) and Chapter 1 (limits.html, exercises.html unread) do not ({s})')
+    # the positive path: every old page that makes up the labs (machine.html, and hardware.html's emulator section) read
+    seen = dict(seen, **{'machine.html': True})
+    _, s3, _ = run(None)
+    check(s3.get('labs.html') is True and s3.get('temporal.html') is not True,
+          f'migrate: the labs count as read once machine.html and hardware.html both were; Chapter 3 still does not ({s3})')
+    r2, _, _ = run(4)
+    check(sorted(r2['pages']) == sorted(seed['pages']), f'migrate: with schema 4 already set nothing moves (control) ({sorted(r2["pages"])})')
+    ctx.close()
+
+
+SCENE_PAGES = ['spatial.html', 'non-linear.html', 'temporal.html', 'integrity.html']
+
+
 def test_scene(b):
-    """The memory scenes of Chapter 1, one per program. Each stays folded until its answer is on the page (its quiz, or
+    """The memory scenes of Chapters 1 to 4, one per program, each in its program's chapter. Each stays folded until its answer is on the page (its quiz, or
     its record fold), shows x86-64 alone until ASan and Capstone are asked for (nothing of their outcome in the page
     before), and then, for every value of its control, shows on each machine the record of that case where one exists
     (RECORDED) and the Python model's verdict elsewhere (MODEL). The expected values come from data.js and
@@ -536,88 +649,94 @@ def test_scene(b):
     errs = []
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto(f'{BASE}/bugs.html')
-    pg.wait_for_timeout(300)
-    E = pg.evaluate('window.EDU')
-    I = E['i18n']
-    SC = E['scenes']['scenes']
-    args = pg.eval_on_selector_all('.w[data-widget=scene]', 'ws => ws.map(w => w.dataset.arg)')
-    check(sorted(a.split()[0] for a in args) == sorted(SC), f'scene: one scene per spec on the page ({len(args)} of {len(SC)})')
     leak_js = """w => { const out = [w.textContent];
         w.querySelectorAll('*').forEach(e => { for (const a of e.attributes) out.push(a.value); }); return out.join(' | '); }"""
-    for arg in args:
-        P = arg.split()[0]
-        sp = SC[P]
-        w = pg.locator(f'.w[data-widget=scene][data-arg="{arg}"]')
-        gated = bool(sp['gate'])
-        closed = w.evaluate('w => w.classList.contains("scene-closed")')
-        check(closed == gated and (not gated or w.locator('.sc-row, .sc-svg').count() == 0),
-              f'scene {P}: {"folded, with nothing of any machine, until its answer is on the page" if gated else "open (the prose above states the x86-64 outcome)"}')
-        if sp['gate'].get('quiz'):
-            pg.locator(f'.quiz[data-quiz="{sp["gate"]["quiz"]}"] .opt[data-right="1"]').click()
-        elif sp['gate'].get('fold'):
-            w.evaluate('w => { let d = w.previousElementSibling; while (d && d.tagName !== "DETAILS") d = d.previousElementSibling; d.open = true; }')
-        pg.wait_for_timeout(150)
-        check(not w.evaluate('w => w.classList.contains("scene-closed")'), f'scene {P}: its answer opens it')
-        check(w.locator('button.sc-row').count() == 1 and w.locator('.sc-row.covered').count() == 2, f'scene {P}: x86-64 shown, ASan and Capstone covered')
-        before = w.evaluate(leak_js)
-        # each covered row says what unlocks it and offers both ways in (the grid, or showing anyway)
-        rowsok = all(r.locator('.sc-show').count() == 1 and r.locator('.sc-predict').count() == (1 if sp['grid'] else 0)
-                     and r.locator('.sc-unlock').inner_text().strip() != '' for r in w.locator('.sc-row.covered').all())
-        check(rowsok, f'scene {P}: each covered row explains itself and offers {"Predict now and " if sp["grid"] else ""}Show anyway')
-        if P == '02-stack-overflow':
-            w.locator('.sc-row.covered').nth(1).locator('.sc-predict').click()
-            pg.wait_for_timeout(400)
-            key = pg.evaluate('document.activeElement && document.activeElement.getAttribute("data-key")')
-            check(key == f'{P}:2', f'scene {P}: "Predict now" on the Capstone row focuses its cell in the grid (got {key})')
-            check(w.locator('.sc-row.covered').count() == 2, f'scene {P}: "Predict now" alone uncovers nothing')
-        if P == '01-heap-overflow':
-            # the grid path: one of the two predictions is not enough, both open the cover
-            cells = pg.locator('[data-widget=predict] .pcell')
-            cells.nth(1).click()
-            check(w.locator('button.sc-row').count() == 1, 'scene 01: one of the two predictions is not enough')
-            cells.nth(2).click()
-            pg.wait_for_timeout(100)
-        else:
-            w.locator('.sc-row.covered .sc-show').first.click()
-        check(w.locator('button.sc-row').count() == 3, f'scene {P}: all three machines shown once asked for')
-        # what only ASan and Capstone say (an outcome they share with x86-64 is no secret): absent before, present after
-        x86 = w.locator('button.sc-row[data-m="x86"] .tag').text_content()
-        words = [t for t in w.locator('button.sc-row[data-m="asan"] .tag, button.sc-row[data-m="cap"] .tag').all_text_contents() if t != x86]
-        words += [I['m_asan'] + ':', I['m_cap'] + ':']   # the narration's lines for them
-        after = w.evaluate(leak_js)
-        leaked = [t for t in words if t in before]
-        check(not leaked and all(t in after for t in words[-2:]) and all(t in after for t in words),
-              f'scene {P}: before the cover lifts, nothing ASan or Capstone does is in the page ({leaked[:2]}); after, it is ({len(words)} strings)')
-        # every value of the control, every machine
-        bad, n_rec, n_model, want_rec = [], 0, 0, 0
-        vals = sp['values']
-        for v in vals:
-            if sp['control']['kind'] in ('count', 'length', 'index'):
-                w.locator('input[type=range]').fill(v)
-            elif sp['control']['kind'] == 'choice':
-                w.locator(f'.sc-choice [data-v="{v}"]').click()
-            got = w.evaluate("""w => [...w.querySelectorAll('button.sc-row')].map(b => [b.dataset.m, b.querySelector('.tag').className.replace('tag ', ''),
-                b.querySelector('.tag').textContent, !!b.querySelector('.prov.rec'), !!b.querySelector('.prov.model')])""")
-            r = MM.run(sp['codes'][v])
-            for m, cls, text, rec, model in got:
-                R = sp['records'][m].get(v)
-                a = sp['agree'][m].get(v)
-                verdict = r['result'][m]['verdict']
-                want = TAG[verdict]
-                if sp['legal'] and verdict == 'clean':
-                    want = 'done'
-                if R and a in ('unknown', 'known'):
-                    want = {'survived': 'done' if verdict == 'clean' else 'missed', 'crash': 'limit', 'asan': 'caught', 'libc': 'caught'}[R['kind']]
-                want_rec += bool(R)
-                n_rec += rec
-                n_model += model
-                if cls != want or rec != bool(R) or model == bool(R):
-                    bad.append((v, m, cls, want, text, rec, bool(R)))
-        check(not bad, f'scene {P}: over {len(vals)} value(s), every verdict is the record\'s where one exists, else the model\'s, and badged so ({bad[:3]})')
-        check(n_rec == want_rec and n_rec > 0 and (n_model > 0 or len(vals) == 1),
-              f'scene {P}: RECORDED on exactly the {want_rec} cases with a record (got {n_rec}), MODEL on the {n_model} without')
+    every = []
+    for spage in SCENE_PAGES:
+      pg.goto(f'{BASE}/{spage}')
+      pg.wait_for_timeout(300)
+      E = pg.evaluate('window.EDU')
+      I = E['i18n']
+      SC = E['scenes']['scenes']
+      args = pg.eval_on_selector_all('.w[data-widget=scene]', 'ws => ws.map(w => w.dataset.arg)')
+      check(all(E['prog_page'][a[:2]] == spage for a in args), f'scene: {spage} has only its own programs\' scenes ({args})')
+      every += args
+      for arg in args:
+          P = arg.split()[0]
+          sp = SC[P]
+          w = pg.locator(f'.w[data-widget=scene][data-arg="{arg}"]')
+          gated = bool(sp['gate'])
+          closed = w.evaluate('w => w.classList.contains("scene-closed")')
+          check(closed == gated and (not gated or w.locator('.sc-row, .sc-svg').count() == 0),
+                f'scene {P}: {"folded, with nothing of any machine, until its answer is on the page" if gated else "open (the prose above states the x86-64 outcome)"}')
+          if sp['gate'].get('quiz'):
+              pg.locator(f'.quiz[data-quiz="{sp["gate"]["quiz"]}"] .opt[data-right="1"]').click()
+          elif sp['gate'].get('fold'):
+              w.evaluate('w => { let d = w.previousElementSibling; while (d && d.tagName !== "DETAILS") d = d.previousElementSibling; d.open = true; }')
+          pg.wait_for_timeout(150)
+          check(not w.evaluate('w => w.classList.contains("scene-closed")'), f'scene {P}: its answer opens it')
+          check(w.locator('button.sc-row').count() == 1 and w.locator('.sc-row.covered').count() == 2, f'scene {P}: x86-64 shown, ASan and Capstone covered')
+          before = w.evaluate(leak_js)
+          # each covered row says what unlocks it and offers both ways in (the grid, or showing anyway)
+          rowsok = all(r.locator('.sc-show').count() == 1 and r.locator('.sc-predict').count() == (1 if sp['grid'] else 0)
+                       and r.locator('.sc-unlock').inner_text().strip() != '' for r in w.locator('.sc-row.covered').all())
+          check(rowsok, f'scene {P}: each covered row explains itself and offers {"Predict now and " if sp["grid"] else ""}Show anyway')
+          if P == '02-stack-overflow':
+              w.locator('.sc-row.covered').nth(1).locator('.sc-predict').click()
+              pg.wait_for_timeout(400)
+              key = pg.evaluate('document.activeElement && document.activeElement.getAttribute("data-key")')
+              check(key == f'{P}:2', f'scene {P}: "Predict now" on the Capstone row focuses its cell in the grid (got {key})')
+              check(w.locator('.sc-row.covered').count() == 2, f'scene {P}: "Predict now" alone uncovers nothing')
+          if P == '01-heap-overflow':
+              # the grid path: one of the two predictions is not enough, both open the cover
+              cells = pg.locator('[data-widget=predict] .pcell')
+              cells.nth(1).click()
+              check(w.locator('button.sc-row').count() == 1, 'scene 01: one of the two predictions is not enough')
+              cells.nth(2).click()
+              pg.wait_for_timeout(100)
+          else:
+              w.locator('.sc-row.covered .sc-show').first.click()
+          check(w.locator('button.sc-row').count() == 3, f'scene {P}: all three machines shown once asked for')
+          # what only ASan and Capstone say (an outcome they share with x86-64 is no secret): absent before, present after
+          x86 = w.locator('button.sc-row[data-m="x86"] .tag').text_content()
+          words = [t for t in w.locator('button.sc-row[data-m="asan"] .tag, button.sc-row[data-m="cap"] .tag').all_text_contents() if t != x86]
+          words += [I['m_asan'] + ':', I['m_cap'] + ':']   # the narration's lines for them
+          after = w.evaluate(leak_js)
+          leaked = [t for t in words if t in before]
+          check(not leaked and all(t in after for t in words[-2:]) and all(t in after for t in words),
+                f'scene {P}: before the cover lifts, nothing ASan or Capstone does is in the page ({leaked[:2]}); after, it is ({len(words)} strings)')
+          # every value of the control, every machine
+          bad, n_rec, n_model, want_rec = [], 0, 0, 0
+          vals = sp['values']
+          for v in vals:
+              if sp['control']['kind'] in ('count', 'length', 'index'):
+                  w.locator('input[type=range]').fill(v)
+              elif sp['control']['kind'] == 'choice':
+                  w.locator(f'.sc-choice [data-v="{v}"]').click()
+              got = w.evaluate("""w => [...w.querySelectorAll('button.sc-row')].map(b => [b.dataset.m, b.querySelector('.tag').className.replace('tag ', ''),
+                  b.querySelector('.tag').textContent, !!b.querySelector('.prov.rec'), !!b.querySelector('.prov.model')])""")
+              r = MM.run(sp['codes'][v])
+              for m, cls, text, rec, model in got:
+                  R = sp['records'][m].get(v)
+                  a = sp['agree'][m].get(v)
+                  verdict = r['result'][m]['verdict']
+                  want = TAG[verdict]
+                  if sp['legal'] and verdict == 'clean':
+                      want = 'done'
+                  if R and a in ('unknown', 'known'):
+                      want = {'survived': 'done' if verdict == 'clean' else 'missed', 'crash': 'limit', 'asan': 'caught', 'libc': 'caught'}[R['kind']]
+                  want_rec += bool(R)
+                  n_rec += rec
+                  n_model += model
+                  if cls != want or rec != bool(R) or model == bool(R):
+                      bad.append((v, m, cls, want, text, rec, bool(R)))
+          check(not bad, f'scene {P}: over {len(vals)} value(s), every verdict is the record\'s where one exists, else the model\'s, and badged so ({bad[:3]})')
+          check(n_rec == want_rec and n_rec > 0 and (n_model > 0 or len(vals) == 1),
+                f'scene {P}: RECORDED on exactly the {want_rec} cases with a record (got {n_rec}), MODEL on the {n_model} without')
+    check(sorted(a.split()[0] for a in every) == sorted(SC), f'scene: one scene per spec, over the chapters ({len(every)} of {len(SC)})')
     # 01: the byte loop, its numbers against the records
+    pg.goto(f'{BASE}/spatial.html')
+    pg.wait_for_timeout(300)
     P, w = '01-heap-overflow', pg.locator('.w[data-widget=scene][data-arg^="01-"]')
     sp = SC[P]
     w.locator('.sc-tick[data-v="25"]').click()
@@ -687,7 +806,7 @@ def test_scene(b):
     # the animation: with motion allowed, Play walks 01's loop byte by byte and stops at the end
     ctx = b.new_context(viewport={'width': 1440, 'height': 900})
     pg = ctx.new_page()
-    pg.goto(f'{BASE}/bugs.html')
+    pg.goto(f'{BASE}/spatial.html')
     pg.wait_for_timeout(300)
     pg.locator('.quiz[data-quiz="q01-x86"] .opt[data-right="1"]').click()
     SEL = '.w[data-widget=scene][data-arg^="01-"]'
@@ -712,19 +831,20 @@ def test_scene(b):
     # a phone: every scene open, nothing wider than the screen
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
     pg = ctx.new_page()
-    pg.goto(f'{BASE}/bugs.html')
-    pg.wait_for_timeout(300)
-    for q in pg.locator('.quiz[data-quiz] .opt[data-right="1"]').all():
-        q.click()
-    pg.evaluate('() => document.querySelectorAll("main details").forEach(d => d.open = true)')
-    pg.wait_for_timeout(200)
-    for _ in range(20):   # each click removes its cover
-        if not pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').count():
-            break
-        pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').first.click()
-    sw = pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')
-    check(sw[0] <= sw[1] and pg.locator('.w[data-widget=scene].scene-closed').count() == 0,
-          f'scenes at 390 px, all open: no horizontal page scroll (scrollWidth {sw[0]})')
+    for spage in SCENE_PAGES:
+        pg.goto(f'{BASE}/{spage}')
+        pg.wait_for_timeout(300)
+        pg.evaluate('() => document.querySelectorAll("main details").forEach(d => d.open = true)')   # quizzes in folds too
+        for q in pg.locator('.quiz[data-quiz] .opt[data-right="1"]').all():
+            q.click()
+        pg.wait_for_timeout(200)
+        for _ in range(20):   # each click removes its cover
+            if not pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').count():
+                break
+            pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').first.click()
+        sw = pg.evaluate('[document.documentElement.scrollWidth, window.innerWidth]')
+        check(sw[0] <= sw[1] and pg.locator('.w[data-widget=scene].scene-closed').count() == 0,
+              f'{spage}: scenes at 390 px, all open: no horizontal page scroll (scrollWidth {sw[0]})')
     ctx.close()
 
 
@@ -734,31 +854,37 @@ def test_scene_emu(b):
     stop offset. Positive control: the emulator's nobounds mutant must show a disagreement, with the model's verdict."""
     ctx = b.new_context(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
     pg = ctx.new_page()
-    pg.goto(f'{BASE}/bugs.html')
+    pg.goto(f'{BASE}/spatial.html')
     pg.wait_for_timeout(300)
     E = pg.evaluate('window.EDU')
     SC = E['scenes']['scenes']
     pg.evaluate("""() => { const p = {}; for (const r of window.EDU.matrix) for (let j = 0; j < 3; j++) p[r.prog + ':' + j] = 'caught';
         localStorage.setItem('msih-predictions', JSON.stringify(p)); }""")
-    pg.reload()
-    pg.wait_for_timeout(300)
-    for q in pg.locator('.quiz[data-quiz] .opt[data-right="1"]').all():
-        q.click()
-    pg.evaluate('() => document.querySelectorAll("main details").forEach(d => d.open = true)')
-    pg.wait_for_timeout(200)
-    for _ in range(20):
-        if not pg.locator('.w[data-widget=scene] .sc-gate .btn').count():
-            break
-        pg.locator('.w[data-widget=scene] .sc-gate .btn').first.click()
-    for _ in range(20):
-        if not pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').count():
-            break
-        pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').first.click()
+
+    def open_page(spage):
+        pg.goto(f'{BASE}/{spage}')
+        pg.wait_for_timeout(300)
+        pg.evaluate('() => document.querySelectorAll("main details").forEach(d => d.open = true)')   # quizzes in folds too
+        for q in pg.locator('.quiz[data-quiz] .opt[data-right="1"]').all():
+            q.click()
+        pg.wait_for_timeout(200)
+        for _ in range(20):
+            if not pg.locator('.w[data-widget=scene] .sc-gate .btn').count():
+                break
+            pg.locator('.w[data-widget=scene] .sc-gate .btn').first.click()
+        for _ in range(20):
+            if not pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').count():
+                break
+            pg.locator('.w[data-widget=scene] .sc-row.covered .sc-show').first.click()
+
     def emu_state(w, v):
         w.page.wait_for_function('([w, v]) => w.getAttribute("data-emu") === v', arg=[w.element_handle(), v], timeout=20000)
         return (w.locator('.sc-emu.sc-emu-agrees').count(), w.locator('.sc-emu.sc-emu-differs').count(), w.locator('.sc-emu').text_content())
-    bad, runs = [], 0
-    for P, sp in SC.items():
+    bad, runs, cur = [], 0, None
+    for P, sp in sorted(SC.items(), key=lambda kv: SCENE_PAGES.index(E['prog_page'][kv[0][:2]])):
+        if E['prog_page'][P[:2]] != cur:
+            cur = E['prog_page'][P[:2]]
+            open_page(cur)
         w = pg.locator(f'.w[data-widget=scene][data-arg^="{P}"]')
         vals = sp['values'] if sp['emu'] else [sp['rec']['cap']]
         for v in vals:
@@ -780,7 +906,7 @@ def test_scene_emu(b):
     # the positive control: a mutant emulator without bounds checks must show a disagreement
     ctx = b.new_context(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
     pg = ctx.new_page()
-    pg.goto(f'{BASE}/bugs.html')
+    pg.goto(f'{BASE}/spatial.html')
     pg.wait_for_timeout(300)
     w = pg.locator('.w[data-widget=scene][data-arg^="01-"]')
     w.evaluate('w => w.setAttribute("data-emu-mutant", "nobounds")')

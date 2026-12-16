@@ -1,0 +1,109 @@
+<header class="chapter-head">
+<span class="kicker">Chapter 4</span>
+<h1>Pointer integrity and type safety</h1>
+<p class="lede">A legal program that rebuilds a pointer from an integer, what the tag does and does not tell apart, and
+the code pointers that stay plain integers in these programs. The chapter is shorter than the others, because only one
+program tests this rule.</p>
+</header>
+
+<p>Program 09 is legal C. The other nine programs rest on the rule it tests, that on Capstone a pointer has to come
+from a pointer.</p>
+
+<h2 id="p09"><span class="pnum">09</span>A pointer rebuilt from an integer <span class="tag legal">legal C</span></h2>
+<p>The program turns a pointer into a plain integer and back, then writes through the result into the object it came
+from. This is legal C, and code that keeps pointers in integers is common. An attacker who can write a number into
+memory does the same, making up an address and using it. The question for this program is whether the machine lets
+a number act as a pointer. The source's comment, "an integer is not a capability", describes this toolchain, where
+<code>uintptr_t</code> is a plain integer. Chapter 5 shows a C dialect where it is not.</p>
+<!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
+<details><summary>The recorded x86-64 run</summary><!--@log x86 09-forged-pointer--></details>
+<!--@widget scene 09-forged-pointer-->
+
+<h2 id="integrity">Pointer integrity</h2>
+<p>Bounds and lifetimes limit where a pointer may reach. Pointer integrity is a separate rule: a value can be used as
+a pointer only if it was derived from another pointer, and never if it was rebuilt from an integer or from bytes
+written as data. On Capstone the tag enforces this rule (<a href="intro.html#capability">Chapter 0</a>). The
+public ISA reference says that each memory location holds either an integer or a capability and that the two may not
+be confused. This is a narrow kind of type safety. The hardware tells a capability from data, but it does not tell one
+C type from another. To the hardware, program 08's <code>name</code> field and its <code>is_admin</code> flag are both
+plain bytes, and reading one struct as another of the same size passes every check, as long as neither
+has a pointer where the other has data <span class="prov reason">reasoned</span>.</p>
+
+<h3 id="forged">Legal C that Capstone refuses <span class="tag legal">compatibility</span></h3>
+<p>Program 09 is legal C. The C standard promises that a valid pointer converted to <code>uintptr_t</code> and back
+compares equal to the original (<a href="https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf">C11 draft
+N1570</a>, §7.20.1.4, which states it for pointers to <code>void</code> and makes the type optional). On x86-64 the
+round trip gives a pointer that works as before. This Capstone toolchain defines <code>uintptr_t</code> as a 64-bit
+integer, narrower than a capability, and the compiler warns "cast to smaller integer type". The round trip keeps the
+address and loses the bounds and the tag. What it loses is the pointer's <em>provenance</em>: the allocation the
+pointer was derived from, and with it the bounds and permissions it may use. A capability carries its provenance; an
+integer does not. The run did not test whether the result still compares equal. It shows that the result can no
+longer access memory, because the processor refused to use it as a pointer:</p>
+<!--@widget replay 09-forged-pointer-->
+<p>Cause <!--@val qemu.programs.09-forged-pointer.faults.0.cause--> means the value is not a capability. The compiler
+saw this coming and warned three times, the last time in Capstone's own words:</p>
+<!--@excerpt runs/2026-12-15/compile-warnings.txt 1-3-->
+<p>The refusal comes from this toolchain's C dialect. Capabilities as such do not require it, and another dialect
+keeps the capability in <code>uintptr_t</code> (see <a href="compared.html#cheri">Capstone and CHERI</a> in Chapter 5). On this toolchain, the
+rule that stops forged pointers has a price. A value that has become a number cannot become a pointer again. Code that
+keeps pointers in integers, such as hash tables keyed by address, pointers with flags packed into their low bits and
+some allocators, must be changed to keep the pointer as a pointer. The fixed version of 09 does that.</p>
+
+<h3 id="code-pointers">Code pointers in these programs are plain integers</h3>
+<p>Everything above concerns pointers to data. In the programs here, calls and returns use no code capabilities. The
+compiled programs save the return address with <code>sd</code>, an ordinary 8-byte store, next to the 16-byte
+capability stores (<code>stc</code>) of the saved registers. They call functions through addresses computed as plain
+integers (<code>auipc</code>, then <code>jalr</code>). Program 08's <code>main</code>:</p>
+<!--@excerpt runs/2026-12-15/disasm/08-main.capstone.txt 2-4 12-15 hl=3,15-->
+<p>These programs were compiled so that calls and returns use plain integer addresses. By default the compiler would
+call through a code capability (<code>CJALR</code>) and save <code>ra</code> as one, as the compiler's source says. The option that changes this,
+<code>-capstone-gp-free</code>, is off by default, and every recorded image was built with it
+(<code>runs/2026-12-15/compiler-view/README.md</code>). The compiler's source describes these calls as staying
+"inside PCC (bounds-checked on fetch)", PCC being the capability the processor fetches instructions through. If so, a
+bug that overwrote a saved return address, or a function pointer kept in memory, could send control to any instruction within PCC's bounds, but not outside them <span class="prov reason">reasoned</span>. No program
+here overwrites a code pointer, and PCC's bounds are not in the records.</p>
+
+<h2 id="ex4">Exercise 4: break the detector</h2>
+<p class="ex-meta">Practises Chapters 2 to 4 · about 25 min</p>
+<ol>
+<li>Compare the first guess you wrote at the end of Chapter 1 with what Chapters 2 and 3 show.</li>
+<li>Write a program with a real memory error that Capstone does not stop, different from the ones Chapters 2
+and 3 show.</li>
+<li>Explain from the mechanism why Capstone does not stop it.</li>
+</ol>
+<p>A good answer names the check that should have fired, bounds or lifetime, and says why it did not. It says what
+the program needs so that the compiler cannot delete the bug (see "Is the bug really in the program?" in Chapter 0),
+and what a run would have to show to confirm it.</p>
+<details><summary>A worked answer <span class="prov reason">reasoned</span></summary>
+<p>Besides 07 and 08, an overflow from one element of a heap array into the next works, by the same mechanism as 08.
+Every byte it writes is inside one allocation, so the bounds check has nothing to refuse.</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+struct user {
+  char name[8];
+  int is_admin;
+};
+
+int main(void) {
+  struct user *volatile users = calloc(2, sizeof(struct user));
+  if (!users)
+    return 1;
+  /* 19 characters + NUL = 20 bytes for an 8-byte name */
+  const char *volatile input = "AAAAAAAAAAAAmallory";
+  printf("EDU_READY:ex4 copying %zu bytes into users[0].name\n",
+         strlen(input) + 1);
+  fflush(stdout);
+  strcpy(users[0].name, input); /* runs into users[1] */
+  printf("EDU_SURVIVED:ex4 users[1].name=%s\n", users[1].name);
+  free(users);
+  return 0;
+}</code></pre>
+<p>The check that should have fired is bounds. <code>calloc</code> gives the array one capability for its 24 bytes.
+Program 08's compiled call shows that a pointer to a field is passed with the bounds of the object that contains it.
+The copy writes bytes 0 to 19, all inside those 24, so <code>stpcpy</code>'s stores are allowed and
+<code>users[1].name</code> becomes <code>mallory</code>. The <code>volatile</code> pointers keep the compiler from
+computing the copy at compile time. A run that confirms this would show the <code>EDU_READY</code> and
+<code>EDU_SURVIVED</code> lines, exit status 0 and no fault line, and the disassembly would show the call to
+<code>strcpy</code> receiving the array's capability.</p></details>

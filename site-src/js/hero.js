@@ -2,7 +2,7 @@
    accesses through it. Each outcome is one a recorded run produced; where the access drawn here differs in detail from
    the recorded one, the caption says so (tagged model). Only the in-bounds access is shown with its outcome on load.
    The other three (past the end, after free, through a forged pointer) are questions the reader predicts for programs
-   01, 05 and 09 at the end of Chapter 1: each is drawn as the plain access with a "?", without the revocation or the
+   01, 05 and 09 in Chapters 1, 3 and 4: each is drawn as the plain access with a "?", without the revocation or the
    missing bounds that would answer it, until the reader asks for the recorded outcome. */
 (function () {
   'use strict';

@@ -1,4 +1,4 @@
-"""scenes.py: the memory scenes of Chapter 1, one per program, and the records behind each of their outcomes.
+"""scenes.py: the memory scenes of Chapters 1 to 4, one per program, each in its program's chapter, and the records behind each of their outcomes.
 
 A scene runs the capability machine's model (machine_model.py; js/machine.js in the page) on the program's preset,
 with one thing the reader can change (a byte count, a name's length, an index, a choice), and draws each machine's

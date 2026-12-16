@@ -1,8 +1,9 @@
 <header class="chapter-head">
 <span class="kicker">Chapter 0</span>
-<h1>Why memory safety</h1>
+<h1>Why memory safety, and what a hardware capability is</h1>
 <p class="lede">What a memory-safety error is, how often such errors are behind real attacks, and where capability
-hardware fits among today's defences.</p>
+hardware fits among today's defences; then what a hardware capability is, how to read the assembly and the fault lines
+quoted here, what ran, and the ten programs by kind of error.</p>
 </header>
 <style>/* Chapter 0's tables: on a phone each row becomes a card, each cell labelled with its column. */
 @media (max-width: 640px) { table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; }
@@ -86,7 +87,7 @@ globals, use after free, use after return and double free.</td><td data-col="Whe
 so it is used for testing. Chapter 5 runs it on this tutorial's programs.</td></tr>
 <tr><td data-col="Layer">Allocator checks</td><td data-col="Example">glibc's <code>malloc</code> and <code>free</code></td><td data-col="What it does">Checks of the allocator's own
 bookkeeping, cheap enough for every program.</td><td data-col="Where it falls short">Heuristics that recognise some patterns of misuse
-and not others (Chapter 1).</td></tr>
+and not others (Chapter 3).</td></tr>
 <tr><td data-col="Layer">Compiler hardening</td><td data-col="Example"><a href="https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html">stack
 protector</a> (<code style="white-space:nowrap">-fstack-protector</code>)</td><td data-col="What it does">A guard value is placed in the stack frame when a function is
 entered and checked when it exits. If it has changed, the program is stopped.</td><td data-col="Where it falls short">Only an overwrite that reaches
@@ -99,8 +100,8 @@ Plain loads and stores are not checked.</td></tr>
 Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="What it does">In code compiled for capabilities, every data
 pointer carries bounds and permissions, and the processor checks them on every access. CHERI's pure-capability code
 makes return addresses and function pointers capabilities too. In the Capstone programs here, return addresses and
-call targets are plain integers (Chapter 2).</td><td data-col="Where it falls short">What is checked depends on what the compiler
-and allocator put in each pointer, the subject of Chapters 2 to 4.</td></tr>
+call targets are plain integers (<a href="#asm-primer">below</a>).</td><td data-col="Where it falls short">What is checked depends on what the compiler
+and allocator put in each pointer, the subject of Chapters 1 to 4.</td></tr>
 <tr><td data-col="Layer">Hardware: memory tagging</td><td data-col="Example">Arm MTE</td><td data-col="What it does">Every 16 bytes of memory get a 4-bit tag, and each pointer
 carries a 4-bit tag too. The processor checks that they match on each load and store. Allocation and deallocation both
 set tags, so MTE also helps detect use after free.</td><td data-col="Where it falls short">A 4-bit tag can match by
@@ -130,7 +131,7 @@ slightly reduced chance to detect use-after-free bugs".
 MPX is described in the <a href="https://www.kernel.org/doc/html/v5.4/x86/intel_mpx.html">Linux 5.4 documentation</a>,
 and its removal in the <a href="https://gcc.gnu.org/gcc-9/changes.html">GCC 9 release notes</a> and the
 <a href="https://kernelnewbies.org/Linux_5.6">Linux 5.6 changes</a>.</p></details>
-<p>The stack protector and <code>_FORTIFY_SOURCE</code> return in Chapter 1. Ubuntu's gcc turns both on by default,
+<p>The stack protector and <code>_FORTIFY_SOURCE</code> return in Chapters 1 and 2. Ubuntu's gcc turns both on by default,
 and they change what an ordinary machine does with two of the programs.</p>
 
 <h2 id="fits">Where this tutorial fits</h2>
@@ -138,4 +139,167 @@ and they change what an ordinary machine does with two of the programs.</p>
 machine and AddressSanitizer on the same ten programs. Memory-safe languages and memory tagging are not covered, and
 the other kinds of hardening appear only where they change an outcome. Bounds are common to capability hardware. The
 link from a heap pointer to its object's lifetime, which lets <code>free</code> invalidate every copy at once, is
-Capstone's own (Chapter 2).</p>
+Capstone's own (Chapter 3).</p>
+
+<h2 id="capability">A pointer is a capability</h2>
+<p>Nothing in the C source mentions bounds or lifetimes. The compiler and the allocator set them, and the
+processor enforces them on every load and store.</p>
+<!--@quiz q-uth-check
+Q: Program 01 writes buf[16]. Where in the compiled program is the bounds check for that store?
+- A compare-and-branch the compiler inserts before the store.
+* No separate instruction: the store itself is checked.
+- A call to a checking function before the store.
+A: The compiled loop, shown under program 01 in Chapter 1, has three instructions: a byte store, a cursor increment and the loop branch. The check is part of <code>sb</code>, against the bounds that <code>malloc</code> put in the capability.
+<!--@end-->
+<p>On Capstone a pointer to data is a hardware <dfn>capability</dfn>. Besides the address it points at, called the
+<em>cursor</em>, it carries the range of memory it may reach, what it may do there and, for a heap object, a link to
+that object's lifetime. The processor checks every
+access through a capability against all of this, as part of the load or store instruction, for loads as well as
+stores. The fault in program 06 is a load refused by the lifetime check, and Exercise 3 tests the bounds check on
+loads.</p>
+<!--@svg capability-anatomy-->
+<details><summary>Optional: why 128 bits?</summary>
+<p>128 bits is the size the compiler uses for a data pointer here. The compiled code saves capability registers 16
+bytes at a time (<code>stc</code>) and reads <code>argv</code>'s entries at a 16-byte stride
+(<code>ldc s1, 16(a1)</code> reads <code>argv[1]</code>).</p>
+</details>
+
+<h3 id="asm-primer">Reading the assembly</h3>
+<p>From here on the tutorial quotes compiled code. Capstone's instructions are RISC-V's plus a few that work on
+capabilities, and the excerpts use only those below. A register holds either a plain integer or a complete
+capability.</p>
+<div class="table-scroll"><table class="asm-primer">
+<tr><th>Register (number)</th><th>Role here</th></tr>
+<tr><td><code>a0</code>–<code>a7</code><small><code>x10</code>–<code>x17</code></small></td><td>Arguments and return value. A
+function's first argument arrives in <code>a0</code>, its second in <code>a1</code>.</td></tr>
+<tr><td><code>s0</code>–<code>s11</code><small><code>x8</code>, <code>x9</code>, <code>x18</code>–<code>x27</code></small></td><td>Registers a function keeps across calls. <code>s0</code> is often the frame pointer.</td></tr>
+<tr><td><code>t0</code>–<code>t6</code><small><code>x5</code>–<code>x7</code>, <code>x28</code>–<code>x31</code></small></td><td>Scratch registers.</td></tr>
+<tr><td><code>sp</code><small><code>x2</code></small></td><td>The stack pointer. Stack buffers' capabilities are carved out of its
+capability, which covers the whole stack <span class="prov reason">reasoned</span>.</td></tr>
+<tr><td><code>gp</code><small><code>x3</code></small></td><td>In these programs, a capability for the program's image: its code, constants and
+global data. Pointers to string constants and global variables are made from it (<code>scc</code>, then
+<code>shrink</code>).</td></tr>
+<tr><td><code>ra</code><small><code>x1</code></small></td><td>The return address. In these programs it is a plain integer,
+saved with <code>sd</code> (8 bytes).</td></tr>
+<tr><td><code>zero</code><small><code>x0</code></small></td><td>Always zero; anything written to it is discarded.</td></tr>
+</table></div>
+<p>The disassembly names the registers, and QEMU's diagnostic line, which QEMU prints when it refuses an access
+(<a href="#what-ran">below</a>), numbers them. When QEMU says <code>rs1 = x12</code> about program 01's refused
+<code>sb a1, 0x0(a2)</code>, <code>x12</code> is <code>a2</code>, the register that held the capability.</p>
+<div class="table-scroll"><table class="asm-primer">
+<tr><th>Instruction</th><th>What it does</th></tr>
+<tr><td><code>li a0, 16</code></td><td>Put a constant in a register.</td></tr>
+<tr><td><code>add</code>, <code>addi</code></td><td>Integer addition (<code>addi</code> adds a constant).</td></tr>
+<tr><td><code>mv a1, s2</code></td><td>Copy a register's integer value. From a capability register it copies only the
+address, as a plain integer.</td></tr>
+<tr><td><code>movc a0, s2</code></td><td>Copy a complete capability, with its address, bounds and the rest.</td></tr>
+<tr><td><code>auipc a1, %pcrel_hi(f)</code><br><code>addi a1, a1, %pcrel_lo(…)</code></td><td>Together, the address of
+<code>f</code>, computed from the current pc, as a plain integer. In a disassembly the symbols are already numbers,
+for example <code>auipc a0, 0x8</code>.</td></tr>
+<tr><td><code>jalr a1</code></td><td>Call the function whose address is in <code>a1</code>; the return address goes to
+<code>ra</code>. <code>jr</code> jumps without saving it; <code>ret</code> returns.</td></tr>
+<tr><td><code>beqz</code>, <code>bnez</code>, <code>bne</code>, <code>blt</code></td><td>Branch if zero, not zero, not
+equal, less than.</td></tr>
+<tr><td><code>sb a1, 0(a2)</code><br><code>lb</code>, <code>lbu</code>, <code>ld</code>, <code>sd</code></td><td>Store
+the low byte of <code>a1</code> at the address in <code>a2</code> plus 0. <code>lb</code>/<code>lbu</code> load a byte
+(<code>lbu</code> zero-extends it), <code>ld</code>/<code>sd</code> load and store 8 bytes. The register in
+parentheses must hold a capability. The access is checked against it, and a plain integer there is refused with cause
+24 (program 09).</td></tr>
+<tr><td><code>ldc</code>, <code>stc</code></td><td>Load or store a complete capability, 16 bytes.</td></tr>
+<tr><td><code>cincoffset a0, s1, s2</code><br><code>cincoffsetimm a2, a2, 1</code></td><td>Move a capability's cursor by
+a register's value or by a constant. The bounds stay where they were.</td></tr>
+<tr><td><code>scc a0, gp, a1</code></td><td>Copy the capability in <code>gp</code>, with its cursor set to the address in
+<code>a1</code>.</td></tr>
+<tr><td><code>shrink a0, a1, a2</code></td><td>Narrow the capability in <code>a0</code> to the range [<code>a1</code>,
+<code>a2</code>), with start and end given as plain integers. It can only narrow. The result replaces
+<code>a0</code>.</td></tr>
+</table></div>
+<p>In these programs call targets are plain integers too. Program 07's <code>main</code> calls functions with <code>jalr</code> on an
+address built by <code>auipc</code> and <code>addi</code>, and saves <code>ra</code> with <code>sd</code>, 8 bytes,
+next to the 16-byte <code>stc</code> of its other registers
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/07-main.capstone.txt">run log</a>).
+<a href="integrity.html#code-pointers">Chapter 4</a> explains why code pointers are plain integers here and what that
+leaves open.</p>
+<p>The disassembly numbers its instructions from <code>0x10000</code>, the address each image is linked at.
+<a href="#decode">Reading a fault line</a>, below, shows how to find a faulting instruction in it from a fault line.</p>
+
+<h2 id="what-ran">What ran</h2>
+<ul>
+<li>Programs: compiled with the Capstone LLVM toolchain at <code>-O2</code> and linked with its C library, musl, a
+small C library for Linux under the MIT licence (<a href="emu/COPYRIGHT-musl.txt">notice</a>).</li>
+<li>QEMU: the Capstone QEMU model, booting the same Linux image as the board.</li>
+<li>FPGA: a Capstone processor on an FPGA board, booting the same Linux image with the same program files, byte for
+byte. The checksums of every image are in the repository.</li>
+<li>The records: <a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs">runs/</a> holds each
+run's result lines, its boot script, its pre-registration (the outcome expected of every program, committed before the
+board run) and the grader's output.</li>
+</ul>
+
+
+<p>All programs ran in one boot of Linux. A small script ran a known-good control program first, then the fixed
+programs, then the bug programs. After each one it printed the exit status and, if there was a fault, the kernel's
+line for it:</p>
+<!--@svg run-pipeline-->
+<p>In QEMU each refusal also prints a <code>[CAPSTONE]</code> line, the emulator's own diagnostic. It names the
+register the access went through (as <code>rs1</code>) and the capability's bounds, and you will find it in the QEMU
+tab under each replay. The board prints no such line. Its fault line comes from the kernel, as QEMU's does. The bounds
+quoted in this tutorial come from QEMU's diagnostic.</p>
+
+
+<p>Every bug program prints a line starting <code>EDU_READY</code> just before its faulty statement, and a line
+starting <code>EDU_SURVIVED</code> if it gets past it. The two markers tell "stopped at the bug" apart from "crashed
+somewhere else" and from "the bug did nothing visible", and the grader of Exercise 5 (Chapter 5) reads them. The prefix
+<code>EDU_</code> keeps them apart from the lines the kernel and the boot scripts print on the same console.</p>
+<p>The ordinary machine here is x86-64 with Ubuntu's clang 18.1.3 and glibc 2.39, the programs built with
+<code>-O2</code> and no sanitizer. This clang turns on neither a stack protector nor <code>_FORTIFY_SOURCE</code>,
+the two hardening checks in the table of defences above that Ubuntu's gcc enables by default. Where an outcome changes under another
+compiler or other flags, the answer says so and shows the run of that build.</p>
+<details><summary>The recorded toolchain, and what each compiler turns on by default</summary>
+<!--@file runs/2026-12-15/x86-env.txt-->
+<!--@file runs/2026-12-15/x86-variants/env.txt--></details>
+<p>Several listings use <code>volatile</code>. The compiler must perform every access to a <code>volatile</code>
+variable, or through a <code>volatile</code> pointer, as written, and may not delete it or merge it with another.
+Without it a compiler may delete a store that nothing reads, and the bug with it. With it every machine meets the same
+bug. Real bugs are not marked <code>volatile</code>, so in real code the same mistake may be optimised away, moved, or
+turned into something else.</p>
+
+<!--@svg toolchain-->
+
+<div class="box note"><span class="label">Is the bug really in the program?</span>
+<p>A bug that the compiler has deleted "survives" every checker. Early builds of these programs lost bugs this way.
+05 and 06 had lost a <code>malloc</code> or a <code>free</code>, and 03 and 08 their <code>strcpy</code> call. Besides
+using <code>volatile</code>, before each run we list the functions each <code>main</code> calls in the compiled
+program:</p>
+<!--@excerpt runs/2026-12-15/main-calls.txt 1-1 5-5 8-8 10-10 12-12 14-14-->
+<p>Such a list shows that a call such as <code>strcpy</code> or <code>free</code> is still there. It cannot show a load
+or a store. For program 05 built with gcc the list would be the same with the stale store gone, and only the
+disassembly shows the store.</p>
+<details><summary>An example in Capstone assembly (Reading the assembly, above, explains how to read it)</summary>
+<p>In 07's <code>main</code> on Capstone the store through <code>saved</code> is there. 'X' (0x58) is put into
+<code>s1</code>, the pointer is loaded from <code>saved</code>, and the byte is stored through it.</p>
+<!--@excerpt runs/2026-12-15/disasm/07-main.capstone.txt 18-18 51-51 57-57 hl=57-->
+</details>
+</div>
+
+<h2 id="decode">Reading a fault line</h2>
+<p>Every program that Capstone stopped or refused left one fault line in the kernel log. Choose a field to take the line apart.
+Switch on the comparison to put the FPGA board's line under QEMU's; identical fields are underlined in green.</p>
+<p>The decoder adds <code>0x10000</code> because each image is linked to start there. The image's first loadable
+segment begins at that address (the first <code>LOAD</code> line of its header,
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/01-heap-overflow.symbols.txt">run log</a>),
+and the disassembly numbers its instructions from there. The kernel loads the code elsewhere, at the address in the
+fault line's <code>code=</code>. <code>pc</code> minus the start of the code is therefore the position inside the
+image, and adding <code>0x10000</code> gives the address to look up in the disassembly.</p>
+<!--@widget decoder-->
+<!--@ifboard--><p>On the FPGA board, <!--@val board_summary.same--> of <!--@val board_summary.total--> programs (the ten programs of
+Chapters 1 to 4 and their <!--@val fixed_summary.total--> fixed versions) ended as in QEMU, with the same exit status and,
+for every fault, the same cause, instruction offset and address. Process ids and timestamps are not compared.</p><!--@else-->
+<p class="box note"><span class="label">FPGA run pending</span> This version's programs are pre-registered for a run
+on the FPGA board; until it lands, the comparison shows QEMU only. In this tutorial's first version, every program that
+ran on both machines ended as in QEMU (<a href="v1/hardware.html">version 1</a>).</p><!--@endif-->
+
+
+<h2 id="programs">The ten programs, by kind of error</h2>
+<p>Chapters 1 to 4 take one kind of error each, and each program's story is in one place: what it does on x86-64, your
+prediction, and what Capstone recorded.</p>
+<!--@programs-->

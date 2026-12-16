@@ -28,7 +28,7 @@ revoked; 24, not a capability, because the value used as a pointer has no tag. T
 them "Capability out of bound" (28), "Invalid capability" (25) and "Unexpected operand type" (24).</dd>
 <dt id="cheri">CHERI</dt><dd>Capability Hardware Enhanced RISC Instructions, a family of capability architectures
 that includes CHERI-RISC-V and Arm Morello (Chapter 0). Capstone shares its bounded capabilities and handles lifetimes
-differently (<a href="limits.html#cheri">Chapter 4</a>).</dd>
+differently (<a href="compared.html#cheri">Chapter 5</a>).</dd>
 <dt id="cincoffset">cincoffset, cincoffsetimm</dt><dd>Capstone instructions that move a capability's cursor by a
 register or by a constant. The bounds do not move.</dd>
 <dt id="control">control program</dt><dd>A known-good program run first in every boot (<code>smoke.dom</code>). If it
@@ -42,7 +42,7 @@ has ended, after <code>free</code> (program 05) or after its function returned (
 past it, and at the end of a fixed program. The boot script adds <code>EDU_BEGIN</code>, <code>EDU_EXIT</code>,
 <code>EDU_FAULT</code> and, after the last program, <code>EDU_DONE</code>.</dd>
 <dt id="emulator">emulator (in the browser)</dt><dd>The program behind the "In-browser Capstone emulator" panel in
-<a href="hardware.html#run">Chapter 3</a>, which runs the recorded program images with Capstone's checks in your
+<a href="labs.html#emulator">Lab 2</a>, which runs the recorded program images with Capstone's checks in your
 browser. Its results are labelled EMULATED, and every build checks them against QEMU's records.</dd>
 <dt id="exit">exit status 139</dt><dd>The shell's report for a program killed by signal 11, SIGSEGV: 128 + 11. Exit
 status 134 is 128 + 6, SIGABRT, the status of a program that aborted itself, as glibc does when one of its checks
@@ -50,7 +50,7 @@ fails.</dd>
 <dt id="exploit">exploit</dt><dd>An input or a program that uses a bug to make software do what its authors did
 not intend, such as overwrite a flag or take over its control flow.</dd>
 <dt id="fault-line">fault line</dt><dd>The line the kernel logs when the processor refuses an access, with the cause,
-the pc, the address and where the program's code was loaded (Chapter 3 decodes it). In QEMU a second line, the
+the pc, the address and where the program's code was loaded (Chapter 0 decodes it). In QEMU a second line, the
 emulator's own diagnostic, also names the register and the capability's bounds.</dd>
 <dt id="fortify-source">_FORTIFY_SOURCE</dt><dd>A macro that makes glibc use checking versions of some library functions, such as
 <code>strcpy</code>, when the compiler knows the destination's size; they abort with "buffer overflow detected".
@@ -58,14 +58,14 @@ Ubuntu's gcc defines it by default; the clang build recorded here does not.</dd>
 <dt id="fpga">FPGA board</dt><dd>A circuit board carrying an FPGA, a chip whose logic can be reprogrammed. In this tutorial
 the FPGA holds a Capstone processor, so the programs run on real hardware.</dd>
 <dt id="glibc">glibc</dt><dd>The GNU C library, the usual C library on Linux, in version 2.39 on the x86-64 machine
-here. Its <code>malloc</code> and <code>free</code> make the allocator checks of Chapter 1.</dd>
+here. Its <code>malloc</code> and <code>free</code> make the allocator checks of Chapter 3.</dd>
 <dt id="gp">gp</dt><dd>The global pointer register. On Capstone it holds a capability for the program's image, and the
 compiler derives capabilities for globals and string constants from it (<code>scc</code>, then
 <code>shrink</code>).</dd>
 <dt id="heap">heap</dt><dd>Memory a program asks for at run time with <code>malloc</code> and gives back with
 <code>free</code>. An object there lives until it is freed.</dd>
 <dt id="intra-object">intra-object overflow</dt><dd>An overflow from one field of a struct into another field of the
-same struct, as in program 08. A capability for the whole struct does not stop it (Chapter 4).</dd>
+same struct, as in program 08. A capability for the whole struct does not stop it (Chapter 2).</dd>
 <dt id="ldc">ldc</dt><dd>Capstone instruction: load a whole capability, 16 bytes, from memory into a register. Program
 07's <code>main</code> uses it to load the pointer kept in <code>saved</code>.</dd>
 <dt id="lifetime">lifetime</dt><dd>For a heap object, the period from its allocation to the <code>free</code> that
@@ -78,7 +78,7 @@ table.</dd>
 writes a register to memory, and Capstone checks both against the capability they go through.</dd>
 <dt id="movc">movc</dt><dd>Capstone instruction: copy a capability from one register to another, bounds and all.</dd>
 <dt id="musl">musl</dt><dd>A small C library for Linux. The Capstone programs here are linked with it, so its
-<code>malloc</code> and <code>free</code> are the allocator that sets heap bounds and revokes (Chapter 2).</dd>
+<code>malloc</code> and <code>free</code> are the allocator that sets heap bounds and revokes (Chapters 1 and 3).</dd>
 <dt id="non-linear">non-linear overflow</dt><dd>An out-of-bounds access whose index jumps straight into another
 object instead of running off the end of one, as in programs 04 and 10.</dd>
 <dt id="padding">padding</dt><dd>Bytes left unused, by the compiler to align data in a stack frame or a struct, or by
@@ -111,13 +111,13 @@ not reported (Chapter 5).</dd>
 <dt id="recorded-model">RECORDED, MODEL, EMULATED, REASONED</dt><dd>The badges: RECORDED for a value copied from a record, MODEL for a value that
 follows from the machine's rule, the program's source or a recorded run of a similar access rather than this
 program's own run, and EMULATED for a result of the recorded program image run by the emulator in your browser
-(Chapter 3), and REASONED for a statement in the text that follows from the mechanism, a listing or a cited source
+(Lab 2), and REASONED for a statement in the text that follows from the mechanism, a listing or a cited source
 and was not run.</dd>
 <dt id="redzone">redzone (guard bytes)</dt><dd>Bytes ASan places around objects and marks as not accessible, so that
 an overflow running into them is reported. An index that jumps over them is not (programs 04 and 10).</dd>
 <dt id="return-address">return address</dt><dd>Where a function continues once the function it called returns. The
 call puts it in register <code>ra</code>, and a function that calls others saves it in its stack frame; in these
-programs it is a plain integer, not a capability (Chapter 2).</dd>
+programs it is a plain integer, not a capability (Chapter 0).</dd>
 <dt id="revoke">revoke, revocation</dt><dd>To end an object's lifetime, so that every access through a capability for
 it is refused from then on. On Capstone <code>free</code> revokes; returning from a function does not.</dd>
 <dt id="run-record">run, record</dt><dd>A run is one execution of the programs on one machine, one boot on Capstone. A

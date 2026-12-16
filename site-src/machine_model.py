@@ -1,6 +1,6 @@
 """machine_model.py: the capability machine, in Python. The mirror of js/machine.js, and the build's gate.
 
-The page machine.html runs a short C-like program on three models side by side: Capstone (every data pointer a
+Lab 1 (labs.html) runs a short C-like program on three models side by side: Capstone (every data pointer a
 capability), x86-64 with AddressSanitizer, and plain x86-64 with glibc. The JavaScript engine (js/machine.js) is what
 the reader runs; this file implements the same rules in Python so that the build can check them against the records:
 
@@ -440,7 +440,7 @@ class Machine:
 
     def local(self, name, size):
         """cap: local arrays are adjacent, the second below the first (10: b - a = -16); the capability is narrowed to
-        the array (Chapter 2; 02 and 10 refused with cause 28).
+        the array (Chapter 1; 02 and 10 refused with cause 28).
         x86: each array is followed, below it, by 16 bytes of other frame memory (10: b - a = -32).
         asan: arrays upward in declaration order, each in a slot of asan_slot(n) bytes (10: a[32];
         machine.stack-pair)."""
@@ -612,7 +612,7 @@ class Machine:
 
     def free(self, p, line):
         """cap: free() first loads a byte through the pointer, so a stale pointer is refused inside free with cause 25
-        (06; Chapter 2); then it ends the object's lifetime, which revokes every copy (05).
+        (06; Chapter 3); then it ends the object's lifetime, which revokes every copy (05).
         asan: a block freed twice is reported (06: attempting double-free).
         x86: glibc aborts when the block is still in its tcache (06, double-free.1), and not when the memory was handed
         out again in between (double-free.2: that free() frees the new object); a block whose size field was

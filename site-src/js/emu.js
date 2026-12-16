@@ -1,7 +1,7 @@
 /* emu.js: a user-mode emulator for the course's Capstone program images (the .dom files that ran on the board).
  *
  * Plain JavaScript, no build step, no libraries. It runs as a Web Worker (see the end of the file); the site's
- * Chapter 3 panel and the build's gate (site-src/emu_gate.py) both talk to it through that one entry.
+ * Lab 2 panel and the build's gate (site-src/emu_gate.py) both talk to it through that one entry.
  *
  * Where the rules come from:
  *  - the capability checks and their cause numbers, and the encodings of the instructions it lists (movc, cincoffset,

@@ -1,0 +1,144 @@
+<header class="chapter-head">
+<span class="kicker">Chapter 2</span>
+<h1>Spatial safety: non-linear and intra-object overflows</h1>
+<p class="lede">A capability belongs to a pointer, not to bytes of memory, and it covers a whole object. This chapter
+takes an index that jumps to another heap object, a write into the next local array, and an overflow inside one
+struct.</p>
+</header>
+
+<h2 id="p04"><span class="pnum">04</span>Non-linear overflow into another heap object</h2>
+<p>Two 16-byte buffers, <code>a</code> and <code>b</code>. The program writes to <code>a</code> with an index that
+jumps over the gap between them into <code>b</code>, which holds a secret. Every address it touches is ordinary,
+allocated memory. An out-of-bounds access whose index jumps straight into another object, instead of running off the
+end of one, is called a non-linear overflow.</p>
+<!--@src 04-overflow-into-neighbour mark=[distance]~=~'X' hide-for-grid=The~index~jumps|bytes~between~them|so~a~checker|A~pointer~that~carries-->
+<p>The program computes the index from the two addresses only so that the store lands on <code>b[0]</code> on every
+machine, whatever gap each allocator leaves. No real program does this. In ISO C, subtracting pointers to two
+different objects is undefined, and nothing guarantees that <code>b</code> comes after <code>a</code>. With
+<code>b</code> allocated first, the printed index was 18446744073709551584, just under 2<sup>64</sup>, and the store
+still landed on <code>b[0]</code>. On these machines an address is a plain 64-bit number, and the arithmetic wraps
+around.</p>
+<p>In a real attack the index or the length comes from the attacker, read from a packet or a file, and nothing checks
+it. Such an index can jump over any gap and land in another live object, as this one does.</p>
+<details><summary>The recorded x86-64 run, and the run with b allocated first</summary><!--@log x86 04-overflow-into-neighbour-->
+<p class="cite">Program 04 with the two <code>malloc</code> calls swapped
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/04-reversed.c">source</a>):</p>
+<!--@file runs/2026-12-15/x86-variants/out/04-reversed.clang.txt--></details>
+<!--@widget scene 04-overflow-into-neighbour-->
+
+<!--@widget predict 04-overflow-into-neighbour-->
+
+<h3 id="cap-04">04 · Non-linear overflow: valid memory, wrong pointer</h3>
+<p>The write lands on allocated memory, inside <code>b</code>. It is refused anyway, because it goes through
+<code>a</code>, and <code>a</code>'s capability does not reach <code>b</code>. The check uses the bounds of the pointer
+the store goes through, and the location of <code>b</code> plays no part. An index outside <code>a</code>'s 16 bytes
+is outside them wherever <code>b</code> lies, so with <code>b</code> allocated first the store would also be refused
+<span class="prov reason">reasoned</span>.</p>
+<!--@widget replay 04-overflow-into-neighbour-->
+
+<h2 id="p10"><span class="pnum">10</span>Non-linear overflow into another local array</h2>
+<p>Program 04's jump again, now between two arrays, <code>a</code> and <code>b</code>, on the stack of one function.
+<code>main</code> calls only <code>printf</code> and <code>fflush</code>, and passes neither array's address to them.
+Chapter 1 explains why that matters on Capstone.</p>
+<!--@src 10-overflow-between-locals mark=a[distance]~=~'X'-->
+<p>In the x86-64 build <code>b</code> lies below <code>a</code> on the stack, so the distance is negative and the printed index wraps around to just under
+2<sup>64</sup>. The index <code>distance</code> is read through <code>volatile</code>, so the compiler cannot treat it
+as a constant and the store stays in the compiled program (shown below).</p>
+<details><summary>The recorded x86-64 run</summary><!--@log x86 10-overflow-between-locals--></details>
+<!--@widget scene 10-overflow-between-locals-->
+
+<!--@widget predict 10-overflow-between-locals-->
+
+<h3 id="cap-10">10 · Between local arrays: narrowed inside the function</h3>
+<p>Program 10's store goes through <code>a</code>'s capability, which the compiler narrowed to <code>a</code>'s 16
+bytes although <code>a</code>'s address never leaves <code>main</code> (Chapter 1). <code>a[distance]</code> is
+<code>b[0]</code>, outside those bounds, so the store instruction is refused with cause 28:</p>
+<!--@excerpt runs/2026-12-15/disasm/10-overflow-between-locals.fault.txt 3-7 hl=7-->
+<details><summary>The recorded QEMU run<!--@ifboard--> and the board's<!--@endif--></summary><!--@log qemu 10-overflow-between-locals--><!--@ifboard--><!--@log board 10-overflow-between-locals--><!--@endif--></details>
+
+<!--@quiz q-hw-cause
+Q: Programs 01, 02, 03, 04 and 10 end with cause 28, programs 05 and 06 with cause 25, and program 09 (Chapter 4) with cause 24. What decides the cause?
+- Where the memory is: on the heap or on the stack.
+* Which of the processor's checks refused the access.
+- Which kind of instruction was refused: a load or a store.
+A: 02 is on the stack and 01 on the heap, and both are 28. 06's refused instruction is a load and 05's a store, and both are 25. The cause names the check. It does not tell you where the memory is or which instruction was refused, and different bugs can share one. A double free gives 25 only because <code>free</code> touches the object first (Chapter 3).
+<!--@end-->
+
+<h2 id="p08"><span class="pnum">08</span>Intra-object overflow</h2>
+<p>A user record holds an 8-byte name followed by an <code>is_admin</code> flag. The program copies a 9-character name
+into it. No memory outside the struct is touched.</p>
+<!--@src 08-intra-object mark=strcpy(u->name,~input); hide-comment=strcpy(u->name,~input); hide-for-grid=field~of~the~same~struct|every~byte~written-->
+<!--@quiz q08-x86
+Q: On x86-64, built as described in Chapter 0 (no _FORTIFY_SOURCE), what does the program print as is_admin after the copy?
+* A non-zero number: the user is now an administrator.
+- 0: the copy stops at the end of the name field.
+- Nothing: the copy crashes the program first.
+A: The program printed <code>is_admin=33</code>. The second '!' (33 in ASCII) and the terminating NUL landed in the flag, the two bytes past the 8-byte field. Built with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the program never gets there. Its checked <code>strcpy</code> aborts with "buffer overflow detected", so that build shows the third option. clang with <code>-D_FORTIFY_SOURCE=2</code> still printed <code>is_admin=33</code>. A checked <code>strcpy</code> can use only a destination size the compiler has worked out, and gcc's was given the size of the 8-byte field <span class="prov reason">reasoned</span>. The runs do not show why clang's let the copy through. Such a check covers only library calls whose destination size the compiler can see, not ordinary stores.
+<!--@end-->
+<details><summary>The recorded x86-64 run, and two fortified builds</summary><!--@log x86 08-intra-object-->
+<p class="cite">gcc 13 -O2, Ubuntu's defaults:</p>
+<!--@file runs/2026-12-15/x86-variants/out/08-intra-object.gcc.txt-->
+<p class="cite">clang -O2 -D_FORTIFY_SOURCE=2:</p>
+<!--@file runs/2026-12-15/x86-variants/out/08-intra-object.clang-fortify2.txt--></details>
+<!--@widget scene 08-intra-object q08-x86-->
+
+<!--@widget predict 08-intra-object-->
+
+<h3 id="cap-08">An overflow inside one object <span class="tag missed">not stopped</span></h3>
+<p>Program 08 overflows the 8-byte <code>name</code> field into the <code>is_admin</code> flag of the same struct.
+Every byte it writes is inside the struct, and the struct is one object with one capability. Capstone let it through,
+and so did the clang build on x86-64, with and without ASan:</p>
+<!--@widget replay 08-intra-object-->
+<p>Ubuntu's gcc defines <code>_FORTIFY_SOURCE</code> by default, and its x86-64 build does stop this bug. The runs are
+above, and program 08's question explains what such a check covers.</p>
+<!--@quiz q-lim-07
+Q: Could the compiler have given u->name its own, narrower capability before passing it to strcpy?
+- No: a capability cannot be narrower than the allocation it came from.
+* Yes, with shrink, but here it passed the whole struct's.
+- Yes, but only for a field at a non-zero offset, and name is at offset 0.
+A: Whether to narrow is the compiler's decision, and it would use <code>shrink</code>, the instruction it uses for stack buffers. <code>shrink</code> accepts any start and end inside the capability it narrows, so a field could get its own bounds wherever it sits; offset 0 only means that the pointer to <code>name</code> has the struct's address. At this call the compiler did not narrow, and <code>is_admin=33</code> on Capstone too. Narrowing every field would also break code that legitimately goes from a pointer to a field back to the struct that contains it, as the <code>container_of</code> pattern does. Another C dialect for capability hardware offers per-field narrowing as an option (see <a href="compared.html#cheri">Capstone and CHERI</a> in Chapter 5).
+<!--@end-->
+<p>The compiled call shows why. The pointer <code>u</code> is loaded into <code>a0</code>, the first-argument register,
+and passed to <code>strcpy</code> unchanged. Since <code>name</code> is at offset 0, the pointer to the field is the
+pointer to the struct, with the struct's bounds:</p>
+<!--@excerpt runs/2026-12-15/disasm/08-main.capstone.txt 79-85 hl=79,85-->
+
+<h2 id="ex1">Exercise 1: from fault line to instruction</h2>
+<p class="ex-meta">Practises Chapter 0 · about 15 min</p>
+<p>Take each program whose access Capstone refused. Answer the four questions from its fault line, then check the answers in
+the decoder below. Questions 1 and 4 also need QEMU's diagnostic line, the <code>[CAPSTONE]</code> line in the QEMU
+tab under each replay in Chapters 1 to 4. For program 10 it is in
+<a href="#cap-10">its Capstone section</a>, above.</p>
+<ol>
+<li>Which check failed? It is bounds (cause 28), lifetime (cause 25) or the tag, "not a capability" (cause 24). For a
+bounds failure, show from the numbers that the fault line's <code>address=</code> lies outside the bounds in QEMU's
+diagnostic line.</li>
+<li>Where is the refused instruction in the program image? Compute it from the line. Take <code>pc</code>, subtract
+the start of the code, which is the first number after <code>code=</code>, and add the link address
+<code>0x10000</code>. Then select <code>pc</code> in the decoder to check your result and to see the function and
+the instruction.</li>
+<li>Was the refused instruction in the program's own code or in the C library? What does that tell you about where the
+check happens?</li>
+<li>Is the access a load or a store? Which register did it go through, and what did the register hold? For 09, say
+what it held instead of a capability. QEMU's diagnostic line names the register by number (<code>rs1 = x12</code>),
+the disassembly by its ABI name (<code>a2</code>). The register table in
+<a href="intro.html#asm-primer">Reading the assembly</a> (Chapter 0) maps one to the other.</li>
+</ol>
+<!--@widget decoder-->
+<details><summary>Answer key</summary>
+<div class="table-scroll"><table>
+<tr><th>#</th><th>Cause</th><th>Function</th><th>Access</th></tr>
+<tr><td>01</td><td><!--@val qemu.programs.01-heap-overflow.faults.0.cause-->, bounds</td><td><code><!--@val sites.01-heap-overflow.symbol--></code></td><td>the store <code>buf[i] = 'A'</code> at i = 16; <code>sb</code> through <code>a2</code>, <code>rs1 = <!--@val qemu.programs.01-heap-overflow.diag.0.rs1--></code></td></tr>
+<tr><td>02</td><td><!--@val qemu.programs.02-stack-overflow.faults.0.cause-->, bounds</td><td><code><!--@val sites.02-stack-overflow.symbol--></code> in the C library, called by <code>strcpy</code></td><td>the store of the 17th byte; <code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.02-stack-overflow.diag.0.rs1--></code></td></tr>
+<tr><td>03</td><td><!--@val qemu.programs.03-off-by-one.faults.0.cause-->, bounds</td><td><code><!--@val sites.03-off-by-one.symbol--></code> in the C library</td><td>the store of the terminating NUL, at the same instruction as 02; <code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.03-off-by-one.diag.0.rs1--></code></td></tr>
+<tr><td>04</td><td><!--@val qemu.programs.04-overflow-into-neighbour.faults.0.cause-->, bounds</td><td><code><!--@val sites.04-overflow-into-neighbour.symbol--></code></td><td>the store <code>a[distance] = 'X'</code>; <code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.04-overflow-into-neighbour.diag.0.rs1--></code></td></tr>
+<tr><td>05</td><td><!--@val qemu.programs.05-use-after-free.faults.0.cause-->, lifetime</td><td><code><!--@val sites.05-use-after-free.symbol--></code></td><td>the store <code>alias->balance = 1000000</code>; <code>sd</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.05-use-after-free.diag.0.rs1--></code></td></tr>
+<tr><td>06</td><td><!--@val qemu.programs.06-double-free.faults.0.cause-->, lifetime</td><td><code><!--@val sites.06-double-free.symbol--></code> in the C library</td><td>the one-byte load at its start, not a store; <code>lbu</code> through <code>a1</code>, <code>rs1 = <!--@val qemu.programs.06-double-free.diag.0.rs1--></code></td></tr>
+<tr><td>09</td><td><!--@val qemu.programs.09-forged-pointer.faults.0.cause-->, not a capability</td><td><code><!--@val sites.09-forged-pointer.symbol--></code></td><td>the store through the pointer rebuilt from an integer; <code>sb</code> through <code>s3</code>, <code>rs1 = <!--@val qemu.programs.09-forged-pointer.diag.0.rs1--></code></td></tr>
+<tr><td>10</td><td><!--@val qemu.programs.10-overflow-between-locals.faults.0.cause-->, bounds</td><td><code><!--@val sites.10-overflow-between-locals.symbol--></code></td><td>the store <code>a[distance] = 'X'</code> through the local array's narrowed capability; <code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.10-overflow-between-locals.diag.0.rs1--></code></td></tr>
+</table></div>
+<p>In 09, <code>s3</code> held no capability, only the integer address. QEMU's line prints it as <code>value</code>,
+with no bounds.</p>
+<p>For question 3, the check happens wherever a capability is used. The C library was recompiled for Capstone, but its
+copy routine contains no bounds test of its own. The refusal came from the store instruction, so library code is
+protected the same way as the program's.</p></details>
