@@ -44,9 +44,16 @@
   /* Keys carry this tutorial's own prefix: on a host shared with other tutorials (one origin), a generic prefix would
      collide. Readers of the GitHub Pages site kept their progress under 'edu-'; it moves over once, there only. */
   var PFX = 'msih-';
+  /* What this page wrote is also kept in memory, so the page works when storage is blocked (the localStorage getter
+     throws) or refuses to write (setItem throws: private mode, a full quota): a prediction cycles and a covered section
+     opens; only keeping it for the next visit is lost. */
+  var mem = {};
   var store = {
-    get: function (k, d) { try { var v = localStorage.getItem(PFX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+    get: function (k, d) {
+      if (Object.prototype.hasOwnProperty.call(mem, k)) return JSON.parse(mem[k]);
+      try { var v = localStorage.getItem(PFX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; }
+    },
+    set: function (k, v) { var s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem(PFX + k, s); } catch (e) { /* kept in memory */ } }
   };
   (function movePrefix() {
     try {

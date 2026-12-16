@@ -34,7 +34,7 @@ PROG_PAGE = {'01': 'spatial.html', '02': 'spatial.html', '03': 'spatial.html', '
 CHAPTER_PAGE = {'0': 'intro.html', '1': 'spatial.html', '2': 'non-linear.html', '3': 'temporal.html', '4': 'integrity.html',
                 '5': 'compared.html'}
 FAULTING = ['01', '02', '03', '04', '05', '06', '09', '10']
-PROG = re.compile(r'(?<![\w.:/#=-])(?<!that is )(?<!signal )(?<!сигналом )(?<!сигнал )(?<!сигнала )(0[1-9]|1[01])(?![\w./-]|:\S)(?!\s*(?:-?bytes?|bits?|'
+PROG = re.compile(r'(?<![\w.:/#=+−-])(?<!that is )(?<!bytes: )(?<!байт: )(?<!signal )(?<!сигналом )(?<!сигнал )(?<!сигнала )(0[1-9]|1[01])(?![\w./-]|:\S)(?!\s*(?:-?bytes?|bits?|'
                   r'letters?|characters?|min\b|minutes|байт|бит|букв|символ|мин|\+\s*NUL))')
 NAMES = {  # names only one program uses
     '01': r'17th byte|buf\[16\]|17-й байт', '02': r'\bgreet\b', '04': r'Xecret', '05': r'\bbob\b|\balice\b|balance',
@@ -43,9 +43,10 @@ NAMES = {  # names only one program uses
 OUT = {
     'en': re.compile(r'refus|\bstop(?:s|ped)?\b|caught|catch|revok|\bfault(?!\s*lines?)|\btrap|cause\s*=?\s*2\d|\bkill|\b139\b|abort|surviv|'
                      r'\bmiss(?:es|ed)?\b|not cover|reach(?:es)? nothing|let\w*\s+(?:it|the\s+\w+)\s+through|\bdetect(?:s|ed)?\b|\breport|'
-                     r'crash|SIGSEGV|ran to the end|runs? to the end|exit status|heap-use-after-free|heap-buffer-overflow|'
+                     r'crash|SIGSEGV|ran to the end|runs? to the end|exit status|heap-use-after-free|heap-buffer-overflow|go(?:es)? through|went through|'
+                     r'unharmed|nothing (?:blocks|stops|checks|catches)|cannot be used|no longer (?:access|be used)|invisible to|'
                      r'stack-use-after-return|stack-buffer-overflow|attempting double-free|is_admin=\d|balance=\d', re.I),
-    'ru': re.compile(r'отклон|отказ|остановл|пресек|пресеч|пойма|ловит|отозва|отзыв|(?<!строк[аиуе] )(?<!строкой )исключени|причин\w*\s*=?\s*2\d|cause\s*=?\s*2\d|'
+    'ru': re.compile(r'обнаруж\w*|отклон|отказ|остановл|пресек|пресеч|пойма|ловит|отозва|отзыв|проход\w*|прош\w*|ничто не (?:мешает|останавливает)|нельзя использовать|(?<!строк[аиуе] )(?<!строкой )исключени|причин\w*\s*=?\s*2\d|cause\s*=?\s*2\d|'
                      r'аварийн|пропуст|не охватыва|сообщ|в отч[её]т|дош[её]?л\w*\s+до\s+конца|код\w* завершени|SIGSEGV|\b139\b|'
                      r'heap-use-after-free|heap-buffer-overflow|stack-use-after-return|stack-buffer-overflow|attempting double-free|'
                      r'is_admin=\d|balance=\d', re.I),
@@ -54,6 +55,17 @@ X86 = {'en': re.compile(r'x86|glibc|\bgcc\b|\bclang\b|EDU_SURVIVED|exit status|p
        'ru': re.compile(r'x86|glibc|\bgcc\b|\bclang\b|EDU_SURVIVED|код\w* завершени|напечата|balance=|is_admin=', re.I)}
 CAP = {'en': re.compile(r'Capstone|QEMU|FPGA|ASan|AddressSanitizer|cause|refus|revok|(?<!=)capabilit|bounds|lifetime', re.I),   # copy=capability is 03's output
        'ru': re.compile(r'Capstone|QEMU|FPGA|ASan|AddressSanitizer|причин|cause|отклон|отозв|мандат|границ|времени жизни|время жизни', re.I)}
+KINDS = {
+    'en': {'01': r'heap (?:buffer )?overflow', '02': r'stack (?:buffer )?overflow', '03': r'off-by-one|off by one|terminating NUL',
+           '04': r'another heap object|neighbouring object|index that jumps', '05': r'use[ -]after[ -]free|stale (?:pointer|write|store)',
+           '06': r'double[ -]free', '07': r'use[ -]after[ -]return|finished function|function (?:that )?has returned',
+           '08': r'intra-object|inside one (?:object|struct)|field of a struct', '09': r'(?:made|rebuilt) from an integer|forged pointer',
+           '10': r'local arrays?|between (?:two )?local'},
+    'ru': {'01': r'переполнени\w* (?:буфера )?в куче', '02': r'переполнени\w* (?:буфера )?на стеке', '03': r'на единицу|завершающ\w* NUL',
+           '04': r'друг\w* объект\w* в куче|соседн\w* объект|индекс,? который (?:прыгает|перепрыгивает)',
+           '05': r'после освобождени|устаревш\w* указател', '06': r'двойн\w* освобождени', '07': r'после возврат|завершивш\w* функци|(?:уже )?вернул\w* управление',
+           '08': r'внутри (?:одного )?объект|внутриобъектн|пол\w* структуры', '09': r'из цел\w* числ', '10': r'локальн\w* массив'},
+}
 CH_REF = {'en': re.compile(r'\bChapters?\s+(\d)((?:\s*(?:,|and|to|or|–)\s*\d)*)'),
           'ru': re.compile(r'(?<![а-яё])[Гг]лав[а-яё]*\s+(\d)((?:\s*(?:,|и|или|–)\s*\d)*)')}
 
@@ -63,6 +75,7 @@ EXTRACT = r'''() => {
   push('meta', document.title); push('meta', (document.querySelector('meta[name=description]') || {}).content);
   const BLOCK = 'h1,h2,h3,h4,p,li,td,th,dd,dt,summary,figcaption,caption,pre,.label,.tag,.q,.opt,.reveal,.verdict-word,svg';
   const skip = el => el.closest('script,style,.hid-cmt,.gate-cover,nav.chapters,.lang-slot,footer');
+  const vis = el => el.checkVisibility ? el.checkVisibility({visibilityProperty: true}) : el.offsetParent !== null;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
   let el;
   while ((el = walker.nextNode())) {
@@ -70,17 +83,17 @@ EXTRACT = r'''() => {
     const w = el.getAttribute('data-widget');
     if (w) {
       const opts = [...el.querySelectorAll('select option')].map(o => o.textContent.trim());
-      out.push({k: 'widget', t: w, arg: el.getAttribute('data-arg') || '', opts, gated: !!el.closest('.pgate')});
+      out.push({k: 'widget', t: w, arg: el.getAttribute('data-arg') || '', opts, gated: !!el.closest('.pgate'), vis: vis(el)});
     }
     if (el.matches('h2[id],h3[id]')) out.push({k: 'anchor', t: el.id});
     if (el.matches('a.gl')) out.push({k: 'gloss', t: (el.getAttribute('href') || '').split('#')[1] || ''});
-    for (const a of ['title', 'aria-label']) { const v = el.getAttribute(a); if (v && !el.matches('a.prog-ref')) push('attr', v); }
-    if (el.matches('.toc a')) { push('toc', el.textContent, {gated: false}); continue; }
+    for (const a of ['title', 'aria-label', 'alt']) { const v = el.getAttribute(a); if (v && !el.matches('a.prog-ref')) push('attr', v, {gated: !!el.closest('.pgate'), vis: vis(el)}); }
+    if (el.matches('.toc a')) { push('toc', el.textContent, {gated: false, vis: true}); continue; }
     if (!el.matches(BLOCK)) {
       // text a script put straight into a div or span, outside any block (a widget's label, a caption)
       if (!el.parentElement || !el.parentElement.closest(BLOCK)) {
         const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ');
-        push('text', own, {gated: !!el.closest('.pgate')});
+        push('text', own, {gated: !!el.closest('.pgate'), vis: vis(el)});
       }
       continue;
     }
@@ -90,7 +103,7 @@ EXTRACT = r'''() => {
     const t = el.matches('svg') ? [...el.querySelectorAll('text,title,desc')].map(n => n.textContent).join(' ') : el.textContent;
     const src = el.matches('pre[data-src]') ? el.getAttribute('data-src') : '';
     const raw = src ? [...el.querySelectorAll('.ln')].map(l => l.textContent).join('\n') : '';
-    push(el.matches('h1,h2,h3,h4') ? 'heading' : el.matches('pre') ? 'pre' : 'block', t, {src, raw, gated: !!el.closest('.pgate')});
+    push(el.matches('h1,h2,h3,h4') ? 'heading' : el.matches('pre') ? 'pre' : 'block', t, {src, raw, gated: !!el.closest('.pgate'), vis: vis(el)});
   }
   return out;
 }'''
@@ -105,11 +118,13 @@ def programs(t, lang, src=''):
         ps.add(src[:2])
     for m in re.finditer(r'EDU_[A-Z]+:(\d\d)-', t):
         ps.add(m[1])
-    if not ps:   # a block with no program named may still point at a chapter's programs, in a sentence that says an outcome
+    if not ps:   # a block with no program named may still point at a program by its kind of bug, or at a chapter's
+        # programs, in a sentence that says an outcome
         for s in re.split(r'(?<=[.!?])\s+', t):
             if not OUT[lang].search(s):
                 continue
             ps |= chapter_programs(s, lang)
+            ps |= {n for n, rx in KINDS[lang].items() if re.search(rx, s, re.I)}
     return ps
 
 
@@ -125,10 +140,24 @@ def chapter_programs(s, lang):
     return ps
 
 
-# Sentences the check reads past, each reviewed: it uses an outcome word about no program's run.
+# Sentences the check reads past, each reviewed: it states no outcome of these runs. Two kinds only: the first describes
+# how builds lost bugs; the others describe how a tool works in general (ASan's mechanism and documentation, Arm MTE),
+# which the course teaches before the first prediction on purpose, so a reader can predict ASan at all.
 ALLOW = {
-    'en': ['A bug that the compiler has deleted "survives" every checker.'],
-    'ru': ['Ошибка, которую компилятор удалил, «выживает» под любой проверкой.'],
+    'en': ['A bug that the compiler has deleted "survives" every checker.',
+           'It detects out-of-bounds accesses to heap, stack and globals, use after free, use after return and double free.',
+           'Allocation and deallocation both set tags, so MTE also helps detect use after free.',
+           "An overflow within one 16-byte granule is not seen, and Android's default mode has a slightly reduced chance of catching a use after free.",
+           'The guide also says that MTE "helps detect use-after-free and buffer-overflow bugs" and that its default mode "has a slightly reduced chance to detect use-after-free bugs".',
+           'A use after free is reported while the memory is still in quarantine.',
+           'An access to a buffer whose function has returned is caught only with the run-time option detect_stack_use_after_return.'],
+    'ru': ['Ошибка, которую компилятор удалил, «выживает» под любой проверкой.',
+           'Обнаруживает выход за границы в куче, на стеке и в глобальных переменных, использование после освобождения, после возврата и двойное освобождение.',
+           'Теги назначаются и при выделении, и при освобождении памяти, поэтому MTE помогает обнаружить и использование после освобождения.',
+           'Переполнение внутри одной 16-байтовой гранулы не видно, а в режиме Android по умолчанию вероятность поймать использование после освобождения несколько ниже.',
+           'Там же сказано, что MTE «helps detect use-after-free and buffer-overflow bugs» (помогает обнаруживать использование после освобождения и переполнения буфера) и что режим по умолчанию «has a slightly reduced chance to detect use-after-free bugs» (обнаруживает использование после освобождения с несколько меньшей вероятностью).',
+           'Использование после освобождения попадает в отчёт, пока память ещё в карантине.',
+           'Обращение к буферу функции, которая уже вернула управление, ASan ловит только с параметром времени выполнения detect_stack_use_after_return.'],
 }
 
 
@@ -203,8 +232,8 @@ def check(stream, lang, gloss):
     for i, ps, cls, what in statements(items, lang, gloss):
         for n in sorted(ps):
             pt = points.get(n)
-            if pt is not None and pt <= i < zone_end[n] and cls == 'cap' and not items[i].get('gated') and n != '11':
-                leaks.append((stream[i][0], n, 'not covered after the row: ' + what))
+            if pt is not None and pt <= i < zone_end[n] and cls == 'cap' and n != '11' and (not items[i].get('gated') or items[i].get('vis')):
+                leaks.append((stream[i][0], n, ('visible although covered' if items[i].get('gated') else 'not covered') + ' after the row: ' + what))
         for n in sorted(ps):
             pt = points.get(n)
             if pt is None:
@@ -239,8 +268,11 @@ def render(docs, lang, browser):
     return stream, gloss
 
 
-SELFTEST = {   # shape: (page before the row, page with the row) ; each must be caught, and quiet when moved after the row
-    'heading and contents list': '<nav class="toc"><a href="#x">07 · not stopped on Capstone</a></nav><h3 id="x">07 · not stopped on Capstone</h3>',
+SELFTEST = {   # shape: each must be caught before the row, and pass after the program's sections
+    'contents list alone': '<nav class="toc"><a href="#x">07 · not stopped on Capstone</a></nav>',
+    'heading alone': '<h3 id="x">07 · not stopped on Capstone</h3>',
+    'kind name, no number': '<p>On Capstone a use after return is not stopped.</p>',
+    'image alt text': '<p><img alt="07: not stopped on Capstone" src="x.png"></p>',
     'i18n string a script draws': '<div id="w"></div><script>window.EDU={i18n:{s:"Program 07 is not stopped on Capstone."}};'
                                   'document.getElementById("w").textContent=EDU.i18n.s</script>',
     'svg text': '<svg><text>07: Capstone lets it through</text></svg>',
@@ -259,7 +291,8 @@ def selftest(browser):
         rows_all = ''.join(f'<div data-widget="predict" data-arg="{n}-x"></div>' for n in PROG_PAGE if n != '07')
         cases = [(name, leak, placed, want) for name, leak in SELFTEST.items() for placed, want in (('before', True), ('after', False))]
         cases += [('outcome right under the row, not covered', '<p>07 is not stopped on Capstone.</p>', 'zone', True),
-                  ('outcome right under the row, covered', '<div class="pgate"><p>07 is not stopped on Capstone.</p></div>', 'zone', False)]
+                  ('outcome under the row, in .pgate but visible', '<div class="pgate"><p>07 is not stopped on Capstone.</p></div>', 'zone', True),
+                  ('outcome under the row, covered and hidden', '<div class="pgate"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'zone', False)]
         for name, leak, placed, want in cases:
             pages = {f: '<!doctype html><body><main>' for f in READING}
             pages['index.html'] += rows_all.replace('"07-x"', '"--"')
@@ -297,6 +330,10 @@ def main():
         for lang in ('en', 'ru'):
             stream, gloss = render(docs, lang, b)
             n[lang] = len(statements([it for _, it in stream], lang, gloss))
+            seen = ' '.join(it['t'] for _, it in stream)
+            stale = [s for s in ALLOW[lang] if s not in seen]
+            if stale:   # an allowed sentence that is gone (reworded) must leave the list, so the list cannot widen unseen
+                bad.append((lang, '-', '-', f'allowed sentence not on the pages: {stale[0][:80]}'))
             bad += [(lang,) + x for x in check(stream, lang, gloss)]
         b.close()
     for x in bad:

@@ -166,12 +166,7 @@ A: Строка 11 получает <code>a0</code> из <code>sp</code>, ман
 <!--@file runs/2026-12-15/x86-variants/out/03-word24.clang.txt--></details>
 <!--@widget scene 03-off-by-one-->
 
-<!--@widget predict 03-off-by-one--><h3 id="bounds">Откуда берутся границы</h3>
-<!--@svg bounds-sources-->
-
-
-
-<h3 id="exact">03 · На Capstone</h3>
+<!--@widget predict 03-off-by-one--><h3 id="exact">03 · На Capstone</h3>
 <p class="was-title"><b>Насколько точны границы?</b></p>
 <p>Программа 03 выделяет <code>strlen("capability")</code> байт, то есть 10. Это число не кратно ни 8, ни 16. Если бы
 аллокатор округлил размер до 16, завершающий NUL попал бы в границы и никто бы ничего не заметил. По диагностике QEMU

@@ -145,16 +145,14 @@ does the same for stack buffers. An overflow that runs into a redzone is reporte
 <li>Freed memory stays marked inaccessible, and the allocator holds it back for a while before handing it out again.
 This holding area is the <em>quarantine</em>. A use after free is reported while the memory is still in quarantine.
 An access to a buffer whose function has returned is caught only with the run-time option
-<code>detect_stack_use_after_return</code>, which is on by default in the ASan used here. The option keeps such
+<code>detect_stack_use_after_return</code>. The option keeps such
 buffers in a separate area and marks them inaccessible when the function returns.</li>
 </ul>
 
 <h2 id="fits">Where this tutorial fits</h2>
 <p>This tutorial examines one layer, capabilities, on the Capstone processor, and sets it beside an ordinary x86-64
 machine and AddressSanitizer on the same ten programs. Memory-safe languages and memory tagging are not covered, and
-the other kinds of hardening appear only where they change an outcome. Bounds are common to capability hardware. The
-link from a heap pointer to its object's lifetime, which lets <code>free</code> invalidate every copy at once, is
-Capstone's own (Chapter 3).</p>
+the other kinds of hardening appear only where they change an outcome. Bounds are common to capability hardware.</p>
 
 <h2 id="capability">A pointer is a capability</h2>
 <p>Nothing in the C source mentions bounds or lifetimes. The compiler and the allocator set them, and the

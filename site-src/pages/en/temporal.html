@@ -50,7 +50,8 @@ the refusal as cause 25 (Chapter 1 shows how to read the cause). Nothing has to 
 carries a link to its object's lifetime metadata, the check on every access consults that metadata, and
 <code>free</code> marks the lifetime ended there. If the allocator hands out the same memory again, the new object
 has a new lifetime and new capabilities.</p>
-<p>This lifetime link is Capstone's own design, and the records show only its effect, the refusal. CHERI systems
+<p>This lifetime link, from a heap pointer to its object's lifetime, which lets <code>free</code> invalidate every copy at once,
+is Capstone's own design; bounds are common to capability hardware. The records show only its effect, the refusal. CHERI systems
 handle lifetimes differently (<a href="compared.html#cheri">Chapter 5</a>).</p>
 <!--@widget timeline-->
 </div>

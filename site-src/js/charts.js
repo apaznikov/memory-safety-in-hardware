@@ -129,7 +129,8 @@
     var preds = W.store.get('predictions', {}) || {};
     /* the instructions come before the 27 cells (they were the footer, after them) and describe the table; a single
        row keeps them in a fold, since every program's chapter has one */
-    var f = W.shell(root, W.t('pred_title'));
+    /* legal C (09) has no bug to stop: its row asks which machine refuses the access */
+    var f = W.shell(root, W.t(only && rows[0].kind !== 'memory-error' ? 'pred_title_legal' : 'pred_title'));
     var howId = W.nextId('pred-how');
     var how = W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_foot') });
     f.body.appendChild(only ? W.el('details', { class: 'pred-fold' }, [W.el('summary', { text: W.t('pred_how') }), how]) : how);

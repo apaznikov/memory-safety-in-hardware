@@ -49,6 +49,9 @@ as a constant and the store stays in the compiled program (shown below).</p>
 
 <!--@widget predict 10-overflow-between-locals-->
 
+<h3 id="bounds">Where the bounds come from</h3>
+<!--@svg bounds-sources-->
+
 <div class="box think"><span class="label">Think it through</span>
 <p>In program 02 the <code>shrink</code> comes just before <code>buf</code>'s address is handed to
 <code>strcpy</code>. Is narrowing there enough? Suppose <code>greet</code> had a second local array next to

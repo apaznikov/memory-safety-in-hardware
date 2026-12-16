@@ -7,7 +7,7 @@ stopping a program does and does not give you, the cost, and how Capstone differ
 
 <h2 id="asan-runs">ASan in these runs</h2>
 <p>How ASan works is in <a href="intro.html#how">Chapter 0</a>.</p>
-<p>The recorded ASan runs of the ten programs used ASan's default options, with leak checking off. Two of its catches
+<p>The recorded ASan runs of the ten programs used ASan's default options, with leak checking off; <code>detect_stack_use_after_return</code> is on by default in the ASan used here. Two of its catches
 depend on those defaults, 05 (below) and 07 (Chapter 3), and the records show both. With the quarantine switched off
 (<code>ASAN_OPTIONS=quarantine_size_mb=0</code>), program 05 got the same address back for bob, wrote through the
 stale pointer and ran to the end, with no report:</p>

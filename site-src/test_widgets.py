@@ -237,6 +237,7 @@ def main():
         ctx.close()
         test_nav(b)
         test_gates(b)
+        test_storage_failure(b)
         test_moved(b)
         test_resume(b)
         test_migrate(b)
@@ -464,23 +465,38 @@ def test_gates(b):
     pg.wait_for_timeout(300)
     I = pg.evaluate('window.EDU.i18n')
     P = '08-intra-object'
-    state = lambda sel: pg.evaluate('s => [...document.querySelectorAll(s)].map(g => [g.querySelector(":scope > .gate-body").hidden, '
-                                    '(g.querySelector(":scope > .gate-cover") || {}).hidden])', sel)
+    # rendered, not just flagged: a part counts as covered when its body takes no space and its cover is drawn
+    state = lambda sel: pg.evaluate('s => [...document.querySelectorAll(s)].map(g => { const b = g.querySelector(":scope > .gate-body"), '
+                                    'c = g.querySelector(":scope > .gate-cover"); return [getComputedStyle(b).display === "none" && b.offsetHeight === 0, '
+                                    '!c || (getComputedStyle(c).display === "none" && c.offsetHeight === 0)]; })', sel)
     st = state(f'.pgate[data-prog="{P}"]')
     check(len(st) >= 1 and all(b and not c for b, c in st), f'gates: 08\'s sections are covered before its prediction ({st})')
     heads = pg.eval_on_selector_all('#cap-08, .toc a[href="#cap-08"]', 'es => es.map(e => e.textContent.trim())')
     check(all(w not in h for h in heads for w in ('not stopped', 'не пресечено', 'inside one object', 'внутри одного объекта')) and len(heads) == 2,
           f'gates: 08\'s heading and its contents-list entry are neutral ({heads})')
+    # Predict now goes to the first cell still open, ASan before Capstone
+    pg.locator(f'.pgate[data-prog="{P}"][data-first] .gate-predict').click()
+    pg.wait_for_timeout(300)
+    check(pg.evaluate('document.activeElement.getAttribute("data-key")') == f'{P}:1', 'gates: Predict now focuses the ASan cell first')
     row = pg.locator(f'[data-widget=predict][data-arg="{P}"] .pcell')
     row.nth(1).click()
+    pg.locator(f'.pgate[data-prog="{P}"][data-first] .gate-predict').click()
+    pg.wait_for_timeout(300)
+    check(pg.evaluate('document.activeElement.getAttribute("data-key")') == f'{P}:2', 'gates: then the Capstone cell')
     check(all(b for b, _ in state(f'.pgate[data-prog="{P}"]')), 'gates: one of the two predictions (ASan) is not enough')
     row.nth(2).click()
     pg.wait_for_timeout(100)
     st = state(f'.pgate[data-prog="{P}"]')
-    check(all(not b and c for b, c in st), f'gates: predicting ASan and Capstone opens 08\'s sections ({st})')
+    check(all(not b and c for b, c in st), f'gates: predicting ASan and Capstone opens 08\'s sections, and their covers are gone ({st})')
+    pg.wait_for_timeout(200)
+    said = pg.evaluate("() => [...document.querySelectorAll('[aria-live=polite]')].map(e => e.textContent).join(' | ')")
+    check(I['pg_opened'].replace('{p}', '08') in said, f'gates: the opening is announced ({said[:80]})')
     # Show anyway, on 04's covered part, opens them and 04's memory scene
-    pg.locator('.pgate[data-prog="04-overflow-into-neighbour"][data-first] > .gate-cover .gate-show').click()
-    pg.wait_for_timeout(100)
+    pg.locator('.pgate[data-prog="04-overflow-into-neighbour"][data-first] > .gate-cover .gate-show').focus()
+    pg.keyboard.press('Enter')
+    pg.wait_for_timeout(150)
+    foc = pg.evaluate("() => !!document.activeElement.closest('.pgate[data-prog=\"04-overflow-into-neighbour\"]') && document.activeElement.classList.contains('gate-body')")
+    check(foc, 'gates: after Show anyway the focus is on what opened, not on the cover that went away')
     shown = pg.evaluate("() => (JSON.parse(localStorage.getItem('msih-scene-shown') || '{}'))['04-overflow-into-neighbour']")
     st = state('.pgate[data-prog="04-overflow-into-neighbour"]')
     check(bool(shown) and all(not b for b, _ in st), f'gates: Show anyway opens the covered parts and is remembered ({st})')
@@ -493,6 +509,16 @@ def test_gates(b):
     check(state('.qgate[data-quiz="q-uth-check"]') == [[True, False]], 'gates: the explanation under q-uth-check waits for its answer')
     pg.locator('.quiz[data-quiz="q-uth-check"] .opt').first.click()
     check(state('.qgate[data-quiz="q-uth-check"]') == [[False, True]], 'gates: answering q-uth-check opens it')
+    # a link into a covered part lands on its program's cover
+    pg.goto(f'{BASE}/hardware.html#replay-01-heap-overflow')
+    pg.wait_for_url(lambda u: 'spatial.html' in u, timeout=5000)
+    pg.wait_for_timeout(400)
+    pg.evaluate("() => localStorage.removeItem('msih-scene-shown')")
+    pg.goto(f'{BASE}/spatial.html#replay-02-stack-overflow')
+    pg.wait_for_timeout(500)
+    landed = pg.evaluate('''() => { const a = document.activeElement, c = a && a.closest('.pgate'); const r = a.getBoundingClientRect();
+        return [a.classList.contains('gate-cover'), c && c.getAttribute('data-prog'), Math.round(r.top)]; }''')
+    check(landed[0] and landed[1] == '02-stack-overflow' and 0 <= landed[2] < 300, f'gates: a link into 02\'s covered replay lands on its cover ({landed})')
     # F1: two rows on one page keep each other's answers; Chapter 5 scores both
     pg.evaluate("() => { localStorage.removeItem('msih-predictions'); }")
     pg.reload()
@@ -512,6 +538,35 @@ def test_gates(b):
     check(score.split()[-1] == '6', f'predictions: Chapter 5 scores the 6 cells that are not marked † (02 on x86-64 is) (got "{score}")')
     check(not errs, f'gates: no page errors {errs[:2]}')
     ctx.close()
+
+
+def test_storage_failure(b):
+    """With storage blocked (the getter throws) or refusing to write (setItem throws), a prediction still cycles and the
+    sections still open, from page-local state."""
+    for mode, script in (('setItem throws', "Storage.prototype.setItem = function () { throw new DOMException('quota', 'QuotaExceededError'); };"),
+                         ('storage blocked', "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } });")):
+        ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+        ctx.add_init_script(script)
+        pg = ctx.new_page()
+        errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.goto(f'{BASE}/spatial.html')
+        pg.wait_for_timeout(300)
+        cell = lambda j: pg.locator(f'.pcell[data-key="01-heap-overflow:{j}"]')
+        labels = []
+        for _ in range(3):
+            cell(1).click()
+            labels.append(cell(1).inner_text().strip()[:1])
+        cell(1).click()
+        cell(2).click()
+        pg.wait_for_timeout(150)
+        opened = pg.evaluate("() => [...document.querySelectorAll('.pgate[data-prog=\"01-heap-overflow\"] > .gate-body')].every(b => getComputedStyle(b).display !== 'none')")
+        check(len(set(labels)) == 3 and opened, f'storage {mode}: the ASan cell cycles ({labels}) and predicting opens 01\'s sections ({opened})')
+        pg.locator('.pgate[data-prog="02-stack-overflow"][data-first] .gate-show').click()
+        pg.wait_for_timeout(150)
+        opened = pg.evaluate("() => [...document.querySelectorAll('.pgate[data-prog=\"02-stack-overflow\"] > .gate-body')].every(b => getComputedStyle(b).display !== 'none')")
+        check(opened and not errs, f'storage {mode}: Show anyway opens 02\'s sections, no page errors ({errs[:1]})')
+        ctx.close()
 
 
 def test_moved(b):

@@ -250,6 +250,7 @@
   "dep_title": "Depends on the build or a run-time option; not scored",
   "dep_word": "depends",
   "pred_title": "Your prediction: which machine stops which bug?",
+  "pred_title_legal": "Your prediction: which machine refuses this access?",
   "pred_how": "How to predict",
   "pred_foot": "Select a cell to cycle ? → stopped → not stopped. <b>Stopped</b> means any check ends the program before it runs to the end: a C library abort, an AddressSanitizer report, a hardware fault. Predict for the builds that were run: x86-64 with Ubuntu's clang 18 at -O2 and glibc 2.39, with no stack protector and no _FORTIFY_SOURCE; clang's AddressSanitizer with its default options; Capstone as in the rest of this tutorial. Cells marked † change with the build or an AddressSanitizer option: Chapter 5 shows them, but does not score them. Your answers stay in this browser; Chapter 5 scores the rest against the recorded runs.",
   "pred_count": "{n} of {of} predicted",
@@ -658,5 +659,6 @@
   "pg_cover": "This part shows what ASan and Capstone did with program {p}. It opens once you have predicted ASan and Capstone for {p} in the grid above.",
   "pg_cover_more": "Covered until you predict program {p} above.",
   "pg_label": "Covered until you predict program {p}",
-  "qg_cover": "This explains the answer to the question above. Answer it first."
+  "qg_cover": "This explains the answer to the question above. Answer it first.",
+  "pg_opened": "Program {p}: its covered sections are open."
 }

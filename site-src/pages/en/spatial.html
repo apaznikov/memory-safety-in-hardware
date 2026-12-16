@@ -161,12 +161,7 @@ ever notices depends on what lies there.</p>
 <!--@file runs/2026-12-15/x86-variants/out/03-word24.clang.txt--></details>
 <!--@widget scene 03-off-by-one-->
 
-<!--@widget predict 03-off-by-one--><h3 id="bounds">Where the bounds come from</h3>
-<!--@svg bounds-sources-->
-
-
-
-<h3 id="exact">03 · On Capstone</h3>
+<!--@widget predict 03-off-by-one--><h3 id="exact">03 · On Capstone</h3>
 <p class="was-title"><b>How exact are the bounds?</b></p>
 <p>Program 03 allocates <code>strlen("capability")</code> bytes, that is 10, which is not a multiple of 8 or 16. Had
 the allocator rounded this up to 16, the terminating NUL would have landed inside the bounds and nobody would notice.

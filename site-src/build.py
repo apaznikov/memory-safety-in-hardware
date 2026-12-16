@@ -99,7 +99,7 @@ MOVED = {
                   'p10': 'non-linear.html#p10', 'predict': 'compared.html#predict'},
     'under-the-hood.html': {'': 'intro.html#capability', 'page-title': 'intro.html#capability', 'capability': 'intro.html#capability',
                             'cap-anat-t': 'intro.html#cap-anat-t', 'asm-primer': 'intro.html#asm-primer', 'loop': 'spatial.html#loop',
-                            'bounds': 'spatial.html#bounds', 'bs-t': 'spatial.html#bs-t', 'heap-bounds': 'spatial.html#heap-bounds',
+                            'bounds': 'non-linear.html#bounds', 'bs-t': 'non-linear.html#bs-t', 'heap-bounds': 'spatial.html#heap-bounds',
                             'stack-bounds': 'spatial.html#stack-bounds', 'lifetimes': 'temporal.html#lifetimes',
                             'double-free': 'temporal.html#double-free'},
     'hardware.html': {'': 'intro.html#what-ran', 'page-title': 'intro.html#what-ran', 'rp-t': 'intro.html#rp-t', 'arr2': 'intro.html#arr2',
@@ -953,6 +953,10 @@ def gate_zones(body, fname):
         for h in list(HEADING.finditer(zone)) + [None]:
             seg = zone[k:h.start() if h else len(zone)]
             if seg.strip():
+                # a part is wrapped whole: it must open and close as many <div>s as it holds, or the wrapper would cut
+                # across another element (a box, a widget) and cover the wrong text
+                if len(re.findall(r'<div\b', seg)) != seg.count('</div>'):
+                    raise BuildError(f'{fname}: the covered part after {m[1]}\'s row does not nest: {seg.strip()[:80]!r}')
                 lead = len(seg) - len(seg.lstrip())
                 parts.append(seg[:lead] + f'<div class="pgate" data-prog="{m[1]}"{" data-first" if first else ""}>' + seg[lead:].rstrip() + '</div>\n')
                 first = False
@@ -964,10 +968,20 @@ def gate_zones(body, fname):
         out.append(''.join(parts))
         pos = zend
     out.append(body[pos:])
-    res = ''.join(out)
-    if res.count('<div') != body.count('<div') + res.count('class="pgate"'):
-        raise BuildError(f'{fname}: gate_zones broke the markup')
-    return res
+    return ''.join(out)
+
+
+def gate_zones_selftest():
+    """gate_zones must refuse a part that does not nest (here a box that a heading cuts in two)"""
+    row = '<div class="w wide" data-widget="predict" data-arg="01-x"><div class="fallback"><p>x</p></div></div>'
+    ok = row + '<h3 id="a">A</h3><div class="box"><p>fine</p></div><h2 id="p02">B</h2>'
+    bad = row + '<div class="box"><p>half</p><h3 id="a">A</h3><p>other half</p></div><h2 id="p02">B</h2>'
+    gate_zones(ok, 'selftest')
+    try:
+        gate_zones(bad, 'selftest')
+    except BuildError:
+        return
+    raise BuildError('gate_zones selftest: a part that does not nest was not refused')
 
 
 ICONS = {
@@ -1583,6 +1597,7 @@ def main():
     a = ap.parse_args()
     try:
         chapter_refs_selftest()
+        gate_zones_selftest()
         predict_first_selftest()
         publish_emu()
         publish_previews()
