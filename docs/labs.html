@@ -44,7 +44,7 @@ hardware</td><td>advanced</td><td>several hours</td></tr>
 </header>
 
 <h2 id="lab1">Lab 1: the capability machine (a model)</h2>
-<p>Until now every outcome in this tutorial came from a recorded run. In this lab you pick one of the ten programs
+<p>Until now every outcome in this tutorial came from a recorded run or, in the memory scenes, from this lab's model. In this lab you pick one of the ten programs
 or write your own, and step through it on three machines at once. The machines are small, explicit models, and the
 sections below say what each one knows. To run the real program images, use <a href="#lab2">Lab 2</a>.</p>
 
@@ -243,7 +243,7 @@ of bounds however long the name is. Type both names. With the box left empty, 02
 23-letter default and no argument, and the buffer and the refused address sit 32 bytes higher, because the arguments
 move the stack.</li>
 <li>Both are refused with cause 25, the lifetime check; 05's fixed version runs to the end. 06 stops inside
-<code>free</code>, at the start of the block it frees a second time (Exercise 1 decodes the same line).</li>
+<code>free</code>, at the start of the block it frees a second time (Exercise 2 decodes the same line).</li>
 </ol></details>
 
 <h2 id="lab3">Lab 3: on QEMU or the FPGA board</h2>
@@ -256,7 +256,8 @@ programs;</li>
 <code>runs/2026-12-15/images/</code> with their checksums, and the boot script and expected results of each run
 (<code>runs/2026-12-15/PREREG.md</code>, <code>BOARD-RUN.md</code>);</li>
 <li>the Capstone build of QEMU, or access to a Capstone FPGA board. The QEMU build will be published together with
-the paper that describes it; until then, and for board access, ask the tutorial author.</li>
+the paper that describes it; until then, ask for it, or for board access, by opening an issue in
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/issues">the tutorial's repository</a>.</li>
 </ul>
 <ol>
 <li>Check that your setup reproduces the records. Boot, run the <a class="gl" href="glossary.html#control">control program</a> and then the ten programs, and grade

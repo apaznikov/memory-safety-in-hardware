@@ -11,6 +11,7 @@
 <link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/intro.html">
 <link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/intro.html">
 <link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/intro.html">
+<script>(function(){var m={"needs":"index.html#before"};function go(){var h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}if(Object.prototype.hasOwnProperty.call(m,h))location.replace(m[h]);}go();window.addEventListener("hashchange",go);})();</script>
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
@@ -42,7 +43,7 @@ hardware fits among today's defences; then what a hardware capability is, how to
 <h2 id="what">What a memory-safety error is</h2>
 <p>In C, a pointer is an address, and nothing in the language stops a program from using it for memory it should not
 touch. A <dfn>memory-safety error</dfn> is an access through a pointer to memory the pointer was never meant to reach:
-outside the object it points to, after that object has ended, or through a "pointer" that never pointed to an object
+outside the object it points to, after that object's <a class="gl" href="glossary.html#lifetime">lifetime</a> has ended, or through a "pointer" that never pointed to an object
 at all. The C standard calls these accesses undefined behaviour, which means the language promises nothing about what
 happens next. On an ordinary machine the access usually goes through, and some other data is read or changed.</p>
 <p>Three kinds matter here. The table shows each in one line of C, with what it gives an attacker.</p>
@@ -63,7 +64,7 @@ reaches.</td></tr>
 </table></div>
 <p>A <em>spatial</em> error uses an address outside the object, or outside the part of it the code meant, as when one
 field of a struct overflows into the next (program <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Intra-object overflow">08</a>). A <em>temporal</em> error uses the right address after the
-object's <a class="gl" href="glossary.html#lifetime">lifetime</a> has ended. <em>Pointer integrity</em> concerns where a pointer came from, its <em><a class="gl" href="glossary.html#provenance">provenance</a></em>. On
+object's lifetime has ended. <em>Pointer integrity</em> concerns where a pointer came from, its <em><a class="gl" href="glossary.html#provenance">provenance</a></em>. On
 an ordinary machine an integer that holds an address works as a pointer. Converting one into the other is legal C, and
 program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> does it. The danger is an integer the attacker controls.</p>
 <p>Try the three kinds on four lines that are not among the ten programs:</p>
@@ -71,7 +72,7 @@ program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer �
 char *old = buf;
 buf = realloc(buf, 64);
 old[0] = 'x';</code></pre>
-<div class="box check quiz" data-quiz="q-intro-kind"><span class="label">Predict</span><div class="q">Here <code>realloc</code> succeeds but cannot grow the 16-byte block where it is. It copies the contents to a new 64-byte block, releases the old block and returns the new one's address. Which kind of error is the last line?</div><div class="opts" role="group" aria-label="Your prediction"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>Spatial: <code>old[0]</code> lies outside the 64-byte block that <code>buf</code> now points to.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">B</span><span>Temporal: <code>old</code> points into the block <code>realloc</code> released, whose lifetime has ended.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">C</span><span>Pointer integrity: <code>old</code> is a copy made before the call, not the pointer <code>realloc</code> returned.</span></button></div><details class="fallback"><summary>Answer</summary><p><b>B.</b> <code>realloc</code> released the old block, as <code>free</code> would. The address in <code>old</code> is still that block's, and index 0 is inside it, so the place is right and the block's lifetime has ended. It is program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a>'s use after free in another form. Spatial is wrong because a spatial error is an access outside the object its pointer points to, and <code>old</code> points to the old block, whose byte 0 it writes. Pointer integrity is wrong because <code>old</code> came from <code>malloc</code> through an ordinary copy of a pointer. A pointer-integrity error uses a pointer made from an integer, as program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> does.</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> <code>realloc</code> released the old block, as <code>free</code> would. The address in <code>old</code> is still that block's, and index 0 is inside it, so the place is right and the block's lifetime has ended. It is program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a>'s use after free in another form. Spatial is wrong because a spatial error is an access outside the object its pointer points to, and <code>old</code> points to the old block, whose byte 0 it writes. Pointer integrity is wrong because <code>old</code> came from <code>malloc</code> through an ordinary copy of a pointer. A pointer-integrity error uses a pointer made from an integer, as program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> does.</p></div></div>
+<div class="box check quiz" data-quiz="q-intro-kind" id="quiz-q-intro-kind"><span class="label">Predict</span><div class="q">Here <code>realloc</code> succeeds but cannot grow the 16-byte block where it is. It copies the contents to a new 64-byte block, releases the old block and returns the new one's address. Which kind of error is the last line?</div><div class="opts" role="group" aria-label="Your prediction"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>Spatial: <code>old[0]</code> lies outside the 64-byte block that <code>buf</code> now points to.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">B</span><span>Temporal: <code>old</code> points into the block <code>realloc</code> released, whose lifetime has ended.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">C</span><span>Pointer integrity: <code>old</code> is a copy made before the call, not the pointer <code>realloc</code> returned.</span></button></div><details class="fallback"><summary>Answer</summary><p><b>B.</b> <code>realloc</code> released the old block, as <code>free</code> would. The address in <code>old</code> is still that block's, and index 0 is inside it, so the place is right and the block's lifetime has ended. It is program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a>'s use after free in another form. Spatial is wrong because a spatial error is an access outside the object its pointer points to, and <code>old</code> points to the old block, whose byte 0 it writes. Pointer integrity is wrong because <code>old</code> came from <code>malloc</code> through an ordinary copy of a pointer. A pointer-integrity error uses a pointer made from an integer, the rule program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> tests (09 itself is legal C).</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> <code>realloc</code> released the old block, as <code>free</code> would. The address in <code>old</code> is still that block's, and index 0 is inside it, so the place is right and the block's lifetime has ended. It is program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a>'s use after free in another form. Spatial is wrong because a spatial error is an access outside the object its pointer points to, and <code>old</code> points to the old block, whose byte 0 it writes. Pointer integrity is wrong because <code>old</code> came from <code>malloc</code> through an ordinary copy of a pointer. A pointer-integrity error uses a pointer made from an integer, the rule program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> tests (09 itself is legal C).</p></div></div>
 
 <h2 id="why">Why it matters</h2>
 <p>Several security teams have counted how many of their security bugs are memory-safety errors. Each figure below
@@ -101,7 +102,7 @@ hardware.</p>
 <div class="table-scroll"><table class="stack">
 <tr><th>Layer</th><th>Example</th><th>What it does</th><th>Where it falls short</th></tr>
 <tr><td data-col="Layer">Language</td><td data-col="Example">Rust</td><td data-col="What it does">A memory-safe language rules these errors out in ordinary code, by
-design.</td><td data-col="Where it falls short">The existing C and C++ code remains.</td></tr>
+design.</td><td data-col="Where it falls short">Existing C and C++ code gains nothing until it is rewritten.</td></tr>
 <tr><td data-col="Layer">Sanitizer, in testing</td><td data-col="Example"><a href="https://clang.llvm.org/docs/AddressSanitizer.html">AddressSanitizer</a>
 (ASan)</td><td data-col="What it does">Compiler instrumentation and a run-time library. It detects out-of-bounds accesses to <a class="gl" href="glossary.html#heap">heap</a>, stack and
 globals, use after free, use after return and double free.</td><td data-col="Where it falls short">Its documentation gives a typical slowdown of 2×,
@@ -161,20 +162,20 @@ you are most likely to use. It asks a different question from Capstone, so it ha
 <ul>
 <li>The compiler inserts a check before every load and store whose safety it cannot prove, and ASan replaces library
 functions such as <code>strcpy</code> with checking versions. The check looks the address up in <em><a class="gl" href="glossary.html#shadow">shadow
-memory</a></em>, where one shadow byte records which of the 8 bytes it covers may be accessed.</li>
+memory</a></em>, where one shadow byte records how many of the 8 bytes it covers, counted from the first, may be accessed.</li>
 <li>The allocator surrounds each heap object with <em><a class="gl" href="glossary.html#redzone">redzones</a></em>, bytes marked as not accessible, and the compiler
 does the same for stack buffers. An overflow that runs into a redzone is reported.</li>
 <li>Freed memory stays marked inaccessible, and the allocator holds it back for a while before handing it out again.
 This holding area is the <em><a class="gl" href="glossary.html#quarantine">quarantine</a></em>. A use after free is reported while the memory is still in quarantine.
-An access to a buffer whose function has returned is caught only with the run-time option
-<code>detect_stack_use_after_return</code>. The option keeps such
+An access to a buffer whose function has returned is caught only with the run-time option <code>detect_stack_use_after_return</code>, which is on by default (Linux, clang 18) in
+the ASan used here. The option keeps such
 buffers in a separate area and marks them inaccessible when the function returns.</li>
 </ul>
 
 <h2 id="fits">Where this tutorial fits</h2>
 <p>This tutorial examines one layer, capabilities, on the Capstone processor, and sets it beside an ordinary x86-64
 machine and AddressSanitizer on the same ten programs. Memory-safe languages and memory tagging are not covered, and
-the other kinds of hardening appear only where they change an outcome. Bounds are common to capability hardware.</p>
+the other kinds of hardening appear only where they change an outcome.</p>
 
 <h2 id="capability">A pointer is a capability</h2>
 <p>Nothing in the C source mentions bounds or lifetimes. The compiler and the allocator set them, and the
@@ -184,8 +185,8 @@ processor enforces them on every load and store.</p>
 <em>cursor</em>, it carries the range of memory it may reach, what it may do there and, for a heap object, a link to
 that object's lifetime. The processor checks every
 access through a capability against all of this, as part of the load or store instruction, for loads as well as
-stores. Exercise 3 tests the bounds check on loads.</p>
-<figure class="half-wide"><div class="fig"><svg viewBox="0 0 860 250" role="img" aria-labelledby="cap-anat-t"><title id="cap-anat-t">A capability: a 128-bit value with an address, bounds, permissions and a lifetime link, plus a tag the hardware keeps beside it. Below, the memory it may reach.</title>
+stores. Exercise 1 tests the bounds check on loads.</p>
+<figure class="half-wide"><div class="fig"><svg class="fig-wide-only" viewBox="0 0 860 250" role="img" aria-labelledby="cap-anat-t"><title id="cap-anat-t">A capability: a 128-bit value with an address, bounds, permissions and a lifetime link, plus a tag the hardware keeps beside it. Below, the memory it may reach.</title>
 <text class="t-h" x="20" y="28">One capability = 128 bits + a tag</text>
 <g transform="translate(20,44)">
 <rect class="f-panel2 s-cap" x="0" y="0" width="230" height="58" rx="8" stroke-width="2"/>
@@ -209,11 +210,32 @@ stores. Exercise 3 tests the bounds check on loads.</p>
 <text class="t-m t-cap" x="358" y="-24" text-anchor="middle">[base, end)</text>
 <path class="s-acc" d="M330 64V44" stroke-width="2"/><path class="f-acc" d="M323 52l7-10 7 10z"/>
 <text class="t-m t-acc" x="330" y="82" text-anchor="middle">address</text>
+</g></svg>
+<svg class="fig-narrow-only" viewBox="0 0 300 420" role="img" aria-labelledby="cap-anat-t">
+<text class="t-h" x="4" y="22">One capability = 128 bits + a tag</text>
+<rect class="f-panel2 s-cap" x="4" y="36" width="244" height="54" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="16" y="58" style="font-weight:700">address (cursor)</text><text class="t" x="16" y="78">where it points now</text>
+<rect class="f-panel2 s-cap" x="4" y="96" width="244" height="54" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="16" y="118" style="font-weight:700">bounds: base, end</text><text class="t" x="16" y="138">the only bytes it may reach</text>
+<rect class="f-panel2 s-line" x="4" y="156" width="244" height="54" rx="8" stroke-width="1.5"/>
+<text class="t-m" x="16" y="178" style="font-weight:700">permissions</text><text class="t" x="16" y="198">read, write, …</text>
+<rect class="f-panel2 s-cap" x="4" y="216" width="244" height="54" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="16" y="238" style="font-weight:700">lifetime link</text><text class="t" x="16" y="258">to its object</text>
+<rect class="f-panel s-ok" x="256" y="36" width="40" height="234" rx="6" stroke-width="2" stroke-dasharray="3 3"/>
+<text class="t-m t-ok" x="276" y="158" text-anchor="middle" style="font-weight:700">tag</text>
+<g transform="translate(4,326)">
+<text class="t" x="0" y="-30">memory</text>
+<rect class="f-panel s-line" x="0" y="0" width="292" height="40" rx="6" stroke-width="1" stroke-dasharray="3 3"/>
+<rect class="f-cap-soft s-cap" x="80" y="0" width="130" height="40" rx="6" stroke-width="2"/>
+<path class="s-cap" d="M80 -6V-18H210V-6" fill="none" stroke-width="2.5"/>
+<text class="t-m t-cap" x="145" y="-24" text-anchor="middle">[base, end)</text>
+<path class="s-acc" d="M130 64V44" stroke-width="2"/><path class="f-acc" d="M123 52l7-10 7 10z"/>
+<text class="t-m t-acc" x="130" y="82" text-anchor="middle">address</text>
 </g></svg></div>
 <figcaption>An access is allowed only if the value is a capability (its tag is set), the address is inside
 [base, end), the permissions allow it, and, for a heap object, the object's lifetime has not ended. Arithmetic moves
 the address; nothing can widen the bounds. Plain data, such as an integer, has no valid tag, so it cannot be used as a
-pointer. The fields are drawn in a row for clarity; how the hardware packs them is not shown by any record
+pointer. The fields are drawn apart for clarity; how the hardware packs them is not shown by any record
 here.</figcaption></figure>
 
 <details><summary>Optional: why 128 bits?</summary>
@@ -274,15 +296,15 @@ a register's value or by a constant. The bounds stay where they were.</td></tr>
 address built by <code>auipc</code> and <code>addi</code>, and saves <code>ra</code> with <code>sd</code>, 8 bytes,
 next to the 16-byte <code>stc</code> of its other registers
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/07-main.capstone.txt">run log</a>).
-<a href="integrity.html#code-pointers">Chapter 4</a> explains why code pointers are plain integers here and what that
-leaves open.</p>
+<a href="integrity.html#code-pointers">Chapter 4</a> shows the build option that makes code pointers plain integers here, and what that leaves open.</p>
 <p>The disassembly numbers its instructions from <code>0x10000</code>, the address each image is linked at.
-<a href="spatial.html#decode">Reading a fault line</a>, in Chapter 1, shows how to find in it the instruction a <a class="gl" href="glossary.html#fault-line">fault line</a> names.</p>
+To find the instruction a <a class="gl" href="glossary.html#fault-line">fault line</a> names, see <a href="spatial.html#decode">Reading a fault line</a> in Chapter 1.</p>
 
 <h2 id="what-ran">What ran</h2>
 <ul>
 <li>Programs: compiled with the Capstone LLVM toolchain at <code>-O2</code> and linked with its C library, musl, a
-small C library for Linux under the MIT licence (<a href="emu/COPYRIGHT-musl.txt">notice</a>).</li>
+small C library for Linux under the MIT licence (<a href="emu/COPYRIGHT-musl.txt">notice</a>). In this toolchain
+<code>uintptr_t</code> is a plain 64-bit integer, not a capability; CHERI C differs (Chapter 5).</li>
 <li>QEMU: the Capstone QEMU model, booting the same Linux image as the board.</li>
 <li>FPGA: a Capstone processor on an <a class="gl" href="glossary.html#fpga">FPGA board</a>, booting the same Linux image with the same program files, byte for
 byte. The checksums of every image are in the repository.</li>
@@ -382,7 +404,7 @@ disassembly shows the store.</p>
 </div>
 
 <h2 id="programs">The ten programs, by kind of error</h2>
-<p>Chapters 1 to 4 take one kind of error each, and each program's story is in one place: what it does on x86-64, your
+<p>Chapters 1 and 2 take spatial errors, Chapter 3 temporal ones and Chapter 4 pointer integrity, and each program's story is in one place: what it does on x86-64, your
 prediction, and what Capstone recorded.</p>
 <div class="table-scroll"><table class="programs"><tr><th>Program</th><th>Kind of error</th><th>Chapter</th></tr><tr><td class="prog"><a href="spatial.html#p01">01 · Heap buffer overflow</a></td><td>spatial: buffer overflow</td><td><a href="spatial.html">Chapter 1</a></td></tr><tr><td class="prog"><a href="spatial.html#p02">02 · Stack buffer overflow</a></td><td>spatial: buffer overflow</td><td><a href="spatial.html">Chapter 1</a></td></tr><tr><td class="prog"><a href="spatial.html#p03">03 · Off-by-one error</a></td><td>spatial: buffer overflow</td><td><a href="spatial.html">Chapter 1</a></td></tr><tr><td class="prog"><a href="non-linear.html#p04">04 · Non-adjacent overflow into another heap object</a></td><td>spatial: non-adjacent overflow</td><td><a href="non-linear.html">Chapter 2</a></td></tr><tr><td class="prog"><a href="temporal.html#p05">05 · Use after free</a></td><td>temporal: use after free</td><td><a href="temporal.html">Chapter 3</a></td></tr><tr><td class="prog"><a href="temporal.html#p06">06 · Double free</a></td><td>temporal: double free</td><td><a href="temporal.html">Chapter 3</a></td></tr><tr><td class="prog"><a href="temporal.html#p07">07 · Use after return</a></td><td>temporal: use after return</td><td><a href="temporal.html">Chapter 3</a></td></tr><tr><td class="prog"><a href="non-linear.html#p08">08 · Intra-object overflow</a></td><td>spatial: inside one object</td><td><a href="non-linear.html">Chapter 2</a></td></tr><tr><td class="prog"><a href="integrity.html#p09">09 · A pointer rebuilt from an integer (legal C)</a></td><td>pointer integrity</td><td><a href="integrity.html">Chapter 4</a></td></tr><tr><td class="prog"><a href="non-linear.html#p10">10 · Non-adjacent overflow into another local array</a></td><td>spatial: non-adjacent overflow</td><td><a href="non-linear.html">Chapter 2</a></td></tr></table></div>
 

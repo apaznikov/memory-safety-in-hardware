@@ -30,7 +30,7 @@
 <span class="kicker">An interactive tutorial</span>
 <h1 id="page-title" tabindex="-1">Memory safety <span class="glow">with hardware capabilities</span></h1>
 <p class="lede">Ten short C programs, nine with a classic memory error and one legal one, run on an ordinary machine and on a processor where
-every data pointer carries its own <a class="gl" href="glossary.html#bounds">bounds</a> and a pointer to a <a class="gl" href="glossary.html#heap">heap</a> object also carries that object's <a class="gl" href="glossary.html#lifetime">lifetime</a>. The
+every data pointer carries its own <a class="gl" href="glossary.html#bounds">bounds</a> and a pointer to a <a class="gl" href="glossary.html#heap">heap</a> object also carries a link to that object's <a class="gl" href="glossary.html#lifetime">lifetime</a>. The
 hardware refuses any access outside them. Some of the bugs break neither rule, and the chapters show which.
 Below are one pointer and four accesses through it, each tied to a recorded program.</p>
 <div class="w wide" data-widget="hero" data-arg=""><div class="fallback"><div class="table-scroll"><table><tr><th>Access through p</th><th>On Capstone</th><th>Outcome recorded by (a similar access)</th></tr><tr><td><code>p[15] = &#x27;A&#x27;</code></td><td>allowed</td><td>01-heap-overflow</td></tr><tr><td><code>p[16] = &#x27;A&#x27;</code></td><td>?</td><td>program <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Heap buffer overflow">01</a> and its run, in Chapter 1</td></tr><tr><td><code>free(p); p[0] = &#x27;A&#x27;</code></td><td>?</td><td>program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a> and its run, in Chapter 3</td></tr><tr><td><code>p = (char *)addr; p[0] = &#x27;A&#x27;</code></td><td>?</td><td>program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> and its run, in Chapter 4</td></tr></table></div></div></div>
@@ -43,9 +43,8 @@ Below are one pointer and four accesses through it, each tied to a recorded prog
 <p><b>Capstone</b> is an extension of the RISC-V instruction set, and a processor that implements it. On Capstone a
 pointer to data is a <em>hardware <a class="gl" href="glossary.html#capability">capability</a></em> (not a Linux capability such as <code>CAP_NET_ADMIN</code>). It holds
 an address, the range of memory it may reach, a <a class="gl" href="glossary.html#tag">tag</a> that marks it as a pointer and, for a heap object, a link to that
-object's lifetime. The processor checks it on every access. The programs ran in <a class="gl" href="glossary.html#qemu">QEMU</a>, an emulator of the
-processor, on a Capstone processor implemented on an <a class="gl" href="glossary.html#fpga">FPGA board</a>, and on an ordinary x86-64 machine with and without
-<a class="gl" href="glossary.html#asan">AddressSanitizer</a> (ASan).</p>
+object's lifetime. The processor checks it on every access. The programs ran in three places: in <a class="gl" href="glossary.html#qemu">QEMU</a>, an emulator of the processor; on a Capstone processor implemented on an <a class="gl" href="glossary.html#fpga">FPGA
+board</a>; and on an ordinary x86-64 machine, with and without <a class="gl" href="glossary.html#asan">AddressSanitizer</a> (ASan).</p>
 <p>For each program the tutorial asks whether any check stops it, which check and on which machine, and why the
 others miss it. The answer differs from program to program, and not every bug is stopped. You predict the answer for
 each program in its own chapter, after its run on x86-64 and before its run on Capstone. Chapter 5 scores your
@@ -65,9 +64,9 @@ check that decides each;</li>
 <li>check that a "stopped" or "not stopped" result is real, by showing that the program reached the bug, the compiler
 kept it, and the known-good <a class="gl" href="glossary.html#control">control program</a> behaved as expected.</li>
 </ol>
-<p class="plan">The six chapters take about 170 minutes to read, and their exercises about
-90 minutes. The three labs take from 20 minutes to several hours. Each card below gives its own
-time. Chapters 1 to 4 each take one kind of error: spatial, temporal, pointer integrity.</p>
+<p class="plan">The six chapters take about 190 minutes to read, and their exercises about
+115 minutes. The three labs take from 20 minutes to several hours. Each card below gives its own
+time, estimated at 200 words a minute plus a fixed time for each listing, question and interactive figure. Chapters 1 and 2 take spatial errors, Chapter 3 temporal ones, Chapter 4 pointer integrity.</p>
 </section>
 
 <h2 id="vocabulary">How to read the pictures</h2>
@@ -88,12 +87,12 @@ so.</p>
 
 <h2 id="chapter-list">The chapters</h2>
 <div class="cards">
-<a class="card" href="intro.html" data-page="intro.html"><span class="n">00</span><b>Motivation: memory safety and hardware capabilities</b><span>What a memory-safety error is, why it matters, the defences in use today; then what a capability is, how to read the assembly, what ran, and the ten programs by kind of error.</span><span class="mins">20 min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="spatial.html" data-page="spatial.html"><span class="n">01</span><span class="strand s-spatial">spatial</span><b>Spatial safety I: buffer overflows</b><span>Programs 01, 02 and 03: a heap buffer, a stack buffer and an off-by-one, each on x86-64, your prediction, its Capstone record, how to read a fault line, and how malloc and the compiler set the bounds.</span><span class="mins">40 min + exercise 15 min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="non-linear.html" data-page="non-linear.html"><span class="n">02</span><span class="strand s-spatial">spatial</span><b>Spatial safety II: non-adjacent and intra-object overflows</b><span>Programs 04, 10 and 08: an index that jumps into another heap object, a write into the next local array, and an overflow inside one struct.</span><span class="mins">30 min + exercise 15 min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="temporal.html" data-page="temporal.html"><span class="n">03</span><span class="strand s-temporal">temporal</span><b>Temporal safety: use after free, double free, use after return</b><span>Programs 05, 06 and 07: use after free and what <code>free</code> does to every copy of a pointer, double free and use after return.</span><span class="mins">40 min + exercise 20 min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="integrity.html" data-page="integrity.html"><span class="n">04</span><span class="strand s-integrity">pointer integrity</span><b>Pointer integrity: pointers made from integers</b><span>Program 09, a pointer rebuilt from an integer, what the tag does and does not tell apart, and the code pointers in these programs. A short chapter.</span><span class="mins">20 min + exercise 25 min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="compared.html" data-page="compared.html"><span class="n">05</span><b>Comparison with ASan and CHERI</b><span>AddressSanitizer on the same programs, your predictions scored, what stopping a program gives you, the cost, and CHERI.</span><span class="mins">20 min + exercise 15 min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="intro.html" data-page="intro.html"><span class="n">00</span><b>Motivation: memory safety and hardware capabilities</b><span>What a memory-safety error is, why it matters, the defences in use today; then what a capability is, how to read the assembly, what ran, and the ten programs by kind of error.</span><span class="mins">25 min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="spatial.html" data-page="spatial.html"><span class="n">01</span><span class="strand s-spatial">spatial</span><b>Spatial safety I: buffer overflows</b><span>Programs 01, 02 and 03: a heap buffer, a stack buffer and an off-by-one, each on x86-64, your prediction, its Capstone record, how to read a fault line, and how malloc and the compiler set the bounds.</span><span class="mins">45 min + exercise 15 min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="non-linear.html" data-page="non-linear.html"><span class="n">02</span><span class="strand s-spatial">spatial</span><b>Spatial safety II: non-adjacent and intra-object overflows</b><span>Programs 04, 10 and 08: an index that jumps into another heap object, a write into the next local array, and an overflow inside one struct.</span><span class="mins">35 min + exercise 15 min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="temporal.html" data-page="temporal.html"><span class="n">03</span><span class="strand s-temporal">temporal</span><b>Temporal safety: use after free, double free, use after return</b><span>Programs 05, 06 and 07: use after free and what <code>free</code> does to every copy of a pointer, double free and use after return.</span><span class="mins">40 min + exercise 30 min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="integrity.html" data-page="integrity.html"><span class="n">04</span><span class="strand s-integrity">pointer integrity</span><b>Pointer integrity: pointers made from integers</b><span>Program 09, a pointer rebuilt from an integer, what the tag does and does not tell apart, and the code pointers in these programs. A short chapter.</span><span class="mins">15 min + exercise 40 min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="compared.html" data-page="compared.html"><span class="n">05</span><b>Comparison with ASan and CHERI</b><span>AddressSanitizer on the same programs, your predictions scored, what stopping a program gives you, the cost, and CHERI.</span><span class="mins">30 min + exercise 15 min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="labs.html" data-page="labs.html"><span class="n">·</span><b>Labs</b><span>A model of three machines, the recorded images in an in-browser emulator, and the real processor.</span><span class="mins">3 labs: 20 min (easy), 30 min (medium), several hours (advanced)</span><span class="check" aria-hidden="true">✓</span></a>
 </div>
 <p><a href="instructors.html">For instructors</a> has learning objectives, two lesson plans, an answer key and a
@@ -110,7 +109,7 @@ frame</a> are.</li>
 <li>Some listings are RISC-V or x86-64 assembly. You only need to read them. Where an instruction matters to the
 argument, the text says what it does. <a href="intro.html#asm-primer">Chapter 0</a> has a short guide to reading the assembly, and the
 <a href="glossary.html">glossary</a> lists the main Capstone instructions.</li>
-<li>Exercise 1 asks for a little hexadecimal arithmetic: subtracting and adding addresses.</li>
+<li>Exercise 2 asks for a little hexadecimal arithmetic: subtracting and adding addresses.</li>
 <li>It helps if you have seen how these bugs become an <a class="gl" href="glossary.html#exploit">exploit</a>: an overflow that overwrites a neighbouring object, a
 <a class="gl" href="glossary.html#dangling">dangling pointer</a> that ends up pointing at a new object. If not, <a href="intro.html">Chapter 0</a> introduces them.</li>
 <li>You need nothing installed. Every program output shown is a recorded one, every widget runs in your browser, and

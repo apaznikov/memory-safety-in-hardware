@@ -20,7 +20,7 @@
 <header class="top"><div class="bar">
 <a class="brand" href="index.html" aria-label="Безопасность памяти с аппаратными мандатами"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти с аппаратными мандатами</span></a>
 <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Главы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Мотивация<span class="done" aria-hidden="true"></span></a><a href="spatial.html" data-page="spatial.html"><span class="n">1</span>Пространственная безопасность I<span class="done" aria-hidden="true"></span></a><a href="non-linear.html" data-page="non-linear.html"><span class="n">2</span>Пространственная безопасность II<span class="done" aria-hidden="true"></span></a><a href="temporal.html" data-page="temporal.html"><span class="n">3</span>Временная безопасность<span class="done" aria-hidden="true"></span></a><a href="integrity.html" data-page="integrity.html"><span class="n">4</span>Целостность указателей<span class="done" aria-hidden="true"></span></a><a href="compared.html" data-page="compared.html"><span class="n">5</span>Сравнение<span class="done" aria-hidden="true"></span></a><a href="labs.html" data-page="labs.html" aria-current="page">Лабораторные<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
+<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Мотивация<span class="done" aria-hidden="true"></span></a><a href="spatial.html" data-page="spatial.html"><span class="n">1</span>Пространственная безопасность I<span class="done" aria-hidden="true"></span></a><a href="non-linear.html" data-page="non-linear.html"><span class="n">2</span>Пространственная безопасность II<span class="done" aria-hidden="true"></span></a><a href="temporal.html" data-page="temporal.html"><span class="n">3</span>Временна́я безопасность<span class="done" aria-hidden="true"></span></a><a href="integrity.html" data-page="integrity.html"><span class="n">4</span>Целостность указателей<span class="done" aria-hidden="true"></span></a><a href="compared.html" data-page="compared.html"><span class="n">5</span>Сравнение<span class="done" aria-hidden="true"></span></a><a href="labs.html" data-page="labs.html" aria-current="page">Лабораторные<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
 <div class="tools">
 <nav class="lang-slot" aria-label="Language · Язык"><a href="../labs.html" lang="en" hreflang="en" title="English" aria-label="English">EN</a><a href="../ru/labs.html" lang="ru" hreflang="ru" title="Русский" aria-label="Русский" aria-current="true">RU</a></nav>
 <button class="icon-btn theme-btn" type="button" aria-label="Тёмная тема" title="Переключить светлую или тёмную тему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -43,7 +43,7 @@
 </header>
 
 <h2 id="lab1">Лабораторная 1: мандатная машина (модель)</h2>
-<p>До сих пор каждый результат в этом учебнике брался из записанного прогона. В этой работе вы выбираете одну из десяти программ или пишете свою и проходите её по шагам сразу на трёх машинах. Машины — небольшие прозрачные модели,
+<p>До сих пор каждый результат в этом учебнике брался из записанного прогона или, в сценах памяти, из модели этой работы. В этой работе вы выбираете одну из десяти программ или пишете свою и проходите её по шагам сразу на трёх машинах. Машины — небольшие прозрачные модели,
 и в разделах ниже сказано, что знает каждая из них. Настоящие образы программ запускаются в <a href="#lab2">лабораторной 2</a>.</p>
 
 <h3 id="what">Что моделирует машина</h3>
@@ -227,7 +227,7 @@ p[0] = 'X'</code></pre>
 букв отклонены с причиной 28 по одному и тому же адресу, первому байту за буфером: копирование останавливается на первом байте за границами, какой бы длины ни было имя. Вводите оба имени. Если оставить поле пустым, 02 запустится
 как в протоколе, со встроенным именем из 23 букв и без аргумента, и буфер вместе с отклонённым адресом окажется на 32 байта выше: аргументы сдвигают стек.</li>
 <li>Обе отклонены с причиной 25 — проверкой времени жизни; исправленная 05 доходит до конца. 06 останавливается внутри
-<code lang="en">free</code>, в начале блока, который она освобождает второй раз (ту же строку разбирает упражнение 1).</li>
+<code lang="en">free</code>, в начале блока, который она освобождает второй раз (ту же строку разбирает упражнение 2).</li>
 </ol></details>
 
 <h2 id="lab3">Лабораторная 3: на QEMU или на FPGA-плате</h2>
@@ -239,7 +239,7 @@ p[0] = 'X'</code></pre>
 <li>репозиторий учебника: исходные тексты на C в <code lang="en">programs/</code>, записанные образы в <code lang="en">runs/2026-12-15/images/</code> с контрольными суммами, а также скрипт запуска и ожидаемые результаты каждого
 прогона (<code lang="en">runs/2026-12-15/PREREG.md</code>, <code lang="en">BOARD-RUN.md</code>);</li>
 <li>сборка QEMU для Capstone или доступ к FPGA-плате с Capstone. Сборка QEMU будет опубликована вместе со статьёй, которая
-её описывает; до тех пор, а также за доступом к плате обращайтесь к автору учебника.</li>
+её описывает; до тех пор попросить его, как и доступ к плате, можно, открыв запрос (issue) в <a href="https://github.com/apaznikov/memory-safety-in-hardware/issues">репозитории учебника</a>.</li>
 </ul>
 <ol>
 <li>Проверьте, что ваша установка воспроизводит протоколы. Запустите Linux, <a class="gl" href="glossary.html#control">контрольную программу</a>, затем десять
