@@ -83,7 +83,7 @@
       W.el('div', { class: 'emu-field' }, [W.el('label', { for: uid + '-pick', text: W.t('emu_program') }), sel]), argBox, run]);
     f.body.appendChild(form);
     f.body.appendChild(hint);
-    var said = W.el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' });   /* filled on Run only */
+    var said = W.el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' });   /* filled on Run and on another program */
     var result = W.el('div', { class: 'emu-result', hidden: true });
     f.body.appendChild(said);
     f.body.appendChild(result);
@@ -94,11 +94,27 @@
       if (a) {
         argLabel.textContent = W.t(a.label);
         arg.placeholder = a['default'];
-        hint.textContent = W.t('emu_arg_hint', { def: a['default'] });
+        hint.textContent = W.t('emu_arg_hint', { def: spell(a['default']) });
       } else hint.textContent = W.t('emu_noarg');
     }
-    /* another program: its own (empty) argument, and no result left over from the previous one */
-    sel.addEventListener('change', function () { arg.value = ''; result.hidden = true; result.innerHTML = ''; syncArg(); });
+    /* a default that is one letter repeated is said as a count ("23 letters A"): read out, a run of 23 A's is one long
+       word or 23 letters with no count, and the lab asks for 15, 16 and 23 of them */
+    function spell(d) {
+      var m = /^(.)\1{4,}$/.exec(d);
+      if (!m) return d;
+      var n = d.length, ru = document.documentElement.lang === 'ru';
+      var form = !ru ? '' : n % 10 === 1 && n % 100 !== 11 ? '_1' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? '_2' : '_5';
+      return W.t('emu_def_run' + form, { n: n, c: m[1] });
+    }
+    /* another program: its own (empty) argument, and no result left over from the previous one; the field's change
+       is said, since it may be renamed or gone */
+    sel.addEventListener('change', function () {
+      arg.value = ''; result.hidden = true; result.innerHTML = ''; syncArg();
+      var a = X.args[sel.value];
+      said.textContent = a ? W.t('emu_said_arg', { l: W.t(a.label) }) : W.t('emu_noarg');
+    });
+    /* Enter in the argument runs, as in a form */
+    arg.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); run.click(); } });
     syncArg();
 
     var worker = null, pending = null, seq = 0;

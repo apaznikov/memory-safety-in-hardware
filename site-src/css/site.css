@@ -538,7 +538,6 @@ input[type="range"] { width: 100%; accent-color: var(--cap); }
 .matrix td:first-child, .matrix th:first-child { text-align: left; }
 .matrix .prog { font: 600 .84rem/1.3 "JetBrains Mono", monospace; }
 .matrix th.prog { text-align: left; background: none; color: var(--ink); text-transform: none; letter-spacing: 0; }
-.pcell .dep { color: var(--warn); font-weight: 700; }
 .pred-how { margin: 0 0 12px; font-size: .9rem; color: var(--ink-2); }
 .matrix .sub { display: block; font: 400 .8rem/1.3 "IBM Plex Sans", sans-serif; color: var(--muted); }
 .matrix tr.group td { background: var(--panel-2); font: 700 .74rem/1 "JetBrains Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: left; }
@@ -674,11 +673,34 @@ select { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--cell-lin
 .matrix .guess { display: block; margin-top: 5px; font: 600 .72rem/1.2 "JetBrains Mono", monospace; }
 .matrix .guess.hit { color: var(--ok); } .matrix .guess.miss { color: var(--refuse); }
 .score { font-size: 1.05rem; margin: 0 0 12px; }
-.pcell { width: 100%; min-width: 9em; padding: 8px 10px; border-radius: var(--r-s); border: 1px dashed var(--cell-line); background: transparent; color: var(--muted); font: 600 .8rem/1.2 "JetBrains Mono", monospace; cursor: pointer; }
-.pcell:hover { border-color: var(--ui); color: var(--ink); }
-.pcell.caught { border-style: solid; border-color: var(--refuse); background: var(--refuse-soft); color: var(--refuse); }
-.pcell.missed { border-style: solid; border-color: var(--access); background: var(--access-soft); color: var(--access); }
-@media (max-width: 640px) { .pcell { width: min(13.5em, 64%); min-width: 0; } }
+/* a prediction cell: two explicit choices (charts.js). The chosen one is marked in a neutral colour and a filled dot:
+   red would read as "wrong" before anything is scored */
+.pgroup { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px; border-radius: var(--r-s); }
+.pchoice { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 10px; border-radius: var(--r-s);
+  border: 1px dashed var(--cell-line); background: transparent; color: var(--ink-2); font: 600 .78rem/1.2 "JetBrains Mono", monospace; cursor: pointer; white-space: nowrap; }
+.pchoice:hover { border-color: var(--ui); color: var(--ink); }
+.pchoice .pdot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
+.pchoice[aria-checked="true"] { border-style: solid; border-color: var(--ui); background: color-mix(in srgb, var(--ui) 12%, transparent); color: var(--ink); }
+.pchoice[aria-checked="true"] .pdot { background: var(--ui); border-color: var(--ui); }
+.pgroup.locked .pchoice { cursor: default; }
+.pgroup.locked .pchoice[aria-checked="false"] { opacity: .55; }
+.pgroup.locked .pchoice:hover { border-color: var(--cell-line); color: var(--ink-2); }
+.pgroup.locked .pchoice[aria-checked="true"]:hover { border-color: var(--ui); color: var(--ink); }
+.matrix.predict td .dep { margin-left: 4px; color: var(--warn); font-weight: 700; }
+.pred-how { margin: 0 0 12px; font-size: .9rem; color: var(--ink-2); }
+.pred-controls { margin-top: 12px; align-items: center; }
+.pred-status { flex: 1 1 260px; margin: 0; font-size: .88rem; color: var(--ink-2); }
+.pred-check[aria-disabled="true"] { opacity: .6; cursor: default; }
+@media (forced-colors: active) {
+  .pchoice[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .pchoice[aria-checked="true"] .pdot { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+}
+@media (max-width: 640px) {
+  .matrix.predict td[data-col] { flex-wrap: wrap; }
+  .matrix.predict td[data-col]::before { flex: 0 0 8.5em; }   /* the three machine names line up on a phone */
+  .pgroup { justify-content: flex-start; }
+}
+@media (max-width: 360px) { .matrix.predict td[data-col]::before { flex-basis: 100%; } }
 
 /* ---------- program headings ---------- */
 h2 .pnum, h3 .pnum { display: inline-block; min-width: 2.2em; margin-right: .5em; padding: .15em .45em; border-radius: var(--r-s); font: 700 .8em/1.2 "JetBrains Mono", monospace; color: var(--cap); background: var(--cap-soft); text-align: center; vertical-align: .1em; }
@@ -845,7 +867,7 @@ svg .pin-bg { fill: var(--panel); }
 }
 /* touch: controls are at least 44px tall, form fields at least 16px (iOS zooms the page into smaller ones) */
 @media (pointer: coarse), (max-width: 760px) {
-  .controls .btn, .seg button, .pcell, .mc-side .btn, .w .btn { min-height: 44px; }
+  .controls .btn, .seg button, .pchoice, .mc-side .btn, .w .btn { min-height: 44px; }
   .seg button { padding: 10px 14px; }
   .lang-slot a { min-width: 44px; height: 44px; }
   .lang-slot { padding: 0; gap: 0; }
@@ -1052,3 +1074,77 @@ h2 .pnum, h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var
 .gate-cover .gate-say { margin: 0; flex: 1 1 260px; color: var(--muted); font-size: .95rem; }
 .was-title { margin-top: 0; }
 @media print { .gate-cover { display: none; } .gate-body[hidden] { display: block !important; } }
+
+/* ---------- round 4: layout at 320 px, touch targets, forced colours, contrast ---------- */
+/* long words in a chapter title (RU «Пространственная», «непоследовательные») and a bare URL wrap instead of widening
+   the page (WCAG 1.4.10 at 320 px) */
+h1 { overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 360px) { h1 { font-size: 1.75rem; } }
+#handout-box li, #handout-box p, .legend > span { overflow-wrap: anywhere; }
+.matrix td .tag, .matrix .guess { overflow-wrap: anywhere; }
+/* the matrix as cards at 320 px: the machine name above its outcome, never under it */
+@media (max-width: 360px) {
+  .matrix:not(.predict) td[data-col] { grid-template-columns: minmax(0, 1fr) auto; }
+  .matrix:not(.predict) td[data-col]::before { grid-column: 1 / -1; grid-row: 1; }
+  .matrix:not(.predict) td[data-col] > .tag { grid-column: 1; grid-row: 2; justify-self: start; max-width: 100%; }
+  .matrix:not(.predict) td[data-col] > span:not(.tag):not(.guess) { grid-column: 2; grid-row: 2; }
+  .matrix:not(.predict) td[data-col] > .guess { grid-column: 1 / -1; grid-row: 3; justify-self: start; }
+}
+/* the scene's code and a record excerpt on a phone wrap like the full listings, with a hanging indent */
+.sc-code code, pre.sc-code code { display: block; min-width: 0; }
+/* the line number is placed absolutely, not as an inline block: an inline block is a break opportunity, and a line
+   that starts with a long string would wrap whole to the next line, leaving the number alone */
+.sc-code .ln { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; padding-left: calc(4.2em + (var(--i, 0) + 3) * 1ch); text-indent: calc(-1ch * (var(--i, 0) + 3)); }
+.sc-code .ln::before { position: absolute; left: 0; top: 0; }
+.sc-code .ln .sc-chip { text-indent: 0; }
+@media (max-width: 600px) {
+  pre.src.excerpt code { display: block; min-width: 0; }
+  pre.src.excerpt .ln { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; padding-left: calc(4.2em + 3ch); text-indent: -3ch; }
+  pre.src.excerpt .ln::before { position: absolute; left: 0; top: 0; }
+}
+/* the figures: the capability's fields stack on a phone; the bounds figure is drawn in two rows */
+.fig svg.fig-narrow-only { display: none; }
+@media (max-width: 480px) {
+  .fig svg.fig-wide-only { display: none; }
+  .fig svg.fig-narrow-only { display: block; min-width: 0; max-width: 420px; margin: 0 auto; }
+}
+@media (max-width: 700px) { .fig svg.fig-2row { min-width: 520px; } }
+/* touch: every control at least 44 px tall (24 px for a checkbox, whose label is the target) */
+@media (pointer: coarse), (max-width: 760px) {
+  .gate-cover .btn, .actions .btn, .sc-tick, .fl button, .toc li a, details > summary, .chapters a, .emu-arg, .sc-unlock .btn, .sc-pm { min-height: 44px; }
+  .sc-tick, .toc li a, .fl button { display: inline-flex; align-items: center; }
+  details > summary { display: flex; align-items: center; }
+  .mc-check input { width: 24px; height: 24px; }
+  .code-title a { display: inline-block; padding: 12px 4px; margin: -12px -4px; }
+}
+/* forced colours (Windows High Contrast) drop backgrounds and box shadows: what is selected or current gets an outline */
+@media (forced-colors: active) {
+  .chapters a[aria-current="page"], .seg button[aria-selected="true"], .seg button[aria-pressed="true"], .sc-row[aria-pressed="true"],
+  .fl button[aria-pressed="true"], .lang-slot a[aria-current], .sc-tick[aria-pressed="true"], .quiz .opt[aria-pressed="true"], .toc li a.on {
+    outline: 2px solid Highlight; outline-offset: -2px; }
+  .sc-tick.rec .dot, .chapters a.is-done .done, .w-title .dot { forced-color-adjust: none; background: Highlight; }
+  .splice .spliced { text-decoration: underline wavy; }
+  .fl-hit { forced-color-adjust: none; background: Mark; color: MarkText; }
+}
+/* contrast: text on a soft tint is mixed toward the ink (the .pnum pattern), so it stays at 4.5:1 */
+:root { --refuse-ink: color-mix(in srgb, var(--refuse) 82%, var(--ink)); --cap-ink: color-mix(in srgb, var(--cap) 82%, var(--ink)); }
+.sc-svg .sc-col { opacity: 1; }
+.stamp { color: var(--refuse-ink); }
+.sc-row[aria-pressed="true"] .tag.caught:not(.solid), .tag.caught:not(.solid) { color: var(--refuse-ink); }
+.quiz .opt.right .key { color: var(--ink); border-color: var(--ok); }
+svg .t-cap { fill: var(--cap-ink); }
+mark.fl-hit { background: var(--refuse-soft); color: var(--refuse-ink); }
+/* the scene's pointer chips: whose layout they show */
+.sc-ptrs-m { align-self: center; font: 600 .74rem/1.2 "JetBrains Mono", monospace; color: var(--ink-2); }
+/* without JavaScript nothing is covered: no quiz buttons that do nothing, no "comment hidden" markers */
+html:not(.js) .quiz .opt, html:not(.js) .hid-cmt { display: none !important; }
+/* the scene's labels are at least 11 px on the screen (--k: the scale the drawing is shown at, scene.js) */
+.sc-svg .sc-col, .sc-svg .sc-rgloss { font-size: 11px; }
+.sc-svg.narrow .sc-col, .sc-svg.narrow .sc-off, .sc-svg.narrow .cell-txt.sc-hex, .sc-svg.narrow .sc-rname { font-size: calc(11px / var(--k, 1)); }
+.sc-svg.narrow .cell-txt { font-size: calc(12px / var(--k, 1)); }
+.sc-svg.narrow .sc-stamp .st-word { font-size: 11px; } .sc-svg.narrow .sc-stamp .sc-st-sub { font-size: calc(11px / var(--k, 1)); }
+.sc-svg.narrow .sc-captxt { font-size: 11px; }
+.g-table .g-lbl { display: none; }
+@media (max-width: 600px) { .g-table .g-lbl { display: inline; font: 600 .8rem/1.4 "IBM Plex Sans", sans-serif; color: var(--ink); } }
+/* the contents strip: a thin scrollbar where there is a mouse, so the chips past the fade can be reached */
+@media (pointer: fine) { .toc ol { scrollbar-width: thin; } .toc ol::-webkit-scrollbar { display: block; height: 6px; } .toc ol::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; } }

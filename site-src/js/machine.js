@@ -945,7 +945,7 @@
     return out.length ? out.join(' ') : W.t('mc_sr_quiet');
   }
   function show(el, on) { el.hidden = !on; el.style.display = on ? '' : 'none'; }   /* .mc-lanes sets display: flex */
-  var KEY = 'machine-program';   /* W.store prefixes edu-: the reader's last program, on this device only */
+  var KEY = 'machine-program';   /* W.store prefixes msih-: the reader's last program, on this device only */
 
   W.register('machine', function (root) {
     var E = W.EDU, presets = (E.machine || {}).presets || [];
@@ -984,7 +984,7 @@
       W.el('div', { class: 'controls mc-run' }, [runBtn]), ta,
       W.el('p', { id: taId + '-help', class: 'mc-help', html: W.t('mc_help') + (touch ? '' : ' ' + W.t('mc_help_keys')) })]);
     f.body.appendChild(editor);
-    var err = W.el('p', { class: 'mc-err', role: 'alert', hidden: true });
+    var err = W.el('p', { class: 'mc-err', role: 'alert', hidden: true, id: taId + '-err' });
     f.body.appendChild(err);
 
     /* listing and controls */
@@ -995,8 +995,8 @@
     var end = W.el('button', { class: 'btn', type: 'button', text: W.t('mc_to_end') + ' ⇥' });
     var range = W.el('input', { type: 'range', min: 0, max: 0, value: 0, 'aria-label': W.t('mc_scrub') });
     var count = W.el('span', { class: 'mono', style: 'font-size:.8rem;color:var(--muted)' });
-    f.body.appendChild(W.el('div', { class: 'mc-grid' }, [listing, W.el('div', { class: 'mc-side' }, [
-      W.el('div', { class: 'controls' }, [prev, next, end, range, count]), narr])]));
+    var side = W.el('div', { class: 'mc-side' }, [W.el('div', { class: 'controls' }, [prev, next, end, range, count]), narr]);
+    f.body.appendChild(W.el('div', { class: 'mc-grid' }, [listing, side]));
 
     /* lanes */
     var lanes = {};
@@ -1031,12 +1031,16 @@
         err.textContent = W.t('mc_err_line', { line: res.error.line }) + ' ' + W.t('mc_err_' + res.error.key, { a: res.error.arg });
         state.res = null;
         show(laneBox, false); show(verdicts, false); narr.textContent = ''; range.max = 0; count.textContent = '';
+        /* the program does not run: no transport, slider or empty narration left over; the editor is marked invalid */
+        show(side, false);
+        ta.setAttribute('aria-invalid', 'true'); ta.setAttribute('aria-describedby', taId + '-help ' + taId + '-err');
         [prev, next, end].forEach(function (b) { b.disabled = true; });
         var l = listing.querySelector('.ln[data-ln="' + res.error.line + '"]');
         if (l) l.classList.add('hl-bad');
         return;
       }
-      err.hidden = true; show(laneBox, true); show(verdicts, true);
+      err.hidden = true; show(laneBox, true); show(verdicts, true); show(side, true);
+      ta.removeAttribute('aria-invalid'); ta.setAttribute('aria-describedby', taId + '-help');
       state.res = res;
       range.max = res.steps.length - 1;
       go(0);

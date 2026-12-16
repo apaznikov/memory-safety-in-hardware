@@ -48,21 +48,31 @@
      throws) or refuses to write (setItem throws: private mode, a full quota): a prediction cycles and a covered section
      opens; only keeping it for the next visit is lost. */
   var mem = {};
+  /* A stored value of another kind than the default (a string where an object of predictions belongs, written by
+     another version or by hand) is treated as absent: the default comes back, never a value the caller cannot use. */
+  function kind(x) { return x === null ? 'null' : Array.isArray(x) ? 'array' : typeof x; }
   var store = {
     get: function (k, d) {
-      if (Object.prototype.hasOwnProperty.call(mem, k)) return JSON.parse(mem[k]);
-      try { var v = localStorage.getItem(PFX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; }
+      var v;
+      if (Object.prototype.hasOwnProperty.call(mem, k)) v = JSON.parse(mem[k]);
+      else {
+        try { var raw = localStorage.getItem(PFX + k); if (raw === null) return d; v = JSON.parse(raw); } catch (e) { return d; }
+      }
+      return d === undefined || d === null || kind(v) === kind(d) ? v : d;
     },
     set: function (k, v) { var s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem(PFX + k, s); } catch (e) { /* kept in memory */ } }
   };
   (function movePrefix() {
     try {
       if (!/github\.io$/.test(location.hostname) || localStorage.getItem(PFX + 'moved') !== null) return;
-      ['schema', 'predictions', 'quiz', 'resume', 'theme', 'machine-program'].forEach(function (k) {
+      ['schema', 'predictions', 'quiz', 'resume', 'theme', 'machine-program', 'seen'].forEach(function (k) {
         var v = localStorage.getItem('edu-' + k);
         if (v !== null && localStorage.getItem(PFX + k) === null) localStorage.setItem(PFX + k, v);
       });
       localStorage.setItem(PFX + 'moved', '1');
+      /* the page's head set the theme from msih-theme before this ran: apply the one just moved */
+      var th = localStorage.getItem(PFX + 'theme');
+      if (th && !document.documentElement.getAttribute('data-theme')) document.documentElement.setAttribute('data-theme', th);
     } catch (e) { /* private mode */ }
   })();
   /* Readers of the earlier version have answers stored under the old program numbers (before run 3, 15 December 2026).
@@ -72,9 +82,9 @@
     var OLD = { '04-stack-overflow': '02-stack-overflow', '06-off-by-one': '03-off-by-one', '05-overflow-into-neighbour': '04-overflow-into-neighbour',
       '02-use-after-free': '05-use-after-free', '03-double-free': '06-double-free', '09-use-after-return': '07-use-after-return',
       '07-intra-object': '08-intra-object', '08-forged-pointer': '09-forged-pointer' };
-    var p = store.get('predictions', null), q = {};
-    if (p) Object.keys(p).forEach(function (k) { var i = k.lastIndexOf(':'), n = k.slice(0, i); q[(OLD[n] || n) + k.slice(i)] = p[k]; });
-    if (p) store.set('predictions', q);
+    var p = store.get('predictions', {}), q = {};
+    if (Object.keys(p).length) Object.keys(p).forEach(function (k) { var i = k.lastIndexOf(':'), n = k.slice(0, i); q[(OLD[n] || n) + k.slice(i)] = p[k]; });
+    if (Object.keys(p).length) store.set('predictions', q);
     try { localStorage.removeItem(PFX + 'quiz'); } catch (e) { /* private mode */ }
     store.set('schema', 3);
   })();
@@ -128,7 +138,34 @@
     }
     store.set('schema', 4);
   })();
+  /* 16 December 2026, round 4: a prediction opens nothing until its row is checked ("Check my prediction"), and
+     Chapter 5 scores the row as it was then (key 'checked': program -> {"0","1","2": the choice or null, how: "check" or
+     "shown"}). A reader of the earlier version, where predicting ASan and Capstone opened the row's covered parts, keeps
+     them open and keeps the score: such a row counts as checked, and a program shown anyway counts as frozen as it
+     stood. Runs once, when the key does not exist yet; 'predictions' keeps its format, so an earlier version still
+     reads it. */
+  (function migrateChecks() {
+    try { if (localStorage.getItem(PFX + 'checked') !== null) return; } catch (e) { return; }
+    var p = store.get('predictions', {}), shown = store.get('scene-shown', {}), c = {};
+    function snap(P, how) {
+      var o = { how: how };
+      ['0', '1', '2'].forEach(function (j) { var v = p[P + ':' + j]; o[j] = v === 'caught' || v === 'missed' ? v : null; });
+      return o;
+    }
+    Object.keys(p).forEach(function (k) {
+      var P = k.slice(0, k.lastIndexOf(':'));
+      if (!c[P] && p[P + ':1'] !== undefined && p[P + ':2'] !== undefined) c[P] = snap(P, 'check');
+    });
+    Object.keys(shown).forEach(function (P) { if (shown[P] && !c[P]) c[P] = snap(P, 'shown'); });
+    store.set('checked', c);
+  })();
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* the reader's last kind of input: a widget that would start moving by itself (a memory scene) does not after
+     keyboard use, where its motion would run past a screen reader unannounced */
+  var input = 'none';
+  document.addEventListener('keydown', function (e) { if (!e.ctrlKey && !e.metaKey) input = 'key'; }, true);
+  ['pointerdown', 'wheel', 'touchstart'].forEach(function (t) { document.addEventListener(t, function () { input = 'pointer'; }, { capture: true, passive: true }); });
+  function inputMode() { return input; }
 
   /* tooltip */
   var tipEl = null;
@@ -224,7 +261,11 @@
     if (w && w.querySelector('.w-title')) return w.querySelector('.w-title').textContent.trim();
     if (ct && ct.classList.contains('code-title')) return ct.firstChild.textContent.trim();
     var s = box.querySelector('svg[aria-label]');
-    return s ? s.getAttribute('aria-label').slice(0, 90) : '';
+    if (s) return s.getAttribute('aria-label').slice(0, 90);
+    /* a listing or command with no title: its first line names it */
+    if (box.tagName === 'PRE') return (box.textContent.trim().split('\n')[0] || '').slice(0, 60);
+    var cap = box.querySelector('caption, th');
+    return cap ? cap.textContent.trim().slice(0, 60) : '';
   }
   function pin(box) {
     var s = box.querySelector('svg');
@@ -244,7 +285,7 @@
       var w = parseFloat(s.getAttribute('width'));
       s.classList.toggle('fits', inner > 0 && w > inner && w <= inner * FIT);
     }
-    var wide = box.scrollWidth > box.clientWidth + 2, hinted = /(^|\s)(mem|fig|chart)(\s|$)/.test(box.className);
+    var wide = box.scrollWidth > box.clientWidth + 2, hinted = /(^|\s)(mem|fig|chart|table-scroll)(\s|$)/.test(box.className);
     box.classList.toggle('scrolls', wide);
     if (hinted) {
       var h = box.nextElementSibling;
@@ -268,14 +309,22 @@
     }
     pin(box);
   }
-  var BOXES = '.mem, .fig, .chart, .table-scroll, pre.src, pre.log';
+  /* every listing, log and command in the text: one that scrolls sideways is a named Tab stop (at 400 % zoom too) */
+  var BOXES = '.mem, .fig, .chart, .table-scroll, main pre';
   function fitAll() { document.querySelectorAll(BOXES).forEach(fitBox); }
   /* keep the interesting part of a sideways-scrolling figure in view (phones) */
   function focusScroll(box) {
     fitBox(box);
     var s = box.querySelector('svg[data-focus]');
     if (!s || box.scrollWidth <= box.clientWidth + 2) return;
-    box.scrollLeft = Math.max(0, parseFloat(s.getAttribute('data-focus')) * box.scrollWidth - box.clientWidth / 2);
+    /* centred in what the pinned label column leaves visible, and never so far that the start of the current
+       annotation (data-focus-lo) slides under that column */
+    var bg = s.querySelector('g.pin .pin-bg'), pw = bg ? bg.getBoundingClientRect().width : 0;
+    var sw = box.scrollWidth, x = parseFloat(s.getAttribute('data-focus')) * sw;
+    var left = x - pw - (box.clientWidth - pw) / 2;
+    var lo = s.getAttribute('data-focus-lo');
+    if (lo !== null) left = Math.min(left, parseFloat(lo) * sw - pw - 6);
+    box.scrollLeft = Math.max(0, left);
     pin(box);
   }
   /* where a program's replay lives: this page if it has one, else its chapter (EDU.prog_page, from build.py's PROG_PAGE:
@@ -313,7 +362,7 @@
     });
   }
 
-  window.W = { EDU: EDU, el: el, svg: svg, t: t, hex: hex, store: store, reduced: reduced, tip: tip, hideTip: hideTip,
+  window.W = { EDU: EDU, el: el, svg: svg, t: t, hex: hex, store: store, reduced: reduced, inputMode: inputMode, tip: tip, hideTip: hideTip,
     shell: shell, seg: seg, nextId: nextId, mount: mount, focusScroll: focusScroll, fitBox: fitBox, fitAll: fitAll, replayHref: replayHref, prov: prov, logPre: logPre, stamp: stamp, causeName: causeName, register: register };
   /* "program 03" in text a widget draws links to that program, as the build does for the page text */
   var PROG_RE = /(\b[Pp]rograms?|(?:^|[^\wа-яё])[Пп]рограмм[а-яё]*)((?:\s| )+(?:0[1-9]|10)(?:(?:,\s*|,?\s+and\s+|\s+or\s+|\s+и\s+|\s+или\s+)(?:0[1-9]|10))*)\b/;

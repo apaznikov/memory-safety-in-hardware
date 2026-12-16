@@ -42,7 +42,7 @@
       var total = n + N_OUT, Wd = PAD * 2 + total * CW, H = 262, cy = 116, x = function (k) { return PAD + k * CW; };
       var ask = hidden(a), revoked = a.revoked && !ask, forged = a.forged && !ask;
       var s = W.svg('svg', { class: 'mem-svg sheet-svg', viewBox: '0 0 ' + Wd + ' ' + H, width: Wd, height: H, role: 'img',
-        'aria-label': W.t('hero_aria', { code: a.code, res: ask ? W.t('hero_ask') : a.ok ? W.t('allowed') : W.t('refused_cause', { cause: a.cause }) }) });
+        'aria-label': W.t('hero_aria', { code: a.code, res: (ask ? W.t('hero_ask') : a.ok ? W.t('allowed') : W.t('refused_cause', { cause: a.cause })).replace(/[.]$/, '') }) });
       s.appendChild(W.svg('defs', null, [W.svg('pattern', { id: 'hatch-hero', width: 8, height: 8, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, [W.svg('rect', { width: 3, height: 8, fill: 'var(--hatch)' })])]));
       // sheet frame, registration marks, title block
       s.appendChild(W.svg('rect', { class: 'sheet-frame', x: 8, y: 8, width: Wd - 16, height: H - 16, rx: 6 }));
@@ -124,7 +124,7 @@
         var go = W.el('button', { type: 'button', class: 'btn', text: W.t('hero_show') });
         /* the button removes itself: focus returns to the access it answers (the caption is live and says the outcome) */
         go.addEventListener('click', function () { revealed[a.id] = true; show(a, true); btns[acts.indexOf(a)].focus(); });
-        caption.appendChild(W.el('span', { class: 'tag plain', text: W.t('hero_q') }));
+        caption.appendChild(W.el('span', { class: 'tag plain', 'aria-hidden': 'true', text: W.t('hero_q') }));   /* the "?" is not read */
         caption.appendChild(W.el('span', { class: 'sheet-say' }, [W.t('hero_ask') + ' ', go]));
         return;
       }

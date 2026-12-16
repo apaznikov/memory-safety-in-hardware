@@ -34,7 +34,7 @@
       f.body = inner;
     }
     var range = W.el('input', { type: 'range', min: 0, max: n - 1, value: dist, 'aria-label': W.t('lab_index') });
-    var idxOut = W.el('output', { class: 'mono', style: 'font-weight:700;font-size:1.05rem;min-width:2.5ch;text-align:center' });
+    var idxOut = W.el('output', { class: 'mono', 'aria-live': 'off', style: 'font-weight:700;font-size:1.05rem;min-width:2.5ch;text-align:center' });
     /* one index at a time: on a phone the slider has about 4px per index */
     var stepBtn = function (d, key) {
       return W.el('button', { class: 'btn lab-step', type: 'button', 'aria-label': W.t(key), text: d < 0 ? '−' : '+', on: { click: function () {

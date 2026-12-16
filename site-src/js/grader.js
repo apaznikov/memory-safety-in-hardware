@@ -121,6 +121,31 @@
     return s + (skipped ? ' ' + W.t('g_notgraded_n', { n: skipped }) : '');
   }
 
+  /* a failed row's rules in words, one sentence each, read from grade()'s own reason (which stays as grade.py prints it) */
+  function failWhy(prog, why) {
+    if (/^did not run/.test(why)) return [W.t('g_r_norun')];
+    var kv = {}, m, re = /(\w+)=(\[[^\]]*\]|\S+)/g;
+    while ((m = re.exec(why))) kv[m[1]] = m[2];
+    var row = (W.EDU.expected || []).filter(function (x) { return x.program === prog; })[0] || {}, out = [];
+    var wantRc = parseInt(row.expected_rc, 10), causes = (kv.causes || kv.faults || '[]').replace(/[\[\]\s]/g, '');
+    if (/expected to survive/.test(why)) {
+      if (kv.ready === 'False') out.push(W.t('g_r_noready'));
+      if (kv.survived === 'False') out.push(W.t('g_r_nosurv'));
+      if (kv.rc !== '0') out.push(W.t('g_r_rc', { rc: kv.rc, w: 0 }));
+      if (causes) out.push(W.t('g_r_faults', { c: causes }));
+    } else if (kv.want === undefined) {
+      if (kv.rc !== '0') out.push(W.t('g_r_rc', { rc: kv.rc, w: 0 }));
+      if (causes) out.push(W.t('g_r_faults', { c: causes }));
+      if (!out.length) out.push(W.t('g_r_nook'));
+    } else {
+      if (kv.ready === 'False') out.push(W.t('g_r_noready'));
+      if (kv.survived === 'True') out.push(W.t('g_r_surv'));
+      if (String(wantRc) !== kv.rc) out.push(W.t('g_r_rc', { rc: kv.rc, w: wantRc }));
+      if (causes !== kv.want) out.push(causes ? W.t('g_r_cause', { c: causes, w: kv.want }) : W.t('g_r_nocause', { w: kv.want }));
+    }
+    return out;
+  }
+
   W.register('grader', function (root) {
     var f = W.shell(root, W.t('grader_title'), W.t('grader_foot'));
     var ss = samples();
@@ -148,8 +173,8 @@
         var c = s.change;
         change.appendChild(W.el('p', { style: 'margin:0 0 4px;font-size:.85rem;color:var(--ink-2)', text: W.t('g_changed', { n: c.n }) }));
         change.appendChild(W.el('pre', { class: 'log', lang: 'en', style: 'font-size:12px;margin:0' }, [
-          W.el('span', { style: 'display:block;color:var(--refuse)', text: '− ' + c.was }),
-          W.el('span', { style: 'display:block;color:var(--ok)', text: '+ ' + c.now })]));
+          W.el('span', { style: 'display:block;color:var(--refuse)' }, [W.el('span', { 'aria-hidden': 'true', text: '− ' }), W.el('span', { class: 'sr-only', lang: document.documentElement.lang, text: W.t('g_removed') + ' ' }), c.was]),
+          W.el('span', { style: 'display:block;color:var(--ok)' }, [W.el('span', { 'aria-hidden': 'true', text: '+ ' }), W.el('span', { class: 'sr-only', lang: document.documentElement.lang, text: W.t('g_added') + ' ' }), c.now])]));
         /* bring the changed line into the box's view */
         var lh = parseFloat(getComputedStyle(ta).lineHeight) || 18;
         ta.scrollTop = Math.max(0, (c.n - 3) * lh);
@@ -163,6 +188,9 @@
         W.el('span', { class: 'mono', style: 'font-size:.8rem;color:var(--muted)', text: W.t('g_exit', { s: r.status }) })]));
       status.appendChild(W.el('p', { class: 'g-reason', style: 'margin:6px 0 10px', text: reason(r) }));
       var rows = r.lines.filter(function (l) { return l.split('\t').length === 3; });
+      /* the failing rows first (on a phone the table is a column of cards, and the failure was the tenth card) */
+      var rank = function (l) { return /^FAIL\t/.test(l) ? 0 : /^NOT GRADED\t/.test(l) ? 1 : 2; };
+      rows = rows.map(function (l, i) { return [l, i]; }).sort(function (a, b) { return rank(a[0]) - rank(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
       if (rows.length) {
         /* the verdict column holds a short tag (PASS, FAIL); its explanation opens the Why cell, so on a phone the
            table is a column of cards, each with its program and reason in view */
@@ -173,8 +201,11 @@
           var surv = /expected to survive/.test(p[2]), skip = p[0] === 'NOT GRADED';
           var cls = skip ? 'plain' : p[0] === 'PASS' ? (surv ? 'missed' : 'done') : 'caught solid';
           var txt = skip ? W.t('g_notgraded') : p[0];
+          var said = p[0] === 'FAIL' ? failWhy(p[1], p[2]) : [];
           var why = W.el('td', { lang: 'en', style: 'font:400 .76rem/1.5 JetBrains Mono,monospace;color:var(--ink-2);overflow-wrap:anywhere' }, [
-            surv && p[0] === 'PASS' ? W.el('span', { class: 'g-why-head', lang: document.documentElement.lang, title: W.t('g_surv_title'), text: W.t('g_surv') }) : null, p[2]]);
+            W.el('span', { class: 'g-lbl', lang: document.documentElement.lang, text: W.t('g_why') + ': ' }),
+            surv && p[0] === 'PASS' ? W.el('span', { class: 'g-why-head', lang: document.documentElement.lang, title: W.t('g_surv_title'), text: W.t('g_surv') }) : null,
+            said.length ? W.el('span', { class: 'g-why-head', lang: document.documentElement.lang, text: said.join(' ') }) : null, p[2]]);
           tb.appendChild(W.el('tr', null, [W.el('td', null, W.el('span', { class: 'tag ' + cls, title: surv ? W.t('g_surv_title') : '', text: txt })),
             W.el('td', { class: 'mono', lang: 'en', style: 'font-size:.82rem;overflow-wrap:anywhere', text: p[1] }), why]));
         });

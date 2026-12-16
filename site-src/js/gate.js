@@ -1,6 +1,6 @@
 /* gate.js: predict first. What states a program's outcome after its prediction row is covered until the reader has
-   predicted that program for ASan and Capstone in its row, or asks to see it ("Show anyway", remembered per program and
-   shared with the program's memory scene). build.py's gate_zones wraps those parts in <div class="pgate" data-prog=P>;
+   checked their prediction for that program in its row ("Check my prediction", charts.js; choosing alone opens
+   nothing), or asks to see it ("Show anyway", remembered per program and shared with the program's memory scene). build.py's gate_zones wraps those parts in <div class="pgate" data-prog=P>;
    the first of a program's covered parts says why and offers both ways in, the later ones say only that they are
    covered. An explanation that answers a quiz right above it (<div class="qgate" data-quiz=ID>) opens once that quiz is
    answered. Opening is announced in a polite live region; when the reader's focus was on the cover that went away, it
@@ -15,11 +15,8 @@
     live.textContent = '';
     setTimeout(function () { live.textContent = text; }, 30);
   }
-  function predicted(P) {
-    var p = W.store.get('predictions', {}) || {};
-    return p[P + ':1'] !== undefined && p[P + ':2'] !== undefined;
-  }
-  function shown(P) { return !!(W.store.get('scene-shown', {}) || {})[P]; }
+  function predicted(P) { return !!(W.predChecked && W.predChecked(P)); }
+  function shown(P) { return !!W.store.get('scene-shown', {})[P]; }
   function wrap(g) {
     var body = W.el('div', { class: 'gate-body', tabindex: '-1' });
     while (g.firstChild) body.appendChild(g.firstChild);
@@ -44,13 +41,12 @@
       var body = wrap(g);
       var kids = [W.el('p', { class: 'gate-say', text: W.t(first ? 'pg_cover' : 'pg_cover_more', { p: n }) })];
       if (first) kids.push(W.el('button', { type: 'button', class: 'btn gate-predict', on: { click: function () {
-        /* the first cell still to predict, ASan before Capstone */
-        var p = W.store.get('predictions', {}) || {}, j = p[P + ':1'] === undefined ? 1 : 2;
-        var c = document.querySelector('[data-widget=predict][data-arg="' + P + '"] [data-key="' + P + ':' + j + '"]');
-        if (c) { c.scrollIntoView({ block: 'center', behavior: W.reduced ? 'auto' : 'smooth' }); c.focus({ preventScroll: true }); }
+        /* the first cell still to predict, ASan before Capstone, else the row's Check button */
+        if (W.predFocus) W.predFocus(P);
       } } }, [W.t('sc_predict'), W.el('span', { 'aria-hidden': 'true', text: ' ↑' })]));
-      kids.push(W.el('button', { type: 'button', class: 'btn gate-show', on: { click: function () {
-        var m = W.store.get('scene-shown', {}) || {};
+      /* every cover of the program offers it; each is named by its program, so a list of buttons tells them apart */
+      kids.push(W.el('button', { type: 'button', class: 'btn gate-show', 'aria-label': W.t('pg_show_aria', { p: n }), on: { click: function () {
+        var m = W.store.get('scene-shown', {});
         m[P] = true; W.store.set('scene-shown', m);
         document.dispatchEvent(new CustomEvent('edu-shown', { detail: P }));
       } } }, W.t('sc_show')));
@@ -66,7 +62,7 @@
       (byProg[P] || []).forEach(function (g) { opened = setOpen(g, g.edu.cover, g.edu.body, predicted(P) || shown(P)) || opened; });
       if (opened) say(W.t('pg_opened', { p: P.slice(0, 2) }));
     }
-    document.addEventListener('edu-predictions', function () { Object.keys(byProg).forEach(update); });
+    document.addEventListener('edu-checked', function () { Object.keys(byProg).forEach(update); });
     document.addEventListener('edu-shown', function (ev) { update(ev.detail); });
     document.querySelectorAll('.qgate[data-quiz]').forEach(function (g) {
       var id = g.getAttribute('data-quiz'), q = document.querySelector('.quiz[data-quiz="' + id + '"]');
@@ -98,6 +94,11 @@
     }
     window.addEventListener('hashchange', toHash);
     setTimeout(toHash, 0);
+    /* a warm load (from the cache, or back/forward) restores the scroll position after DOMContentLoaded and moves the
+       focus to the page: land on the cover again once the page has settled */
+    var settle = function () { requestAnimationFrame(function () { requestAnimationFrame(toHash); }); };
+    window.addEventListener('load', settle);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) settle(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
