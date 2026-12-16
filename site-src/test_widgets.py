@@ -163,9 +163,12 @@ def main():
                 pg.evaluate('c => localStorage.setItem("msih-checked", JSON.stringify(c))', snaps)
                 pg.reload()
                 pg.wait_for_timeout(300)
-                want = len(truth) - pg.locator('[data-widget=matrix] table.matrix tr td:not(.cap-col) sup.dep, [data-widget=matrix] table.matrix tr td.cap-col:nth-child(4) sup.dep').count()
-                score = pg.locator('[data-widget=matrix] .score b').inner_text()
-                check(want == 23 and score.startswith('23') and score.count('23') == 2, f'matrix: the recorded outcomes as predictions score 23 of 23, 09 included (got "{score}", {want} scored)')
+                # scored: the ASan and Capstone cells (x86-64 is recall), less those marked †
+                want = sum(1 for k in truth if k.endswith((':1', ':2'))) - pg.locator('[data-widget=matrix] table.matrix tr td:nth-child(3) sup.dep, [data-widget=matrix] table.matrix tr td:nth-child(4) sup.dep').count()
+                score = pg.locator('[data-widget=matrix] .score b').inner_text().replace('\u00a0', ' ')   # RU binds the numbers
+                check(want == 15 and score in ('15 of 15', '15 из 15'), f'matrix: the recorded outcomes as predictions score 15 of 15 (ASan and Capstone, 09 included; x86-64 is recall) (got "{score}", {want} scored)')
+                recall = pg.locator('[data-widget=matrix] table.matrix tr td:nth-child(2) .guess').count()
+                check(recall == len([k for k in truth if k.endswith(':0')]), f'matrix: each x86-64 prediction is shown as recall, not scored ({recall})')
                 pg.evaluate('() => { localStorage.removeItem("msih-predictions"); localStorage.setItem("msih-checked", "{}"); }')
                 pg.reload()
                 pg.wait_for_timeout(300)
@@ -257,6 +260,7 @@ def main():
         test_predict_check(b)
         test_scene_a11y(b)
         test_round4_misc(b)
+        test_addendum(b)
         test_storage_failure(b)
         test_moved(b)
         test_resume(b)
@@ -562,7 +566,7 @@ def test_gates(b):
     pg.goto(f'{BASE}/compared.html')
     pg.wait_for_timeout(300)
     score = pg.locator('[data-widget=matrix] .score b').inner_text()
-    check(score.split()[-1] == '6', f'predictions: Chapter 5 scores 6 cells: the two rows checked here less † (02 on x86-64), and 08 on Capstone checked above; 01, chosen but not checked, is not scored (got "{score}")')
+    check(score.split()[-1] == '5', f'predictions: Chapter 5 scores 5 cells: ASan and Capstone of the two rows checked here, and 08 on Capstone checked above; x86-64 is recall, and 01, chosen but not checked, is not scored (got "{score}")')
     check(not errs, f'gates: no page errors {errs[:2]}')
     ctx.close()
 
@@ -677,7 +681,7 @@ def test_predict_check(b):
     pg.wait_for_timeout(300)
     score = pg.locator('[data-widget=matrix] .score b').inner_text()
     # 08: x86-64 † (not scored), ASan † (not scored), Capstone scored; 04: x86-64 scored (ASan † was never chosen)
-    check(score.split()[-1] == '2', f'predict: Chapter 5 scores the checked cells only (08 Capstone, 04 x86-64) (got "{score}")')
+    check(score.split()[-1] == '1', f'predict: Chapter 5 scores the checked ASan and Capstone cells only (08 Capstone; 04\'s x86-64 is recall) (got "{score}")')
     # Chapter 5's grid: rows checked in a chapter are locked there too; Check my predictions checks the rest
     P1 = '01-heap-overflow'
     grid = '[data-widget=predict]'
@@ -686,7 +690,7 @@ def test_predict_check(b):
     pg.locator(f'{grid} button.pred-check').click()
     pg.wait_for_timeout(200)
     score = pg.locator('[data-widget=matrix] .score b').inner_text()
-    check(score.split()[-1] == '4', f'predict: Chapter 5\'s Check scores 01 too and the table updates (got "{score}")')
+    check(score.split()[-1] == '3', f'predict: Chapter 5\'s Check scores 01 too and the table updates (got "{score}")')
     locked = pg.locator(f'{grid} [role=radiogroup][data-key="{P}:2"] [role=radio]').first.get_attribute('aria-disabled')
     check(locked == 'true', 'predict: a row checked in its chapter is locked in Chapter 5\'s grid')
     # Clear (Chapter 5) forgets predictions, checks and Show anyway, so a laptop can be covered again
@@ -882,6 +886,73 @@ def test_round4_misc(b):
     bad = pg.evaluate("""() => [...document.querySelectorAll('main pre')].filter(p => p.offsetParent !== null && p.scrollWidth > p.clientWidth + 2)
         .filter(p => !(p.getAttribute('tabindex') === '0' && p.getAttribute('aria-label'))).map(p => p.textContent.slice(0, 40))""")
     check(not bad, f'at 320 px every listing or command that scrolls sideways is a named Tab stop ({bad[:2]})')
+    ctx.close()
+
+
+def test_addendum(b):
+    """Round 4 with the pages engineer's exercise gates: an exercise is ONE cover listing its programs (data-progs),
+    open once each is checked or shown, whose text names the programs still missing and their chapters; a link into a
+    part covered twice lands on the outermost cover; the prediction row labels x86-64 as recall; a reading place saved
+    on a renumbered exercise's old id follows the page's alias."""
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(f'{BASE}/non-linear.html')
+    pg.wait_for_timeout(300)
+    I = pg.evaluate('window.EDU.i18n')
+    xg = pg.locator('.pgate.xgate[data-progs*="01-heap-overflow"]')
+    nested = pg.evaluate("() => document.querySelectorAll('.pgate .pgate.xgate, .pgate.xgate .pgate').length")
+    check(xg.count() == 1 and nested == 0, f'exercise gate: Exercise 2 is one cover, not nested ones ({xg.count()}, {nested} nested)')
+    say = lambda: xg.locator(':scope > .gate-cover .gate-say').inner_text()
+    t0 = say()
+    check(I['xg_in'].replace('{p}', '01').replace('{c}', '1') in t0 and I['xg_here'].replace('{p}', '04') in t0,
+          f'exercise gate: the cover names each missing program and its chapter ({t0[-90:]!r})')
+    for P in ('04-overflow-into-neighbour', '10-overflow-between-locals', '08-intra-object'):
+        choose(pg, P, 1, 'caught'); choose(pg, P, 2, 'caught')
+        pg.locator(f'[data-widget=predict][data-arg="{P}"] button.pred-check').click()
+    pg.wait_for_timeout(150)
+    t1 = say()
+    body_hidden = lambda: xg.evaluate('g => getComputedStyle(g.querySelector(":scope > .gate-body")).display === "none"')
+    check(body_hidden() and I['xg_here'].replace('{p}', '04') not in t1 and I['xg_in'].replace('{p}', '02').replace('{c}', '1') in t1,
+          f'exercise gate: this chapter\'s programs checked, still covered for Chapter 1\'s ({t1[-70:]!r})')
+    pg.evaluate("""() => { const c = JSON.parse(localStorage.getItem('msih-checked') || '{}');
+        for (const P of ['01-heap-overflow', '02-stack-overflow', '03-off-by-one']) c[P] = {'0': null, '1': 'caught', '2': 'caught', how: 'check'};
+        localStorage.setItem('msih-checked', JSON.stringify(c)); }""")
+    pg.reload()
+    pg.wait_for_timeout(300)
+    check(not body_hidden(), 'exercise gate: every program checked opens it')
+    # Show anyway on the exercise shows each of its programs (here Chapter 4's, 07 and 08)
+    pg.goto(f'{BASE}/integrity.html')
+    pg.wait_for_timeout(300)
+    xg2 = pg.locator('.pgate.xgate[data-progs*="07-use-after-return"]')
+    xg2.locator(':scope > .gate-cover .gate-show').click()
+    pg.wait_for_timeout(150)
+    shown = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-scene-shown') || '{}')")
+    check(xg2.evaluate('g => getComputedStyle(g.querySelector(":scope > .gate-body")).display !== "none"') and shown.get('07-use-after-return') and shown.get('08-intra-object'),
+          f'exercise gate: Show anyway opens it and shows each of its programs ({sorted(shown)})')
+    ctx.close()
+    # a link into a part covered twice (a quiz's explanation inside a program's covered part) lands on the outer cover
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/spatial.html')
+    pg.wait_for_timeout(300)
+    got = pg.evaluate("""() => { const e = [...document.querySelectorAll('.pgate .qgate [id]')][0]; if (!e) return null;
+        location.hash = e.id; return e.id; }""")
+    pg.wait_for_timeout(300)
+    where = pg.evaluate("() => { const a = document.activeElement; return [a.classList.contains('gate-cover'), !!a.closest('.qgate'), (a.closest('.pgate') || {getAttribute: () => null}).getAttribute('data-prog')]; }")
+    check(got and where[0] and not where[1] and where[2] == '01-heap-overflow', f'a link into a part covered twice lands on the outer cover ({got}, {where})')
+    head = pg.locator('[data-widget=predict][data-arg="01-heap-overflow"] th[scope=col]').nth(1).inner_text()
+    check(I['pred_recall'] in head, f'the prediction row labels x86-64 as recall ({head!r})')
+    # a reading place saved on an old exercise id follows the alias
+    pg.evaluate("() => { localStorage.clear(); localStorage.setItem('msih-resume', JSON.stringify({pages: {'spatial.html': {id: 'ex3', i: 9, n: 12, done: false, t: Date.now()}}})); }")
+    pg.goto(f'{BASE}/spatial.html')
+    pg.wait_for_timeout(300)
+    saved = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-resume')).pages['spatial.html'].id")
+    lab = dict(map(tuple, [p for p in pg.evaluate('window.EDU.pages') if p['file'] == 'spatial.html'][0]['sections']))
+    bar = pg.locator('.resume-bar')
+    check(saved == 'ex1' and bar.count() == 1 and lab['ex1'] in bar.inner_text(), f'resume: a place saved on #ex3 continues at #ex1 ({saved})')
+    check(not errs, f'addendum: no page errors {errs[:2]}')
     ctx.close()
 
 

@@ -1,6 +1,9 @@
 /* gate.js: predict first. What states a program's outcome after its prediction row is covered until the reader has
    checked their prediction for that program in its row ("Check my prediction", charts.js; choosing alone opens
-   nothing), or asks to see it ("Show anyway", remembered per program and shared with the program's memory scene). build.py's gate_zones wraps those parts in <div class="pgate" data-prog=P>;
+   nothing), or asks to see it ("Show anyway", remembered per program and shared with the program's memory scene).
+   build.py's gate_zones wraps those parts in <div class="pgate" data-prog=P>; an exercise that uses several programs'
+   outcomes is one <div class="pgate xgate" data-progs="P,Q,..."> (exercise_gates), open once every one is checked or
+   shown, its cover naming the programs still missing and their chapters;
    the first of a program's covered parts says why and offers both ways in, the later ones say only that they are
    covered. An explanation that answers a quiz right above it (<div class="qgate" data-quiz=ID>) opens once that quiz is
    answered. Opening is announced in a polite live region; when the reader's focus was on the cover that went away, it
@@ -35,35 +38,76 @@
     return false;
   }
   function init() {
-    var byProg = {};
-    document.querySelectorAll('.pgate[data-prog]').forEach(function (g) {
-      var P = g.getAttribute('data-prog'), n = P.slice(0, 2), first = g.hasAttribute('data-first');
-      var body = wrap(g);
-      var kids = [W.el('p', { class: 'gate-say', text: W.t(first ? 'pg_cover' : 'pg_cover_more', { p: n }) })];
-      if (first) kids.push(W.el('button', { type: 'button', class: 'btn gate-predict', on: { click: function () {
-        /* the first cell still to predict, ASan before Capstone, else the row's Check button */
-        if (W.predFocus) W.predFocus(P);
-      } } }, [W.t('sc_predict'), W.el('span', { 'aria-hidden': 'true', text: ' ↑' })]));
-      /* every cover of the program offers it; each is named by its program, so a list of buttons tells them apart */
-      kids.push(W.el('button', { type: 'button', class: 'btn gate-show', 'aria-label': W.t('pg_show_aria', { p: n }), on: { click: function () {
+    var byProg = {}, all = [];
+    var here = document.body.getAttribute('data-page') || location.pathname.split('/').pop();
+    function chapterOf(n) {   /* the chapter a program is predicted in, from EDU.prog_page and EDU.pages */
+      var f = (W.EDU.prog_page || {})[n], pg = (W.EDU.pages || []).filter(function (x) { return x.file === f; })[0];
+      return { file: f, chapter: pg ? pg.chapter : '' };
+    }
+    function listText(ns) { return ns.join(', '); }
+    document.querySelectorAll('.pgate[data-prog], .pgate[data-progs]').forEach(function (g) {
+      var multi = g.hasAttribute('data-progs');
+      var progs = multi ? g.getAttribute('data-progs').split(',') : [g.getAttribute('data-prog')];
+      var P = progs[0], n = P.slice(0, 2), first = !multi && g.hasAttribute('data-first');
+      var body = wrap(g), kids, sayEl = null;
+      if (multi) {
+        /* an exercise's one cover: it names the programs still to be checked and the chapter each is in */
+        sayEl = W.el('p', { class: 'gate-say' });
+        kids = [sayEl, W.el('button', { type: 'button', class: 'btn gate-predict', on: { click: function () {
+          var miss = progs.filter(function (x) { return !predicted(x) && !shown(x); })[0];
+          if (!miss) return;
+          var c = chapterOf(miss.slice(0, 2));
+          if (!c.file || c.file === here) { if (W.predFocus) W.predFocus(miss); }
+          else location.href = c.file + '#p' + miss.slice(0, 2);
+        } } }, [W.t('sc_predict'), W.el('span', { 'aria-hidden': 'true', text: ' ↑' })])];
+      } else {
+        kids = [W.el('p', { class: 'gate-say', text: W.t(first ? 'pg_cover' : 'pg_cover_more', { p: n }) })];
+        if (first) kids.push(W.el('button', { type: 'button', class: 'btn gate-predict', on: { click: function () {
+          /* the first cell still to predict, ASan before Capstone, else the row's Check button */
+          if (W.predFocus) W.predFocus(P);
+        } } }, [W.t('sc_predict'), W.el('span', { 'aria-hidden': 'true', text: ' ↑' })]));
+      }
+      /* every cover offers it; each is named by its program(s), so a list of buttons tells them apart */
+      kids.push(W.el('button', { type: 'button', class: 'btn gate-show', 'aria-label': W.t('pg_show_aria', { p: progs.map(function (x) { return x.slice(0, 2); }).join(', ') }), on: { click: function () {
         var m = W.store.get('scene-shown', {});
-        m[P] = true; W.store.set('scene-shown', m);
-        document.dispatchEvent(new CustomEvent('edu-shown', { detail: P }));
+        progs.forEach(function (x) { m[x] = true; });
+        W.store.set('scene-shown', m);
+        progs.forEach(function (x) { document.dispatchEvent(new CustomEvent('edu-shown', { detail: x })); });
       } } }, W.t('sc_show')));
-      var cover = W.el('div', { class: 'gate-cover', role: 'group', tabindex: '-1', 'aria-label': W.t('pg_label', { p: n }) }, kids);
+      var cover = W.el('div', { class: 'gate-cover', role: 'group', tabindex: '-1',
+        'aria-label': multi ? W.t('xg_label') : W.t('pg_label', { p: n }) }, kids);
       g.appendChild(cover);
       g.appendChild(body);
-      g.edu = { cover: cover, body: body };
-      (byProg[P] = byProg[P] || []).push(g);
-      setOpen(g, cover, body, predicted(P) || shown(P));
+      g.edu = { cover: cover, body: body, progs: progs, say: sayEl };
+      progs.forEach(function (x) { (byProg[x] = byProg[x] || []).push(g); });
+      all.push(g);
     });
-    function update(P) {
-      var opened = false;
-      (byProg[P] || []).forEach(function (g) { opened = setOpen(g, g.edu.cover, g.edu.body, predicted(P) || shown(P)) || opened; });
-      if (opened) say(W.t('pg_opened', { p: P.slice(0, 2) }));
+    function open(g) { return g.edu.progs.every(function (x) { return predicted(x) || shown(x); }); }
+    function sayMissing(g) {
+      if (!g.edu.say) return;
+      var miss = g.edu.progs.filter(function (x) { return !predicted(x) && !shown(x); }).map(function (x) {
+        var nn = x.slice(0, 2), c = chapterOf(nn);
+        return !c.file || c.file === here ? W.t('xg_here', { p: nn }) : W.t('xg_in', { p: nn, c: c.chapter });
+      });
+      g.edu.say.textContent = W.t('xg_cover', { all: listText(g.edu.progs.map(function (x) { return x.slice(0, 2); })), missing: listText(miss) });
     }
-    document.addEventListener('edu-checked', function () { Object.keys(byProg).forEach(update); });
-    document.addEventListener('edu-shown', function (ev) { update(ev.detail); });
+    all.forEach(function (g) { sayMissing(g); setOpen(g, g.edu.cover, g.edu.body, open(g)); });
+    function update() {
+      var opened = [];
+      all.forEach(function (g) {
+        sayMissing(g);
+        if (setOpen(g, g.edu.cover, g.edu.body, open(g))) opened.push(g);
+      });
+      /* said once per program (its first part), and once for an exercise */
+      var said = {};
+      opened.forEach(function (g) {
+        var k = g.edu.progs.length > 1 ? 'x:' + g.edu.progs.join(',') : g.edu.progs[0];
+        if (said[k]) return; said[k] = true;
+        say(g.edu.progs.length > 1 || g.classList.contains('xgate') ? W.t('xg_opened') : W.t('pg_opened', { p: g.edu.progs[0].slice(0, 2) }));
+      });
+    }
+    document.addEventListener('edu-checked', update);
+    document.addEventListener('edu-shown', update);
     document.querySelectorAll('.qgate[data-quiz]').forEach(function (g) {
       var id = g.getAttribute('data-quiz'), q = document.querySelector('.quiz[data-quiz="' + id + '"]');
       var rv = q && q.querySelector('.reveal');
@@ -80,15 +124,19 @@
       upd();
       new MutationObserver(upd).observe(rv, { attributes: true, attributeFilter: ['hidden'] });
     });
-    /* a link into a covered part lands on the cover that says how to open it */
+    /* a link into a covered part lands on the cover that says how to open it: the outermost closed one (a cover
+       inside another closed part is not shown) */
     function toHash() {
       var id = '';
       try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { return; }
       var t = id && document.getElementById(id);
-      var g = t && t.closest('.pgate, .qgate');
-      if (!g || !g.edu || !g.edu.body.hidden) return;
-      var first = g.classList.contains('pgate') ? document.querySelector('.pgate[data-prog="' + g.getAttribute('data-prog') + '"]') : g;
-      var cover = (first && first.edu ? first : g).edu.cover;
+      if (!t) return;
+      var g = null;
+      for (var a = t.closest('.pgate, .qgate'); a; a = a.parentElement && a.parentElement.closest('.pgate, .qgate'))
+        if (a.edu && a.edu.body.hidden) g = a;
+      if (!g) return;
+      var first = g.classList.contains('pgate') && g.hasAttribute('data-prog') ? document.querySelector('.pgate[data-prog="' + g.getAttribute('data-prog') + '"]') : g;
+      var cover = (first && first.edu && first.edu.body.hidden ? first : g).edu.cover;
       cover.scrollIntoView({ block: 'start' });
       cover.focus({ preventScroll: true });
     }

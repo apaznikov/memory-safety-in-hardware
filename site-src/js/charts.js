@@ -17,6 +17,8 @@
   var DEPENDS = { '02-stack-overflow:0': 1, '08-intra-object:0': 1, '04-overflow-into-neighbour:1': 1, '05-use-after-free:1': 1,
     '07-use-after-return:1': 1, '08-intra-object:1': 1, '10-overflow-between-locals:1': 1 };
   function depends(prog, j) { return !!DEPENDS[prog + ':' + j]; }
+  /* the columns Chapter 5 scores: ASan and Capstone. x86-64 is recall (each chapter shows that run first) */
+  function SCORED(j) { return j === 1 || j === 2; }
   function depMark() {   /* the dagger is visual; its meaning is read out */
     return W.el('span', null, [W.el('sup', { class: 'dep', 'aria-hidden': 'true', title: W.t('dep_title'), style: 'margin-left:3px;font-weight:700;color:var(--warn)', text: '\u2020' }),
       W.el('span', { class: 'sr-only', text: ' (' + W.t('not_scored') + ')' })]);
@@ -71,7 +73,12 @@
           td.appendChild(tag);
           if (r.kind === 'memory-error' && depends(r.prog, j)) td.appendChild(depMark());
         }
-        var sk = j < 3 ? scoreKind(r, c) : null;
+        var sk = SCORED(j) ? scoreKind(r, c) : null;
+        if (opts && opts.predictions && j === 0 && opts.predictions[r.prog + ':0']) {
+          /* x86-64: each chapter shows that run before the prediction, so the cell is recall, shown and not scored */
+          td.appendChild(W.el('span', { class: 'guess', title: W.t('pred_recall') }, [W.el('span', { class: 'sr-only', text: W.t('your_guess') + ': ' }),
+            W.t('you_' + opts.predictions[r.prog + ':0']) + ' \u00b7 ' + W.t('pred_recall')]));
+        }
         if (opts && opts.predictions && sk) {
           var guess = opts.predictions[r.prog + ':' + j];
           if (guess && depends(r.prog, j)) {
@@ -106,7 +113,7 @@
     var mine = null, hits = 0, tot = 0;
     if (preds) rows.forEach(function (r) {
       r.cells.forEach(function (c, j) {
-        var g = preds[r.prog + ':' + j], sk = j < 3 ? scoreKind(r, c) : null;
+        var g = preds[r.prog + ':' + j], sk = SCORED(j) ? scoreKind(r, c) : null;
         if (g && j < 3) mine = preds;
         if (g && sk && !depends(r.prog, j)) { tot++; if (g === sk) hits++; }
       });
@@ -185,11 +192,13 @@
     var howId = W.nextId('pred-how');
     /* the instructions come before the cells, unfolded: they say how the cells work and what Check does */
     f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t(only ? 'pred_foot' : 'pred_foot_all') }));
-    var tb = W.el('table', { class: 'matrix predict', 'aria-describedby': howId }, W.el('caption', { class: 'sr-only', text: W.t('pred_title') }));
+    var title = W.t(only && rows[0].kind !== 'memory-error' ? 'pred_title_legal' : 'pred_title');
+    var tb = W.el('table', { class: 'matrix predict', 'aria-describedby': howId }, W.el('caption', { class: 'sr-only', text: title }));
     var colIds = [];
     tb.appendChild(W.el('tr', null, [W.el('th', { scope: 'col', text: W.t('g_program') })].concat(COLS.slice(0, 3).map(function (c, j) {
       var id = W.nextId('pred-col'); colIds.push(id);
-      return W.el('th', { scope: 'col', id: id, class: j >= 2 ? 'cap-col' : '', text: W.t(j === 2 ? 'm_cap' : c) });
+      return W.el('th', { scope: 'col', id: id, class: j >= 2 ? 'cap-col' : '' }, [W.t(j === 2 ? 'm_cap' : c),
+        j === 0 ? W.el('span', { class: 'sub', text: W.t('pred_recall') }) : null]);
     }))));
     var status = W.el('p', { class: 'pred-status', role: 'status' });
     var groups = {};   /* program -> [3 groups] */
@@ -244,7 +253,7 @@
           e.preventDefault(); e.stopPropagation();
           set(r, j, CHOICES[(cur + k + CHOICES.length) % CHOICES.length], true);
         });
-        var td = W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': colName(j) }, g);
+        var td = W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': colName(j) + (j === 0 ? ' · ' + W.t('pred_recall') : '') }, g);
         if (dep) td.appendChild(W.el('span', { class: 'dep', id: depId, title: W.t('dep_title') }, [W.el('span', { 'aria-hidden': 'true', text: '†' }), W.el('span', { class: 'sr-only', text: W.t('not_scored') })]));
         tr.appendChild(td);
         return g;

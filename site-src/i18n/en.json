@@ -695,5 +695,11 @@
   "g_r_nook": "It never printed its EDU_OK line.",
   "pg_show_aria": "Show anyway: program {p}",
   "g_removed": "removed:",
-  "g_added": "added:"
+  "g_added": "added:",
+  "xg_cover": "This exercise uses what ASan and Capstone did with programs {all}. It opens once you have checked your prediction for each of them. Still to check: {missing}.",
+  "xg_in": "{p} (Chapter {c})",
+  "xg_here": "{p} (this chapter)",
+  "xg_label": "Covered until you check your predictions for the programs it uses",
+  "xg_opened": "The exercise is open.",
+  "pred_recall": "recall, not scored"
 }

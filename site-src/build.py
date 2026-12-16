@@ -1016,10 +1016,10 @@ XGATE = re.compile(r'<!--xgate ([\d,]+)-->(.*?)<!--xgate-end-->', re.S)
 
 def exercise_gates(body, fname, catalog):
     """An exercise that states the outcomes of programs is covered until each of them is predicted (or shown):
-    <!--@xgate 04,08,10--> ... <!--@xgate-end--> (in the source) becomes one <div class="pgate" data-prog=P> per program, nested,
-    the earliest program in reading order outermost (a reader going in order has it open already). A layer whose
-    program is predicted on this page carries data-first (the cover's buttons); a layer for an earlier chapter's
-    program only says what it waits for."""
+    <!--@xgate 04,08,10--> ... <!--@xgate-end--> (in the source) becomes ONE <div class="pgate xgate"
+    data-progs="04-...,08-...,10-..."> (the programs in reading order). gate.js opens it once every listed program is
+    checked or shown, and its cover names the programs still missing and the chapter each is in; predict_gate.py reads
+    data-progs as the programs that cover it."""
     full = {r['program'][:2]: r['program'] for r in catalog}
 
     def one(m):
@@ -1031,10 +1031,7 @@ def exercise_gates(body, fname, catalog):
         if len(re.findall(r'<div\b', inner)) != inner.count('</div>'):
             raise BuildError(f'{fname}: the part @xgate {m[1]} covers does not nest')
         order = [n for n in PROG_PAGE if n in nums]          # PROG_PAGE lists the programs in reading order
-        for n in reversed(order):
-            first = ' data-first' if PROG_PAGE[n] == fname else ''
-            inner = f'<div class="pgate xgate" data-prog="{full[n]}"{first}>' + inner + '</div>'
-        return inner
+        return f'<div class="pgate xgate" data-progs="{",".join(full[n] for n in order)}">' + inner + '</div>'
     body = XGATE.sub(one, body)
     if '<!--xgate' in body:
         raise BuildError(f'{fname}: an @xgate without its @xgate-end, or inside another')
@@ -1436,6 +1433,7 @@ def build(lang, run, dev, pending=False):
     public['scenes'] = SC.public(data)   # the memory scenes: every record against the model (fails the build)
     public['prog_page'] = PROG_PAGE      # where each program's story is (program links, replays, the prediction rows)
     public['moved'] = MOVED              # old page#anchor -> new (the redirect stubs, and resume.js's one-time migration)
+    public['aliases'] = ALIASES          # ids a page still there has lost (renumbered exercises): saved reading places follow them
     public['i18n'] = {k: ru_typography(v) if lang == 'ru' and isinstance(v, str) else v for k, v in strings.items()}
     rendered, public['pages'] = [], []
     for i, page in enumerate(pages()):

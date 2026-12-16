@@ -82,7 +82,9 @@ EXTRACT = r'''() => {
   // what covers an element: the programs of every .pgate around it, any .qgate, and the quiz it is part of
   const ex = el => {
     const gates = [];
-    for (let g = el.closest('.pgate'); g; g = g.parentElement && g.parentElement.closest('.pgate')) gates.push((g.getAttribute('data-prog') || '').slice(0, 2));
+    // a program's own gate has data-prog; an exercise's one gate lists every program it waits for in data-progs
+    for (let g = el.closest('.pgate'); g; g = g.parentElement && g.parentElement.closest('.pgate'))
+      (g.getAttribute('data-progs') || g.getAttribute('data-prog') || '').split(',').forEach(p => gates.push(p.trim().slice(0, 2)));
     const q = el.closest('.quiz[data-quiz]');
     return {gated: gates.length > 0, gates, qgated: !!el.closest('.qgate'), inquiz: q ? q.getAttribute('data-quiz') : '', vis: vis(el)};
   };
@@ -333,6 +335,8 @@ def selftest(browser):
                   ('exercise, not covered', '<p>07 is not stopped on Capstone.</p>', 'exercise', True),
                   ('exercise, covered by another program', '<div class="pgate" data-prog="05-x"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'exercise', True),
                   ('exercise, covered by its own program', '<div class="pgate" data-prog="05-x"><div class="pgate" data-prog="07-x"><div hidden><p>07 is not stopped on Capstone.</p></div></div></div>', 'exercise', False),
+                  ('exercise, one gate listing other programs', '<div class="pgate xgate" data-progs="05-x,06-x"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'exercise', True),
+                  ('exercise, one gate listing its program', '<div class="pgate xgate" data-progs="05-x,07-x"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'exercise', False),
                   ('x86 answer after its quiz, not covered', '<p>07 on x86-64 printed EDU_SURVIVED.</p>', 'quiz', True),
                   ('x86 answer after its quiz, covered by it', '<div class="qgate"><div hidden><p>07 on x86-64 printed EDU_SURVIVED.</p></div></div>', 'quiz', False)]
         for name, leak, placed, want in cases:

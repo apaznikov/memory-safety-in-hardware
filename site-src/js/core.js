@@ -138,6 +138,27 @@
     }
     store.set('schema', 4);
   })();
+  /* Exercises were renumbered in reading order (16 December 2026): a reading place saved on an id the page no longer
+     has follows the page's alias (EDU.aliases, build.py ALIASES) to its new id. Runs on every load; an id that is on
+     the page is never an alias, so a place already moved stays. */
+  (function followAliases() {
+    var A = EDU.aliases, info = {};
+    var r = store.get('resume', null);
+    if (!A || !r || typeof r !== 'object' || !r.pages || typeof r.pages !== 'object') return;
+    (EDU.pages || []).forEach(function (p) { info[p.file] = (p.sections || []).map(function (x) { return x[0]; }); });
+    var changed = false;
+    Object.keys(r.pages).forEach(function (f) {
+      var e = r.pages[f], m = A[f];
+      if (!e || typeof e !== 'object' || !m || !e.id || !Object.prototype.hasOwnProperty.call(m, e.id)) return;
+      var to = m[e.id], k = to.indexOf('#'), tf = k < 0 ? to : to.slice(0, k), tid = k < 0 ? '' : to.slice(k + 1);
+      var secs = info[tf];
+      if (!secs || !secs.length) return;
+      var at = Math.max(0, secs.indexOf(tid)), ne = { id: secs[at], i: at, n: secs.length, done: !!e.done, t: e.t || 0, from: f };
+      if (tf === f) { r.pages[f] = ne; changed = true; }
+      else if (!r.pages[tf]) { r.pages[tf] = ne; changed = true; }
+    });
+    if (changed) store.set('resume', r);
+  })();
   /* 16 December 2026, round 4: a prediction opens nothing until its row is checked ("Check my prediction"), and
      Chapter 5 scores the row as it was then (key 'checked': program -> {"0","1","2": the choice or null, how: "check" or
      "shown"}). A reader of the earlier version, where predicting ASan and Capstone opened the row's covered parts, keeps
