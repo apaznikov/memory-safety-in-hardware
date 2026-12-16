@@ -42,7 +42,7 @@ where the <code>machine.*</code> runs are C versions of the model's own programs
 <li><b>Capstone.</b> Every data pointer is a capability: a cursor (the address), bounds [base, end), permissions, a tag
 and a link to its object's lifetime. <code>malloc</code> returns a capability whose bounds are the requested size (programs
 01 and 03: bounds of 16 and 10 bytes). The compiler narrows a local array's capability to the array, also for the
-function's own loads and stores (Chapter 1; program 10's store in <code>main</code> itself is refused).
+function's own loads and stores (Chapter 2; program 10's store in <code>main</code> itself is refused).
 <code>free</code> reads the object first and then ends its lifetime, which revokes every copy of its capability; a later
 access, or a second <code>free</code>, is refused with cause 25 (programs 05 and 06). An access outside the bounds is
 refused with cause 28 (01 to 04, and 10); a pointer made from an integer has no tag and is refused with cause 24 (09).

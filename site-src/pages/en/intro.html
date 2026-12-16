@@ -2,8 +2,7 @@
 <span class="kicker">Chapter 0</span>
 <h1>Why memory safety, and what a hardware capability is</h1>
 <p class="lede">What a memory-safety error is, how often such errors are behind real attacks, and where capability
-hardware fits among today's defences; then what a hardware capability is, how to read the assembly and the fault lines
-quoted here, what ran, and the ten programs by kind of error.</p>
+hardware fits among today's defences; then what a hardware capability is, how to read the assembly quoted here, what ran, and the ten programs by kind of error.</p>
 </header>
 <style>/* Chapter 0's tables: on a phone each row becomes a card, each cell labelled with its column. */
 @media (max-width: 640px) { table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; }
@@ -144,19 +143,12 @@ Capstone's own (Chapter 3).</p>
 <h2 id="capability">A pointer is a capability</h2>
 <p>Nothing in the C source mentions bounds or lifetimes. The compiler and the allocator set them, and the
 processor enforces them on every load and store.</p>
-<!--@quiz q-uth-check
-Q: Program 01 writes buf[16]. Where in the compiled program is the bounds check for that store?
-- A compare-and-branch the compiler inserts before the store.
-* No separate instruction: the store itself is checked.
-- A call to a checking function before the store.
-A: The compiled loop, shown under program 01 in Chapter 1, has three instructions: a byte store, a cursor increment and the loop branch. The check is part of <code>sb</code>, against the bounds that <code>malloc</code> put in the capability.
-<!--@end-->
+
 <p>On Capstone a pointer to data is a hardware <dfn>capability</dfn>. Besides the address it points at, called the
 <em>cursor</em>, it carries the range of memory it may reach, what it may do there and, for a heap object, a link to
 that object's lifetime. The processor checks every
 access through a capability against all of this, as part of the load or store instruction, for loads as well as
-stores. The fault in program 06 is a load refused by the lifetime check, and Exercise 3 tests the bounds check on
-loads.</p>
+stores. Exercise 3 tests the bounds check on loads.</p>
 <!--@svg capability-anatomy-->
 <details><summary>Optional: why 128 bits?</summary>
 <p>128 bits is the size the compiler uses for a data pointer here. The compiled code saves capability registers 16
@@ -184,8 +176,7 @@ saved with <code>sd</code> (8 bytes).</td></tr>
 <tr><td><code>zero</code><small><code>x0</code></small></td><td>Always zero; anything written to it is discarded.</td></tr>
 </table></div>
 <p>The disassembly names the registers, and QEMU's diagnostic line, which QEMU prints when it refuses an access
-(<a href="#what-ran">below</a>), numbers them. When QEMU says <code>rs1 = x12</code> about program 01's refused
-<code>sb a1, 0x0(a2)</code>, <code>x12</code> is <code>a2</code>, the register that held the capability.</p>
+(<a href="#what-ran">below</a>), numbers them. </p>
 <div class="table-scroll"><table class="asm-primer">
 <tr><th>Instruction</th><th>What it does</th></tr>
 <tr><td><code>li a0, 16</code></td><td>Put a constant in a register.</td></tr>
@@ -203,8 +194,7 @@ equal, less than.</td></tr>
 <tr><td><code>sb a1, 0(a2)</code><br><code>lb</code>, <code>lbu</code>, <code>ld</code>, <code>sd</code></td><td>Store
 the low byte of <code>a1</code> at the address in <code>a2</code> plus 0. <code>lb</code>/<code>lbu</code> load a byte
 (<code>lbu</code> zero-extends it), <code>ld</code>/<code>sd</code> load and store 8 bytes. The register in
-parentheses must hold a capability. The access is checked against it, and a plain integer there is refused with cause
-24 (program 09).</td></tr>
+parentheses must hold a capability. The access is checked against it, and a plain integer there is refused with cause 24.</td></tr>
 <tr><td><code>ldc</code>, <code>stc</code></td><td>Load or store a complete capability, 16 bytes.</td></tr>
 <tr><td><code>cincoffset a0, s1, s2</code><br><code>cincoffsetimm a2, a2, 1</code></td><td>Move a capability's cursor by
 a register's value or by a constant. The bounds stay where they were.</td></tr>
@@ -221,7 +211,7 @@ next to the 16-byte <code>stc</code> of its other registers
 <a href="integrity.html#code-pointers">Chapter 4</a> explains why code pointers are plain integers here and what that
 leaves open.</p>
 <p>The disassembly numbers its instructions from <code>0x10000</code>, the address each image is linked at.
-<a href="#decode">Reading a fault line</a>, below, shows how to find a faulting instruction in it from a fault line.</p>
+<a href="spatial.html#decode">Reading a fault line</a>, in Chapter 1, shows how to find a faulting instruction in it from a fault line.</p>
 
 <h2 id="what-ran">What ran</h2>
 <ul>
@@ -280,24 +270,6 @@ disassembly shows the store.</p>
 <!--@excerpt runs/2026-12-15/disasm/07-main.capstone.txt 18-18 51-51 57-57 hl=57-->
 </details>
 </div>
-
-<h2 id="decode">Reading a fault line</h2>
-<p>Every program that Capstone stopped or refused left one fault line in the kernel log. Choose a field to take the line apart.
-Switch on the comparison to put the FPGA board's line under QEMU's; identical fields are underlined in green.</p>
-<p>The decoder adds <code>0x10000</code> because each image is linked to start there. The image's first loadable
-segment begins at that address (the first <code>LOAD</code> line of its header,
-<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/01-heap-overflow.symbols.txt">run log</a>),
-and the disassembly numbers its instructions from there. The kernel loads the code elsewhere, at the address in the
-fault line's <code>code=</code>. <code>pc</code> minus the start of the code is therefore the position inside the
-image, and adding <code>0x10000</code> gives the address to look up in the disassembly.</p>
-<!--@widget decoder-->
-<!--@ifboard--><p>On the FPGA board, <!--@val board_summary.same--> of <!--@val board_summary.total--> programs (the ten programs of
-Chapters 1 to 4 and their <!--@val fixed_summary.total--> fixed versions) ended as in QEMU, with the same exit status and,
-for every fault, the same cause, instruction offset and address. Process ids and timestamps are not compared.</p><!--@else-->
-<p class="box note"><span class="label">FPGA run pending</span> This version's programs are pre-registered for a run
-on the FPGA board; until it lands, the comparison shows QEMU only. In this tutorial's first version, every program that
-ran on both machines ended as in QEMU (<a href="v1/hardware.html">version 1</a>).</p><!--@endif-->
-
 
 <h2 id="programs">The ten programs, by kind of error</h2>
 <p>Chapters 1 to 4 take one kind of error each, and each program's story is in one place: what it does on x86-64, your

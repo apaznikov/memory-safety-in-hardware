@@ -39,7 +39,7 @@ is outside them wherever <code>b</code> lies, so with <code>b</code> allocated f
 <h2 id="p10"><span class="pnum">10</span>Non-linear overflow into another local array</h2>
 <p>Program 04's jump again, now between two arrays, <code>a</code> and <code>b</code>, on the stack of one function.
 <code>main</code> calls only <code>printf</code> and <code>fflush</code>, and passes neither array's address to them.
-Chapter 1 explains why that matters on Capstone.</p>
+Why that matters on Capstone is shown below, in this chapter.</p>
 <!--@src 10-overflow-between-locals mark=a[distance]~=~'X'-->
 <p>In the x86-64 build <code>b</code> lies below <code>a</code> on the stack, so the distance is negative and the printed index wraps around to just under
 2<sup>64</sup>. The index <code>distance</code> is read through <code>volatile</code>, so the compiler cannot treat it
@@ -51,18 +51,12 @@ as a constant and the store stays in the compiled program (shown below).</p>
 
 <h3 id="cap-10">10 · Between local arrays: narrowed inside the function</h3>
 <p>Program 10's store goes through <code>a</code>'s capability, which the compiler narrowed to <code>a</code>'s 16
-bytes although <code>a</code>'s address never leaves <code>main</code> (Chapter 1). <code>a[distance]</code> is
+bytes although <code>a</code>'s address never leaves <code>main</code> (the "Think it through" box below says why). <code>a[distance]</code> is
 <code>b[0]</code>, outside those bounds, so the store instruction is refused with cause 28:</p>
 <!--@excerpt runs/2026-12-15/disasm/10-overflow-between-locals.fault.txt 3-7 hl=7-->
 <details><summary>The recorded QEMU run<!--@ifboard--> and the board's<!--@endif--></summary><!--@log qemu 10-overflow-between-locals--><!--@ifboard--><!--@log board 10-overflow-between-locals--><!--@endif--></details>
 
-<!--@quiz q-hw-cause
-Q: Programs 01, 02, 03, 04 and 10 end with cause 28, programs 05 and 06 with cause 25, and program 09 (Chapter 4) with cause 24. What decides the cause?
-- Where the memory is: on the heap or on the stack.
-* Which of the processor's checks refused the access.
-- Which kind of instruction was refused: a load or a store.
-A: 02 is on the stack and 01 on the heap, and both are 28. 06's refused instruction is a load and 05's a store, and both are 25. The cause names the check. It does not tell you where the memory is or which instruction was refused, and different bugs can share one. A double free gives 25 only because <code>free</code> touches the object first (Chapter 3).
-<!--@end-->
+
 
 <h2 id="p08"><span class="pnum">08</span>Intra-object overflow</h2>
 <p>A user record holds an 8-byte name followed by an <code>is_admin</code> flag. The program copies a 9-character name
@@ -103,9 +97,30 @@ and passed to <code>strcpy</code> unchanged. Since <code>name</code> is at offse
 pointer to the struct, with the struct's bounds:</p>
 <!--@excerpt runs/2026-12-15/disasm/08-main.capstone.txt 79-85 hl=79,85-->
 
+<div class="box think"><span class="label">Think it through</span>
+<p>In program 02 the <code>shrink</code> comes just before <code>buf</code>'s address is handed to
+<code>strcpy</code>. Is narrowing there enough? Suppose <code>greet</code> had a second local array next to
+<code>buf</code>, and <code>greet</code>'s own code wrote past the end of <code>buf</code> into it, without calling
+anything. Would that store be refused?</p>
+<details><summary>Answer (recorded)</summary>
+<p>Yes. Program 10 is this case, and it was run. Its <code>main</code> has two local arrays and passes neither
+address to any function. Each array gets a capability narrowed to its own 16 bytes, and the store
+<code>a[distance] = 'X'</code> goes through <code>a</code>'s. <code>shrink s3, a2, a3</code> narrows <code>a</code>,
+<code>cincoffset a0, s3, a0</code> moves the cursor by <code>distance</code>, and <code>sb a1, 0x0(a0)</code>
+stores. The store was refused with cause 28 at that instruction, by the same check as program 04's on the heap
+(program 10's Capstone section, above, shows the listing and the fault).</p>
+<p>The compiler therefore narrows every pointer to a local array, and every load or store base derived from one, to
+that object, whether or not the address leaves the function <span class="prov reason">reasoned</span>.</p>
+<p>Narrowing does not cover the compiler's own slots, such as saved registers and arguments passed on the stack,
+which C code cannot name. It does not cover an overflow inside one object, such as from one field of a struct into the
+next (program 08, above). Nor does it cover hand-written assembly, which can use <code>sp</code> directly.
+Narrowing is the compiler's decision; the hardware does not require it.</p>
+</details></div>
+
 <h2 id="ex1">Exercise 1: from fault line to instruction</h2>
-<p class="ex-meta">Practises Chapter 0 · about 15 min</p>
-<p>Take each program whose access Capstone refused. Answer the four questions from its fault line, then check the answers in
+<p class="ex-meta">Practises Chapters 0 and 1 · about 15 min</p>
+<p>Take each program so far whose access Capstone refused: 01, 02, 03, 04 and 10 (Exercise 1 continues in Chapters 3
+and 4 with the programs there). Answer the four questions from its fault line, then check the answers in
 the decoder below. Questions 1 and 4 also need QEMU's diagnostic line, the <code>[CAPSTONE]</code> line in the QEMU
 tab under each replay in Chapters 1 to 4. For program 10 it is in
 <a href="#cap-10">its Capstone section</a>, above.</p>
@@ -119,12 +134,11 @@ the start of the code, which is the first number after <code>code=</code>, and a
 the instruction.</li>
 <li>Was the refused instruction in the program's own code or in the C library? What does that tell you about where the
 check happens?</li>
-<li>Is the access a load or a store? Which register did it go through, and what did the register hold? For 09, say
-what it held instead of a capability. QEMU's diagnostic line names the register by number (<code>rs1 = x12</code>),
+<li>Is the access a load or a store? Which register did it go through, and what did the register hold?  QEMU's diagnostic line names the register by number (<code>rs1 = x12</code>),
 the disassembly by its ABI name (<code>a2</code>). The register table in
 <a href="intro.html#asm-primer">Reading the assembly</a> (Chapter 0) maps one to the other.</li>
 </ol>
-<!--@widget decoder-->
+<!--@widget decoder 01,02,03,04,10-->
 <details><summary>Answer key</summary>
 <div class="table-scroll"><table>
 <tr><th>#</th><th>Cause</th><th>Function</th><th>Access</th></tr>
@@ -132,13 +146,11 @@ the disassembly by its ABI name (<code>a2</code>). The register table in
 <tr><td>02</td><td><!--@val qemu.programs.02-stack-overflow.faults.0.cause-->, bounds</td><td><code><!--@val sites.02-stack-overflow.symbol--></code> in the C library, called by <code>strcpy</code></td><td>the store of the 17th byte; <code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.02-stack-overflow.diag.0.rs1--></code></td></tr>
 <tr><td>03</td><td><!--@val qemu.programs.03-off-by-one.faults.0.cause-->, bounds</td><td><code><!--@val sites.03-off-by-one.symbol--></code> in the C library</td><td>the store of the terminating NUL, at the same instruction as 02; <code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.03-off-by-one.diag.0.rs1--></code></td></tr>
 <tr><td>04</td><td><!--@val qemu.programs.04-overflow-into-neighbour.faults.0.cause-->, bounds</td><td><code><!--@val sites.04-overflow-into-neighbour.symbol--></code></td><td>the store <code>a[distance] = 'X'</code>; <code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.04-overflow-into-neighbour.diag.0.rs1--></code></td></tr>
-<tr><td>05</td><td><!--@val qemu.programs.05-use-after-free.faults.0.cause-->, lifetime</td><td><code><!--@val sites.05-use-after-free.symbol--></code></td><td>the store <code>alias->balance = 1000000</code>; <code>sd</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.05-use-after-free.diag.0.rs1--></code></td></tr>
-<tr><td>06</td><td><!--@val qemu.programs.06-double-free.faults.0.cause-->, lifetime</td><td><code><!--@val sites.06-double-free.symbol--></code> in the C library</td><td>the one-byte load at its start, not a store; <code>lbu</code> through <code>a1</code>, <code>rs1 = <!--@val qemu.programs.06-double-free.diag.0.rs1--></code></td></tr>
-<tr><td>09</td><td><!--@val qemu.programs.09-forged-pointer.faults.0.cause-->, not a capability</td><td><code><!--@val sites.09-forged-pointer.symbol--></code></td><td>the store through the pointer rebuilt from an integer; <code>sb</code> through <code>s3</code>, <code>rs1 = <!--@val qemu.programs.09-forged-pointer.diag.0.rs1--></code></td></tr>
+
+
+
 <tr><td>10</td><td><!--@val qemu.programs.10-overflow-between-locals.faults.0.cause-->, bounds</td><td><code><!--@val sites.10-overflow-between-locals.symbol--></code></td><td>the store <code>a[distance] = 'X'</code> through the local array's narrowed capability; <code>sb</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.10-overflow-between-locals.diag.0.rs1--></code></td></tr>
 </table></div>
-<p>In 09, <code>s3</code> held no capability, only the integer address. QEMU's line prints it as <code>value</code>,
-with no bounds.</p>
 <p>For question 3, the check happens wherever a capability is used. The C library was recompiled for Capstone, but its
 copy routine contains no bounds test of its own. The refusal came from the store instruction, so library code is
 protected the same way as the program's.</p></details>

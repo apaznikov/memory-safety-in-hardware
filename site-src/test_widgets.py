@@ -72,7 +72,8 @@ def main():
                 check(want in w.locator('.narr').inner_text().upper(), f'{name}: replay {arg} steps back')
             # quizzes: answering reveals the explanation
             qs = pg.locator('.quiz[data-quiz]')
-            NEW = {'intro.html': ['q-intro-kind', 'q-uth-check'], 'spatial.html': ['q-uth-shrink', 'q-ex3-bounds', 'q-ex3-kept']}
+            NEW = {'intro.html': ['q-intro-kind'], 'spatial.html': ['q-uth-check', 'q-uth-shrink', 'q-ex3-bounds', 'q-ex3-kept'],
+                   'integrity.html': ['q-hw-cause']}
             ids = [qs.nth(i).get_attribute('data-quiz') for i in range(qs.count())]
             for qid in NEW.get(name, []):
                 check(qid in ids, f'{name}: quiz {qid} is on the page')
@@ -102,9 +103,13 @@ def main():
                     pg.wait_for_timeout(100)
                     got = pg.locator('[data-widget=grader] .verdict .tag').first.inner_text()
                     check(got == verdict, f'grader on "{opt}" reads {verdict} (got {got})')
-            if name == 'intro.html':
-                d = pg.locator('[data-widget=decoder]').first
-                for prog, fl in [(k, v['faults'][0]) for k, v in E['qemu']['programs'].items() if v['faults']]:
+            # each decoder offers only the programs its data-arg names (the ones already predicted there), and decodes each
+            for k in range(pg.locator('[data-widget=decoder]').count()):
+                d = pg.locator('[data-widget=decoder]').nth(k)
+                allow = (d.get_attribute('data-arg') or '').split(',')
+                offered = d.locator('select option').evaluate_all('os => os.map(o => o.textContent.trim().slice(0, 2))')
+                check(allow != [''] and sorted(set(offered)) == sorted(allow), f'{name}: decoder {k} offers {allow} (got {offered})')
+                for prog, fl in [(k2, v['faults'][0]) for k2, v in E['qemu']['programs'].items() if v['faults'] and k2[:2] in allow]:
                     d.locator('select').select_option(label=prog)
                     d.locator('.fl button.k-pc').first.click()
                     math = d.locator('.explain .math').inner_text()
@@ -553,7 +558,7 @@ def test_resume(b):
     check(pg.locator('.resume-bar').count() == 0, 'resume: a dismissed bar stays dismissed')
     # no bar when the reader arrives at a section, at the first section, or after reading to the end
     for entry, url, what in [({'id': 'cap-05', 'i': 3, 'n': 9, 'done': False}, 'temporal.html#lifetimes', 'a link to a section'),
-                             ({'id': 'lifetimes', 'i': 0, 'n': 9, 'done': False}, 'temporal.html', 'the first section'),
+                             ({'id': 'p05', 'i': 0, 'n': 9, 'done': False}, 'temporal.html', 'the first section'),
                              ({'id': 'cap-05', 'i': 3, 'n': 9, 'done': True}, 'temporal.html', 'a page read to the end')]:
         reset()
         pg.evaluate('e => localStorage.setItem("msih-resume", JSON.stringify({pages: {"temporal.html": Object.assign(e, {t: Date.now()})}}))', entry)

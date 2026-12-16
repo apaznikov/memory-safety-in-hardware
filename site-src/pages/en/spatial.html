@@ -2,7 +2,7 @@
 <span class="kicker">Chapter 1</span>
 <h1>Spatial safety: past the end</h1>
 <p class="lede">Three overflows past the end of a buffer, on the heap and on the stack: what each does on x86-64, your
-prediction, what Capstone recorded, and where its bounds come from.</p>
+prediction, what Capstone recorded, how to read its fault line, and where its bounds come from.</p>
 </header>
 
 <h2 id="p01"><span class="pnum">01</span>Heap buffer overflow</h2>
@@ -26,7 +26,26 @@ A: Nothing checks the 17th byte. The program printed <code>EDU_SURVIVED</code> a
 <h3 id="cap-01">01 · Heap overflow: the 17th byte</h3>
 <p>Step through the program. The capability <code>malloc</code> returned covers 16 bytes, and the loop's 17th store is
 the first one outside it.</p>
-<!--@widget replay 01-heap-overflow-->
+<!--@widget replay 01-heap-overflow--><p>When QEMU says <code>rs1 = x12</code> about program 01's refused <code>sb a1, 0x0(a2)</code>, <code>x12</code> is
+<code>a2</code>, the register that held the capability (<a href="intro.html#asm-primer">the register table</a> is in Chapter 0).</p>
+
+
+<h3 id="decode">Reading a fault line</h3>
+<p>Every program that Capstone stopped or refused left one fault line in the kernel log. Choose a field to take the line apart.
+Switch on the comparison to put the FPGA board's line under QEMU's; identical fields are underlined in green.</p>
+<p>The decoder adds <code>0x10000</code> because each image is linked to start there. The image's first loadable
+segment begins at that address (the first <code>LOAD</code> line of its header,
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/01-heap-overflow.symbols.txt">run log</a>),
+and the disassembly numbers its instructions from there. The kernel loads the code elsewhere, at the address in the
+fault line's <code>code=</code>. <code>pc</code> minus the start of the code is therefore the position inside the
+image, and adding <code>0x10000</code> gives the address to look up in the disassembly.</p>
+<!--@widget decoder 01-->
+<!--@ifboard--><p>On the FPGA board, <!--@val board_summary.same--> of <!--@val board_summary.total--> programs (the ten programs of
+Chapters 1 to 4 and their <!--@val fixed_summary.total--> fixed versions) ended as in QEMU, with the same exit status and,
+for every fault, the same cause, instruction offset and address. Process ids and timestamps are not compared.</p><!--@else-->
+<p class="box note"><span class="label">FPGA run pending</span> This version's programs are pre-registered for a run
+on the FPGA board; until it lands, the comparison shows QEMU only. In this tutorial's first version, every program that
+ran on both machines ended as in QEMU (<a href="v1/hardware.html">version 1</a>).</p><!--@endif-->
 
 <h3 id="bounds">Where the bounds come from</h3>
 <!--@svg bounds-sources-->
@@ -39,6 +58,13 @@ store's address was its end.</p>
 <!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 31-36 68-72 hl=70-->
 
 <h3 id="loop">The loop of program 01, three ways</h3>
+<!--@quiz q-uth-check
+Q: Program 01 writes buf[16]. Where in the compiled program is the bounds check for that store?
+- A compare-and-branch the compiler inserts before the store.
+* No separate instruction: the store itself is checked.
+- A call to a checking function before the store.
+A: The compiled loop below has three instructions: a byte store, a cursor increment and the loop branch. The check is part of <code>sb</code>, against the bounds that <code>malloc</code> put in the capability.
+<!--@end-->
 <p>Below is the loop that writes the bytes, as each compiler emitted it. On x86-64 nothing checks the store. With
 AddressSanitizer the compiler adds a check before every store. On Capstone there is no check instruction.</p>
 <!--@widget strips-->
@@ -118,25 +144,7 @@ Q: Which instruction gives <code>local</code>'s capability its bounds, and which
 A: Line 11 makes <code>a0</code> from <code>sp</code>, the stack pointer's capability, at <code>local</code>'s address. <code>mv a2, a0</code> takes that address as an integer, <code>add a1, a2, a1</code> adds the 16 that <code>a1</code> holds, and <code>shrink a0, a2, a1</code> narrows <code>a0</code> to [<code>local</code>, <code>local + 16</code>), its 16 bytes, as with <code>buf</code> in program 02. <code>stc a0, 0x0(a3)</code> stores the capability in <code>a0</code> at the address in <code>a3</code>, the way <code>sb a1, 0(a2)</code> stores <code>a1</code> at the address in <code>a2</code>. The register in parentheses gives the destination, and the one before it holds the value stored. Line 10 is the other <code>shrink</code>. It narrows <code>a3</code>, made from <code>gp</code> (<code>scc a3, gp, a0</code>), the capability for the program's global data, to <code>saved</code>: the 16 bytes that hold one capability, as with program 01's string constant. Chapter 3 comes back to this function.
 <!--@end-->
 
-<div class="box think"><span class="label">Think it through</span>
-<p>In program 02 the <code>shrink</code> comes just before <code>buf</code>'s address is handed to
-<code>strcpy</code>. Is narrowing there enough? Suppose <code>greet</code> had a second local array next to
-<code>buf</code>, and <code>greet</code>'s own code wrote past the end of <code>buf</code> into it, without calling
-anything. Would that store be refused?</p>
-<details><summary>Answer (recorded)</summary>
-<p>Yes. Program 10 is this case, and it was run. Its <code>main</code> has two local arrays and passes neither
-address to any function. Each array gets a capability narrowed to its own 16 bytes, and the store
-<code>a[distance] = 'X'</code> goes through <code>a</code>'s. <code>shrink s3, a2, a3</code> narrows <code>a</code>,
-<code>cincoffset a0, s3, a0</code> moves the cursor by <code>distance</code>, and <code>sb a1, 0x0(a0)</code>
-stores. The store was refused with cause 28 at that instruction, by the same check as program 04's on the heap
-(Chapter 2 shows the listing and the fault).</p>
-<p>The compiler therefore narrows every pointer to a local array, and every load or store base derived from one, to
-that object, whether or not the address leaves the function <span class="prov reason">reasoned</span>.</p>
-<p>Narrowing does not cover the compiler's own slots, such as saved registers and arguments passed on the stack,
-which C code cannot name. It does not cover an overflow inside one object, such as from one field of a struct into the
-next (program 08, Chapter 2). Nor does it cover hand-written assembly, which can use <code>sp</code> directly.
-Narrowing is the compiler's decision; the hardware does not require it.</p>
-</details></div>
+
 
 <h2 id="p03"><span class="pnum">03</span>Off-by-one error</h2>
 <p>The buffer is sized with <code>strlen</code>, which does not count the terminating NUL byte. Ten letters fit, and
@@ -195,7 +203,7 @@ Q: The fault line gives <code>cause=28</code>, the bounds check, and <code>addre
 - The cursor, 0x3ff7fdb040, lies outside the bounds, so nothing could be read through p.
 - The address is 16 bytes past the cursor, and no access may reach that far from its cursor.
 * The address, 0x3ff7fdb050, is where the bounds end: the first byte they leave out.
-A: QEMU's bounds cover p's 16 bytes, from 0x3ff7fdb040 up to 0x3ff7fdb050, which they exclude (Heap: malloc, above). The load's address is 0x3ff7fdb040 + 16 = 0x3ff7fdb050, the first byte past the end. Program 01's refused store went to the same address, through a capability with the same bounds. The cursor lies inside the bounds, and the program used p before the read, calling <code>memset(p, 'A', 16)</code> and printing <code>EDU_READY</code>. The distance from the cursor is allowed while the address stays inside the bounds. In program 05, QEMU's line for the refused store shows <code>imm = 16</code> from a cursor at the start of 24-byte bounds, and that store was refused by the lifetime check (cause 25), not by the bounds check.
+A: QEMU's bounds cover p's 16 bytes, from 0x3ff7fdb040 up to 0x3ff7fdb050, which they exclude (Heap: malloc, above). The load's address is 0x3ff7fdb040 + 16 = 0x3ff7fdb050, the first byte past the end. Program 01's refused store went to the same address, through a capability with the same bounds. The cursor lies inside the bounds, and the program used p before the read, calling <code>memset(p, 'A', 16)</code> and printing <code>EDU_READY</code>. The distance from the cursor is allowed while the address stays inside the bounds. 
 <!--@end-->
 <p>x86-64. The plain build ran to the end and printed <code>c=0</code>. The ASan build reported a heap-buffer-overflow READ of size 1.</p>
 <!--@excerpt runs/2026-12-15/x86-overread/volatile.plain.txt 1-3-->
@@ -221,7 +229,7 @@ and <code>c</code> is the constant 0 (<code>xor esi,esi</code>):</p>
 <!--@excerpt runs/2026-12-15/x86-overread/plain.plain.main.txt 8-11 hl=9-->
 <p>The Capstone image was built from the same <code>volatile</code> source. Its <code>main</code> loads the pointer p
 from its <code>volatile</code> slot with <code>ldc</code>, then the byte at offset 16 through p with
-<code>lb</code>. The fault's <code>pc</code> names that instruction, by the arithmetic of Reading a fault line in Chapter 0
+<code>lb</code>. The fault's <code>pc</code> names that instruction, by the arithmetic of Reading a fault line, above
 (0x3ff7fe1a4c − 0x3ff7fe0000 + 0x10000 = 0x11a4c):</p>
 <!--@excerpt runs/2026-12-15-overread/disasm/11-main.capstone.txt 59-65 hl=65-->
 <p>The runs show everything the prediction needed: the <code>EDU_READY</code> line, no <code>EDU_SURVIVED</code>

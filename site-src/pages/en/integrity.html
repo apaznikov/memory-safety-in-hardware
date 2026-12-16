@@ -49,6 +49,14 @@ rule that stops forged pointers has a price. A value that has become a number ca
 keeps pointers in integers, such as hash tables keyed by address, pointers with flags packed into their low bits and
 some allocators, must be changed to keep the pointer as a pointer. The fixed version of 09 does that.</p>
 
+<!--@quiz q-hw-cause
+Q: Programs 01, 02, 03, 04 and 10 end with cause 28, programs 05 and 06 with cause 25, and program 09 (above) with cause 24. What decides the cause?
+- Where the memory is: on the heap or on the stack.
+* Which of the processor's checks refused the access.
+- Which kind of instruction was refused: a load or a store.
+A: 02 is on the stack and 01 on the heap, and both are 28. 06's refused instruction is a load and 05's a store, and both are 25. The cause names the check. It does not tell you where the memory is or which instruction was refused, and different bugs can share one. A double free gives 25 only because <code>free</code> touches the object first (Chapter 3).
+<!--@end-->
+
 <h3 id="code-pointers">Code pointers in these programs are plain integers</h3>
 <p>Everything above concerns pointers to data. In the programs here, calls and returns use no code capabilities. The
 compiled programs save the return address with <code>sd</code>, an ordinary 8-byte store, next to the 16-byte
@@ -62,6 +70,30 @@ call through a code capability (<code>CJALR</code>) and save <code>ra</code> as 
 "inside PCC (bounds-checked on fetch)", PCC being the capability the processor fetches instructions through. If so, a
 bug that overwrote a saved return address, or a function pointer kept in memory, could send control to any instruction within PCC's bounds, but not outside them <span class="prov reason">reasoned</span>. No program
 here overwrites a code pointer, and PCC's bounds are not in the records.</p>
+
+<h2 id="ex-09">Exercises 1 and 2, continued: 09</h2>
+<p>Answer the four questions of <a href="non-linear.html#ex1">Exercise 1</a> for program 09. For 09, say what the register
+held instead of a capability.</p>
+<!--@widget decoder 09-->
+<details><summary>Answer key</summary>
+<div class="table-scroll"><table>
+<tr><th>#</th><th>Cause</th><th>Function</th><th>Access</th></tr>
+<tr><td>09</td><td><!--@val qemu.programs.09-forged-pointer.faults.0.cause-->, not a capability</td><td><code><!--@val sites.09-forged-pointer.symbol--></code></td><td>the store through the pointer rebuilt from an integer; <code>sb</code> through <code>s3</code>, <code>rs1 = <!--@val qemu.programs.09-forged-pointer.diag.0.rs1--></code></td></tr>
+</table></div>
+<p>In 09, <code>s3</code> held no capability, only the integer address. QEMU's line prints it as <code>value</code>,
+with no bounds.</p></details>
+<p>Then write your own fixed version of 09, as in <a href="temporal.html#ex2">Exercise 2</a>. A fixed 09 still changes the
+secret's first letter through a second variable, which is now a pointer instead of an integer.</p>
+<details><summary>The provided fix (spoiler)</summary>
+<!--@src 09-forged-pointer-fixed-->
+</details>
+<ol>
+<li>ASan never reported the original 09, which is legal C and correct on x86-64, so a clean ASan run says nothing
+about its fix.</li>
+<li>For 09, read your fix and check that no pointer is rebuilt from an integer. The Capstone compiler warns about
+every such conversion (the warnings are <a href="#forged">above</a>); on x86-64 nothing
+warns.</li>
+</ol>
 
 <h2 id="ex4">Exercise 4: break the detector</h2>
 <p class="ex-meta">Practises Chapters 2 to 4 · about 25 min</p>

@@ -54,15 +54,15 @@ PAGES = [  # file, nav label, chapter, title, description
      'An interactive tutorial: C memory errors run on Capstone, a RISC-V processor that checks every data pointer in hardware.'),
     ('intro.html', 'Why', '0', 'Why memory safety, and what a hardware capability is',
      'What a memory-safety error is, how often such errors are behind real attacks, the defences in use today, what a '
-     'hardware capability is, how to read the assembly and the fault lines, what ran, and the ten programs by kind of error.'),
+     'hardware capability is, how to read the assembly, what ran, and the ten programs by kind of error.'),
     ('spatial.html', 'Past the end', '1', 'Spatial safety: past the end',
      'Three overflows past the end of a buffer, on the heap and on the stack: what each does on x86-64, your prediction, '
-     'what Capstone recorded, and where its bounds come from.'),
+     'what Capstone recorded, how to read its fault line, and where its bounds come from.'),
     ('non-linear.html', 'Non-linear', '2', 'Spatial safety: non-linear and intra-object overflows',
      'An index that jumps to another heap object, a write into the next local array, and an overflow inside one struct.'),
     ('temporal.html', 'Temporal', '3', 'Temporal safety',
-     'Using memory after its lifetime has ended: what free does to every copy of a pointer, then use after free, double '
-     'free and use after return.'),
+     'Using memory after its lifetime has ended: use after free and what free does to every copy of a pointer, then '
+     'double free and use after return.'),
     ('integrity.html', 'Integrity', '4', 'Pointer integrity and type safety',
      'A legal program that rebuilds a pointer from an integer, what the tag does and does not tell apart, and the code '
      'pointers that stay plain integers in these programs.'),
@@ -108,7 +108,7 @@ MOVED = {
                       'neighbour': 'non-linear.html#cap-04', 'replay-04-overflow-into-neighbour': 'non-linear.html#replay-04-overflow-into-neighbour',
                       'uaf': 'temporal.html#cap-05', 'replay-05-use-after-free': 'temporal.html#replay-05-use-after-free',
                       'dfree': 'temporal.html#cap-06', 'replay-06-double-free': 'temporal.html#replay-06-double-free',
-                      'locals': 'non-linear.html#cap-10', 'decode': 'intro.html#decode', 'fixed': 'temporal.html#fixed',
+                      'locals': 'non-linear.html#cap-10', 'decode': 'spatial.html#decode', 'fixed': 'temporal.html#fixed',
                       'what-ran': 'intro.html#what-ran', 'run': 'labs.html#emulator', 'break-it': 'spatial.html#break-it'},
     'limits.html': {'': 'intro.html#programs', 'page-title': 'intro.html#programs', 'exact': 'spatial.html#exact',
                     'replay-03-off-by-one': 'spatial.html#replay-03-off-by-one', 'inside': 'non-linear.html#cap-08',
@@ -411,6 +411,160 @@ def chapter_refs_selftest():
     wrong = [s for lang, s in good if chapter_refs(s, lang, 'intro.html')[0]]
     if missed or wrong:
         raise BuildError(f'chapter-reference gate selftest: missed {missed}, false alarms {wrong}')
+
+
+# ---------- predict first: nothing before a program's prediction states its outcome ----------
+# The rule (the course's method; Exercise 3's fold is one instance): in reading order (the start page, then Chapters 0
+# to 5), no position before program N's prediction may state N's outcome on any machine. N's prediction is its row of
+# the grid (widget predict N); 09, which the grid leaves out, is predicted at its scene; Exercise 3's program (11) at
+# the fold that holds its records. Inside N's own section (from its heading to its prediction) the x86-64 run is the
+# given the prediction starts from, so only an ASan or Capstone outcome is a leak there.
+READING = ['index.html', 'intro.html', 'spatial.html', 'non-linear.html', 'temporal.html', 'integrity.html', 'compared.html']
+PF_PROG = re.compile(r'(?<![\w.:/#=-])(?<!that is )(0[1-9]|1[01])(?![\w.:/-])(?!\s*(?:-?bytes?|bits?|letters?|characters?|min\b|minutes|'
+                     r'байт|бит|букв|символ|мин))')
+PF_OUT = {
+    'en': re.compile(r'cause\s*=?\s*2\d|refus\w*|revoked|\bstop(?:s|ped)?\b|\blet\w*\s+(?:it|the\s+\w+)\s+through|'
+                     r'\breport(?:s|ed)?\b|\bcaught\b|\bcatch(?:es)?\b|abort\w*|\bran to the end|runs? to the end|survived|'
+                     r'EDU_SURVIVED|exit(?:ed)? with status|heap-buffer-overflow|heap-use-after-free|stack-use-after-return|'
+                     r'stack-buffer-overflow|double-free|invalid-pointer-pair|is_admin=\d|balance=\d|not\s+cover\w*|'
+                     r'\bmiss(?:es|ed)?\b', re.I),
+    'ru': re.compile(r'причин\w*\s*=?\s*2\d|cause\s*=?\s*2\d|отклон\w*|отозван\w*|пресек\w*|пресеч\w*|остановл\w*|пропуст\w*|'
+                     r'сообщ\w*|в отч[её]т\w*|аварийн\w*|дош[её]?л\w*\s+до\s+конца|EDU_SURVIVED|код\w*\s+завершени\w*|'
+                     r'heap-buffer-overflow|heap-use-after-free|stack-use-after-return|stack-buffer-overflow|double-free|'
+                     r'invalid-pointer-pair|is_admin=\d|balance=\d|не\s+охватыва\w*', re.I),
+}
+PF_X86 = {'en': re.compile(r'x86|glibc|\bgcc\b|\bclang\b|EDU_SURVIVED|exit(?:ed)? with status|printed|balance=|is_admin=', re.I),
+          'ru': re.compile(r'x86|glibc|\bgcc\b|\bclang\b|EDU_SURVIVED|код\w*\s+завершени\w*|напечата\w*|balance=|is_admin=', re.I)}
+PF_CAP = {'en': re.compile(r'Capstone|QEMU|FPGA|ASan|AddressSanitizer|cause|refus|revok|capabilit|bounds|lifetime', re.I),
+          'ru': re.compile(r'Capstone|QEMU|FPGA|ASan|AddressSanitizer|причин|cause|отклон|отозв|мандат|границ|времени жизни|время жизни', re.I)}
+FAULTING = ['01', '02', '03', '04', '05', '06', '09', '10']
+
+
+def pf_directive(kind, args):
+    """(programs, machine class) that a directive's output states an outcome of: 'x86', or 'cap' for ASan or Capstone."""
+    n = lambda s: s[:2]
+    if kind == 'widget':
+        w, a = args[0], args[1:]
+        if w in ('replay', 'emu') and a:
+            return {n(a[0])}, 'cap'
+        if w == 'decoder':
+            return (set(a[0].split(',')) if a else set(FAULTING)), 'cap'
+        if w in ('matrix', 'splice'):
+            return set(PROG_PAGE), 'cap'
+        if w == 'timeline':
+            return {'05'}, 'cap'
+        if w == 'lab':
+            return {'04'}, 'cap'
+        return set(), None
+    if kind == 'log':
+        return {n(args[1])}, ('x86' if args[0] == 'x86' else 'cap')
+    if kind == 'set':
+        return set(PROG_PAGE), 'cap'
+    if kind == 'val':
+        m = re.match(r'(qemu|board)\.programs\.(\d\d)|sites\.(\d\d)|(asan|x86)\.(\d\d)', args[0])
+        if m:
+            return {m[2] or m[3] or m[5]}, ('x86' if m[4] == 'x86' else 'cap')
+        return set(), None
+    if kind in ('excerpt', 'file'):
+        path = args[0]
+        base = path.rsplit('/', 1)[-1]
+        if 'overread' in path and ('result-lines' in base or '.asan' in base or '.plain' in base):
+            return {'11'}, 'cap'
+        m = re.match(r'(\d\d)-', base)
+        if m and re.search(r'\.fault|result-lines', base):
+            return {m[1]}, 'cap'
+        if m and 'x86-variants/out/' in path:
+            return {m[1]}, ('cap' if '.asan' in base else 'x86')
+        return set(), None
+    return set(), None
+
+
+def pf_units(text, lang):
+    """The page source as units in order: (offset, programs, class or None, what). A directive is one unit; prose is cut
+    into sentences, quiz lines and table cells. Offsets are into the source."""
+    units = []
+    blank = list(text)
+
+    def wipe(a, b, ch=' '):
+        for i in range(a, b):
+            if blank[i] != '\n':
+                blank[i] = ch
+    for m in re.finditer(r'<!--@quiz [\w-]+|<!--@end-->', text):   # a quiz's lines are prose: only its markers go
+        wipe(m.start(), m.end())
+    text_q = ''.join(blank)
+    for m in re.finditer(r'<!--@([\w-]+) ?(.*?)-->', text_q):
+        progs, cls = pf_directive(m[1], m[2].split())
+        if progs and cls:
+            units.append((m.start(), progs, cls, m[0][:70]))
+        wipe(m.start(), m.end())
+    s = ''.join(blank)
+    for m in re.finditer(r'<!--.*?-->|<[^>]+>', s, flags=re.S):   # what is left: tags and plain comments
+        block = re.match(r'</?(?:p|li|td|th|tr|div|h\d|summary|details|ol|ul|table|pre|dd|dt|header|section)\b', m[0])
+        s = s[:m.start()] + ('\n\n' if block else ' ').ljust(m.end() - m.start()) + s[m.end():]
+    # a unit of prose is a block (a paragraph, list item, cell or quiz line), not a sentence: the program a sentence
+    # is about is often named in the sentence before
+    for m in re.finditer(r'[^\n]+(?:\n(?!\s*\n|\s*[-*] |\s*[QA]: )[^\n]+)*', s):
+        sent = m[0]
+        progs = set(PF_PROG.findall(sent))
+        if not progs or not PF_OUT[lang].search(sent):
+            continue
+        cls = 'x86' if PF_X86[lang].search(sent) and not PF_CAP[lang].search(sent) else 'cap'
+        units.append((m.start(), progs, cls, ' '.join(sent.split())[:110]))
+    return sorted(units, key=lambda u: u[0])
+
+
+def predict_first(pages_src, lang):
+    """pages_src: [(file, source)] in reading order. Returns the leaks: (file, program, what)."""
+    seq, points, starts = [], {}, {}
+    for k, (f, src) in enumerate(pages_src):
+        for m in re.finditer(r'<!--@widget predict (\d\d)-', src):
+            points[m[1]] = (k, m.start())
+        m = re.search(r'<!--@widget scene 09-', src)
+        if m:
+            points.setdefault('09', (k, m.start()))
+        m = re.search(r'id="ex3"', src)
+        if m:
+            d = src.find('<details>', m.end())
+            points['11'] = (k, d)
+            starts['11'] = (k, m.start())
+        for m in re.finditer(r'id="p(\d\d)"', src):
+            starts[m[1]] = (k, m.start())
+        seq += [(k, f) + u for u in pf_units(src, lang)]
+    leaks = []
+    for k, f, off, progs, cls, what in seq:
+        for n in sorted(progs):
+            pt = points.get(n)
+            if pt is None:
+                continue
+            st = starts.get(n, pt)
+            if (k, off) < st or ((k, off) < pt and cls == 'cap'):
+                leaks.append((f, n, what))
+    missing = sorted(set(PROG_PAGE) - set(points))
+    if missing:
+        leaks.append(('-', ','.join(missing), 'no prediction point'))
+    return leaks
+
+
+def predict_first_selftest():
+    """The gate must fire on a planted leak and stay quiet on the same sentence after the prediction."""
+    head = '<h2 id="p07">07</h2>\n<p>x86-64 printed EDU_SURVIVED.</p>\n'
+    leak = [('a.html', '<p>Program 07 is not stopped on Capstone.</p>\n'),
+            ('b.html', head + '<!--@widget predict 07-use-after-return-->\n')]
+    ok = [('a.html', '<p>Nothing here.</p>\n'),
+          ('b.html', head + '<!--@widget predict 07-use-after-return-->\n<p>Program 07 is not stopped on Capstone.</p>\n')]
+    got_leak = [x for x in predict_first(leak, 'en') if x[1] == '07']
+    got_ok = [x for x in predict_first(ok, 'en') if x[1] == '07']
+    if not got_leak or got_ok:
+        raise BuildError(f'predict-first gate selftest: planted leak found {got_leak}, false alarm {got_ok}')
+
+
+def predict_first_gate(lang):
+    src = [(f, (HERE / 'pages' / lang / f).read_text(encoding='utf-8')) for f in READING]
+    leaks = predict_first(src, lang)
+    if leaks:
+        raise BuildError(f'predict first ({lang}): {len(leaks)} outcome(s) stated before the program\'s prediction:\n  '
+                         + '\n  '.join(f'{f}: {n}: {w}' for f, n, w in leaks))
+    return sum(len(pf_units(s, lang)) for _, s in src)
 
 
 def tag_html(c):
@@ -1173,10 +1327,11 @@ def build(lang, run, dev, pending=False):
     if probs:
         raise BuildError('chapter references:\n  ' + '\n  '.join(probs))
     n_stub = write_moved(out, rendered, public['pages'])
+    n_pf = predict_first_gate(lang)
     audit_output(out)
     print(f'built {len(PAGES)} pages ({lang}) from {run} into {out.relative_to(ROOT)}; machine model agrees with '
           f'{compared} recorded outcomes; chapter references: {n_ref} checked, {n_link} links to a chapter; '
-          f'{n_stub} old pages redirect {sum(len(v) for v in MOVED.values())} anchors'
+          f'{n_stub} old pages redirect {sum(len(v) for v in MOVED.values())} anchors; predict first: {n_pf} outcome statements, none before its prediction'
           + ('' if data['board'] else (' (FPGA run pending)' if pending else ' (DEV PREVIEW: no board record)')))
 
 
@@ -1370,6 +1525,7 @@ def main():
     a = ap.parse_args()
     try:
         chapter_refs_selftest()
+        predict_first_selftest()
         publish_emu()
         publish_previews()
         for lang in a.lang.split(','):

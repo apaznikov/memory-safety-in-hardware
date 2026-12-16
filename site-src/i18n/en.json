@@ -153,7 +153,7 @@
   "tl_asan_out": "reported: {k}",
   "tl_silent": "not reported",
   "dec_title": "Fault-line decoder",
-  "dec_foot": "Choose a field. The arithmetic uses only the line itself, the link address 0x10000 and the image's recorded symbol table. Register names: <a href=\"intro.html#asm-primer\">Reading the assembly</a> (Chapter 0); the link address: <a href=\"intro.html#decode\">Reading a fault line</a> (Chapter 0).",
+  "dec_foot": "Choose a field. The arithmetic uses only the line itself, the link address 0x10000 and the image's recorded symbol table. Register names: <a href=\"intro.html#asm-primer\">Reading the assembly</a> (Chapter 0); the link address: <a href=\"spatial.html#decode\">Reading a fault line</a> (Chapter 1).",
   "dec_pick": "Program",
   "dec_compare": "Compare with the FPGA",
   "dec_same": "the same on both lines",

@@ -1,31 +1,9 @@
 <header class="chapter-head">
 <span class="kicker">Chapter 3</span>
 <h1>Temporal safety</h1>
-<p class="lede">Using memory after its lifetime has ended: what <code>free</code> does to every copy of a pointer, then
-use after free, double free and use after return.</p>
+<p class="lede">Using memory after its lifetime has ended: use after free and what <code>free</code> does to every copy of a
+pointer, then double free and use after return.</p>
 </header>
-
-<h2 id="lifetimes">Lifetimes: what free does</h2>
-<!--@quiz q-uth-stale
-Q: In program 05, the stale write goes to address 0x<!--@val qemu.programs.05-use-after-free.diag.0.cursor--> + 16. Is that address inside the stale pointer's bounds?
-- No: the pointer's bounds were cleared by free.
-* Yes: a bounds check alone would allow it.
-- No: the new object is at a different address.
-A: The recorded bounds are [0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.0-->, 0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.1-->), 24 bytes, and the write is at offset 16, the balance field. It is refused with cause 25 because the lifetime ended; the bounds allow it.
-<!--@end-->
-<p>A stale pointer still has the right bounds for the old object, so bounds cannot stop a use after free. Each heap
-object therefore also has a lifetime, and every capability for it is linked to that lifetime. The C library's
-<code>free</code>, which is ordinary software, <em>revokes</em> the object, ending its lifetime. From then on the
-processor refuses every access through any capability for that object, wherever copies of it are kept, and reports
-the refusal as cause 25 (Chapter 0 shows how to read the cause). Nothing has to find the copies. Each capability
-carries a link to its object's lifetime metadata, the check on every access consults that metadata, and
-<code>free</code> marks the lifetime ended there. If the allocator hands out the same memory again, the new object
-has a new lifetime and new capabilities.</p>
-<p>This lifetime link is Capstone's own design, and the records show only its effect, the refusal. CHERI systems
-handle lifetimes differently (<a href="compared.html#cheri">Chapter 5</a>).</p>
-<!--@widget timeline-->
-
-
 
 <h2 id="p05"><span class="pnum">05</span>Use after free</h2>
 <p>The program frees alice's account, allocates bob's, then writes through a pointer to alice's account that it kept.</p>
@@ -55,11 +33,33 @@ With -fno-tree-dse the store of 1000000 (0xf4240) is there:</p>
 <!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt 36-40 hl=40--></details>
 <!--@widget scene 05-use-after-free q05-x86-->
 
-<!--@widget predict 05-use-after-free-->
+<!--@widget predict 05-use-after-free--><h3 id="lifetimes">Lifetimes: what free does</h3>
+<!--@quiz q-uth-stale
+Q: In program 05, the stale write goes to address 0x<!--@val qemu.programs.05-use-after-free.diag.0.cursor--> + 16. Is that address inside the stale pointer's bounds?
+- No: the pointer's bounds were cleared by free.
+* Yes: a bounds check alone would allow it.
+- No: the new object is at a different address.
+A: The recorded bounds are [0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.0-->, 0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.1-->), 24 bytes, and the write is at offset 16, the balance field. It is refused with cause 25 because the lifetime ended; the bounds allow it.
+<!--@end-->
+<p>A stale pointer still has the right bounds for the old object, so bounds cannot stop a use after free. Each heap
+object therefore also has a lifetime, and every capability for it is linked to that lifetime. The C library's
+<code>free</code>, which is ordinary software, <em>revokes</em> the object, ending its lifetime. From then on the
+processor refuses every access through any capability for that object, wherever copies of it are kept, and reports
+the refusal as cause 25 (Chapter 1 shows how to read the cause). Nothing has to find the copies. Each capability
+carries a link to its object's lifetime metadata, the check on every access consults that metadata, and
+<code>free</code> marks the lifetime ended there. If the allocator hands out the same memory again, the new object
+has a new lifetime and new capabilities.</p>
+<p>This lifetime link is Capstone's own design, and the records show only its effect, the refusal. CHERI systems
+handle lifetimes differently (<a href="compared.html#cheri">Chapter 5</a>).</p>
+<!--@widget timeline-->
+
+
 
 <h3 id="cap-05">05 · Use after free: right bounds, ended lifetime</h3>
 <p>The stale pointer's bounds are fine. Its lifetime has ended.</p>
-<!--@widget replay 05-use-after-free-->
+<!--@widget replay 05-use-after-free--><p>QEMU's line for the refused store shows <code>imm = 16</code> from a cursor at the start of 24-byte bounds, and that
+store was refused by the lifetime check (cause 25), not by the bounds check.</p>
+
 
 <h2 id="p06"><span class="pnum">06</span>Double free</h2>
 <p>Two parts of the program each believe they own an object, and both free it.</p>
@@ -84,7 +84,7 @@ A: glibc's allocator (2.39 here) has a cheap check for this pattern and aborts w
 
 <h3 id="cap-06">06 · Double free: caught inside free</h3>
 <p>The second <code>free</code> stops inside the C library's own code. Its first access to the object is refused
-before it has changed anything. <a href="#double-free">The next section</a> explains why a double free is caught at all.</p>
+before it has changed anything. The fault in program 06 is a load refused by the lifetime check. <a href="#double-free">The next section</a> explains why a double free is caught at all.</p>
 <!--@widget replay 06-double-free-->
 
 <h3 id="double-free">Why a double free is caught too</h3>
@@ -143,11 +143,22 @@ versions that ran to completion with no fault: <!--@val fixed_summary.qemu_ok-->
 QEMU<!--@ifboard-->, <!--@val fixed_summary.board_ok--> of <!--@val fixed_summary.total--> on the board; the grader
 checks both<!--@else-->; the FPGA run is pending<!--@endif-->.</p>
 
+<h2 id="ex1-more">Exercise 1, continued: 05 and 06</h2>
+<p>Answer the four questions of <a href="non-linear.html#ex1">Exercise 1</a> for programs 05 and 06, whose accesses
+Capstone refused in this chapter.</p>
+<!--@widget decoder 05,06-->
+<details><summary>Answer key</summary>
+<div class="table-scroll"><table>
+<tr><th>#</th><th>Cause</th><th>Function</th><th>Access</th></tr>
+<tr><td>05</td><td><!--@val qemu.programs.05-use-after-free.faults.0.cause-->, lifetime</td><td><code><!--@val sites.05-use-after-free.symbol--></code></td><td>the store <code>alias->balance = 1000000</code>; <code>sd</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.05-use-after-free.diag.0.rs1--></code></td></tr>
+<tr><td>06</td><td><!--@val qemu.programs.06-double-free.faults.0.cause-->, lifetime</td><td><code><!--@val sites.06-double-free.symbol--></code> in the C library</td><td>the one-byte load at its start, not a store; <code>lbu</code> through <code>a1</code>, <code>rs1 = <!--@val qemu.programs.06-double-free.diag.0.rs1--></code></td></tr>
+</table></div></details>
+
 <h2 id="ex2">Exercise 2: fix the bugs</h2>
-<p class="ex-meta">Practises Chapters 1 to 4 · about 20 min</p>
-<p>Write your own fixed version of each program except 04, which exists only for the comparison with ASan. Do not
-look at the provided fixes first. A fixed program keeps its purpose: 01 still fills its buffer, 02 still greets, and 09
-still changes the secret's first letter through a second variable, which is now a pointer instead of an integer. It
+<p class="ex-meta">Practises Chapters 1 to 3 · about 20 min</p>
+<p>Write your own fixed version of each program of Chapters 1 to 3 except 04, which exists only for the comparison with
+ASan; 09's comes in Chapter 4. Do not
+look at the provided fixes first. A fixed program keeps its purpose: 01 still fills its buffer and 02 still greets. It
 also prints <code>EDU_OK:&lt;name&gt;-fixed</code> and exits with status 0. Then compare your fixes with the provided
 ones.</p>
 <details><summary>The provided fixes (spoilers)</summary>
@@ -158,7 +169,7 @@ ones.</p>
 <!--@src 06-double-free-fixed-->
 <!--@src 07-use-after-return-fixed-->
 <!--@src 08-intra-object-fixed-->
-<!--@src 09-forged-pointer-fixed-->
+
 <!--@src 10-overflow-between-locals-fixed-->
 </details>
 <div class="box check"><span class="label">Checkpoint</span>
@@ -171,15 +182,12 @@ against the next bug of the same kind.</p></details></div>
 Without them, check the fixes on x86-64:</p>
 <ol>
 <li>Build each fix with <code>clang -fsanitize=address</code> and run it. ASan catches most of what a fix misses, but
-it never reported the original 08, 09 or 10, so a clean ASan run says nothing about those three fixes. 08 overflows
-inside one object, 09 is legal C and correct on x86-64, and the index in 10 jumps over the redzone into the next
+it never reported the original 08 or 10, so a clean ASan run says nothing about those two fixes. 08 overflows inside
+one object, and the index in 10 jumps over the redzone into the next
 array.</li>
 <li>For 08, print <code>is_admin</code> after the copy and check that it stays 0 with a name longer than the field.
 Ubuntu's gcc with its default <code>_FORTIFY_SOURCE</code> aborted the original 08 (Chapter 2). It checks this one
 call in your fix too, but not stores in general.</li>
-<li>For 09, read your fix and check that no pointer is rebuilt from an integer. The Capstone compiler warns about
-every such conversion (the warnings are in <a href="integrity.html#forged">Chapter 4</a>); on x86-64 nothing
-warns.</li>
 <li>For 10, read your fix too. Every store into <code>b</code> must go through <code>b</code>, and every index into
 <code>a</code> must stay below 16.</li>
 </ol>
