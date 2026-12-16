@@ -20,7 +20,7 @@
 <header class="top"><div class="bar">
 <a class="brand" href="index.html" aria-label="Безопасность памяти с аппаратными мандатами"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти с аппаратными мандатами</span></a>
 <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Главы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>Ошибки<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Устройство<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Capstone<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>Пределы<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>ASan<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Упражнения<span class="done" aria-hidden="true"></span></a><a href="machine.html" data-page="machine.html">Лабораторные<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html" aria-current="page">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
+<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="spatial.html" data-page="spatial.html"><span class="n">1</span>За концом<span class="done" aria-hidden="true"></span></a><a href="non-linear.html" data-page="non-linear.html"><span class="n">2</span>Нелинейные<span class="done" aria-hidden="true"></span></a><a href="temporal.html" data-page="temporal.html"><span class="n">3</span>Временная<span class="done" aria-hidden="true"></span></a><a href="integrity.html" data-page="integrity.html"><span class="n">4</span>Целостность<span class="done" aria-hidden="true"></span></a><a href="compared.html" data-page="compared.html"><span class="n">5</span>Сравнение<span class="done" aria-hidden="true"></span></a><a href="labs.html" data-page="labs.html">Лабораторные<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html" aria-current="page">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
 <div class="tools">
 <nav class="lang-slot" aria-label="Language · Язык"><a href="../instructors.html" lang="en" hreflang="en" title="English" aria-label="English">EN</a><a href="../ru/instructors.html" lang="ru" hreflang="ru" title="Русский" aria-label="Русский" aria-current="true">RU</a></nav>
 <button class="icon-btn theme-btn" type="button" aria-label="Тёмная тема" title="Переключить светлую или тёмную тему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -41,33 +41,33 @@
 <h2 id="plans">Планы занятий</h2>
 <div class="table-scroll"><table class="plan">
 <tr><th>План</th><th>Часть</th><th>Время</th><th>Цели</th></tr>
-<tr><td rowspan="7">Одно занятие, 50 минут</td><td>До занятия: прочитать главы 0 и 1 и заполнить сетку прогнозов</td><td>чтение</td><td>5</td></tr>
-<tr><td>Глава 2, главное: схема <a class="gl" href="glossary.html#capability">мандата</a>, <a class="gl" href="glossary.html#bounds">границы</a> от <code lang="en">malloc</code> в 01, листинг с <code lang="en">shrink</code> в 02, виджет <a class="gl" href="glossary.html#lifetime">времени жизни</a> для 05</td><td>10 мин</td><td>2, 3</td></tr>
-<tr><td>Глава 3: разборы 01, 04, 05; совместная расшифровка <a class="gl" href="glossary.html#fault-line">строки исключения</a> 01</td><td>15 мин</td><td>1, 4</td></tr>
-<tr><td>Глава 4: обсуждение одного ограничения (07 или 08)</td><td>10 мин</td><td>6</td></tr>
-<tr><td>Глава 5: программа <a class="prog-ref" href="bugs.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a> на стенде границ; сводная таблица, которая оценивает прогнозы</td><td>10 мин</td><td>5</td></tr>
+<tr><td rowspan="6">Одно занятие, 50 минут</td><td>До занятия: прочитать главу 0 и прогон каждой программы на x86-64 в главах 1–4, заполнив её строку сетки прогнозов</td><td>чтение</td><td>5</td></tr>
+<tr><td>Главы 0 и 1: схема <a class="gl" href="glossary.html#capability">мандата</a>, <a class="gl" href="glossary.html#bounds">границы</a> от <code lang="en">malloc</code> в 01, листинг с <code lang="en">shrink</code> в 02; разбор 01 и совместная расшифровка его <a class="gl" href="glossary.html#fault-line">строки исключения</a></td><td>15 мин</td><td>2, 3, 4</td></tr>
+<tr><td>Главы 2 и 3: разборы 04 и 05, виджет <a class="gl" href="glossary.html#lifetime">времени жизни</a> для 05; обсуждение одного ограничения: 08 (глава 2) или 07 (глава 3)</td><td>20 мин</td><td>1, 2, 6</td></tr>
+<tr><td>Глава 5: программа <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a> на стенде границ; сводная таблица, которая оценивает прогнозы</td><td>10 мин</td><td>5</td></tr>
 <tr><td>Запас на вопросы</td><td>5 мин</td><td></td></tr>
-<tr><td>Домашнее задание: <a href="machine.html">мандатная машина</a>, задачи 1–4; упражнения 3 и 4</td><td>дома</td><td>5, 6</td></tr>
+<tr><td>Домашнее задание: <a href="labs.html#lab1">мандатная машина</a>, задачи 1–4; упражнения 3 и 4</td><td>дома</td><td>5, 6</td></tr>
 <tr><td rowspan="7">Два занятия по 50 минут</td><td>До занятия 1: прочитать главу 0</td><td>чтение</td><td></td></tr>
-<tr><td>Занятие 1: глава 1, ошибки на x86-64, в конце — сетка прогнозов</td><td>20 мин</td><td>5</td></tr>
-<tr><td>Занятие 1: глава 2 (границы, <code lang="en">shrink</code>, <a class="gl" href="glossary.html#revoke">отзыв</a>)</td><td>30 мин</td><td>2, 3</td></tr>
-<tr><td>Занятие 2: глава 3 и декодер</td><td>15 мин</td><td>1, 4</td></tr>
-<tr><td>Занятие 2: главы 4 и 5, в этом порядке</td><td>25 мин</td><td>5, 6</td></tr>
+<tr><td>Занятие 1: глава 1, программы <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a>–03 на x86-64 с прогнозами, границы и <code lang="en">shrink</code>, расшифровка строки исключения 01</td><td>25 мин</td><td>2, 3, 4, 5</td></tr>
+<tr><td>Занятие 1: глава 2, программы <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a>, <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a> и <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a> с прогнозами и записями прогонов на Capstone</td><td>25 мин</td><td>1, 5, 6</td></tr>
+<tr><td>Занятие 2: глава 3, программы <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Использование после освобождения">05</a>–07 с прогнозами и <a class="gl" href="glossary.html#revoke">отзыв</a></td><td>15 мин</td><td>1, 2, 6</td></tr>
+<tr><td>Занятие 2: глава 4 (09), затем глава 5</td><td>25 мин</td><td>1, 5, 6</td></tr>
 <tr><td>Занятие 2: упражнение 5 в парах</td><td>10 мин</td><td>7</td></tr>
-<tr><td>Домашнее задание: <a href="machine.html">мандатная машина</a>, задачи 1–4; упражнения 1, 3 и 4</td><td>дома</td><td>1, 4, 5, 6</td></tr>
+<tr><td>Домашнее задание: <a href="labs.html#lab1">мандатная машина</a>, задачи 1–4; упражнения 1, 3 и 4</td><td>дома</td><td>1, 4, 5, 6</td></tr>
 </table></div>
-<p>Время указано для занятия. Главы 0 и 1 длинные, в них листинг каждой программы и несколько вопросов, поэтому при
-плане с одним занятием студентам нужно полчаса или больше, чтобы прочитать их заранее. Устанавливать ничего не нужно, потому что
+<p>Время указано для занятия. Глава 0 и части глав 1–4 о x86-64 длинные, в них листинг каждой программы и несколько
+вопросов, поэтому при плане с одним занятием студентам нужно полчаса или больше, чтобы прочитать их заранее. Устанавливать ничего не нужно, потому что
 весь вывод программ взят из записанных прогонов, а все виджеты работают в браузере.</p>
 <p>Что нужно знать заранее: указатели в C, <code lang="en">malloc</code> и <code lang="en">free</code>, <a class="gl" href="glossary.html#stack-frame">кадры стека</a>, шестнадцатеричную
 арифметику и соглашение о том, что код завершения 139 значит «завершена сигналом 11, SIGSEGV». Знание ассемблера
-поможет, но не обязательно; для немногих листингов в главе 2 есть короткая памятка.</p>
+поможет, но не обязательно; для немногих листингов в главе 0 есть короткая памятка.</p>
 
 <h2 id="answers">Ответы</h2>
-<p>После ответа на вопрос появляется объяснение. У каждого контрольного вопроса, у блоков «Подумайте» в главах 1, 2 и 5, у упражнений 1, 3, 4 и 5, у контрольного вопроса упражнения 2 и у четырёх задач мандатной машины есть свёрнутый
+<p>После ответа на вопрос появляется объяснение. У каждого контрольного вопроса, у блоков «Подумайте» в главах 2 и 5, у упражнений 1, 3, 4 и 5, у контрольного вопроса упражнения 2 и у четырёх задач мандатной машины есть свёрнутый
 ответ на самой странице. Ниже добавлено, какие ответы засчитывать в открытых упражнениях.</p>
 <ul>
-<li><b>«Подумайте» в главах 1, 2 и 5.</b> Свёрнутых ответов под блоками в <a href="bugs.html#predict">главе 1</a>, <a href="under-the-hood.html#stack-bounds">главе 2</a> и <a href="asan.html#side-by-side">главе 5</a> достаточно.</li>
+<li><b>«Подумайте» в главах 2 и 5.</b> Свёрнутых ответов под блоками в <a href="non-linear.html#cap-08">главе 2</a> после программы <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a> и в главе 5, в разделах <a href="compared.html#predict">«Ваш
+прогноз»</a> и <a href="compared.html#side-by-side">«Сравнение»</a>, достаточно.</li>
 <li><b>Упражнение 3.</b> Все ответы под упражнением подтверждены протоколами: x86-64 с ASan и без него, Capstone в <a class="gl" href="glossary.html#qemu">QEMU</a> и на <a class="gl" href="glossary.html#fpga">FPGA-плате</a>. На Capstone загрузка <code lang="en">lb a1, 0x10(a0)</code> отклонена с причиной 28 по адресу начало p +
 16 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15-overread/BOARD-RUN.md">протокол</a>).
 Хороший ответ называет правило для каждой машины и то, что должен показать прогон, в том числе загрузку в дизассемблированном коде, ведь список вызовов не покажет, что чтение сохранилось. Два вопроса под упражнением идут после
@@ -80,7 +80,7 @@
 <li>чтение повторно выданного блока до записи в него; на Capstone оно возвращает данные предыдущего владельца, только
 если аллокатор не очищает освобождённую память; протоколы не показывают, очищает ли он её;</li>
 <li>аргументированный случай вроде записи в запас округлённых вверх границ, какой бывает в <a class="gl" href="glossary.html#cheri">CHERI</a>
-(<a href="limits.html#cheri">глава 4</a>), если студент отмечает, что запас не достаёт ни до какого другого объекта.</li>
+(<a href="compared.html#cheri">глава 5</a>), если студент отмечает, что запас не достаёт ни до какого другого объекта.</li>
 </ul>
 Разобранный ответ на странице помечен как <span class="prov reason">вывод</span>.</li>
 </ul>
@@ -97,29 +97,30 @@
 вызывает <code lang="en">main</code>, и определите цель каждого вызова, а не считайте инструкции вызова. Если это загрузка или
 запись, найдите эту инструкцию в дизассемблированном коде: список вызовов её не покажет. С вызовами это случалось у нас четыре раза: в первом прогоне 05 и 06 потеряли <code lang="en">malloc</code> или <code lang="en">free</code>, во втором 03 и 08
 потеряли <code lang="en">strcpy</code>. Пропадают и загрузки с записями. Упражнение 3 показывает чтение, которое удалил
-компилятор, а gcc из Ubuntu с <code lang="en">-O2</code> напечатал для программы <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a> <code lang="en">balance=0</code>, но <code lang="en">balance=1000000</code> с выключенным удалением «мёртвых» записей (протоколы <code lang="en">05-use-after-free.gcc</code> и <code lang="en">.gcc-no-dse</code> в <code lang="en">runs/2026-12-15/x86-variants/</code>). В образе 07, который запускался на Capstone,
+компилятор, а gcc из Ubuntu с <code lang="en">-O2</code> напечатал для программы <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Использование после освобождения">05</a> <code lang="en">balance=0</code>, но <code lang="en">balance=1000000</code> с выключенным удалением «мёртвых» записей (протоколы <code lang="en">05-use-after-free.gcc</code> и <code lang="en">.gcc-no-dse</code> в <code lang="en">runs/2026-12-15/x86-variants/</code>). В образе 07, который запускался на Capstone,
 запись через устаревший указатель есть (<code lang="en">runs/2026-12-15/disasm/07-main.capstone.txt</code>).</li>
-<li>«Здесь остановлена» не значит «пресекается любая ошибка работы с памятью». Глава 4, где студенты узнают, чего
-мандаты не охватывают, обязательна.</li>
-<li>Причина называет проверку, а не ошибку. Студенты часто считают, что причина 28 означает «переполнение <a class="gl" href="glossary.html#heap">кучи</a>», но программа <a class="prog-ref" href="bugs.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a> — переполнение буфера на стеке, а программа <a class="prog-ref" href="bugs.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a> попадает в действительную память, и у обеих 28.</li>
-<li>Студенты могут считать, что границы всегда точные. Что показывают протоколы, сказано в <a href="limits.html#exact">главе 4</a>, а чем отличаются
-сжатые границы CHERI — в разделе <a href="limits.html#cheri">«Capstone и CHERI»</a>.</li>
+<li>«Здесь остановлена» не значит «пресекается любая ошибка работы с памятью». Разделы, где студенты узнают, чего
+мандаты не охватывают, в главах 2–5 обязательны.</li>
+<li>Причина называет проверку, а не ошибку. Студенты часто считают, что причина 28 означает «переполнение <a class="gl" href="glossary.html#heap">кучи</a>», но программа <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a> — переполнение буфера на стеке, а программа <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a> попадает в действительную память, и у обеих 28.</li>
+<li>Студенты могут считать, что границы всегда точные. Что показывают протоколы, сказано в <a href="spatial.html#exact">главе 1</a>, а чем отличаются
+сжатые границы CHERI — в разделе <a href="compared.html#cheri">«Capstone и CHERI»</a>.</li>
 </ul>
 
 <h2 id="numbers">Старые номера программ</h2>
-<p>Программы пронумерованы в том порядке, в каком их разбирает глава 1. Старые номера стоят в первой версии учебника,
+<p>Номера программ — те, что вкомпилированы в их записанные образы. Старые номера стоят в первой версии учебника,
 в протоколах <code lang="en">runs/2026-12-09</code>, <code lang="en">runs/2026-12-10</code> и <code lang="en">runs/2026-12-14</code> и во всём, что
 написано до 16 декабря 2026 года, включая отзывы читателей. Протоколы в <code lang="en">runs/2026-12-15</code> и эта версия
 используют новые:</p>
 <div class="table-scroll"><table><tr><th>было</th><th>стало</th><th>программа</th></tr><tr><td>01</td><td>01</td><td>Переполнение буфера в куче</td></tr><tr><td>04</td><td>02</td><td>Переполнение буфера на стеке</td></tr><tr><td>06</td><td>03</td><td>Ошибка на единицу</td></tr><tr><td>05</td><td>04</td><td>Нелинейное переполнение в другой объект в куче</td></tr><tr><td>02</td><td>05</td><td>Использование после освобождения</td></tr><tr><td>03</td><td>06</td><td>Двойное освобождение</td></tr><tr><td>09</td><td>07</td><td>Использование после возврата</td></tr><tr><td>07</td><td>08</td><td>Переполнение внутри объекта</td></tr><tr><td>08</td><td>09</td><td>Указатель, восстановленный из целого числа</td></tr><tr><td>—</td><td>10</td><td>Нелинейное переполнение в другой локальный массив (новая)</td></tr></table></div>
 
 <h2 id="questions">Вопросы студентов</h2>
-<details><summary>Аварийное завершение лучше повреждения памяти?</summary><p>Для безопасности — да; подробнее в разделе <a href="limits.html#crash">«Остановлено — ещё не значит безопасно»</a> главы 4.</p></details>
-<details><summary>Чего это стоит?</summary><p>Измеренные затраты ASan на одной машине приведены в <a href="asan.html#cost">главе 5</a>, а источники затрат Capstone перечислены в <a href="limits.html#cost">главе 4</a>.</p></details>
+<details><summary>Аварийное завершение лучше повреждения памяти?</summary><p>Для безопасности — да; подробнее в разделе <a href="compared.html#crash">«Остановлено — ещё не значит безопасно»</a> главы 5.</p></details>
+<details><summary>Чего это стоит?</summary><p>Измеренные затраты ASan на одной машине приведены в <a href="compared.html#cost">главе 5</a>, а там же перечислены
+<a href="compared.html#capstone-cost">источники затрат Capstone</a>.</p></details>
 <details><summary>Работает ли существующий код на C без изменений?</summary><p>Учебник не может на это ответить:
 десять маленьких программ ничего не доказывают о реальных кодовых базах. Он показывает один приём, который перестаёт
-работать, — хранение указателей в целых числах (программа <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>), — и то, что компилятор о нём предупреждает.</p></details>
-<details><summary>Может ли атакующий подделать мандат?</summary><p>Из обычных данных — нет. Программа <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a> показывает,
+работать, — хранение указателей в целых числах (программа <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>), — и то, что компилятор о нём предупреждает.</p></details>
+<details><summary>Может ли атакующий подделать мандат?</summary><p>Из обычных данных — нет. Программа <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a> показывает,
 что число с правильным адресом отклоняется. Открытое описание архитектуры
 (<a href="https://github.com/project-starch/capstone-spec">спецификация Capstone-RISC-V</a>) утверждает, что память
 помнит, в каких ячейках лежат мандаты, а в каких обычные данные, и путать их нельзя, так что записью байтов мандат не создать. Кроме того, по замыслу архитектуры пользовательский код может получить мандат только из другого мандата,
@@ -157,7 +158,7 @@ ASAN_OPTIONS=detect_leaks=0 ./01-heap-overflow.asan; echo "exit status $?"</pre>
 отозван, 24 — не мандат); <code lang="en">pc</code> — отклонённая инструкция; <code lang="en">address</code> — куда она пыталась
 обратиться; <code lang="en">code=start-end</code> — куда загружена программа.</li>
 <li><b>От pc к функции</b>: pc − начало кода + 0x10000, затем найти результат декодером (упражнение 1) или в таблице символов программы (<code lang="en">runs/2026-12-15/disasm/</code>).</li>
-<li><b>Разобранный пример</b> (программа <a class="prog-ref" href="bugs.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a>, QEMU): <code lang="en">cause=28
+<li><b>Разобранный пример</b> (программа <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a>, QEMU): <code lang="en">cause=28
 pc=0x3ff7fe1a44 address=0x3ff7fdb050
 … code=0x3ff7fe0000-0x3ff7fec000</code>.
 Причина 28 — выход за границы. 0x3ff7fe1a44 −
@@ -171,7 +172,7 @@ x12</code> (<code lang="en">a2</code>), границы
 x18–x27 = s2–s11, x28–x31 = t3–t6.</li>
 <li><b>Код завершения 139</b> = завершена сигналом SIGSEGV (128 + 11).</li>
 <li><b>Эти мандаты не ловят</b>: переполнение внутри одного объекта и указатель на кадр функции, которая уже вернула
-управление; см. главу 4. На x86-64 первое в программе <a class="prog-ref" href="bugs.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a> пресёк <code lang="en">_FORTIFY_SOURCE</code>, включённый в gcc по умолчанию, а о втором сообщил ASan с параметрами по умолчанию.</li>
+управление; см. главы 2 и 3. На x86-64 первое в программе <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a> пресёк <code lang="en">_FORTIFY_SOURCE</code>, включённый в gcc по умолчанию, а о втором сообщил ASan с параметрами по умолчанию.</li>
 </ul></div>
 
 <h2 id="about">Об этом материале</h2>
@@ -185,7 +186,7 @@ x18–x27 = s2–s11, x28–x31 = t3–t6.</li>
 протокол FPGA-платы хоть в одной программе расходится с протоколом QEMU (код завершения, а для исключения — причина,
 смещение инструкции или адрес). Проходы рецензирования и то, что они изменили, записаны в папке <code lang="en">audit/</code>
 репозитория. Этот перевод на русский сделан с помощью тех же инструментов; программы и протоколы не переводились.</p>
-<p>Так же проверяется эмулятор из главы 3. При каждой сборке он запускает каждый образ с записанными аргументами (без
+<p>Так же проверяется эмулятор из лабораторной работы 2. При каждой сборке он запускает каждый образ с записанными аргументами (без
 аргументов) и должен строка в строку воспроизвести протокол QEMU: строки <code lang="en">EDU_</code>, диагностику QEMU
 <code lang="en">[CAPSTONE]</code>, код завершения и строку исключения. Три копии эмулятора, в каждой из которых выключена одна
 проверка (границ, времени жизни, тега), обязаны это сравнение провалить; так проверяется, что сломанную проверку
@@ -200,7 +201,7 @@ NUS за предоставленный к ним доступ.</p>
 Computing, NUS for enabling access to them.</p>
 <p>Лицензия: текст и схемы — <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, код — MIT.</p>
 
-<nav class="pager" aria-label="Предыдущая и следующая страницы"><a class="prev" href="machine.html"><small>Назад</small>Лабораторные работы</a><a class="next" href="glossary.html"><small>Далее</small>Глоссарий</a></nav>
+<nav class="pager" aria-label="Предыдущая и следующая страницы"><a class="prev" href="labs.html"><small>Назад</small>Лабораторные работы</a><a class="next" href="glossary.html"><small>Далее</small>Глоссарий</a></nav>
 </div></main>
 <footer><div class="wrap">
 <p>Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing, NUS за доступ к ним по образовательным грантам.</p>

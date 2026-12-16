@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лабораторные работы · Безопасность памяти с аппаратными мандатами</title>
+<meta name="description" content="Три лабораторные: модель трёх машин, записанные образы в эмуляторе в браузере и настоящий набор инструментов на QEMU или FPGA-плате.">
+<meta property="og:title" content="Лабораторные работы · Безопасность памяти с аппаратными мандатами">
+<meta property="og:description" content="Три лабораторные: модель трёх машин, записанные образы в эмуляторе в браузере и настоящий набор инструментов на QEMU или FPGA-плате.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
+<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/labs.html">
+<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/labs.html">
+<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/labs.html">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preload" href="fonts/plex-sans-var-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body data-page="labs.html">
+<a class="skip" href="#page-title">Перейти к содержанию</a>
+<header class="top"><div class="bar">
+<a class="brand" href="index.html" aria-label="Безопасность памяти с аппаратными мандатами"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти с аппаратными мандатами</span></a>
+<button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Главы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="spatial.html" data-page="spatial.html"><span class="n">1</span>За концом<span class="done" aria-hidden="true"></span></a><a href="non-linear.html" data-page="non-linear.html"><span class="n">2</span>Нелинейные<span class="done" aria-hidden="true"></span></a><a href="temporal.html" data-page="temporal.html"><span class="n">3</span>Временная<span class="done" aria-hidden="true"></span></a><a href="integrity.html" data-page="integrity.html"><span class="n">4</span>Целостность<span class="done" aria-hidden="true"></span></a><a href="compared.html" data-page="compared.html"><span class="n">5</span>Сравнение<span class="done" aria-hidden="true"></span></a><a href="labs.html" data-page="labs.html" aria-current="page">Лабораторные<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
+<div class="tools">
+<nav class="lang-slot" aria-label="Language · Язык"><a href="../labs.html" lang="en" hreflang="en" title="English" aria-label="English">EN</a><a href="../ru/labs.html" lang="ru" hreflang="ru" title="Русский" aria-label="Русский" aria-current="true">RU</a></nav>
+<button class="icon-btn theme-btn" type="button" aria-label="Тёмная тема" title="Переключить светлую или тёмную тему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div></div><div class="progress-line" aria-hidden="true"></div></header>
+<main id="main"><div class="page">
+<nav class="toc" aria-label="На этой странице"><details open><summary>На этой странице</summary><ol><li class="l2"><a href="#lab1">Лабораторная 1: мандатная машина (модель)</a></li><li class="l3"><a href="#what">Что моделирует машина</a></li><li class="l3"><a href="#run">Запустите программу</a></li><li class="l3"><a href="#language">Язык</a></li><li class="l3"><a href="#try">Попробуйте</a></li><li class="l2"><a href="#lab2">Лабораторная 2: эмулятор в браузере (записанные образы)</a></li><li class="l3"><a href="#emulator">Эмулятор в браузере: запустите записанные программы</a></li><li class="l2"><a href="#lab3">Лабораторная 3: на QEMU или на FPGA-плате</a></li></ol></details></nav><header class="chapter-head">
+<span class="kicker">Лабораторные</span>
+<h1 id="page-title" tabindex="-1">Лабораторные работы</h1>
+<p class="lede">Три лабораторные работы — от модели, которую можно свободно менять, до настоящего
+процессора. Выполняйте их после глав и упражнений.</p>
+<div class="table-scroll"><table class="labs">
+<thead><tr><th>Работа</th><th>Что запускается</th><th>Уровень</th><th>Время</th></tr></thead>
+<tbody>
+<tr><td><a href="#lab1">1 · Мандатная машина</a></td><td>Модель трёх машин — на десяти программах или на вашем
+коде</td><td>начальный</td><td>около 20 мин</td></tr>
+<tr><td><a href="#lab2">2 · Эмулятор в браузере</a></td><td>Записанные образы программ, с вашими
+аргументами</td><td>средний</td><td>около 30 мин</td></tr>
+<tr><td><a href="#lab3">3 · QEMU или FPGA-плата</a></td><td>Те же образы на настоящем наборе инструментов и оборудовании</td><td>продвинутый</td><td>несколько часов</td></tr>
+</tbody></table></div>
+</header>
+
+<h2 id="lab1">Лабораторная 1: мандатная машина (модель)</h2>
+<p>До сих пор каждый результат в этом учебнике брался из записанного прогона. В этой работе вы выбираете одну из десяти программ или пишете свою и проходите её по шагам сразу на трёх машинах. Машины — небольшие прозрачные модели,
+и в разделах ниже сказано, что знает каждая из них. Настоящие образы программ запускаются в <a href="#lab2">лабораторной 2</a>.</p>
+
+<h3 id="what">Что моделирует машина</h3>
+<p>Программа здесь — несколько строк на небольшом C-подобном языке, на котором можно выделить объект, взять
+указатель, вычислить с ним адрес, загрузить или записать через него, освободить объект, вызвать функцию и вернуться из неё. Каждая строка выполняется на трёх моделях. Каждая модель хранит память побайтно и следует короткому списку правил, и каждое
+правило взято из протокола:</p>
+<ul>
+<li><b>Capstone</b> проверяет каждое обращение к памяти по <a class="gl" href="glossary.html#capability">мандату</a>, через который оно идёт: его <a class="gl" href="glossary.html#tag">тег</a>, его <a class="gl" href="glossary.html#bounds">границы</a> и <a class="gl" href="glossary.html#lifetime">время жизни</a> его объекта.</li>
+<li><b>x86-64 + <a class="gl" href="glossary.html#asan">AddressSanitizer</a></b> проверяет каждое обращение по <a class="gl" href="glossary.html#shadow">теневой памяти</a>: <a class="gl" href="glossary.html#redzone">красные зоны</a> вокруг объектов и освобождённая память, которую держат в <a class="gl" href="glossary.html#quarantine">карантине</a>.</li>
+<li><b>x86-64</b> не проверяет ни загрузок, ни записей; <a class="gl" href="glossary.html#glibc">glibc</a> проверяет часть своих служебных данных в <code lang="en">malloc</code> и <code lang="en">free</code>.</li>
+</ul>
+<p>Если программа выходит за эти правила, например освобождает указатель на середину объекта или пишет далеко за пределы нарисованной памяти, машина отвечает «вне модели» и ничего не угадывает.</p>
+<details><summary>Правила модели и протоколы, на которых они основаны</summary>
+<p>Протоколы указаны в скобках. Те, что названы по имени файла, лежат в <a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs/2026-12-15/x86-variants">x86-variants</a>;
+прогоны <code lang="en">machine.*</code> там — это версии на C собственных программ модели.</p>
+<ul>
+<li><b>Capstone.</b> Каждый указатель на данные — мандат (capability): курсор (адрес), границы [base, end), права, тег
+и связь со временем жизни объекта. <code lang="en">malloc</code> возвращает мандат с границами запрошенного размера (программы <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a> и <a class="prog-ref" href="spatial.html#p03" title="03-off-by-one · Ошибка на единицу">03</a>:
+границы в 16 и 10 байт). Компилятор сужает мандат локального массива до границ массива, в том числе для собственных
+загрузок и записей функции (глава 2; в программе <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a> отклонена запись в самой функции <code lang="en">main</code>).
+<code lang="en">free</code> сначала читает объект, а затем завершает его время жизни, и это отзывает все копии его мандата;
+следующее обращение к памяти или повторный <code lang="en">free</code> отклоняется с причиной 25 (программы <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Использование после освобождения">05</a> и <a class="prog-ref" href="temporal.html#p06" title="06-double-free · Двойное освобождение">06</a>). Обращение
+за границами отклоняется с причиной 28 (с 01 по 04 и 10); у указателя, сделанного из целого числа, нет тега, и обращение через него отклоняется с причиной 24 (09). Два вида обращений не отклоняются. После возврата из функции ничего
+не отзывается (07), и границы охватывают весь объект, без деления на поля (08). Блоки и массивы расположены так: два блока по 16 байт лежат
+на расстоянии 32 байт друг от друга (04), два локальных массива по 16 байт — вплотную (10), а освобождённый блок снова
+выдаётся для того же размера (05).</li>
+<li><b>x86-64 + AddressSanitizer.</b> Теневая память помечает каждый байт как доступный или нет. Перед каждым блоком в <a class="gl" href="glossary.html#heap">куче</a> — красная зона в 16 байт, и байты после его конца до следующей границы в 16 байт тоже помечены недоступными
+(ошибка 03 попадает в отчёт на байте 10). Поэтому два блока по <i>n</i> байт лежат на расстоянии 16 + <i>n</i>,
+округлённом вверх до 16, то есть 32 байта для блоков по 16 байт (04) и 48 или 64 для блоков до 48 байт
+(<code lang="en">machine.heap-pair</code>). У блоков больше 48 байт красные зоны шире (с <code lang="en">machine.heap-pair.49</code> по <code lang="en">.128</code>), а блоки разных классов размеров (от 1 до 16, от 17 до 32, от 33 до 48 байт) лежат в разных
+областях (<code lang="en">machine.heap-mixed</code>: блок в 16 и блок в 32 байта). Поэтому модель знает расположение, только пока все блоки одного класса, и отвечает «вне модели», когда от него зависит обращение или расстояние. В модели освобождённые блоки остаются в карантине и больше не выдаются, поэтому использование после освобождения попадает в отчёт (05, где новый объект
+оказывается в другом месте), и двойное освобождение тоже (06). После <code lang="en">free</code> помеченные недоступными байты в конце последних 16 байт блока тоже считаются освобождённой памятью (<code lang="en">machine.uaf-granule</code>:
+<code lang="en">heap-use-after-free</code>). Локальные массивы лежат по возрастанию адресов в порядке объявления, каждый в ячейке
+из 16 байт для массива до 4 байт, из 32 — до 16 байт и из <i>n</i> + 32, округлённого вверх до 16, для массивов
+больше (10: <code lang="en">a[32]</code>; <code lang="en">machine.stack-pair</code>). Каждый кадр начинается с красной зоны в 32 байта.
+Запись прямо перед первым массивом попадает в отчёт как <code lang="en">stack-buffer-underflow</code>
+(<code lang="en">machine.stack-underflow</code>), а запись в красную зону после массива — как <code lang="en">stack-buffer-overflow</code>
+(<code lang="en">machine.stack-between</code>). С <code lang="en">detect_stack_use_after_return</code>, который в записанных прогонах был
+включён, кадр функции, которая уже вернула управление, остаётся помеченным недоступным (07). Красных зон внутри объекта
+нет (08), а индекс, который перепрыгивает красную зону и попадает в другой живой объект, в отчёт не попадает (04 и 10).</li>
+<li><b>x86-64.</b> Ни загрузки, ни записи не проверяются, и запись попадает в то, что лежит по адресу.
+<code lang="en">malloc</code> округляет небольшой запрос до 24 доступных байт и кладёт перед каждым блоком 8-байтовое поле
+размера, поэтому два блока <code lang="en">malloc(16)</code> лежат на расстоянии 32 байт друг от друга
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/out/usable-size.clang.txt">usable-size</a>;
+для других размеров — <code lang="en">machine.heap-pair</code>). Запись <code lang="en">'X'</code> в поле размера следующего блока приводит
+к аварийному завершению при более позднем <code lang="en">free</code> этого блока (прогоны с <code lang="en">04-gap.a24</code> по <code lang="en">a31</code>); запись того же значения, что уже там лежит, ничего не меняет (<code lang="en">machine.size-same</code>). Любое
+другое значение там — вне модели. Как и запись за последним блоком, где glibc хранит размер остатка кучи
+(<code lang="en">machine.top-size</code>: следующий <code lang="en">malloc</code> аварийно завершает программу), и запись в ссылку и ключ,
+которые glibc пишет в первые 16 байт освобождённого блока (<code lang="en">machine.tcache-link</code>). Освобождённый блок снова
+выдаётся для того же размера, последний освобождённый — первым (05; <code lang="en">machine.reuse-order</code>).
+<code lang="en">free</code> аварийно завершает программу с кодом 134, если блок ещё лежит в кэше освобождённых блоков glibc (06),
+но не тогда, когда память в промежутке успели выдать снова; в этом случае освобождается новый объект
+(<code lang="en">double-free.1</code> и <code lang="en">.2</code>). В кэше помещается 7 блоков одного размера, и следующий
+<code lang="en">free</code> этого размера — вне модели (<code lang="en">double-free.3</code>: glibc аварийно завершила программу в другой своей процедуре, <code lang="en">malloc_consolidate</code>). Два локальных массива по 16 байт лежат на расстоянии 32 байт друг от друга (10).</li>
+</ul>
+<p>Собственные решения модели, которых не показывает ни один протокол:</p>
+<ul>
+<li>расстояние между массивами или блоками тех размеров, которых нет в программах, на x86-64 и на Capstone: протоколы
+дают его для 16-байтовых массивов программы <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a> и 16-байтовых блоков программы <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a> (а на x86-64 — ещё и для
+программ-двойников на C в <code lang="en">machine.stack-pair.*.clang</code>, которые располагают другие размеры не так, как
+модель); от него не зависит вердикт для записи, попадающей в первый байт соседа;</li>
+<li>16 байт в верхней части каждого кадра на x86-64 и Capstone, а на x86-64 ещё и 16 байт под каждым локальным
+массивом (такой промежуток записан в программе <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a>; массивы других размеров и другой код располагаются иначе),
+обозначают то, что хранит там компилятор (сохранённые регистры, <a class="gl" href="glossary.html#return-address">адрес возврата</a>), и модель не говорит, к чему приведёт
+их перезапись;</li>
+<li>кадры ASan после возврата никогда не используются повторно, а расположение кадров разных вызовов под ASan друг
+относительно друга — вне модели;</li>
+<li>выданный снова блок сохраняет байты, которые оставил в нём освобождённый объект (на x86-64 — кроме 16 байт,
+записанных glibc), и их чтение считается ошибкой, которую не остановили; что оставляет там <a class="gl" href="glossary.html#allocator">аллокатор</a> Capstone, не показывает ни один протокол;</li>
+<li>если на Capstone не проходят сразу несколько проверок, первым проверяется тег, затем время жизни, затем
+границы.</li>
+</ul>
+<p>Что не моделируется:</p>
+<ul>
+<li>кэши, время и ядро;</li>
+<li>библиотека C, кроме <code lang="en">malloc</code>, <code lang="en">free</code> и побайтного <code lang="en">strcpy</code>;</li>
+<li>расположение объектов в настоящих аллокаторах сверх перечисленных правил (на x86-64 и Capstone объекты любого
+размера лежат в одной последовательности);</li>
+<li>проверки glibc своих списков, кроме перечисленных;</li>
+<li>собственные решения компилятора, например удалённая запись или проверяющая версия <code lang="en">strcpy</code>;</li>
+<li>текст не в ASCII и целые числа больше 2<sup>53</sup> − 1.</li>
+</ul>
+<p>Адреса — модельные, а не записанные.</p>
+</details>
+
+<h3 id="run">Запустите программу</h3>
+<p>Выберите программу и проходите её по шагам кнопками или клавишами со стрелками. Каждая полоса показывает одну
+машину: её память, по байту в клетке, и её переменные. На Capstone скобка над клетками обозначает мандат указателя, с которым работает текущая строка, а клетка с красным крестом — отклонённое обращение к памяти. Всё, что показывает
+машина, помечено <span class="prov model">модель</span>. Для программ учебника таблица в конце ставит рядом с вердиктом
+модели результат из <span class="prov rec">протокола</span>. Последняя программа, которую вы запустили или набрали,
+хранится только в этом браузере.</p>
+<div class="w wide" data-widget="machine" data-arg=""><div class="fallback"><p class="noscript-note">Мандатной машине нужен JavaScript. Без него — вердикт модели для каждой из десяти программ; все они совпадают с записанными прогонами.</p><div class="table-scroll"><table class="matrix"><tr><th>Программа</th><th>x86-64</th><th>x86-64 + ASan</th><th>Capstone</th></tr><tr><td class="prog">01-heap-overflow</td><td>не остановлена</td><td>в отчёте: heap-buffer-overflow</td><td>остановлена, причина 28</td></tr><tr><td class="prog">02-stack-overflow</td><td>не остановлена</td><td>в отчёте: stack-buffer-overflow</td><td>остановлена, причина 28</td></tr><tr><td class="prog">03-off-by-one</td><td>не остановлена</td><td>в отчёте: heap-buffer-overflow</td><td>остановлена, причина 28</td></tr><tr><td class="prog">04-overflow-into-neighbour</td><td>не остановлена</td><td>не остановлена</td><td>остановлена, причина 28</td></tr><tr><td class="prog">05-use-after-free</td><td>не остановлена</td><td>в отчёте: heap-use-after-free</td><td>остановлена, причина 25</td></tr><tr><td class="prog">06-double-free</td><td>аварийно завершена glibc</td><td>в отчёте: attempting double-free</td><td>остановлена, причина 25</td></tr><tr><td class="prog">07-use-after-return</td><td>не остановлена</td><td>в отчёте: stack-use-after-return</td><td>не остановлена</td></tr><tr><td class="prog">08-intra-object</td><td>не остановлена</td><td>не остановлена</td><td>не остановлена</td></tr><tr><td class="prog">09-forged-pointer</td><td>работает: в C это допустимо</td><td>работает: в C это допустимо</td><td>отклонено: причина 24</td></tr><tr><td class="prog">10-overflow-between-locals</td><td>не остановлена</td><td>не остановлена</td><td>остановлена, причина 28</td></tr></table></div></div></div>
+
+<h3 id="language">Язык</h3>
+<p>Пишите одну инструкцию в строке, в ASCII; комментарий начинается с <code lang="en">//</code> и может содержать любые буквы.
+Точка с запятой в конце, <code lang="en">volatile</code>, <code lang="en">const</code> и тип перед новой переменной
+(<code lang="en">char *p = …</code>) допускаются и ни на что не влияют, кроме беззнакового типа (<code lang="en">size_t</code>,
+<code lang="en">unsigned long</code> или <code lang="en">uintptr_t</code>): с ним <code lang="en">print</code> печатает число так же, как
+<code lang="en">%zu</code> в C. Целые числа — от −(2<sup>53</sup> − 1) до 2<sup>53</sup> − 1.</p>
+<div class="table-scroll"><table>
+<tr><th>Инструкция</th><th>Что делает</th></tr>
+<tr><td><code lang="en">p = malloc(16)</code></td><td>объект в куче на 16 байт (от 1 до 128)</td></tr>
+<tr><td><code lang="en">struct user { char name[8]; int is_admin; }</code><br><code lang="en">u = malloc(sizeof(struct user))</code></td><td>тип-структура с полями <code lang="en">char</code>, <code lang="en">char[N]</code>, <code lang="en">int</code> или <code lang="en">long</code> и объект этого типа в куче</td></tr>
+<tr><td><code lang="en">char a[16]</code></td><td>локальный массив — в <code lang="en">main</code> или в том вызове, внутри которого он написан</td></tr>
+<tr><td><code lang="en">call f {</code> … <code lang="en">}</code></td><td>вызов: строки внутри выполняются в <a class="gl" href="glossary.html#stack-frame">кадре стека</a> <code lang="en">f</code>; <code lang="en">}</code> — возврат, на нём массивы вызова перестают существовать</td></tr>
+<tr><td><code lang="en">q = p</code>, <code lang="en">q = p + 4</code>, <code lang="en">d = (size_t)(b - a)</code></td><td>копия, арифметика указателей (отдельно никогда не проверяется), расстояние между двумя указателями</td></tr>
+<tr><td><code lang="en">n = (long)p</code>, <code lang="en">q = (char *)n</code></td><td>указатель, превращённый в целое число, и целое число, превращённое в указатель</td></tr>
+<tr><td><code lang="en">p[i] = 'X'</code>, <code lang="en">x = p[i]</code></td><td>однобайтовая запись и загрузка; индекс — число или целая переменная, может быть отрицательным</td></tr>
+<tr><td><code lang="en">u-&gt;is_admin = 0</code>, <code lang="en">x = u-&gt;is_admin</code></td><td>запись и загрузка поля (всех его байт)</td></tr>
+<tr><td><code lang="en">strcpy(p, "text")</code>, <code lang="en">strcpy(u-&gt;name, "text")</code></td><td>текст и завершающий его NUL, записанные по одному байту (только ASCII)</td></tr>
+<tr><td><code lang="en">for (i = 0; i &lt; 17; i++) p[i] = 'A'</code></td><td>цикл однобайтовых записей</td></tr>
+<tr><td><code lang="en">free(p)</code></td><td>освобождает объект, на начало которого указывает <code lang="en">p</code></td></tr>
+<tr><td><code lang="en">print(p)</code>, <code lang="en">print(u-&gt;is_admin)</code>, <code lang="en">print(b[0])</code>, <code lang="en">print(d)</code></td><td>печатает строку (загружая её побайтно), поле, байт или число</td></tr>
+</table></div>
+
+<h3 id="try">Попробуйте</h3>
+<div class="box try"><span class="label">Задача 1</span>
+<p>Исправьте программу <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Использование после освобождения">05</a> как можно меньшим изменением, чтобы все три машины дошли до конца и ничего не пошло не так.</p>
+<details><summary>Ответ</summary>
+<p>Ошибка — запись через устаревший указатель, поэтому пишите через живой. Замените
+<code lang="en">alias-&gt;balance = 1000000</code> на <code lang="en">b-&gt;balance = 1000000</code>, и все три машины закончат с вердиктом «дошла до конца» и напечатают 1000000. Перенести <code lang="en">free(a)</code> ниже записи тоже безопасно. Тогда
+запись меняет счёт alice, пока он ещё существует, а баланс bob остаётся 0.</p></details></div>
+
+<div class="box try"><span class="label">Задача 2</span>
+<p>Найдите обращение к памяти, которое Capstone отклоняет, а ASan не замечает (не из программ учебника).</p>
+<details><summary>Ответ</summary>
+<p>Перепрыгните красную зону и попадите в другой живой объект. С тремя блоками по 16 байт <code lang="en">a</code>,
+<code lang="en">b</code> и <code lang="en">c</code> запись <code lang="en">a[64] = 'X'</code> под ASan и на обычной x86-64 попадает в <code lang="en">c[0]</code>, и ни та, ни другая её не замечает. Capstone отклоняет её с причиной 28, потому что мандат
+<code lang="en">a</code> охватывает 16 байт. Это ответ модели, а не прогон; он следует из правил, подтверждённых прогонами программ <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a> и <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a>, только прыжок длиннее. Так же сработает любой индекс, который попадает внутрь другого живого
+объекта.</p></details></div>
+
+<div class="box try"><span class="label">Задача 3</span>
+<p>Теперь наоборот: обращение к памяти, о котором ASan сообщает, а Capstone его пропускает.</p>
+<details><summary>Ответ</summary>
+<p>Использование после возврата, как в программе <a class="prog-ref" href="temporal.html#p07" title="07-use-after-return · Использование после возврата">07</a>:</p>
+<pre lang="en" class="src"><code lang="en">call f {
+  char buf[16]
+  p = buf
+}
+p[0] = 'X'</code></pre>
+<p>В отчёте ASan — <code lang="en">stack-use-after-return</code>. На Capstone мандат <code lang="en">buf</code> после возврата остаётся
+действительным, и запись проходит. Переполнение внутри структуры, как в 08, не пресекает ни одна из двух
+машин.</p></details></div>
+
+<div class="box try"><span class="label">Задача 4</span>
+<p>Сломайте одно из допущений модели. Снимите флажок «Компилятор Capstone сужает локальные массивы» и снова
+запустите программы <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a> и <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a>. Какие вердикты меняются и почему?</p>
+<details><summary>Ответ</summary>
+<p>Capstone больше не останавливает ни одну из них, и таблица отмечает обе как расходящиеся с протоколом. Без сужения
+указатель на локальный массив — это мандат указателя стека, который охватывает весь стек, поэтому <code lang="en">a[d]</code> в программе <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a> достаёт до <code lang="en">b</code>, а копирование в 02 уходит в остальную часть кадра <span class="prov reason">вывод</span>. Все
+записанные образы собраны с включённым сужением (<code lang="en">shrink</code> перед каждым буфером на стеке в листингах главы 1). Вердикты обеих машин x86-64 не меняются.</p></details></div>
+
+<h2 id="lab2">Лабораторная 2: эмулятор в браузере (записанные образы)</h2>
+<p>В этой работе образы программ, которые выполнялись на <a class="gl" href="glossary.html#fpga">FPGA-плате</a>, запускаются в эмуляторе процессора Capstone в вашем браузере. Что моделирует эмулятор, сказано
+<a href="#emulator">в разделе ниже</a>. Программы <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a> и <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a> принимают аргумент: сколько байт записать и какое имя
+скопировать.</p>
+
+<h3 id="emulator">Эмулятор в браузере: запустите записанные программы</h3>
+<p>Панель ниже запускает образы программ, которые выполнялись на плате, в эмуляторе в вашем браузере. Запустите
+программу как в протоколе или дайте программе <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a> другое число байт, а 02 другое имя, и посмотрите, что сделают с этим
+проверки. У результатов эмулятора своя пометка, ЭМУЛЯЦИЯ: их вычисляет ваш браузер, а не копирует из протокола. При каждой
+сборке сайта эмулятор сверяется с протоколами <a class="gl" href="glossary.html#qemu">QEMU</a>.</p>
+<p>Проверки и номера причин взяты из <a href="https://github.com/project-starch/capstone-spec">открытого описания набора команд Capstone</a>, а то, чего
+там нет, например инструкции аллокатора для времени жизни, эмулятор берёт из модели в QEMU, на которой выполнялись
+записанные программы (подробности — в разделе <a href="instructors.html#about">«Об этом материале»</a>).</p>
+<p>Эмулятор не моделирует время выполнения и всё, чего не делает ни один записанный прогон, например другой
+системный вызов или другое исключение; тогда прогон останавливается с сообщением, а не с догадкой. В его <a class="gl" href="glossary.html#fault-line">строке
+исключения</a> нет номера процесса и метки времени, потому что в браузере не работает никакое ядро.</p>
+
+<ol>
+<li>Запустите 01 с 16, затем с 17. Какое число отклонено и где отклонённый адрес относительно границ мандата?</li>
+<li>Запустите 02 с именем из 15 букв, затем из 16 и из 23. Какие имена отклонены? Сравните отклонённые адреса.</li>
+<li>Запустите 05 и её исправленную версию, затем 06. Какая проверка отклоняет 05 и 06 и где останавливается 06?</li>
+</ol>
+<div class="w wide" data-widget="emu" data-arg=""><div class="fallback"><p class="noscript-note">Эмулятор запускает записанные образы программ в вашем браузере: ему нужен JavaScript и страница, открытая по http(s).</p></div></div>
+<details><summary>Ответы</summary>
+<ol>
+<li>17 отклонено с причиной 28; с 16 программа доходит до конца. Отклонённый адрес — конец границ, первый байт, который
+мандат не охватывает, потому что <code lang="en">malloc(16)</code> дал границы в 16 байт.</li>
+<li>Имя из 15 букв проходит, потому что вместе с завершающим NUL оно заполняет 16-байтовый буфер. Имена из 16 и 23
+букв отклонены с причиной 28 по одному и тому же адресу, первому байту за буфером: копирование останавливается на первом байте за границами, какой бы длины ни было имя. Вводите оба имени. Если оставить поле пустым, 02 запустится
+как в протоколе, со встроенным именем из 23 букв и без аргумента, и буфер вместе с отклонённым адресом окажется на 32 байта выше: аргументы сдвигают стек.</li>
+<li>Обе отклонены с причиной 25 — проверкой времени жизни; исправленная 05 доходит до конца. 06 останавливается внутри
+<code lang="en">free</code>, в начале блока, который она освобождает второй раз (ту же строку разбирает упражнение 1).</li>
+</ol></details>
+
+<h2 id="lab3">Лабораторная 3: на QEMU или на FPGA-плате</h2>
+<p>Всё, что показывает учебник, выполнялось в QEMU и на процессоре Capstone, реализованном на FPGA-плате. Чтобы
+запустить это самостоятельно, нужны:</p>
+<ul>
+<li>набор инструментов Capstone LLVM, <a href="https://github.com/project-starch/llvm-capstone/tree/29027126">project-starch/llvm-capstone</a>, на том коммите, которым
+скомпилированы программы;</li>
+<li>репозиторий учебника: исходные тексты на C в <code lang="en">programs/</code>, записанные образы в <code lang="en">runs/2026-12-15/images/</code> с контрольными суммами, а также скрипт запуска и ожидаемые результаты каждого
+прогона (<code lang="en">runs/2026-12-15/PREREG.md</code>, <code lang="en">BOARD-RUN.md</code>);</li>
+<li>сборка QEMU для Capstone или доступ к FPGA-плате с Capstone. Сборка QEMU будет опубликована вместе со статьёй, которая
+её описывает; до тех пор, а также за доступом к плате обращайтесь к автору учебника.</li>
+</ul>
+<ol>
+<li>Проверьте, что ваша установка воспроизводит протоколы. Запустите Linux, <a class="gl" href="glossary.html#control">контрольную программу</a>, затем десять
+программ и проверьте вывод программой <code lang="en">grader/grade.py</code> по файлу <code lang="en">runs/2026-12-15/expected.tsv</code>
+(проверяющая программа описана в <a href="compared.html#ex5">упражнении 5</a>).</li>
+<li>Измените программу, например число байт в 01 или размеры полей в 08.</li>
+<li>Сделайте прогноз и только потом запустите программу.</li>
+</ol>
+
+<div class="box note"><span class="label">Для желающих: как читать консоль платы</span>
+<p>Вы встретите это, когда будете сами читать протокол с платы. На FPGA-плате ядро пишет в тот же последовательный порт, что и программы, поэтому строка ядра может оказаться посреди строки программы. Программа при
+этом печатает свою строку полностью, перемешиваются лишь два потока в порту. Проверяющая программа распутывает их
+одним правилом. Текст ядра, начинающийся посреди строки, отбрасывается, а исключения читаются из строк <code lang="en">EDU_FAULT</code>, которые печатает сам скрипт.</p>
+<details><summary>Показать консоль платы</summary>
+<div class="w wide" data-widget="splice" data-arg=""><div class="fallback"><pre lang="en" class="log">EDU_BEGIN:01-heap-overflow
+[   33.752106] capstone: 01-heap-overflo[64] enters 0x3ff7fe0000, table 0x81c51000
+EDU_READY:01-heap-overflow writi[   33.797020] capstone: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=64 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000
+ng 17 bytes into a 16-byte buffer
+Segmentation fault
+EDU_EXIT:01-heap-overflow:139
+EDU_FAULT:01-heap-overflow: [   33.797020] capstone: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=64 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</pre></div></div>
+</details>
+</div>
+
+<nav class="pager" aria-label="Предыдущая и следующая страницы"><a class="prev" href="compared.html"><small>Назад</small>Сравнение: ASan, CHERI и цена</a><a class="next" href="instructors.html"><small>Далее</small>Для преподавателей</a></nav>
+</div></main>
+<footer><div class="wrap">
+<p>Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing, NUS за доступ к ним по образовательным грантам.</p>
+<p lang="en">This material was developed with the help of AI tools (Claude); we thank the NUS School of Computing for access to them through its educational grants.</p>
+<p>Все программы, протоколы и инструменты, стоящие за этими страницами, лежат в <a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Вывод программ скопирован из записанных прогонов, а не набран вручную.
+На этих страницах префикс журнала ядра показан как <code lang="en">capstone:</code>, префикс скрипта запуска
+<code lang="en">EDU_FAULT:&lt;program&gt;:</code> убран из строк исключений, его строки <code lang="en">EDU_EXIT:&lt;program&gt;:N</code>
+показаны как <code lang="en">exit status N</code>, а строки <code lang="en">EDU_BEGIN</code> опущены; отчёты ASan сокращены: идентификаторы процессов и локальные пути заменены. Программы, исходные тексты и протоколы приведены в оригинале, на английском.
+<a href="../index.html">Английская версия</a> — основная. <a href="../v1/index.html">Первая версия этого учебника</a> сохранена без изменений.
+Текст и схемы: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; код: MIT
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">лицензия</a>).</p>
+<p class="more">Другие курсы: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/">GPU изнутри</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/ru/">Компиляция нейросетей</a> · <a href="https://apaznikov.github.io/#teaching">все курсы</a>. <a href="https://apaznikov.github.io/">Сайт автора</a>.</p>
+</div></footer>
+<div class="tip" hidden role="tooltip"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

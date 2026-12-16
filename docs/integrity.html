@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pointer integrity and type safety · Memory Safety with Hardware Capabilities</title>
+<meta name="description" content="A legal program that rebuilds a pointer from an integer, what the tag does and does not tell apart, and the code pointers that stay plain integers in these programs.">
+<meta property="og:title" content="Pointer integrity and type safety · Memory Safety with Hardware Capabilities">
+<meta property="og:description" content="A legal program that rebuilds a pointer from an integer, what the tag does and does not tell apart, and the code pointers that stay plain integers in these programs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
+<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/integrity.html">
+<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/integrity.html">
+<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/integrity.html">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body data-page="integrity.html">
+<a class="skip" href="#page-title">Skip to the content</a>
+<header class="top"><div class="bar">
+<a class="brand" href="index.html" aria-label="Memory Safety with Hardware Capabilities"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Memory Safety with Hardware Capabilities</span></a>
+<button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Chapters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="chapters" id="chapters" aria-label="Chapters"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Why<span class="done" aria-hidden="true"></span></a><a href="spatial.html" data-page="spatial.html"><span class="n">1</span>Past the end<span class="done" aria-hidden="true"></span></a><a href="non-linear.html" data-page="non-linear.html"><span class="n">2</span>Non-linear<span class="done" aria-hidden="true"></span></a><a href="temporal.html" data-page="temporal.html"><span class="n">3</span>Temporal<span class="done" aria-hidden="true"></span></a><a href="integrity.html" data-page="integrity.html" aria-current="page"><span class="n">4</span>Integrity<span class="done" aria-hidden="true"></span></a><a href="compared.html" data-page="compared.html"><span class="n">5</span>Compared<span class="done" aria-hidden="true"></span></a><a href="labs.html" data-page="labs.html">Labs<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Instructors<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Glossary<span class="done" aria-hidden="true"></span></a></nav>
+<div class="tools">
+<nav class="lang-slot" aria-label="Language · Язык"><a href="integrity.html" lang="en" hreflang="en" title="English" aria-label="English" aria-current="true">EN</a><a href="ru/integrity.html" lang="ru" hreflang="ru" title="Русский" aria-label="Русский">RU</a></nav>
+<button class="icon-btn theme-btn" type="button" aria-label="Dark theme" title="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div></div><div class="progress-line" aria-hidden="true"></div></header>
+<main id="main"><div class="page">
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol><li class="l2"><a href="#p09">09 · A pointer rebuilt from an integer</a></li><li class="l2"><a href="#integrity">Pointer integrity</a></li><li class="l3"><a href="#forged">09 · On Capstone</a></li><li class="l3"><a href="#code-pointers">Code pointers in these programs are plain integers</a></li><li class="l2"><a href="#ex-09">Exercises 1 and 2, continued: 09</a></li><li class="l2"><a href="#ex4">Exercise 4: break the detector</a></li></ol></details></nav><header class="chapter-head">
+<span class="kicker">Chapter 4</span>
+<h1 id="page-title" tabindex="-1">Pointer integrity and type safety</h1>
+<p class="lede">A legal program that rebuilds a pointer from an integer, what the <a class="gl" href="glossary.html#tag">tag</a> does and does not tell apart, and
+the code pointers that stay plain integers in these programs. The chapter is shorter than the others, because only one
+program tests this rule.</p>
+</header>
+
+<p>Program <a class="prog-ref" href="#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> is legal C.</p>
+
+<h2 id="p09"><span class="pnum">09</span>A pointer rebuilt from an integer <span class="tag legal">legal C</span></h2>
+<p>The program turns a pointer into a plain integer and back, then writes through the result into the object it came
+from. This is legal C, and code that keeps pointers in integers is common. An attacker who can write a number into
+memory does the same, making up an address and using it. The question for this program is whether the machine lets
+a number act as a pointer.</p>
+<div class="code-title"><span>programs/09-forged-pointer.c</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/09-forged-pointer.c" aria-label="source: programs/09-forged-pointer.c">source</a></div><pre class="src" lang="en" data-src="09-forged-pointer"><code><span class="ln" data-ln="1" style="--i:0"><span class="tok-c">/* 09: a forged pointer. The program turns a pointer into a plain integer and</span></span><span class="ln" data-ln="2" style="--i:1"><span class="tok-c"><span class="in"> </span>* back, then writes through it. The integer has the right address, but an</span></span><span class="ln" data-ln="3" style="--i:1"><span class="tok-c"><span class="in"> </span>* <button type="button" class="hid-cmt" data-group="09-forged-pointer-0" data-kind="grid" data-prog="09-forged-pointer" data-orig="integer is not a capability." title="This comment gives away the answer to a question on this page (or to the prediction grid below). It appears when you answer; choose it to show it now. The full file is behind the &quot;source&quot; link." style="font:inherit;font-style:italic;color:var(--muted);background:var(--panel-2);border:1px dashed var(--cell-line);border-radius:4px;padding:0 5px;cursor:pointer">comment hidden until you predict · show</button> */</span></span><span class="ln" data-ln="4" style="--i:0"><span class="tok-p">#include &lt;stdint.h&gt;</span></span><span class="ln" data-ln="5" style="--i:0"><span class="tok-p">#include &lt;stdio.h&gt;</span></span><span class="ln" data-ln="6" style="--i:0"><span class="tok-p">#include &lt;stdlib.h&gt;</span></span><span class="ln" data-ln="7" style="--i:0"><span class="tok-p">#include &lt;string.h&gt;</span></span><span class="ln" data-ln="8" style="--i:0"> </span><span class="ln" data-ln="9" style="--i:0"><span class="tok-k">int</span> <span class="tok-f">main</span>(<span class="tok-k">void</span>) {</span><span class="ln" data-ln="10" style="--i:2"><span class="in">  </span><span class="tok-k">char</span> *secret = <span class="tok-f">malloc</span>(<span class="tok-n">16</span>);</span><span class="ln" data-ln="11" style="--i:2"><span class="in">  </span><span class="tok-k">if</span> (!secret)</span><span class="ln" data-ln="12" style="--i:4"><span class="in">    </span><span class="tok-k">return</span> <span class="tok-n">1</span>;</span><span class="ln" data-ln="13" style="--i:2"><span class="in">  </span><span class="tok-f">strcpy</span>(secret, <span class="tok-s">"secret"</span>);</span><span class="ln" data-ln="14" style="--i:2"><span class="in">  </span><span class="tok-c">/* just the address, as a number */</span></span><span class="ln" data-ln="15" style="--i:2"><span class="in">  </span><span class="tok-k">volatile</span> <span class="tok-k">uintptr_t</span> addr = (<span class="tok-k">uintptr_t</span>)secret;</span><span class="ln" data-ln="16" style="--i:2"><span class="in">  </span><span class="tok-c">/* a pointer made from the number */</span></span><span class="ln hl" data-ln="17" style="--i:2"><span class="in">  </span><span class="tok-k">char</span> *forged = (<span class="tok-k">char</span> *)addr;</span><span class="ln" data-ln="18" style="--i:2"><span class="in">  </span><span class="tok-f">printf</span>(<span class="tok-s">"EDU_READY:09-forged-pointer writing through a pointer rebuilt from "</span></span><span class="ln" data-ln="19" style="--i:9"><span class="in">         </span><span class="tok-s">"an integer\n"</span>);</span><span class="ln" data-ln="20" style="--i:2"><span class="in">  </span><span class="tok-f">fflush</span>(stdout);</span><span class="ln hl" data-ln="21" style="--i:2"><span class="in">  </span>*(<span class="tok-k">volatile</span> <span class="tok-k">char</span> *)forged = <span class="tok-s">'X'</span>; <span class="tok-c">/* use the forged pointer */</span></span><span class="ln" data-ln="22" style="--i:2"><span class="in">  </span><span class="tok-f">printf</span>(<span class="tok-s">"EDU_SURVIVED:09-forged-pointer secret is now \"%s\"\n"</span>, secret);</span><span class="ln" data-ln="23" style="--i:2"><span class="in">  </span><span class="tok-f">free</span>(secret);</span><span class="ln" data-ln="24" style="--i:2"><span class="in">  </span><span class="tok-k">return</span> <span class="tok-n">0</span>;</span><span class="ln" data-ln="25" style="--i:0">}</span></code></pre>
+<details><summary>The recorded x86-64 run</summary><div class="code-title"><span>x86-64, no sanitizer</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-plain/09-forged-pointer.txt" aria-label="run log: runs/2026-12-15/x86-plain/09-forged-pointer.txt">run log</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:09-forged-pointer writing through a pointer rebuilt from an integer</span>
+<span class="k-edu">EDU_SURVIVED:09-forged-pointer secret is now &quot;Xecret&quot;</span>
+<span class="k-ok">exit status 0</span></pre></details>
+<div class="w wide" data-widget="scene" data-arg="09-forged-pointer"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
+<div class="w wide" data-widget="predict" data-arg="09-forged-pointer"><div class="fallback"><p class="noscript-note">The prediction grid needs JavaScript. The recorded results are in Chapter 5.</p></div></div>
+<div class="pgate" data-prog="09-forged-pointer" data-first><p>The other nine programs rest on the rule program <a class="prog-ref" href="#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> tests, that on Capstone a pointer has to come from a pointer. The source's comment, "an integer is not a <a class="gl" href="glossary.html#capability">capability</a>", describes this toolchain, where <code>uintptr_t</code> is a plain integer. Chapter 5 shows a C dialect where it is not.</p></div>
+<h2 id="integrity">Pointer integrity</h2>
+<div class="pgate" data-prog="09-forged-pointer"><p><a class="gl" href="glossary.html#bounds">Bounds</a> and <a class="gl" href="glossary.html#lifetime">lifetimes</a> limit where a pointer may reach. Pointer integrity is a separate rule: a value can be used as
+a pointer only if it was derived from another pointer, and never if it was rebuilt from an integer or from bytes
+written as data. On Capstone the tag enforces this rule (<a href="intro.html#capability">Chapter 0</a>). The
+public ISA reference says that each memory location holds either an integer or a capability and that the two may not
+be confused. This is a narrow kind of type safety. The hardware tells a capability from data, but it does not tell one
+C type from another. To the hardware, program <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Intra-object overflow">08</a>'s <code>name</code> field and its <code>is_admin</code> flag are both
+plain bytes, and reading one struct as another of the same size passes every check, as long as neither
+has a pointer where the other has data <span class="prov reason">reasoned</span>.</p></div>
+<h3 id="forged">09 · On Capstone</h3>
+<div class="pgate" data-prog="09-forged-pointer"><p class="was-title"><b>Legal C that Capstone refuses <span class="tag legal">compatibility</span></b></p>
+<p>Program <a class="prog-ref" href="#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> is legal C. The C standard promises that a valid pointer converted to <code>uintptr_t</code> and back
+compares equal to the original (<a href="https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf">C11 draft
+N1570</a>, §7.20.1.4, which states it for pointers to <code>void</code> and makes the type optional). On x86-64 the
+round trip gives a pointer that works as before. This Capstone toolchain defines <code>uintptr_t</code> as a 64-bit
+integer, narrower than a capability, and the compiler warns "cast to smaller integer type". The round trip keeps the
+address and loses the bounds and the tag. What it loses is the pointer's <em><a class="gl" href="glossary.html#provenance">provenance</a></em>: the allocation the
+pointer was derived from, and with it the bounds and permissions it may use. A capability carries its provenance; an
+integer does not. The run did not test whether the result still compares equal. It shows that the result can no
+longer access memory, because the processor refused to use it as a pointer:</p>
+<div class="w wide" id="replay-09-forged-pointer" data-widget="replay" data-arg="09-forged-pointer"><div class="fallback"><div class="code-title"><span>Capstone, <a class="gl" href="glossary.html#qemu">QEMU</a></span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/qemu.result-lines.txt" aria-label="run log: runs/2026-12-15/qemu.result-lines.txt">run log</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:09-forged-pointer writing through a pointer rebuilt from an integer</span>
+<span class="k-diag">[CAPSTONE] Cap mem access requires capability: pc = 3ff7fe1a68, rs1 = x19, imm = 0, value = 3ff7fdb040, value_hi = 0</span>
+exit status 139
+<span class="k-fault">[    2.824225] capstone: fault cause=24 pc=0x3ff7fe1a68 address=0x3ff7fdb040 pid=96 comm=09-forged-point ra=0x3ff7fe1a60 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div></div>
+<p>Cause 24 means the value is not a capability. The compiler
+saw this coming and warned three times, the last time in Capstone's own words:</p>
+<div class="code-title"><span>runs/2026-12-15/compile-warnings.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/compile-warnings.txt#L1" aria-label="run log: runs/2026-12-15/compile-warnings.txt">run log</a></div><pre class="src excerpt" lang="en"><code><span class="ln num" data-n="1">09-forged-pointer.c:15:29: warning: cast to smaller integer type 'uintptr_t' (aka 'unsigned long') from 'char *' [-Wpointer-to-int-cast]</span><span class="ln num" data-n="2">09-forged-pointer.c:17:18: warning: cast to 'char *' from smaller integer type 'uintptr_t' (aka 'unsigned long') [-Wint-to-pointer-cast]</span><span class="ln num" data-n="3">09-forged-pointer.c:17:18: warning: casting a value of type 'uintptr_t' (aka 'unsigned long') to 'char *' does not restore capability provenance on Capstone: the result is untagged and faults when dereferenced [-Wcapstone-pointer-roundtrip]</span></code></pre>
+<p>The refusal comes from this toolchain's C dialect. Capabilities as such do not require it, and another dialect
+keeps the capability in <code>uintptr_t</code> (see <a href="compared.html#cheri">Capstone and CHERI</a> in Chapter 5). On this toolchain, the
+rule that stops forged pointers has a price. A value that has become a number cannot become a pointer again. Code that
+keeps pointers in integers, such as hash tables keyed by address, pointers with flags packed into their low bits and
+some <a class="gl" href="glossary.html#allocator">allocators</a>, must be changed to keep the pointer as a pointer. The fixed version of 09 does that.</p>
+
+<div class="box check quiz" data-quiz="q-hw-cause"><span class="label">Predict</span><div class="q">Programs <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Heap buffer overflow">01</a>, <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Stack buffer overflow">02</a>, <a class="prog-ref" href="spatial.html#p03" title="03-off-by-one · Off-by-one error">03</a>, <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Non-linear overflow into another heap object">04</a> and <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Non-linear overflow into another local array">10</a> end with cause 28, programs <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a> and <a class="prog-ref" href="temporal.html#p06" title="06-double-free · Double free">06</a> with cause 25, and program <a class="prog-ref" href="#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> (above) with cause 24. What decides the cause?</div><div class="opts" role="group" aria-label="Your prediction"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>Where the memory is: on the heap or on the stack.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">B</span><span>Which of the processor's checks refused the access.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">C</span><span>Which kind of instruction was refused: a load or a store.</span></button></div><details class="fallback"><summary>Answer</summary><p><b>B.</b> 02 is on the stack and 01 on the <a class="gl" href="glossary.html#heap">heap</a>, and both are 28. 06's refused instruction is a load and 05's a store, and both are 25. The cause names the check. It does not tell you where the memory is or which instruction was refused, and different bugs can share one. A double free gives 25 only because <code>free</code> touches the object first (Chapter 3).</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> 02 is on the stack and 01 on the heap, and both are 28. 06's refused instruction is a load and 05's a store, and both are 25. The cause names the check. It does not tell you where the memory is or which instruction was refused, and different bugs can share one. A double free gives 25 only because <code>free</code> touches the object first (Chapter 3).</p></div></div></div>
+<h3 id="code-pointers">Code pointers in these programs are plain integers</h3>
+<div class="pgate" data-prog="09-forged-pointer"><p>Everything above concerns pointers to data. In the programs here, calls and returns use no code capabilities. The
+compiled programs save the <a class="gl" href="glossary.html#return-address">return address</a> with <code>sd</code>, an ordinary 8-byte store, next to the 16-byte
+capability stores (<code>stc</code>) of the saved registers. They call functions through addresses computed as plain
+integers (<code>auipc</code>, then <code>jalr</code>). Program <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Intra-object overflow">08</a>'s <code>main</code>:</p>
+<div class="code-title"><span>runs/2026-12-15/disasm/08-main.capstone.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/08-main.capstone.txt#L2" aria-label="run log: runs/2026-12-15/disasm/08-main.capstone.txt">run log</a></div><pre class="src excerpt" lang="en"><code><span class="ln num" data-n="2"><span class="tok-a">   119c0:</span>       <span class="tok-k">cincoffsetimm</span>   <span class="tok-r">sp</span>, <span class="tok-r">sp</span>, <span class="tok-n">-0x80</span></span><span class="ln num hl" data-n="3"><span class="tok-a">   119c4:</span>       <span class="tok-k">sd</span>      <span class="tok-r">ra</span>, <span class="tok-n">0x70</span>(<span class="tok-r">sp</span>)</span><span class="ln num" data-n="4"><span class="tok-a">   119c8:</span>       <span class="tok-k">stc</span>     <span class="tok-r">s0</span>, <span class="tok-n">0x60</span>(<span class="tok-r">sp</span>)</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="12"><span class="tok-a">   119e0:</span>       <span class="tok-k">auipc</span>   <span class="tok-r">a0</span>, <span class="tok-n">0x1</span></span><span class="ln num" data-n="13"><span class="tok-a">   119e4:</span>       <span class="tok-k">addi</span>    <span class="tok-r">a1</span>, <span class="tok-r">a0</span>, <span class="tok-n">-0x5f4</span></span><span class="ln num" data-n="14"><span class="tok-a">   119e8:</span>       <span class="tok-k">li</span>      <span class="tok-r">a0</span>, <span class="tok-n">0xc</span></span><span class="ln num hl" data-n="15"><span class="tok-a">   119ec:</span>       <span class="tok-k">jalr</span>    <span class="tok-r">a1</span></span></code></pre>
+<p>These programs were compiled so that calls and returns use plain integer addresses. By default the compiler would
+call through a code capability (<code>CJALR</code>) and save <code>ra</code> as one, as the compiler's source says. The option that changes this,
+<code>-capstone-gp-free</code>, is off by default, and every recorded image was built with it
+(<code>runs/2026-12-15/compiler-view/README.md</code>). The compiler's source describes these calls as staying
+"inside PCC (bounds-checked on fetch)", PCC being the capability the processor fetches instructions through. If so, a
+bug that overwrote a saved return address, or a function pointer kept in memory, could send control to any instruction within PCC's bounds, but not outside them <span class="prov reason">reasoned</span>. No program
+here overwrites a code pointer, and PCC's bounds are not in the records.</p></div>
+<h2 id="ex-09">Exercises 1 and 2, continued: 09</h2>
+<p>Answer the four questions of <a href="non-linear.html#ex1">Exercise 1</a> for program <a class="prog-ref" href="#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a>. For 09, say what the register
+held instead of a capability.</p>
+<div class="w wide" data-widget="decoder" data-arg="09"><div class="fallback"><p class="noscript-note">The fault-line decoder needs JavaScript. The recorded <a class="gl" href="glossary.html#fault-line">fault lines</a> are on this page.</p></div></div>
+<details><summary>Answer key</summary>
+<div class="table-scroll"><table>
+<tr><th>#</th><th>Cause</th><th>Function</th><th>Access</th></tr>
+<tr><td>09</td><td>24, not a capability</td><td><code>main</code></td><td>the store through the pointer rebuilt from an integer; <code>sb</code> through <code>s3</code>, <code>rs1 = x19</code></td></tr>
+</table></div>
+<p>In 09, <code>s3</code> held no capability, only the integer address. QEMU's line prints it as <code>value</code>,
+with no bounds.</p></details>
+<p>Then write your own fixed version of 09, as in <a href="temporal.html#ex2">Exercise 2</a>. A fixed 09 still changes the
+secret's first letter through a second variable, which is now a pointer instead of an integer.</p>
+<details><summary>The provided fix (spoiler)</summary>
+<div class="code-title"><span>programs/09-forged-pointer-fixed.c</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/09-forged-pointer-fixed.c" aria-label="source: programs/09-forged-pointer-fixed.c">source</a></div><pre class="src" lang="en" data-src="09-forged-pointer-fixed"><code><span class="ln" data-ln="1" style="--i:0"><span class="tok-c">/* 09, fixed: keep using the pointer itself; never rebuild a pointer from an</span></span><span class="ln" data-ln="2" style="--i:1"><span class="tok-c"><span class="in"> </span>* integer. */</span></span><span class="ln" data-ln="3" style="--i:0"><span class="tok-p">#include &lt;stdio.h&gt;</span></span><span class="ln" data-ln="4" style="--i:0"><span class="tok-p">#include &lt;stdlib.h&gt;</span></span><span class="ln" data-ln="5" style="--i:0"><span class="tok-p">#include &lt;string.h&gt;</span></span><span class="ln" data-ln="6" style="--i:0"> </span><span class="ln" data-ln="7" style="--i:0"><span class="tok-k">int</span> <span class="tok-f">main</span>(<span class="tok-k">void</span>) {</span><span class="ln" data-ln="8" style="--i:2"><span class="in">  </span><span class="tok-k">char</span> *<span class="tok-k">volatile</span> secret = <span class="tok-f">malloc</span>(<span class="tok-n">16</span>);</span><span class="ln" data-ln="9" style="--i:2"><span class="in">  </span><span class="tok-k">if</span> (!secret)</span><span class="ln" data-ln="10" style="--i:4"><span class="in">    </span><span class="tok-k">return</span> <span class="tok-n">1</span>;</span><span class="ln" data-ln="11" style="--i:2"><span class="in">  </span><span class="tok-f">strcpy</span>(secret, <span class="tok-s">"secret"</span>);</span><span class="ln" data-ln="12" style="--i:2"><span class="in">  </span><span class="tok-k">char</span> *alias = secret; <span class="tok-c">/* copying a pointer keeps it a capability */</span></span><span class="ln" data-ln="13" style="--i:2"><span class="in">  </span>alias[<span class="tok-n">0</span>] = <span class="tok-s">'S'</span>;</span><span class="ln" data-ln="14" style="--i:2"><span class="in">  </span><span class="tok-f">printf</span>(<span class="tok-s">"EDU_OK:09-forged-pointer-fixed secret is now \"%s\"\n"</span>, secret);</span><span class="ln" data-ln="15" style="--i:2"><span class="in">  </span><span class="tok-f">free</span>(secret);</span><span class="ln" data-ln="16" style="--i:2"><span class="in">  </span><span class="tok-k">return</span> <span class="tok-n">0</span>;</span><span class="ln" data-ln="17" style="--i:0">}</span></code></pre>
+</details>
+<p>Running your fix needs the Capstone toolchain and QEMU; see <a href="instructors.html">For instructors</a>. Without
+them, check the fix on x86-64:</p>
+<ol>
+<li>ASan never reported the original 09, which is legal C and correct on x86-64, so a clean ASan run says nothing
+about its fix.</li>
+<li>For 09, read your fix and check that no pointer is rebuilt from an integer. The Capstone compiler warns about
+every such conversion (the warnings are <a href="#forged">above</a>); on x86-64 nothing
+warns.</li>
+</ol>
+
+<h2 id="ex4">Exercise 4: break the detector</h2>
+<p class="ex-meta">Practises Chapters 2 to 4 · about 25 min</p>
+<ol>
+<li>Compare the first guess you wrote at the end of Chapter 1 with what Chapters 2 and 3 show.</li>
+<li>Write a program with a real memory error that Capstone does not stop, different from the ones Chapters 2
+and 3 show.</li>
+<li>Explain from the mechanism why Capstone does not stop it.</li>
+</ol>
+<p>A good answer names the check that should have fired, bounds or lifetime, and says why it did not. It says what
+the program needs so that the compiler cannot delete the bug (see "Is the bug really in the program?" in Chapter 0),
+and what a run would have to show to confirm it.</p>
+<details><summary>A worked answer <span class="prov reason">reasoned</span></summary>
+<p>Besides 07 and 08, an overflow from one element of a heap array into the next works, by the same mechanism as 08.
+Every byte it writes is inside one allocation, so the bounds check has nothing to refuse.</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+struct user {
+  char name[8];
+  int is_admin;
+};
+
+int main(void) {
+  struct user *volatile users = calloc(2, sizeof(struct user));
+  if (!users)
+    return 1;
+  /* 19 characters + NUL = 20 bytes for an 8-byte name */
+  const char *volatile input = "AAAAAAAAAAAAmallory";
+  printf("EDU_READY:ex4 copying %zu bytes into users[0].name\n",
+         strlen(input) + 1);
+  fflush(stdout);
+  strcpy(users[0].name, input); /* runs into users[1] */
+  printf("EDU_SURVIVED:ex4 users[1].name=%s\n", users[1].name);
+  free(users);
+  return 0;
+}</code></pre>
+<p>The check that should have fired is bounds. <code>calloc</code> gives the array one capability for its 24 bytes.
+Program <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Intra-object overflow">08</a>'s compiled call shows that a pointer to a field is passed with the bounds of the object that contains it.
+The copy writes bytes 0 to 19, all inside those 24, so <code>stpcpy</code>'s stores are allowed and
+<code>users[1].name</code> becomes <code>mallory</code>. The <code>volatile</code> pointers keep the compiler from
+computing the copy at compile time. A run that confirms this would show the <code>EDU_READY</code> and
+<code>EDU_SURVIVED</code> lines, exit status 0 and no fault line, and the disassembly would show the call to
+<code>strcpy</code> receiving the array's capability.</p></details>
+
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="temporal.html"><small>Previous</small>Temporal safety</a><a class="next" href="compared.html"><small>Next</small>Compared: ASan, CHERI and the cost</a></nav>
+</div></main>
+<footer><div class="wrap">
+<p>This material was developed with the help of AI tools (Claude); we thank the NUS School of Computing for access to them through its educational grants.</p>
+<p>Every program, record and tool behind these pages is in
+<a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Outputs are copied from recorded runs, never typed.
+On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
+<code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, its <code>EDU_EXIT:&lt;program&gt;:N</code>
+lines are shown as <code>exit status N</code> and its <code>EDU_BEGIN</code> lines are left out, and ASan reports are
+shortened, with process ids and local paths replaced. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
+Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code: MIT
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">licence</a>).</p>
+<p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/">Compiling neural networks</a> · <a href="https://apaznikov.github.io/#teaching">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p>
+</div></footer>
+<div class="tip" hidden role="tooltip"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -20,7 +20,7 @@
 <header class="top"><div class="bar">
 <a class="brand" href="index.html" aria-label="Безопасность памяти с аппаратными мандатами"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти с аппаратными мандатами</span></a>
 <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Главы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>Ошибки<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Устройство<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Capstone<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>Пределы<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>ASan<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Упражнения<span class="done" aria-hidden="true"></span></a><a href="machine.html" data-page="machine.html">Лабораторные<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html" aria-current="page">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
+<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="spatial.html" data-page="spatial.html"><span class="n">1</span>За концом<span class="done" aria-hidden="true"></span></a><a href="non-linear.html" data-page="non-linear.html"><span class="n">2</span>Нелинейные<span class="done" aria-hidden="true"></span></a><a href="temporal.html" data-page="temporal.html"><span class="n">3</span>Временная<span class="done" aria-hidden="true"></span></a><a href="integrity.html" data-page="integrity.html"><span class="n">4</span>Целостность<span class="done" aria-hidden="true"></span></a><a href="compared.html" data-page="compared.html"><span class="n">5</span>Сравнение<span class="done" aria-hidden="true"></span></a><a href="labs.html" data-page="labs.html">Лабораторные<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html" aria-current="page">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
 <div class="tools">
 <nav class="lang-slot" aria-label="Language · Язык"><a href="../glossary.html" lang="en" hreflang="en" title="English" aria-label="English">EN</a><a href="../ru/glossary.html" lang="ru" hreflang="ru" title="Русский" aria-label="Русский" aria-current="true">RU</a></nav>
 <button class="icon-btn theme-btn" type="button" aria-label="Тёмная тема" title="Переключить светлую или тёмную тему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -36,26 +36,24 @@
 <dl class="glossary">
 <dt id="return-address">адрес возврата (return address)</dt><dd>Место, с которого функция продолжит работу, когда
 вызванная ею функция вернёт управление. Вызов кладёт его в регистр <code lang="en">ra</code>, а функция, которая сама вызывает
-другие, сохраняет его в своём кадре стека; в этих программах это обычное целое число, а не мандат (глава 2).</dd>
+другие, сохраняет его в своём кадре стека; в этих программах это обычное целое число, а не мандат (глава 0).</dd>
 <dt id="link-address">адрес компоновки (link address)</dt><dd>Адрес, с которого при компоновке должен начинаться образ
 программы, здесь 0x10000. Если из <code lang="en">pc</code> исключения вычесть начало кода в памяти и прибавить адрес
 компоновки, получится адрес в таблице символов образа.</dd>
 <dt id="addrspace">адресное пространство 200 (address space 200)</dt><dd>Адресное пространство указателей-мандатов в промежуточном представлении компилятора. Там находится каждый указатель на данные в программе для Capstone.</dd>
 <dt id="allocator">аллокатор (allocator)</dt><dd>Код библиотеки, который выдаёт память в куче (<code lang="en">malloc</code>) и принимает её обратно (<code lang="en">free</code>). На Capstone он ещё задаёт границы мандата на объект в куче и завершает
 время жизни объекта.</dd>
-<dt id="dangling">висячий указатель (dangling pointer)</dt><dd>Указатель, в котором всё ещё лежит адрес объекта с закончившимся временем жизни: после <code lang="en">free</code> (программа <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a>) или после возврата из его функции (программа <a class="prog-ref" href="bugs.html#p07" title="07-use-after-return · Использование после возврата">07</a>).</dd>
-<dt id="temporal">временна́я безопасность</dt><dd>Отсутствие обращений к объекту после того, как его время жизни закончилось. На Capstone проверка времени
-жизни охватывает объекты в куче (программы <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a> и <a class="prog-ref" href="bugs.html#p06" title="06-double-free · Двойное освобождение">06</a>), но не буферы на стеке (07).</dd>
+<dt id="dangling">висячий указатель (dangling pointer)</dt><dd>Указатель, в котором всё ещё лежит адрес объекта с закончившимся временем жизни: после <code lang="en">free</code> (программа <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Использование после освобождения">05</a>) или после возврата из его функции (программа <a class="prog-ref" href="temporal.html#p07" title="07-use-after-return · Использование после возврата">07</a>).</dd>
+<dt id="temporal">временна́я безопасность</dt><dd>Отсутствие обращений к объекту после того, как его время жизни закончилось. Что охватывает проверка времени жизни на Capstone, показано в главе 3.</dd>
 <dt id="lifetime">время жизни (lifetime)</dt><dd>Для объекта в куче — период от его выделения до вызова
-<code lang="en">free</code> для него; мандатом на такой объект можно пользоваться только в этот период. Время жизни буфера на стеке в C заканчивается, когда его функция возвращает управление, но в этом наборе инструментов мандат буфера в этот
-момент никто не отзывает (программа <a class="prog-ref" href="bugs.html#p07" title="07-use-after-return · Использование после возврата">07</a>).</dd>
+<code lang="en">free</code> для него; мандатом на такой объект можно пользоваться только в этот период. Время жизни буфера на стеке в C заканчивается, когда его функция возвращает управление, а что при этом происходит с его мандатом, показано в главе 3.</dd>
 <dt id="bounds">границы (bounds)</dt><dd>Диапазон адресов, который охватывает мандат. Записывается как [base, end):
 base — первый байт, к которому мандат даёт обратиться, end — первый, к которому не даёт.</dd>
 <dt id="load-store">загрузка, запись (load, store)</dt><dd>Два вида обращения к памяти: загрузка читает память в регистр, запись записывает регистр в память. Capstone проверяет и то и другое по мандату, через который идёт обращение.
 Не путайте с запуском Linux (boot).</dd>
 <dt id="padding">запас (padding)</dt><dd>Неиспользуемые байты, которые оставляет компилятор, чтобы
 выровнять данные в кадре стека или в структуре, или аллокатор, когда округляет запрос вверх. Переполнение, которое
-попадает только в запас, видимых последствий не имеет, как в программах <a class="prog-ref" href="bugs.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a> и <a class="prog-ref" href="bugs.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a> на x86-64.</dd>
+попадает только в запас, видимых последствий не имеет, как в программах <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a> и <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a> на x86-64.</dd>
 <dt id="stack-protector">защита стека (stack protector)</dt><dd>Ключ компилятора
 (<code lang="en">-fstack-protector-strong</code>), который кладёт рядом с буферами функции на стеке контрольное значение и аварийно завершает программу с сообщением «stack smashing detected», если при возврате из функции значение изменилось.
 В записанной здесь сборке clang он выключен.</dd>
@@ -64,15 +62,14 @@ base — первый байт, к которому мандат даёт об
 <dt id="stack-frame">кадр стека (stack frame)</dt><dd>Часть стека, которую занимает один вызов функции: её локальные
 переменные, сохранённые регистры и, если она вызывает другие функции, сохранённый адрес возврата. После возврата из функции этот участок занимают следующие вызовы.</dd>
 <dt id="quarantine">карантин (quarantine)</dt><dd>Период, в течение которого ASan держит освобождённую память
-отравленной (помеченной недоступной) и не выдаёт её повторно, чтобы устаревшие указатели попадали в такую память. С отключённым карантином об использовании после освобождения в программе <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a> отчёта не было (глава 5).</dd>
+отравленной (помеченной недоступной) и не выдаёт её повторно, чтобы устаревшие указатели попадали в такую память. Прогон с отключённым карантином показан в главе 5.</dd>
 <dt id="exit">код завершения 139 (exit status 139)</dt><dd>Так оболочка сообщает о программе, завершённой сигналом 11,
 SIGSEGV: 128 + 11. Код 134 — это 128 + 6, SIGABRT, код программы, которая аварийно завершила себя, как делает
 glibc, когда не проходит одна из её проверок.</dd>
 <dt id="control">контрольная программа (control program)</dt><dd>Заведомо исправная программа, которая запускается
 первой при каждом запуске Linux (<code lang="en">smoke.dom</code>). Если она не возвращает ожидаемое значение 7, весь прогон
 получает VOID.</dd>
-<dt id="redzone">красная зона (redzone, guard bytes)</dt><dd>Байты, которые ASan размещает вокруг объектов и помечает недоступными, чтобы переполнение, задевшее их, попало в отчёт. Индекс, который их перепрыгивает, в отчёт
-не попадает (программы <a class="prog-ref" href="bugs.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a> и <a class="prog-ref" href="bugs.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a>).</dd>
+<dt id="redzone">красная зона (redzone, guard bytes)</dt><dd>Байты, которые ASan размещает вокруг объектов и помечает недоступными, чтобы переполнение, задевшее их, попало в отчёт.</dd>
 <dt id="cursor">курсор (cursor)</dt><dd>Адрес, на который мандат указывает сейчас. Арифметика его двигает; границы
 остаются на месте.</dd>
 <dt id="heap">куча (heap)</dt><dd>Память, которую программа запрашивает во время работы через <code lang="en">malloc</code> и возвращает через <code lang="en">free</code>. Объект в ней живёт, пока его не освободят.</dd>
@@ -80,17 +77,15 @@ glibc, когда не проходит одна из её проверок.</
 данных. На Capstone так устроен каждый указатель на данные, а мандат на объект в куче ещё и связан со временем жизни
 объекта. Не путайте ни с capabilities Linux вроде <code lang="en">CAP_NET_ADMIN</code>, то есть привилегиями процесса, ни с мандатным управлением доступом (mandatory access control, MAC).</dd>
 <dt id="non-linear">нелинейное переполнение</dt><dd>Выход за границы, при котором индекс сразу попадает в другой
-объект, а не выходит за конец одного из них, как в программах <a class="prog-ref" href="bugs.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a> и <a class="prog-ref" href="bugs.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a>.</dd>
+объект, а не выходит за конец одного из них, как в программах <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a> и <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a>.</dd>
 <dt id="image">образ программы (program image)</dt><dd>Программа в том виде, в каком она загружена в память: её код,
 константы и глобальные данные. Образы здесь скомпонованы с начальным адресом 0x10000 (см. адрес компоновки).</dd>
 <dt id="revoke">отзыв, отозвать (revocation, revoke)</dt><dd>Завершить время жизни объекта, чтобы с этого момента
-отклонялось обращение через любой мандат на него. На Capstone это делает <code lang="en">free</code>, а возврат из функции —
-нет.</dd>
+отклонялось обращение через любой мандат на него. Когда это происходит на Capstone, показано в главе 3.</dd>
 <dt id="poisoned">отравленная память (poisoned memory)</dt><dd>Так ASan называет байты, которые его теневая память
 помечает недоступными, например красные зоны и освобождённую память в карантине.</dd>
 <dt id="intra-object">переполнение внутри объекта (intra-object overflow)</dt><dd>Переполнение из одного поля
-структуры в другое поле той же структуры, как в программе <a class="prog-ref" href="bugs.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a>. Мандат на всю структуру его не останавливает
-(глава 4).</dd>
+структуры в другое поле той же структуры, как в программе <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a>. Пример — в главе 2.</dd>
 <dt id="permissions">права (permissions)</dt><dd>Операции, которые мандат разрешает своему владельцу, например чтение
 или запись памяти. Права есть у каждого мандата; ни в одной программе учебника проверка прав не срабатывает.</dd>
 <dt id="prereg">предварительная регистрация (pre-registration)</dt><dd>Ожидаемый исход каждой программы, записанный и зафиксированный в репозитории до прогона на плате (<code lang="en">runs/2026-12-15/PREREG.md</code>).</dd>
@@ -104,29 +99,27 @@ glibc, когда не проходит одна из её проверок.</
 вывод программ на этих страницах скопирован из протоколов.</dd>
 <dt id="provenance">происхождение указателя (provenance)</dt><dd>Выделенный блок или мандат, из которого получен
 указатель, а вместе с ним границы и права, которые указателю доступны. Мандат хранит своё происхождение, целое
-число — нет (программа <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>).</dd>
-<dt id="spatial">пространственная безопасность</dt><dd>Отсутствие обращений за пределы объекта, которому принадлежит указатель. Границы охватывают обращения за пределы объекта (программы <a class="prog-ref" href="bugs.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a>–04, 10), но не переполнение внутри одного объекта (08).</dd>
+число — нет (программа <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>).</dd>
+<dt id="spatial">пространственная безопасность</dt><dd>Отсутствие обращений за пределы объекта, которому принадлежит указатель. Что охватывает проверка границ, показано в главах 1 и 2.</dd>
 <dt id="recorded-model">ПРОТОКОЛ, МОДЕЛЬ, ЭМУЛЯЦИЯ, ВЫВОД (RECORDED, MODEL, EMULATED, REASONED)</dt><dd>Пометки: ПРОТОКОЛ у значения, скопированного из протокола; МОДЕЛЬ у значения, выведенного из правила машины, из исходного кода программы или из протокола похожего обращения, а не из прогона этой программы; ЭМУЛЯЦИЯ у результата, который дал эмулятор в вашем браузере на записанном образе
-(глава 3); ВЫВОД у утверждения в тексте, которое следует из устройства механизма, листинга или источника по ссылке и прогоном не проверялось.</dd>
+(лабораторная работа 2); ВЫВОД у утверждения в тексте, которое следует из устройства механизма, листинга или источника по ссылке и прогоном не проверялось.</dd>
 <dt id="fault-line">строка исключения (fault line)</dt><dd>Строка, которую ядро записывает в журнал, когда процессор отклоняет обращение; в ней причина,
-pc, адрес и место, куда загружен код программы (расшифровка — в главе 3). В QEMU есть ещё одна строка, собственная
+pc, адрес и место, куда загружен код программы. Как её расшифровать, показано в главе 1. В QEMU есть ещё одна строка, собственная
 диагностика эмулятора, где названы регистр и границы мандата.</dd>
-<dt id="tag">тег (tag)</dt><dd>Бит, который отличает мандат от обычных данных; у обычных данных его нет, поэтому их нельзя
-использовать как указатель (программа <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>, причина 24). У отозванного мандата тег сохраняется (программа <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a>, причина
-25), и с 4-битным тегом памяти Arm MTE его путать не следует (глава 0).</dd>
+<dt id="tag">тег (tag)</dt><dd>Бит, который отличает мандат от обычных данных; у обычных данных его нет, поэтому их нельзя использовать как указатель. У отозванного мандата тег сохраняется, и с 4-битным тегом памяти Arm MTE его путать не следует (глава 0).</dd>
 <dt id="shadow">теневая память (shadow memory)</dt><dd>Карта ASan, показывающая, к каким байтам памяти можно
 обращаться: один теневой байт на каждые 8 байт.</dd>
 <dt id="pointer-integrity">целостность указателей</dt><dd>Правило, по которому использовать как указатель можно
 только значение, полученное из другого указателя, но не восстановленное из целого числа. На Capstone его обеспечивает
-тег (программа <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>, глава 4). В руководстве по CHERI C/C++ это правило называется provenance validity и вместе с правилом, что испорченный указатель нельзя использовать, входит в referential safety (§3.2).</dd>
+тег (программа <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>, глава 4). В руководстве по CHERI C/C++ это правило называется provenance validity и вместе с правилом, что испорченный указатель нельзя использовать, входит в referential safety (§3.2).</dd>
 <dt id="exploit">эксплойт (exploit)</dt><dd>Входные данные или программа, которые используют ошибку, чтобы заставить
 программу сделать то, чего не задумывали её авторы, например перезаписать флаг или перехватить управление.</dd>
-<dt id="emulator">эмулятор в браузере (emulator)</dt><dd>Программа за панелью «Эмулятор Capstone в браузере» в <a href="hardware.html#run">главе 3</a>, которая выполняет записанные образы программ с проверками Capstone в вашем
+<dt id="emulator">эмулятор в браузере (emulator)</dt><dd>Программа за панелью «Эмулятор Capstone в браузере» в <a href="labs.html#emulator">лабораторной работе 2</a>, которая выполняет записанные образы программ с проверками Capstone в вашем
 браузере. Её результаты помечены как ЭМУЛЯЦИЯ, и каждая сборка сайта сверяет их с протоколами QEMU.</dd>
 <dt id="asan">AddressSanitizer (ASan)</dt><dd>Проверки, которые компилятор встраивает в программу, вместе с библиотекой времени выполнения; они программно проверяют обращения к памяти с помощью теневой памяти, красных зон и карантина для освобождённой памяти.</dd>
 <dt id="cheri">CHERI</dt><dd>Capability Hardware Enhanced RISC Instructions, семейство архитектур с мандатами, в том
 числе CHERI-RISC-V и Arm Morello (глава 0). Мандаты с границами у Capstone такие же, а временем жизни он распоряжается
-иначе (<a href="limits.html#cheri">глава 4</a>).</dd>
+иначе (<a href="compared.html#cheri">глава 5</a>).</dd>
 <dt id="cincoffset">cincoffset, cincoffsetimm</dt><dd>Инструкции Capstone, которые сдвигают курсор мандата на значение из регистра или на константу. Границы не сдвигаются.</dd>
 <dt id="dom">.dom</dt><dd>Расширение имени файла образа программы для Capstone в том виде, в каком его выполняет скрипт
 запуска, например <code lang="en">smoke.dom</code> у контрольной программы.</dd>
@@ -140,15 +133,15 @@ pc, адрес и место, куда загружен код программ
 перепрограммировать. В учебнике в ПЛИС размещён процессор Capstone, так что программы выполняются на настоящей
 аппаратуре.</dd>
 <dt id="glibc">glibc</dt><dd>Библиотека C проекта GNU, обычная библиотека C в Linux; на машине x86-64 здесь — версии
-2.39. Проверки аллокатора из главы 1 выполняют её <code lang="en">malloc</code> и <code lang="en">free</code>.</dd>
+2.39. Проверки аллокатора из главы 3 выполняют её <code lang="en">malloc</code> и <code lang="en">free</code>.</dd>
 <dt id="gp">gp</dt><dd>Регистр глобального указателя. На Capstone в нём лежит мандат на образ программы, и из него
 компилятор получает мандаты для глобальных переменных и строковых констант (<code lang="en">scc</code>, затем
 <code lang="en">shrink</code>).</dd>
 <dt id="ldc">ldc</dt><dd>Инструкция Capstone: загрузить из памяти в регистр мандат целиком, 16 байт. Функция
-<code lang="en">main</code> программы <a class="prog-ref" href="bugs.html#p07" title="07-use-after-return · Использование после возврата">07</a> так загружает указатель, хранящийся в <code lang="en">saved</code>.</dd>
+<code lang="en">main</code> программы <a class="prog-ref" href="temporal.html#p07" title="07-use-after-return · Использование после возврата">07</a> так загружает указатель, хранящийся в <code lang="en">saved</code>.</dd>
 <dt id="movc">movc</dt><dd>Инструкция Capstone: скопировать мандат из одного регистра в другой вместе с границами.</dd>
 <dt id="musl">musl</dt><dd>Небольшая библиотека C для Linux. Программы для Capstone здесь скомпонованы с ней, так что её
-<code lang="en">malloc</code> и <code lang="en">free</code> — тот аллокатор, который задаёт границы в куче и отзывает объекты (глава 2).</dd>
+<code lang="en">malloc</code> и <code lang="en">free</code> — тот аллокатор, который задаёт границы в куче и отзывает объекты (главы 1 и 3).</dd>
 <dt id="pc">pc</dt><dd>Счётчик команд (program counter), адрес выполняемой инструкции. В строке исключения — адрес
 отклонённой инструкции.</dd>
 <dt id="qemu">QEMU</dt><dd>Эмулятор. В учебнике на нём выполняется модель процессора Capstone — вторая машина наряду с FPGA-платой.</dd>
@@ -160,12 +153,12 @@ pc, адрес и место, куда загружен код программ
 <dt id="stc">stc</dt><dd>Инструкция Capstone: записать мандат целиком, 16 байт, из регистра в память. Так функция
 сохраняет регистры на стеке.</dd>
 <dt id="stpcpy">stpcpy</dt><dd>Процедура библиотеки C, которая в этих программах выполняет копирование для
-<code lang="en">strcpy</code>. Отклонённые записи в 02 и 03 находятся в ней.</dd>
+<code lang="en">strcpy</code>. Программы <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a> и <a class="prog-ref" href="spatial.html#p03" title="03-off-by-one · Ошибка на единицу">03</a> попадают в неё через <code lang="en">strcpy</code>.</dd>
 <dt id="tcache">tcache</dt><dd>Кэш glibc для недавно освобождённых небольших блоков, которые она выдаёт снова в первую очередь. Его
 дешёвая проверка двойного освобождения пропускает повторный free, если блок между двумя вызовами успели выдать
 снова.</dd>
 <dt id="verdicts">VOID, PASS, FAIL</dt><dd>Вердикты проверяющей программы: PASS, если программа повела себя так, как предсказывает таблица
-ожиданий (для 07 и 08 это значит, что она не была остановлена); FAIL, если не так; VOID, если всему прогону нельзя
+ожиданий (каким бы ни был этот исход); FAIL, если не так; VOID, если всему прогону нельзя
 доверять, потому что контрольная программа не вернула 7 или в протоколе нет строки <code lang="en">EDU_DONE</code>.</dd>
 </dl>
 

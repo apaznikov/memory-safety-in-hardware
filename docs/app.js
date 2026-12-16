@@ -45,9 +45,16 @@
   /* Keys carry this tutorial's own prefix: on a host shared with other tutorials (one origin), a generic prefix would
      collide. Readers of the GitHub Pages site kept their progress under 'edu-'; it moves over once, there only. */
   var PFX = 'msih-';
+  /* What this page wrote is also kept in memory, so the page works when storage is blocked (the localStorage getter
+     throws) or refuses to write (setItem throws: private mode, a full quota): a prediction cycles and a covered section
+     opens; only keeping it for the next visit is lost. */
+  var mem = {};
   var store = {
-    get: function (k, d) { try { var v = localStorage.getItem(PFX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+    get: function (k, d) {
+      if (Object.prototype.hasOwnProperty.call(mem, k)) return JSON.parse(mem[k]);
+      try { var v = localStorage.getItem(PFX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; }
+    },
+    set: function (k, v) { var s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem(PFX + k, s); } catch (e) { /* kept in memory */ } }
   };
   (function movePrefix() {
     try {
@@ -71,6 +78,56 @@
     if (p) store.set('predictions', q);
     try { localStorage.removeItem(PFX + 'quiz'); } catch (e) { /* private mode */ }
     store.set('schema', 3);
+  })();
+  /* 16 December 2026: the chapters were rearranged by kind of memory error, and the old pages became stubs that send each
+     #anchor to its new place (EDU.moved). Progress kept per page moves once: the place a reader reached on an old page
+     ("continue where you left off") goes to the page and section it moved to, the latest one where several old pages
+     land on one new page, unless that page already has its own; a new page counts as read when every old page that
+     contributes to it was read. The old entries are kept. */
+  (function migrateStrands() {
+    var M = EDU.moved, pages = EDU.pages;
+    if (!M || !pages || store.get('schema', 0) >= 4) return;
+    var info = {};
+    pages.forEach(function (p) { info[p.file] = (p.sections || []).map(function (s) { return s[0]; }); });
+    function to(old, id) {
+      var m = M[old], t = (m && (m[id] !== undefined ? m[id] : m[''])) || '';
+      var i = t.indexOf('#');
+      return { file: i < 0 ? t : t.slice(0, i), id: i < 0 ? '' : t.slice(i + 1) };
+    }
+    var r = store.get('resume', null);
+    if (r && r.pages && typeof r.pages === 'object') {
+      var moved = {};
+      Object.keys(r.pages).forEach(function (old) {
+        var e = r.pages[old];
+        if (!M[old] || !e || !e.id) return;
+        var d = to(old, e.id), secs = info[d.file];
+        if (!secs || r.pages[d.file]) return;   /* not a chapter page, or the new page has its own progress */
+        var at = secs.indexOf(d.id);
+        var ne = { id: at >= 0 ? d.id : secs[0], i: Math.max(0, at), n: secs.length, done: false, t: e.t || 0, from: old };
+        if (!secs.length) return;
+        if (!moved[d.file] || (ne.t > moved[d.file].t)) moved[d.file] = ne;
+      });
+      Object.keys(moved).forEach(function (f) { r.pages[f] = moved[f]; });
+      store.set('resume', r);
+    }
+    var seen = store.get('seen', null);
+    if (seen && typeof seen === 'object') {
+      var from = {};
+      Object.keys(M).forEach(function (old) {
+        Object.keys(M[old]).forEach(function (id) {   /* a section that moved, not the page's default landing */
+          if (id === '' || id === 'page-title') return;
+          var d = to(old, id).file; (from[d] = from[d] || {})[old] = 1;
+        });
+      });
+      Object.keys(from).forEach(function (f) {
+        if (f === 'index.html' || seen[f]) return;
+        var olds = Object.keys(from[f]);
+        if (f === 'intro.html') olds.push('intro.html');   /* the old Chapter 0 kept its name */
+        if (olds.every(function (o) { return seen[o]; })) seen[f] = true;
+      });
+      store.set('seen', seen);
+    }
+    store.set('schema', 4);
   })();
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -222,16 +279,19 @@
     box.scrollLeft = Math.max(0, parseFloat(s.getAttribute('data-focus')) * box.scrollWidth - box.clientWidth / 2);
     pin(box);
   }
-  /* where a program's replay lives: this page if it has one, else the chapter that has it. Program 10 has no replay;
-     its section in Chapter 3 shows the refused store. Keep in step with the @widget replay lines in hardware.html and
-     limits.html. */
-  var REPLAY_PAGE = { '01': 'hardware.html', '02': 'hardware.html', '04': 'hardware.html', '05': 'hardware.html', '06': 'hardware.html',
-    '03': 'limits.html', '07': 'limits.html', '08': 'limits.html', '09': 'limits.html' };
+  /* where a program's replay lives: this page if it has one, else its chapter (EDU.prog_page, from build.py's PROG_PAGE:
+     each program's story, its replay included, is on one page). Program 10 has no replay; its Capstone section (#cap-10)
+     shows the refused store. */
+  var PROG_PAGE = EDU.prog_page || {};
+  function progPage(n) {
+    var p = PROG_PAGE[n] || '';
+    return p === document.body.getAttribute('data-page') ? '' : p;
+  }
   function replayHref(prog) {
     if (document.getElementById('replay-' + prog)) return '#replay-' + prog;
     var n = prog.slice(0, 2);
-    if (!REPLAY_PAGE[n]) return (document.body.getAttribute('data-page') === 'hardware.html' ? '' : 'hardware.html') + '#locals';
-    return REPLAY_PAGE[n] + '#replay-' + prog;
+    if (n === '10') return progPage(n) + '#cap-10';
+    return progPage(n) + '#replay-' + prog;
   }
   var widgets = {};
   function register(kind, fn) { widgets[kind] = fn; }
@@ -270,7 +330,6 @@
     } });
     var hits = [], n;
     while ((n = walker.nextNode())) hits.push(n);
-    var here = document.body.getAttribute('data-page') === 'bugs.html' ? '' : 'bugs.html';
     hits.forEach(function (node) {
       var s = node.nodeValue, m = PROG_RE.exec(s);
       if (!m) return;
@@ -278,7 +337,7 @@
       frag.appendChild(document.createTextNode(s.slice(0, start)));
       m[2].split(/(0[1-9]|10)/).forEach(function (part) {
         if (/^(0[1-9]|10)$/.test(part) && progTitle[part]) {
-          frag.appendChild(el('a', { class: 'prog-ref', href: here + '#p' + part, title: progTitle[part], 'aria-label': progTitle[part], text: part }));
+          frag.appendChild(el('a', { class: 'prog-ref', href: progPage(part) + '#p' + part, title: progTitle[part], 'aria-label': progTitle[part], text: part }));
         } else if (part) frag.appendChild(document.createTextNode(part));
       });
       var rest = document.createTextNode(s.slice(start + m[2].length));
@@ -468,7 +527,8 @@
     var btn = document.querySelector('main .actions .btn.primary');
     if (!btn) return;
     var last = null, file;
-    Object.keys(r.pages).forEach(function (f) { var e = r.pages[f]; if (e && e.id && (!last || (e.t || 0) > (last.t || 0))) { last = e; file = f; } });
+    /* only this site's pages: a page that moved (core.js's migrateStrands) keeps its old entry, which names no page now */
+    Object.keys(r.pages).forEach(function (f) { var e = r.pages[f]; if (e && e.id && pageInfo(f) && (!last || (e.t || 0) > (last.t || 0))) { last = e; file = f; } });
     if (!last) return;
     var info = pageInfo(file);
     if (!info) return;
@@ -849,7 +909,7 @@
    accesses through it. Each outcome is one a recorded run produced; where the access drawn here differs in detail from
    the recorded one, the caption says so (tagged model). Only the in-bounds access is shown with its outcome on load.
    The other three (past the end, after free, through a forged pointer) are questions the reader predicts for programs
-   01, 05 and 09 at the end of Chapter 1: each is drawn as the plain access with a "?", without the revocation or the
+   01, 05 and 09 in Chapters 1, 3 and 4: each is drawn as the plain access with a "?", without the revocation or the
    missing bounds that would answer it, until the reader asks for the recorded outcome. */
 (function () {
   'use strict';
@@ -1227,11 +1287,13 @@
   var W = window.W;
   var FIELDS = ['cause', 'pc', 'address', 'pid', 'comm', 'ra', 'fp', 'entry', 'code'];
 
-  W.register('decoder', function (root) {
-    var E = W.EDU, items = [];
+  /* "widget decoder 01,02" offers only those programs: a chapter decodes only programs the reader has already
+     predicted (build.py's predict-first gate) */
+  W.register('decoder', function (root, only) {
+    var E = W.EDU, items = [], allow = only ? only.split(',') : null;
     Object.keys(E.qemu.programs).forEach(function (p) {
       var q = E.qemu.programs[p];
-      if (!q.faults.length) return;
+      if (!q.faults.length || (allow && allow.indexOf(p.slice(0, 2)) < 0)) return;
       var b = E.board && E.board.programs[p];
       items.push({ prog: p, qemu: q.faults[0], board: b && b.faults.length ? b.faults[0] : null, diag: q.diag[0] || null });
     });
@@ -1702,14 +1764,23 @@
       W.el('span', { class: 'sr-only', text: ' (' + W.t('not_scored') + ')' })]);
   }
 
-  /* where each program's replay is: core.js keeps the table (REPLAY_PAGE). Program 10 has no replay; its section in
-     Chapter 3 shows the store and the records. */
+  /* where each program's replay is: core.js finds it (EDU.prog_page). Program 10 has no replay; its Capstone section in
+     Chapter 2 shows the store and the records. */
   function progHref(prog) { return W.replayHref(prog); }   /* one table of replay pages, in core.js */
   W.progHref = progHref;
 
   /* the detection matrix. Memory errors are counted and come first; legal C (program 09) is shown after them, apart,
      and not counted. With opts.predictions it also shows the reader's own predictions next to the records and scores
      them. */
+  /* what a prediction is scored against: a memory error's caught or missed; for legal C (09), stopped where the machine
+     refused it and not stopped where it ran, as C allows */
+  function scoreKind(r, c) {
+    if (!c) return null;
+    if (r.kind === 'memory-error') return c.kind === 'caught' || c.kind === 'missed' ? c.kind : null;
+    if (c.kind === 'legal') return c.cause !== undefined ? 'caught' : 'missed';
+    return null;
+  }
+  W.scoreKind = scoreKind;
   function matrixTable(rows, opts) {
     rows = rows.filter(function (r) { return r.kind === 'memory-error'; })
       .concat(rows.filter(function (r) { return r.kind !== 'memory-error'; }));
@@ -1742,13 +1813,14 @@
           td.appendChild(tag);
           if (r.kind === 'memory-error' && depends(r.prog, j)) td.appendChild(depMark());
         }
-        if (opts && opts.predictions && r.kind === 'memory-error' && c && (c.kind === 'caught' || c.kind === 'missed')) {
+        var sk = j < 3 ? scoreKind(r, c) : null;
+        if (opts && opts.predictions && sk) {
           var guess = opts.predictions[r.prog + ':' + j];
           if (guess && depends(r.prog, j)) {
             td.appendChild(W.el('span', { class: 'guess', title: W.t('dep_title') }, [W.el('span', { class: 'sr-only', text: W.t('your_guess') + ': ' }), W.t('you_' + guess) + ' \u00b7 ' + W.t('dep_word')]));
           } else if (guess) {
             /* the prediction in words: a cross on this site means "stopped", so a wrong prediction is not marked with one */
-            var hit = guess === c.kind;
+            var hit = guess === sk;
             td.appendChild(W.el('span', { class: 'guess ' + (hit ? 'hit' : 'miss'), title: W.t('your_guess') }, [
               W.el('span', { class: 'sr-only', text: W.t('your_guess') + ': ' }),
               hit ? W.el('span', { 'aria-hidden': 'true', text: '\u2713 ' }) : null,
@@ -1771,11 +1843,10 @@
     /* only this matrix's cells count: a key left by an older version of the grid is ignored */
     var mine = null, hits = 0, tot = 0;
     if (preds) rows.forEach(function (r) {
-      if (r.kind !== 'memory-error') return;
       r.cells.forEach(function (c, j) {
-        var g = preds[r.prog + ':' + j];
+        var g = preds[r.prog + ':' + j], sk = j < 3 ? scoreKind(r, c) : null;
         if (g && j < 3) mine = preds;
-        if (g && c && (c.kind === 'caught' || c.kind === 'missed') && !depends(r.prog, j)) { tot++; if (g === c.kind) hits++; }
+        if (g && sk && !depends(r.prog, j)) { tot++; if (g === sk) hits++; }
       });
     });
     if (mine) {
@@ -1790,15 +1861,21 @@
       W.el('span', { html: '<span class="tag legal">' + W.t('lg_legal') + '</span>' })]));
   });
 
-  /* the end of Chapter 1: predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. A cell in
-     DEPENDS can be predicted for the stated build, but is marked and not scored. */
-  W.register('predict', function (root) {
-    var rows = W.EDU.matrix.filter(function (r) { return r.kind === 'memory-error'; });
+  /* Predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. A cell in DEPENDS can be
+     predicted for the stated build, but is marked and not scored. "widget predict PROGRAM" is that program's row alone,
+     in its own chapter, before its Capstone record; Chapter 5's grid (no argument) collects every row. Both keep the
+     answers under the same keys, so a prediction made in one shows in the other. */
+  W.register('predict', function (root, only) {
+    var rows = W.EDU.matrix.filter(function (r) { return !only || r.prog === only; });
+    if (only && rows.length !== 1) throw new Error('predict: no program ' + only);
     var preds = W.store.get('predictions', {}) || {};
-    /* the instructions come before the 27 cells (they were the footer, after them) and describe the table */
-    var f = W.shell(root, W.t('pred_title'));
+    /* the instructions come before the 27 cells (they were the footer, after them) and describe the table; a single
+       row keeps them in a fold, since every program's chapter has one */
+    /* legal C (09) has no bug to stop: its row asks which machine refuses the access */
+    var f = W.shell(root, W.t(only && rows[0].kind !== 'memory-error' ? 'pred_title_legal' : 'pred_title'));
     var howId = W.nextId('pred-how');
-    f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_foot') }));
+    var how = W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_foot') });
+    f.body.appendChild(only ? W.el('details', { class: 'pred-fold' }, [W.el('summary', { text: W.t('pred_how') }), how]) : how);
     var tb = W.el('table', { class: 'matrix predict', 'aria-describedby': howId }, W.el('caption', { class: 'sr-only', text: W.t('pred_title') }));
     tb.appendChild(W.el('tr', null, [W.el('th', { scope: 'col', text: W.t('g_program') })].concat(COLS.slice(0, 3).map(function (c, j) { return W.el('th', { scope: 'col', class: j >= 2 ? 'cap-col' : '', text: W.t(j === 2 ? 'm_cap' : c) }); }))));
     var count = W.el('span', { class: 'mono', role: 'status', style: 'font-size:.85rem;color:var(--muted)' });
@@ -1820,6 +1897,8 @@
         var key = r.prog + ':' + j, b = W.el('button', { type: 'button', 'data-key': key });   /* the memory scenes jump here */
         paint(b, r, j, preds[key]);
         b.addEventListener('click', function () {
+          /* read, merge, write: another row on this page (or another tab) may have saved since this grid was drawn */
+          preds = W.store.get('predictions', {}) || {};
           var v = preds[key] === undefined ? 'caught' : preds[key] === 'caught' ? 'missed' : undefined;
           if (v) preds[key] = v; else delete preds[key];
           W.store.set('predictions', preds);
@@ -1832,6 +1911,7 @@
       tb.appendChild(tr);
     });
     f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, tb));
+    if (only) return;   /* one row: no count, no Clear (it would clear the other chapters' rows), no link away */
     var reset = W.el('button', { class: 'btn', type: 'button', text: W.t('pred_reset') });
     reset.addEventListener('click', function () {
       preds = {}; W.store.set('predictions', preds); root.innerHTML = ''; W.mount(root); document.dispatchEvent(new CustomEvent('edu-predictions'));
@@ -1840,7 +1920,7 @@
       if (first) first.focus();
       if (st) setTimeout(function () { st.textContent = W.t('pred_cleared') + ' \u00b7 ' + st.textContent; }, 60);
     });
-    f.body.appendChild(W.el('div', { class: 'controls' }, [count, reset, W.el('a', { class: 'btn primary', href: 'asan.html#matrix', text: W.t('pred_check') })]));
+    f.body.appendChild(W.el('div', { class: 'controls' }, [count, reset, W.el('a', { class: 'btn primary', href: '#matrix', text: W.t('pred_check') })]));
     upd();
   });
 
@@ -3328,7 +3408,7 @@
         result.appendChild(dl);
       }
       result.appendChild(W.el('p', { class: 'cite', text: W.t('emu_stats', { insns: r.insns.toLocaleString(document.documentElement.lang), ms: r.ms }) }));
-      said.textContent = prog + ': ' + verdict + (r.status !== null ? ', ' + W.t('emu_status', { status: r.status }) : '') + '.';
+      said.textContent = prog + ': ' + verdict + (r.status !== null && r.kind !== 'exit' ? ', ' + W.t('emu_status', { status: r.status }) : '') + '.';   /* an exit verdict already says its status */
     }
     function show(name, args, msg) {
       render(name, args, msg);
@@ -3338,7 +3418,7 @@
 })();
 
 /* ---- scene.js ---- */
-/* scene.js: the memory scenes of Chapter 1. A program's memory, 8 bytes to a row (glibc's size fields are 8 bytes,
+/* scene.js: the memory scenes of Chapters 1 to 4, one in each program's section. A program's memory, 8 bytes to a row (glibc's size fields are 8 bytes,
    ASan's shadow has one byte per 8), drawn as offsets from one object (the anchor), one machine at a time, with every
    machine's outcome in a line under the drawing.
 
@@ -3351,8 +3431,8 @@
 
    The page writes "widget scene PROGRAM [QUIZ]". The scene stays folded until the program's answer is on the page:
    its quiz answered, or (gate "fold") its record fold opened. ASan and Capstone stay covered until the reader has
-   predicted them for this program in the chapter's grid, or asks to see them (09, which the grid leaves out, only on
-   asking): nothing about their outcome is in the page before that. */
+   predicted them for this program in its row of the grid (the predict widget just below the scene), or asks to see them ("Show anyway",
+   shared with the covered sections below the row, gate.js): nothing about their outcome is in the page before that. */
 (function () {
   'use strict';
   var W = window.W, M = window.Machine;
@@ -3746,6 +3826,8 @@
       endBtn.addEventListener('click', function () { if (off(endBtn)) return; stop(); go(last()); say(); });
       resetBtn.addEventListener('click', startOver);
       document.addEventListener('edu-predictions', function () { if (!state.shown && predicted()) { state.shown = true; draw(); ensureEmu(); } });
+      /* "Show anyway" pressed on this program's covered sections below (gate.js) shows the scene's machines too */
+      document.addEventListener('edu-shown', function (ev) { if (!state.shown && ev.detail === P) { state.shown = true; draw(); ensureEmu(); } });
       window.addEventListener('beforeprint', function () { stop(); go(last()); });
       var rt = null;
       window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 120); });
@@ -3784,10 +3866,11 @@
     function showAnyway(focusK) {
       var m = W.store.get('scene-shown', {}) || {};
       m[P] = true; W.store.set('scene-shown', m);
+      document.dispatchEvent(new CustomEvent('edu-shown', { detail: P }));   /* gate.js opens this program's covered sections */
       state.shown = true; draw(); ensureEmu(); say();
       var r = rows.querySelector('[data-m="' + (focusK || 'asan') + '"]'); if (r) r.focus();
     }
-    /* "Predict now": the program's cell for this machine in the chapter's grid */
+    /* "Predict now": the program's cell for this machine in its row of the grid, below the scene */
     function predictNow(k) {
       var cell = document.querySelector('[data-widget=predict] [data-key="' + P + ':' + MCOL[k] + '"]');
       if (!cell) { var g = document.getElementById('predict'); if (g) g.scrollIntoView(); return; }
@@ -4145,4 +4228,109 @@
 
     if (!gate.parentNode) open();
   });
+})();
+
+/* ---- gate.js ---- */
+/* gate.js: predict first. What states a program's outcome after its prediction row is covered until the reader has
+   predicted that program for ASan and Capstone in its row, or asks to see it ("Show anyway", remembered per program and
+   shared with the program's memory scene). build.py's gate_zones wraps those parts in <div class="pgate" data-prog=P>;
+   the first of a program's covered parts says why and offers both ways in, the later ones say only that they are
+   covered. An explanation that answers a quiz right above it (<div class="qgate" data-quiz=ID>) opens once that quiz is
+   answered. Opening is announced in a polite live region; when the reader's focus was on the cover that went away, it
+   moves to what opened. A link into a covered part (an old URL, a matrix link) lands on that part's cover. Without
+   JavaScript nothing is covered. */
+(function () {
+  'use strict';
+  var W = window.W;
+  var live = null;
+  function say(text) {
+    if (!live) { live = W.el('div', { class: 'sr-only', 'aria-live': 'polite' }); document.body.appendChild(live); }
+    live.textContent = '';
+    setTimeout(function () { live.textContent = text; }, 30);
+  }
+  function predicted(P) {
+    var p = W.store.get('predictions', {}) || {};
+    return p[P + ':1'] !== undefined && p[P + ':2'] !== undefined;
+  }
+  function shown(P) { return !!(W.store.get('scene-shown', {}) || {})[P]; }
+  function wrap(g) {
+    var body = W.el('div', { class: 'gate-body', tabindex: '-1' });
+    while (g.firstChild) body.appendChild(g.firstChild);
+    return body;
+  }
+  /* open or close one gate; returns true when it has just opened */
+  function setOpen(g, cover, body, open) {
+    var was = !body.hidden && g.hasAttribute('data-ready');
+    var focusWasOnCover = cover.contains(document.activeElement);
+    body.hidden = !open; cover.hidden = open; g.classList.toggle('covered', !open); g.setAttribute('data-ready', '');
+    if (open && !was) {
+      if (W.fitAll) W.fitAll();
+      if (focusWasOnCover) body.focus();
+      return true;
+    }
+    return false;
+  }
+  function init() {
+    var byProg = {};
+    document.querySelectorAll('.pgate[data-prog]').forEach(function (g) {
+      var P = g.getAttribute('data-prog'), n = P.slice(0, 2), first = g.hasAttribute('data-first');
+      var body = wrap(g);
+      var kids = [W.el('p', { class: 'gate-say', text: W.t(first ? 'pg_cover' : 'pg_cover_more', { p: n }) })];
+      if (first) kids.push(W.el('button', { type: 'button', class: 'btn gate-predict', on: { click: function () {
+        /* the first cell still to predict, ASan before Capstone */
+        var p = W.store.get('predictions', {}) || {}, j = p[P + ':1'] === undefined ? 1 : 2;
+        var c = document.querySelector('[data-widget=predict][data-arg="' + P + '"] [data-key="' + P + ':' + j + '"]');
+        if (c) { c.scrollIntoView({ block: 'center', behavior: W.reduced ? 'auto' : 'smooth' }); c.focus({ preventScroll: true }); }
+      } } }, [W.t('sc_predict'), W.el('span', { 'aria-hidden': 'true', text: ' ↑' })]));
+      kids.push(W.el('button', { type: 'button', class: 'btn gate-show', on: { click: function () {
+        var m = W.store.get('scene-shown', {}) || {};
+        m[P] = true; W.store.set('scene-shown', m);
+        document.dispatchEvent(new CustomEvent('edu-shown', { detail: P }));
+      } } }, W.t('sc_show')));
+      var cover = W.el('div', { class: 'gate-cover', role: 'group', tabindex: '-1', 'aria-label': W.t('pg_label', { p: n }) }, kids);
+      g.appendChild(cover);
+      g.appendChild(body);
+      g.edu = { cover: cover, body: body };
+      (byProg[P] = byProg[P] || []).push(g);
+      setOpen(g, cover, body, predicted(P) || shown(P));
+    });
+    function update(P) {
+      var opened = false;
+      (byProg[P] || []).forEach(function (g) { opened = setOpen(g, g.edu.cover, g.edu.body, predicted(P) || shown(P)) || opened; });
+      if (opened) say(W.t('pg_opened', { p: P.slice(0, 2) }));
+    }
+    document.addEventListener('edu-predictions', function () { Object.keys(byProg).forEach(update); });
+    document.addEventListener('edu-shown', function (ev) { update(ev.detail); });
+    document.querySelectorAll('.qgate[data-quiz]').forEach(function (g) {
+      var id = g.getAttribute('data-quiz'), q = document.querySelector('.quiz[data-quiz="' + id + '"]');
+      var rv = q && q.querySelector('.reveal');
+      if (!rv) return;
+      var body = wrap(g);
+      var show = W.el('button', { type: 'button', class: 'btn gate-show' }, W.t('sc_show'));
+      var cover = W.el('div', { class: 'gate-cover', role: 'group', tabindex: '-1', 'aria-label': W.t('qg_cover') }, [W.el('p', { class: 'gate-say', text: W.t('qg_cover') }), show]);
+      g.appendChild(cover);
+      g.appendChild(body);
+      g.edu = { cover: cover, body: body };
+      var forced = false;
+      function upd() { setOpen(g, cover, body, forced || !rv.hidden); }
+      show.addEventListener('click', function () { forced = true; upd(); });
+      upd();
+      new MutationObserver(upd).observe(rv, { attributes: true, attributeFilter: ['hidden'] });
+    });
+    /* a link into a covered part lands on the cover that says how to open it */
+    function toHash() {
+      var id = '';
+      try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { return; }
+      var t = id && document.getElementById(id);
+      var g = t && t.closest('.pgate, .qgate');
+      if (!g || !g.edu || !g.edu.body.hidden) return;
+      var first = g.classList.contains('pgate') ? document.querySelector('.pgate[data-prog="' + g.getAttribute('data-prog') + '"]') : g;
+      var cover = (first && first.edu ? first : g).edu.cover;
+      cover.scrollIntoView({ block: 'start' });
+      cover.focus({ preventScroll: true });
+    }
+    window.addEventListener('hashchange', toHash);
+    setTimeout(toHash, 0);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

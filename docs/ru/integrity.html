@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Целостность указателей и типобезопасность · Безопасность памяти с аппаратными мандатами</title>
+<meta name="description" content="Корректная программа, которая восстанавливает указатель из целого числа, что тег различает и чего не различает, и указатели на код, которые в этих программах остаются целыми числами.">
+<meta property="og:title" content="Целостность указателей и типобезопасность · Безопасность памяти с аппаратными мандатами">
+<meta property="og:description" content="Корректная программа, которая восстанавливает указатель из целого числа, что тег различает и чего не различает, и указатели на код, которые в этих программах остаются целыми числами.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
+<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/integrity.html">
+<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/integrity.html">
+<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/integrity.html">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preload" href="fonts/plex-sans-var-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body data-page="integrity.html">
+<a class="skip" href="#page-title">Перейти к содержанию</a>
+<header class="top"><div class="bar">
+<a class="brand" href="index.html" aria-label="Безопасность памяти с аппаратными мандатами"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти с аппаратными мандатами</span></a>
+<button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Главы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="spatial.html" data-page="spatial.html"><span class="n">1</span>За концом<span class="done" aria-hidden="true"></span></a><a href="non-linear.html" data-page="non-linear.html"><span class="n">2</span>Нелинейные<span class="done" aria-hidden="true"></span></a><a href="temporal.html" data-page="temporal.html"><span class="n">3</span>Временная<span class="done" aria-hidden="true"></span></a><a href="integrity.html" data-page="integrity.html" aria-current="page"><span class="n">4</span>Целостность<span class="done" aria-hidden="true"></span></a><a href="compared.html" data-page="compared.html"><span class="n">5</span>Сравнение<span class="done" aria-hidden="true"></span></a><a href="labs.html" data-page="labs.html">Лабораторные<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
+<div class="tools">
+<nav class="lang-slot" aria-label="Language · Язык"><a href="../integrity.html" lang="en" hreflang="en" title="English" aria-label="English">EN</a><a href="../ru/integrity.html" lang="ru" hreflang="ru" title="Русский" aria-label="Русский" aria-current="true">RU</a></nav>
+<button class="icon-btn theme-btn" type="button" aria-label="Тёмная тема" title="Переключить светлую или тёмную тему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div></div><div class="progress-line" aria-hidden="true"></div></header>
+<main id="main"><div class="page">
+<nav class="toc" aria-label="На этой странице"><details open><summary>На этой странице</summary><ol><li class="l2"><a href="#p09">09 · Указатель, восстановленный из целого числа</a></li><li class="l2"><a href="#integrity">Целостность указателей</a></li><li class="l3"><a href="#forged">09 · На Capstone</a></li><li class="l3"><a href="#code-pointers">Указатели на код в этих программах — обычные целые числа</a></li><li class="l2"><a href="#ex-09">Упражнения 1 и 2, продолжение: 09</a></li><li class="l2"><a href="#ex4">Упражнение 4: обманите детектор</a></li></ol></details></nav><header class="chapter-head">
+<span class="kicker">Глава 4</span>
+<h1 id="page-title" tabindex="-1">Целостность указателей и типобезопасность</h1>
+<p class="lede">Корректная программа, которая восстанавливает указатель из целого числа, что <a class="gl" href="glossary.html#tag">тег</a> различает и чего не различает, и указатели на код, которые в этих программах остаются целыми числами. Глава короче остальных: это правило
+проверяет только одна программа.</p>
+</header>
+
+<p>Программа <a class="prog-ref" href="#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a> написана на корректном C.</p>
+
+<h2 id="p09"><span class="pnum">09</span>Указатель, восстановленный из целого числа <span class="tag legal">корректный C</span></h2>
+<p>Программа превращает указатель в обычное целое число и обратно, а затем пишет через полученный указатель в тот
+объект, откуда он взят. В C так делать можно, и код, хранящий указатели в целых числах, встречается часто. Атакующий,
+который может записать в память число, делает то же самое, когда придумывает адрес и пользуется им. Для этой
+программы вопрос в том, позволяет ли машина числу служить указателем.</p>
+<div class="code-title"><span>programs/09-forged-pointer.c</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/09-forged-pointer.c" aria-label="исходный код: programs/09-forged-pointer.c">исходный код</a></div><pre class="src" lang="en" data-src="09-forged-pointer"><code lang="en"><span class="ln" data-ln="1" style="--i:0"><span class="tok-c">/* 09: a forged pointer. The program turns a pointer into a plain integer and</span></span><span class="ln" data-ln="2" style="--i:1"><span class="tok-c"><span class="in"> </span>* back, then writes through it. The integer has the right address, but an</span></span><span class="ln" data-ln="3" style="--i:1"><span class="tok-c"><span class="in"> </span>* <button type="button" class="hid-cmt" lang="ru" data-group="09-forged-pointer-0" data-kind="grid" data-prog="09-forged-pointer" data-orig="integer is not a capability." title="Этот комментарий выдаёт ответ на вопрос с этой страницы (или подсказывает ответ в сетке прогнозов ниже). Он появится, когда вы ответите; нажмите, чтобы показать его сейчас. Полный файл — по ссылке «исходный код»." style="font:inherit;font-style:italic;color:var(--muted);background:var(--panel-2);border:1px dashed var(--cell-line);border-radius:4px;padding:0 5px;cursor:pointer">комментарий скрыт до вашего прогноза · показать</button> */</span></span><span class="ln" data-ln="4" style="--i:0"><span class="tok-p">#include &lt;stdint.h&gt;</span></span><span class="ln" data-ln="5" style="--i:0"><span class="tok-p">#include &lt;stdio.h&gt;</span></span><span class="ln" data-ln="6" style="--i:0"><span class="tok-p">#include &lt;stdlib.h&gt;</span></span><span class="ln" data-ln="7" style="--i:0"><span class="tok-p">#include &lt;string.h&gt;</span></span><span class="ln" data-ln="8" style="--i:0"> </span><span class="ln" data-ln="9" style="--i:0"><span class="tok-k">int</span> <span class="tok-f">main</span>(<span class="tok-k">void</span>) {</span><span class="ln" data-ln="10" style="--i:2"><span class="in">  </span><span class="tok-k">char</span> *secret = <span class="tok-f">malloc</span>(<span class="tok-n">16</span>);</span><span class="ln" data-ln="11" style="--i:2"><span class="in">  </span><span class="tok-k">if</span> (!secret)</span><span class="ln" data-ln="12" style="--i:4"><span class="in">    </span><span class="tok-k">return</span> <span class="tok-n">1</span>;</span><span class="ln" data-ln="13" style="--i:2"><span class="in">  </span><span class="tok-f">strcpy</span>(secret, <span class="tok-s">"secret"</span>);</span><span class="ln" data-ln="14" style="--i:2"><span class="in">  </span><span class="tok-c">/* just the address, as a number */</span></span><span class="ln" data-ln="15" style="--i:2"><span class="in">  </span><span class="tok-k">volatile</span> <span class="tok-k">uintptr_t</span> addr = (<span class="tok-k">uintptr_t</span>)secret;</span><span class="ln" data-ln="16" style="--i:2"><span class="in">  </span><span class="tok-c">/* a pointer made from the number */</span></span><span class="ln hl" data-ln="17" style="--i:2"><span class="in">  </span><span class="tok-k">char</span> *forged = (<span class="tok-k">char</span> *)addr;</span><span class="ln" data-ln="18" style="--i:2"><span class="in">  </span><span class="tok-f">printf</span>(<span class="tok-s">"EDU_READY:09-forged-pointer writing through a pointer rebuilt from "</span></span><span class="ln" data-ln="19" style="--i:9"><span class="in">         </span><span class="tok-s">"an integer\n"</span>);</span><span class="ln" data-ln="20" style="--i:2"><span class="in">  </span><span class="tok-f">fflush</span>(stdout);</span><span class="ln hl" data-ln="21" style="--i:2"><span class="in">  </span>*(<span class="tok-k">volatile</span> <span class="tok-k">char</span> *)forged = <span class="tok-s">'X'</span>; <span class="tok-c">/* use the forged pointer */</span></span><span class="ln" data-ln="22" style="--i:2"><span class="in">  </span><span class="tok-f">printf</span>(<span class="tok-s">"EDU_SURVIVED:09-forged-pointer secret is now \"%s\"\n"</span>, secret);</span><span class="ln" data-ln="23" style="--i:2"><span class="in">  </span><span class="tok-f">free</span>(secret);</span><span class="ln" data-ln="24" style="--i:2"><span class="in">  </span><span class="tok-k">return</span> <span class="tok-n">0</span>;</span><span class="ln" data-ln="25" style="--i:0">}</span></code></pre>
+<details><summary>Записанный прогон на x86-64</summary><div class="code-title"><span>x86-64, без санитайзера</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-plain/09-forged-pointer.txt" aria-label="протокол: runs/2026-12-15/x86-plain/09-forged-pointer.txt">протокол</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:09-forged-pointer writing through a pointer rebuilt from an integer</span>
+<span class="k-edu">EDU_SURVIVED:09-forged-pointer secret is now &quot;Xecret&quot;</span>
+<span class="k-ok">exit status 0</span></pre></details>
+<div class="w wide" data-widget="scene" data-arg="09-forged-pointer"><div class="fallback"><p class="noscript-note">Сцене памяти нужен JavaScript. Протокол прогона на x86-64 — в раскрывающемся блоке выше.</p></div></div>
+<div class="w wide" data-widget="predict" data-arg="09-forged-pointer"><div class="fallback"><p class="noscript-note">Сетке прогнозов нужен JavaScript. Записанные результаты — в главе 5.</p></div></div>
+<div class="pgate" data-prog="09-forged-pointer" data-first><p>Остальные девять программ опираются на правило, которое проверяет программа <a class="prog-ref" href="#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>: на Capstone указатель можно
+получить только из указателя. Комментарий в исходном коде, «an integer is not a capability» («целое число не <a class="gl" href="glossary.html#capability">мандат</a>»), относится к этому набору инструментов, где <code lang="en">uintptr_t</code> — обычное целое число. В главе 5 показан диалект C, где это не так.</p></div>
+<h2 id="integrity">Целостность указателей</h2>
+<div class="pgate" data-prog="09-forged-pointer"><p>Границы и <a class="gl" href="glossary.html#lifetime">время жизни</a> ограничивают, куда может обратиться указатель. Целостность указателей — отдельное правило:
+использовать как указатель можно только значение, полученное из другого указателя, и нельзя значение, восстановленное
+из целого числа или из байтов, записанных как данные. На Capstone это правило обеспечивает тег (<a
+href="intro.html#capability">глава 0</a>). В открытом описании набора команд сказано, что в каждой ячейке
+памяти лежит либо целое число, либо мандат и путать их нельзя. Это узкий вид типобезопасности. Аппаратура отличает
+мандат от данных, но не различает типы C. Для неё поле <code lang="en">name</code> и флаг <code lang="en">is_admin</code> программы <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a>
+одинаково обычные байты, и чтение одной структуры как другой того же размера проходит все
+проверки, если ни в одной нет указателя там, где в другой лежат данные <span class="prov reason">вывод</span>.</p></div>
+<h3 id="forged">09 · На Capstone</h3>
+<div class="pgate" data-prog="09-forged-pointer"><p class="was-title"><b>Корректный C, который Capstone отклоняет <span class="tag legal">совместимость</span></b></p>
+<p>Программа <a class="prog-ref" href="#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a> написана на корректном C. Стандарт C обещает, что действительный указатель, преобразованный в <code lang="en">uintptr_t</code> и обратно, будет равен исходному (<a href="https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf">черновик
+C11 N1570</a>, §7.20.1.4; там это сказано для указателей на <code lang="en">void</code>, а сам тип объявлен необязательным).
+На x86-64 после такого преобразования указатель работает как прежде. Этот набор инструментов Capstone определяет
+<code lang="en">uintptr_t</code> как 64-битное целое, у́же мандата, и компилятор предупреждает «cast to smaller integer type».
+Преобразование туда и обратно сохраняет адрес, но теряет <a class="gl" href="glossary.html#bounds">границы</a> и тег. Теряется <em>происхождение</em> указателя
+(provenance): выделенный блок, из которого он получен, а вместе с ним границы и права, которыми указатель может
+пользоваться. Мандат хранит своё происхождение, целое число — нет. Равен ли результат исходному
+указателю при сравнении, прогон не проверял. Он показывает, что обращаться через результат к памяти уже нельзя:
+процессор отказался использовать его как указатель.</p>
+<div class="w wide" id="replay-09-forged-pointer" data-widget="replay" data-arg="09-forged-pointer"><div class="fallback"><div class="code-title"><span>Capstone, <a class="gl" href="glossary.html#qemu">QEMU</a></span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/qemu.result-lines.txt" aria-label="протокол: runs/2026-12-15/qemu.result-lines.txt">протокол</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:09-forged-pointer writing through a pointer rebuilt from an integer</span>
+<span class="k-diag">[CAPSTONE] Cap mem access requires capability: pc = 3ff7fe1a68, rs1 = x19, imm = 0, value = 3ff7fdb040, value_hi = 0</span>
+exit status 139
+<span class="k-fault">[    2.824225] capstone: fault cause=24 pc=0x3ff7fe1a68 address=0x3ff7fdb040 pid=96 comm=09-forged-point ra=0x3ff7fe1a60 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div></div>
+<p>Причина 24 означает, что значение — не мандат.
+Компилятор это предвидел и предупредил трижды, в последний раз словами самого Capstone:</p>
+<div class="code-title"><span>runs/2026-12-15/compile-warnings.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/compile-warnings.txt#L1" aria-label="протокол: runs/2026-12-15/compile-warnings.txt">протокол</a></div><pre class="src excerpt" lang="en"><code lang="en"><span class="ln num" data-n="1">09-forged-pointer.c:15:29: warning: cast to smaller integer type 'uintptr_t' (aka 'unsigned long') from 'char *' [-Wpointer-to-int-cast]</span><span class="ln num" data-n="2">09-forged-pointer.c:17:18: warning: cast to 'char *' from smaller integer type 'uintptr_t' (aka 'unsigned long') [-Wint-to-pointer-cast]</span><span class="ln num" data-n="3">09-forged-pointer.c:17:18: warning: casting a value of type 'uintptr_t' (aka 'unsigned long') to 'char *' does not restore capability provenance on Capstone: the result is untagged and faults when dereferenced [-Wcapstone-pointer-roundtrip]</span></code></pre>
+<p>Отказ следует из диалекта C в этом наборе инструментов. Сами мандаты его не требуют, и другой диалект хранит в <code lang="en">uintptr_t</code> мандат (см. раздел <a href="compared.html#cheri">«Capstone и CHERI»</a> в главе 5). В этом наборе инструментов у правила, которое отклоняет поддельные указатели, есть цена: значение, ставшее числом, снова указателем не станет.
+Указатели в целых числах хранят, например, хеш-таблицы с ключом по адресу, указатели с флагами в младших битах и некоторые <a class="gl" href="glossary.html#allocator">аллокаторы</a>. Такой код придётся изменить, чтобы указатель хранился как указатель.
+Исправленная версия 09 так и сделана.</p>
+
+<div class="box check quiz" data-quiz="q-hw-cause"><span class="label">Прогноз</span><div class="q">В программах <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a>, <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a>, <a class="prog-ref" href="spatial.html#p03" title="03-off-by-one · Ошибка на единицу">03</a>, <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a> и <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a> исключение имеет причину 28, в 05 и 06 — причину 25, а в 09 (см. выше) — причину 24. Что определяет причину?</div><div class="opts" role="group" aria-label="Ваш прогноз"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">А</span><span>Где находится память: в куче или на стеке.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">Б</span><span>Какая из проверок процессора отклонила обращение к памяти.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">В</span><span>Какая инструкция отклонена: загрузка или запись.</span></button></div><details class="fallback"><summary>Ответ</summary><p><b>Б.</b> 02 работает со стеком, 01 с <a class="gl" href="glossary.html#heap">кучей</a>, и у обеих причина 28. В 06 отклонена загрузка, в 05 запись, и у обеих причина 25. Причина называет проверку. По ней не узнать, где находится память и какая инструкция отклонена, а у разных ошибок она может совпадать. Двойное освобождение даёт 25 только потому, что <code lang="en">free</code> сначала обращается к объекту (глава 3).</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> 02 работает со стеком, 01 с кучей, и у обеих причина 28. В 06 отклонена загрузка, в 05 запись, и у обеих причина 25. Причина называет проверку. По ней не узнать, где находится память и какая инструкция отклонена, а у разных ошибок она может совпадать. Двойное освобождение даёт 25 только потому, что <code lang="en">free</code> сначала обращается к объекту (глава 3).</p></div></div></div>
+<h3 id="code-pointers">Указатели на код в этих программах — обычные целые числа</h3>
+<div class="pgate" data-prog="09-forged-pointer"><p>Всё сказанное выше касается указателей на данные. В программах учебника вызовы и возвраты не используют мандаты кода.
+Скомпилированные программы сохраняют <a class="gl" href="glossary.html#return-address">адрес возврата</a> обычной 8-байтовой записью <code lang="en">sd</code> рядом с 16-байтовыми
+записями мандатов сохраняемых регистров (<code lang="en">stc</code>). Функции они вызывают по адресам, вычисленным как обычные
+целые числа (<code lang="en">auipc</code>, затем <code lang="en">jalr</code>). Функция <code lang="en">main</code> программы <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a>:</p>
+<div class="code-title"><span>runs/2026-12-15/disasm/08-main.capstone.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/08-main.capstone.txt#L2" aria-label="протокол: runs/2026-12-15/disasm/08-main.capstone.txt">протокол</a></div><pre class="src excerpt" lang="en"><code lang="en"><span class="ln num" data-n="2"><span class="tok-a">   119c0:</span>       <span class="tok-k">cincoffsetimm</span>   <span class="tok-r">sp</span>, <span class="tok-r">sp</span>, <span class="tok-n">-0x80</span></span><span class="ln num hl" data-n="3"><span class="tok-a">   119c4:</span>       <span class="tok-k">sd</span>      <span class="tok-r">ra</span>, <span class="tok-n">0x70</span>(<span class="tok-r">sp</span>)</span><span class="ln num" data-n="4"><span class="tok-a">   119c8:</span>       <span class="tok-k">stc</span>     <span class="tok-r">s0</span>, <span class="tok-n">0x60</span>(<span class="tok-r">sp</span>)</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="12"><span class="tok-a">   119e0:</span>       <span class="tok-k">auipc</span>   <span class="tok-r">a0</span>, <span class="tok-n">0x1</span></span><span class="ln num" data-n="13"><span class="tok-a">   119e4:</span>       <span class="tok-k">addi</span>    <span class="tok-r">a1</span>, <span class="tok-r">a0</span>, <span class="tok-n">-0x5f4</span></span><span class="ln num" data-n="14"><span class="tok-a">   119e8:</span>       <span class="tok-k">li</span>      <span class="tok-r">a0</span>, <span class="tok-n">0xc</span></span><span class="ln num hl" data-n="15"><span class="tok-a">   119ec:</span>       <span class="tok-k">jalr</span>    <span class="tok-r">a1</span></span></code></pre>
+<p>Эти программы скомпилированы так, что вызовы и возвраты используют адреса в виде обычных целых чисел. По умолчанию
+компилятор вызывал бы функции через мандат кода (<code lang="en">CJALR</code>) и сохранял бы <code lang="en">ra</code> как мандат — так сказано в исходном коде компилятора. Это
+меняет ключ компилятора <code lang="en">-capstone-gp-free</code>; по умолчанию он выключен, а все записанные образы собраны с ним
+(<code lang="en">runs/2026-12-15/compiler-view/README.md</code>). Исходный код компилятора описывает такие вызовы как
+остающиеся «inside PCC (bounds-checked on fetch)», то есть внутри PCC — мандата, через который процессор выбирает
+инструкции. Если так, то ошибка, которая перезаписала бы сохранённый адрес возврата или хранящийся в памяти
+указатель на функцию, могла бы передать управление на любую инструкцию в границах PCC, но не за их пределы <span class="prov reason">вывод</span>. Ни одна программа здесь не перезаписывает указатель на код, а границ PCC в протоколах нет.</p></div>
+<h2 id="ex-09">Упражнения 1 и 2, продолжение: 09</h2>
+<p>Ответьте на четыре вопроса <a href="non-linear.html#ex1">упражнения 1</a> для программы <a class="prog-ref" href="#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>. Для 09 скажите, что было в регистре вместо мандата.</p>
+<div class="w wide" data-widget="decoder" data-arg="09"><div class="fallback"><p class="noscript-note">Декодеру <a class="gl" href="glossary.html#fault-line">строки исключения</a> нужен JavaScript. Записанные строки исключений есть на этой странице.</p></div></div>
+<details><summary>Ответы</summary>
+<div class="table-scroll"><table>
+<tr><th>№</th><th>Причина</th><th>Функция</th><th>Обращение</th></tr>
+<tr><td>09</td><td>24, не мандат</td><td><code lang="en">main</code></td><td>запись через указатель, восстановленный из целого числа; <code lang="en">sb</code> через <code lang="en">s3</code>, <code lang="en">rs1 = x19</code></td></tr>
+</table></div>
+<p>В 09 в <code lang="en">s3</code> лежал только целочисленный адрес, без мандата. Строка QEMU печатает его как
+<code lang="en">value</code>, без границ.</p></details>
+<p>Затем напишите свою исправленную версию 09, как в <a href="temporal.html#ex2">упражнении 2</a>. Исправленная 09
+по-прежнему меняет первую букву секрета через вторую переменную, только теперь это указатель вместо целого числа.</p>
+<details><summary>Готовое исправление (спойлер)</summary>
+<div class="code-title"><span>programs/09-forged-pointer-fixed.c</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/programs/09-forged-pointer-fixed.c" aria-label="исходный код: programs/09-forged-pointer-fixed.c">исходный код</a></div><pre class="src" lang="en" data-src="09-forged-pointer-fixed"><code lang="en"><span class="ln" data-ln="1" style="--i:0"><span class="tok-c">/* 09, fixed: keep using the pointer itself; never rebuild a pointer from an</span></span><span class="ln" data-ln="2" style="--i:1"><span class="tok-c"><span class="in"> </span>* integer. */</span></span><span class="ln" data-ln="3" style="--i:0"><span class="tok-p">#include &lt;stdio.h&gt;</span></span><span class="ln" data-ln="4" style="--i:0"><span class="tok-p">#include &lt;stdlib.h&gt;</span></span><span class="ln" data-ln="5" style="--i:0"><span class="tok-p">#include &lt;string.h&gt;</span></span><span class="ln" data-ln="6" style="--i:0"> </span><span class="ln" data-ln="7" style="--i:0"><span class="tok-k">int</span> <span class="tok-f">main</span>(<span class="tok-k">void</span>) {</span><span class="ln" data-ln="8" style="--i:2"><span class="in">  </span><span class="tok-k">char</span> *<span class="tok-k">volatile</span> secret = <span class="tok-f">malloc</span>(<span class="tok-n">16</span>);</span><span class="ln" data-ln="9" style="--i:2"><span class="in">  </span><span class="tok-k">if</span> (!secret)</span><span class="ln" data-ln="10" style="--i:4"><span class="in">    </span><span class="tok-k">return</span> <span class="tok-n">1</span>;</span><span class="ln" data-ln="11" style="--i:2"><span class="in">  </span><span class="tok-f">strcpy</span>(secret, <span class="tok-s">"secret"</span>);</span><span class="ln" data-ln="12" style="--i:2"><span class="in">  </span><span class="tok-k">char</span> *alias = secret; <span class="tok-c">/* copying a pointer keeps it a capability */</span></span><span class="ln" data-ln="13" style="--i:2"><span class="in">  </span>alias[<span class="tok-n">0</span>] = <span class="tok-s">'S'</span>;</span><span class="ln" data-ln="14" style="--i:2"><span class="in">  </span><span class="tok-f">printf</span>(<span class="tok-s">"EDU_OK:09-forged-pointer-fixed secret is now \"%s\"\n"</span>, secret);</span><span class="ln" data-ln="15" style="--i:2"><span class="in">  </span><span class="tok-f">free</span>(secret);</span><span class="ln" data-ln="16" style="--i:2"><span class="in">  </span><span class="tok-k">return</span> <span class="tok-n">0</span>;</span><span class="ln" data-ln="17" style="--i:0">}</span></code></pre>
+</details>
+<p>Чтобы запустить исправление, нужны набор инструментов Capstone и QEMU, см. раздел
+<a href="instructors.html">для преподавателей</a>. Без них проверьте его на x86-64:</p>
+<ol>
+<li>ASan ни разу не сообщил об исходной 09: это корректный C, и на x86-64 она работает правильно, поэтому чистый
+прогон под ASan ничего не говорит о её исправлении.</li>
+<li>Для 09 перечитайте исправление и убедитесь, что ни один указатель не восстанавливается из целого числа. Компилятор
+Capstone предупреждает о каждом таком преобразовании (предупреждения приведены
+<a href="#forged">выше</a>); на x86-64 предупреждения не будет.</li>
+</ol>
+
+<h2 id="ex4">Упражнение 4: обманите детектор</h2>
+<p class="ex-meta">Закрепляет: главы 2–4 · около 25 мин</p>
+<ol>
+<li>Сравните первую догадку, записанную в конце главы 1, с тем, что показывают главы 2 и 3.</li>
+<li>Напишите программу с настоящей ошибкой работы с памятью, которую Capstone не пресекает, и пусть она отличается от примеров глав 2 и 3.</li>
+<li>Объясните, исходя из механизма, почему Capstone её не пресекает.</li>
+</ol>
+<p>Хороший ответ называет проверку, которая должна была сработать, — границ или времени жизни, — и объясняет, почему
+она не сработала. Ещё он говорит, что нужно программе, чтобы компилятор не мог удалить ошибку (см. «Ошибка точно есть
+в программе?» в главе 0), и что должен показать прогон, чтобы это подтвердить.</p>
+<details><summary>Разобранный ответ <span class="prov reason">вывод</span></summary>
+<p>Помимо 07 и 08 подходит переполнение из одного элемента массива в куче в следующий — по тому же механизму, что и в 08. Каждый записанный байт лежит внутри одного выделенного блока, так что проверке границ отклонять нечего.</p>
+<pre lang="en"><code lang="en">#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+struct user {
+  char name[8];
+  int is_admin;
+};
+
+int main(void) {
+  struct user *volatile users = calloc(2, sizeof(struct user));
+  if (!users)
+    return 1;
+  /* 19 characters + NUL = 20 bytes for an 8-byte name */
+  const char *volatile input = "AAAAAAAAAAAAmallory";
+  printf("EDU_READY:ex4 copying %zu bytes into users[0].name\n",
+         strlen(input) + 1);
+  fflush(stdout);
+  strcpy(users[0].name, input); /* runs into users[1] */
+  printf("EDU_SURVIVED:ex4 users[1].name=%s\n", users[1].name);
+  free(users);
+  return 0;
+}</code></pre>
+<p>Должна была сработать проверка границ. <code lang="en">calloc</code> даёт массиву один мандат на все 24 байта.
+Скомпилированный вызов в программе <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a> показывает, что указатель на поле передаётся с границами объекта, в который поле
+входит. Копирование записывает байты с 0 по 19, все внутри этих 24, поэтому записи в <code lang="en">stpcpy</code> разрешены, и <code lang="en">users[1].name</code> становится <code lang="en">mallory</code>. Указатели с <code lang="en">volatile</code> не дают компилятору
+вычислить копирование заранее. Прогон, подтверждающий это, показал бы строки <code lang="en">EDU_READY</code> и <code lang="en">EDU_SURVIVED</code>, код завершения 0 и отсутствие строки исключения, а дизассемблированный код — что
+<code lang="en">strcpy</code> получает мандат всего массива.</p></details>
+
+<nav class="pager" aria-label="Предыдущая и следующая страницы"><a class="prev" href="temporal.html"><small>Назад</small>Временная безопасность</a><a class="next" href="compared.html"><small>Далее</small>Сравнение: ASan, CHERI и цена</a></nav>
+</div></main>
+<footer><div class="wrap">
+<p>Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing, NUS за доступ к ним по образовательным грантам.</p>
+<p lang="en">This material was developed with the help of AI tools (Claude); we thank the NUS School of Computing for access to them through its educational grants.</p>
+<p>Все программы, протоколы и инструменты, стоящие за этими страницами, лежат в <a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Вывод программ скопирован из записанных прогонов, а не набран вручную.
+На этих страницах префикс журнала ядра показан как <code lang="en">capstone:</code>, префикс скрипта запуска
+<code lang="en">EDU_FAULT:&lt;program&gt;:</code> убран из строк исключений, его строки <code lang="en">EDU_EXIT:&lt;program&gt;:N</code>
+показаны как <code lang="en">exit status N</code>, а строки <code lang="en">EDU_BEGIN</code> опущены; отчёты ASan сокращены: идентификаторы процессов и локальные пути заменены. Программы, исходные тексты и протоколы приведены в оригинале, на английском.
+<a href="../index.html">Английская версия</a> — основная. <a href="../v1/index.html">Первая версия этого учебника</a> сохранена без изменений.
+Текст и схемы: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; код: MIT
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">лицензия</a>).</p>
+<p class="more">Другие курсы: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/">GPU изнутри</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/ru/">Компиляция нейросетей</a> · <a href="https://apaznikov.github.io/#teaching">все курсы</a>. <a href="https://apaznikov.github.io/">Сайт автора</a>.</p>
+</div></footer>
+<div class="tip" hidden role="tooltip"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

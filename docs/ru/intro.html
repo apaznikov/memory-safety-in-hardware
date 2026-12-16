@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Зачем нужна безопасность памяти · Безопасность памяти с аппаратными мандатами</title>
-<meta name="description" content="Что такое ошибка безопасности памяти, почему это важно, какие защиты применяются сегодня и какое место среди них занимает аппаратура из этого учебника.">
-<meta property="og:title" content="Зачем нужна безопасность памяти · Безопасность памяти с аппаратными мандатами">
-<meta property="og:description" content="Что такое ошибка безопасности памяти, почему это важно, какие защиты применяются сегодня и какое место среди них занимает аппаратура из этого учебника.">
+<title>Зачем нужна безопасность памяти и что такое аппаратный мандат · Безопасность памяти с аппаратными мандатами</title>
+<meta name="description" content="Что такое ошибка безопасности памяти, как часто такие ошибки стоят за реальными атаками, какие защиты применяются сегодня, что такое аппаратный мандат, как читать ассемблер, что выполнялось, и десять программ по видам ошибок.">
+<meta property="og:title" content="Зачем нужна безопасность памяти и что такое аппаратный мандат · Безопасность памяти с аппаратными мандатами">
+<meta property="og:description" content="Что такое ошибка безопасности памяти, как часто такие ошибки стоят за реальными атаками, какие защиты применяются сегодня, что такое аппаратный мандат, как читать ассемблер, что выполнялось, и десять программ по видам ошибок.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
 <link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/intro.html">
 <link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/intro.html">
@@ -20,17 +20,17 @@
 <header class="top"><div class="bar">
 <a class="brand" href="index.html" aria-label="Безопасность памяти с аппаратными мандатами"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="var(--cap)" stroke-width="1.5" opacity=".55"/><path d="M10 8H7v16h3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round"/><path d="M22 8h3v16h-3" fill="none" stroke="var(--cap)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2.5 3"/><rect x="12.5" y="13" width="7" height="6" rx="1.5" fill="var(--access)"/></svg><span>Безопасность памяти с аппаратными мандатами</span></a>
 <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="chapters" aria-label="Главы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html" aria-current="page"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="bugs.html" data-page="bugs.html"><span class="n">1</span>Ошибки<span class="done" aria-hidden="true"></span></a><a href="under-the-hood.html" data-page="under-the-hood.html"><span class="n">2</span>Устройство<span class="done" aria-hidden="true"></span></a><a href="hardware.html" data-page="hardware.html"><span class="n">3</span>Capstone<span class="done" aria-hidden="true"></span></a><a href="limits.html" data-page="limits.html"><span class="n">4</span>Пределы<span class="done" aria-hidden="true"></span></a><a href="asan.html" data-page="asan.html"><span class="n">5</span>ASan<span class="done" aria-hidden="true"></span></a><a href="exercises.html" data-page="exercises.html"><span class="n">6</span>Упражнения<span class="done" aria-hidden="true"></span></a><a href="machine.html" data-page="machine.html">Лабораторные<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
+<nav class="chapters" id="chapters" aria-label="Главы"><a href="intro.html" data-page="intro.html" aria-current="page"><span class="n">0</span>Зачем<span class="done" aria-hidden="true"></span></a><a href="spatial.html" data-page="spatial.html"><span class="n">1</span>За концом<span class="done" aria-hidden="true"></span></a><a href="non-linear.html" data-page="non-linear.html"><span class="n">2</span>Нелинейные<span class="done" aria-hidden="true"></span></a><a href="temporal.html" data-page="temporal.html"><span class="n">3</span>Временная<span class="done" aria-hidden="true"></span></a><a href="integrity.html" data-page="integrity.html"><span class="n">4</span>Целостность<span class="done" aria-hidden="true"></span></a><a href="compared.html" data-page="compared.html"><span class="n">5</span>Сравнение<span class="done" aria-hidden="true"></span></a><a href="labs.html" data-page="labs.html">Лабораторные<span class="done" aria-hidden="true"></span></a><a href="instructors.html" class="aux" data-page="instructors.html">Преподавателям<span class="done" aria-hidden="true"></span></a><a href="glossary.html" class="aux" data-page="glossary.html">Глоссарий<span class="done" aria-hidden="true"></span></a></nav>
 <div class="tools">
 <nav class="lang-slot" aria-label="Language · Язык"><a href="../intro.html" lang="en" hreflang="en" title="English" aria-label="English">EN</a><a href="../ru/intro.html" lang="ru" hreflang="ru" title="Русский" aria-label="Русский" aria-current="true">RU</a></nav>
 <button class="icon-btn theme-btn" type="button" aria-label="Тёмная тема" title="Переключить светлую или тёмную тему"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 </div></div><div class="progress-line" aria-hidden="true"></div></header>
 <main id="main"><div class="page">
-<nav class="toc" aria-label="На этой странице"><details open><summary>На этой странице</summary><ol><li class="l2"><a href="#what">Что такое ошибка безопасности памяти</a></li><li class="l2"><a href="#why">Почему это важно</a></li><li class="l2"><a href="#defences">Уровни защиты</a></li><li class="l2"><a href="#fits">Место этого учебника</a></li></ol></details></nav><header class="chapter-head">
+<nav class="toc" aria-label="На этой странице"><details open><summary>На этой странице</summary><ol><li class="l2"><a href="#what">Что такое ошибка безопасности памяти</a></li><li class="l2"><a href="#why">Почему это важно</a></li><li class="l2"><a href="#defences">Уровни защиты</a></li><li class="l2"><a href="#how">Как работает ASan</a></li><li class="l2"><a href="#fits">Место этого учебника</a></li><li class="l2"><a href="#capability">Указатель — это мандат</a></li><li class="l3"><a href="#asm-primer">Как читать ассемблер</a></li><li class="l2"><a href="#what-ran">Что выполнялось</a></li><li class="l2"><a href="#programs">Десять программ по видам ошибок</a></li></ol></details></nav><header class="chapter-head">
 <span class="kicker">Глава 0</span>
-<h1 id="page-title" tabindex="-1">Зачем нужна безопасность памяти</h1>
+<h1 id="page-title" tabindex="-1">Зачем нужна безопасность памяти и что такое аппаратный мандат</h1>
 <p class="lede">Что такое ошибка безопасности памяти, как часто такие ошибки стоят за реальными атаками и какое место
-среди сегодняшних защит занимает аппаратура с <a class="gl" href="glossary.html#capability">мандатами</a>.</p>
+среди сегодняшних защит занимает аппаратура с <a class="gl" href="glossary.html#capability">мандатами</a>; затем — что такое аппаратный мандат, как читать ассемблер в этом учебнике, что выполнялось, и десять программ по видам ошибок.</p>
 </header>
 <style>/* Chapter 0's tables: on a phone each row becomes a card, each cell labelled with its column. */
 @media (max-width: 640px) { table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; }
@@ -48,33 +48,33 @@
 атакующему.</p>
 <div class="table-scroll"><table class="stack">
 <tr><th>Вид</th><th>Одна строка на C</th><th>Что получает атакующий</th></tr>
-<tr><td data-col="Вид"><b>Пространственная</b>: выход за <a class="gl" href="glossary.html#bounds">границы</a><br><small>программы <a class="prog-ref" href="bugs.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a>, <a class="prog-ref" href="bugs.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a>,
-<a class="prog-ref" href="bugs.html#p03" title="03-off-by-one · Ошибка на единицу">03</a>, <a class="prog-ref" href="bugs.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a>, <a class="prog-ref" href="bugs.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a>, <a class="prog-ref" href="bugs.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">char buf[16];</code><br><code lang="en" style="white-space:nowrap">buf[16] = 'A';</code></td><td data-col="Что получает атакующий">Запись в соседние
+<tr><td data-col="Вид"><b>Пространственная</b>: выход за <a class="gl" href="glossary.html#bounds">границы</a><br><small>программы <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Переполнение буфера в куче">01</a>, <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Переполнение буфера на стеке">02</a>,
+<a class="prog-ref" href="spatial.html#p03" title="03-off-by-one · Ошибка на единицу">03</a>, <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Нелинейное переполнение в другой объект в куче">04</a>, <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a>, <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Нелинейное переполнение в другой локальный массив">10</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">char buf[16];</code><br><code lang="en" style="white-space:nowrap">buf[16] = 'A';</code></td><td data-col="Что получает атакующий">Запись в соседние
 данные, например в поле длины, флаг или сохранённый <a class="gl" href="glossary.html#return-address">адрес возврата</a>. Чтение за концом буфера раскрывает то, что лежит
 дальше.</td></tr>
-<tr><td data-col="Вид"><b>Временна́я</b>: использование после освобождения<br><small>программа <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">free(p);</code><br><code lang="en" style="white-space:nowrap">p-&gt;balance = 0;</code></td><td data-col="Что получает атакующий">Память
+<tr><td data-col="Вид"><b>Временна́я</b>: использование после освобождения<br><small>программа <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Использование после освобождения">05</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">free(p);</code><br><code lang="en" style="white-space:nowrap">p-&gt;balance = 0;</code></td><td data-col="Что получает атакующий">Память
 выдают заново, и устаревший указатель пишет в новый объект, который атакующий часто может выбрать сам.</td></tr>
-<tr><td data-col="Вид"><b>Временна́я</b>: двойное освобождение<br><small>программа <a class="prog-ref" href="bugs.html#p06" title="06-double-free · Двойное освобождение">06</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">free(p);</code><br><code lang="en" style="white-space:nowrap">free(p);</code></td><td data-col="Что получает атакующий">Портятся списки свободной
+<tr><td data-col="Вид"><b>Временна́я</b>: двойное освобождение<br><small>программа <a class="prog-ref" href="temporal.html#p06" title="06-double-free · Двойное освобождение">06</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">free(p);</code><br><code lang="en" style="white-space:nowrap">free(p);</code></td><td data-col="Что получает атакующий">Портятся списки свободной
 памяти <a class="gl" href="glossary.html#allocator">аллокатора</a>, и это можно превратить в запись по адресу, который выбирает атакующий.</td></tr>
-<tr><td data-col="Вид"><b>Временна́я</b>: использование после возврата<br><small>программа <a class="prog-ref" href="bugs.html#p07" title="07-use-after-return · Использование после возврата">07</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">char b[16];</code><br><code lang="en" style="white-space:nowrap">return b;</code></td><td data-col="Что получает атакующий">У вызывающей
+<tr><td data-col="Вид"><b>Временна́я</b>: использование после возврата<br><small>программа <a class="prog-ref" href="temporal.html#p07" title="07-use-after-return · Использование после возврата">07</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">char b[16];</code><br><code lang="en" style="white-space:nowrap">return b;</code></td><td data-col="Что получает атакующий">У вызывающей
 функции остаётся указатель на <a class="gl" href="glossary.html#stack-frame">кадр стека</a>, который затем занимают последующие вызовы. Через этот указатель можно читать
 или затирать их данные.</td></tr>
-<tr><td data-col="Вид"><b>Целостность указателей</b>: указатель из целого числа<br><small>программа <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">char *p = (char *)addr;</code></td><td data-col="Что получает атакующий">Если
+<tr><td data-col="Вид"><b>Целостность указателей</b>: указатель из целого числа<br><small>программа <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">char *p = (char *)addr;</code></td><td data-col="Что получает атакующий">Если
 атакующий может записать в память число, а программа использует его как указатель, адрес выбирает
 атакующий.</td></tr>
 </table></div>
 <p>При <em>пространственной</em> ошибке адрес лежит вне объекта или вне той его части, которую имел в виду код,
-например когда одно поле структуры переполняется в следующее (программа <a class="prog-ref" href="bugs.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a>). При <em>временно́й</em> ошибке адрес
+например когда одно поле структуры переполняется в следующее (программа <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a>). При <em>временно́й</em> ошибке адрес
 верный, но время жизни объекта уже закончилось. <em>Целостность указателей</em> касается того, откуда указатель
 взялся, его <em>происхождения</em> (provenance). На обычной машине целое число, в котором лежит адрес, работает
-как указатель. Превращать одно в другое разрешено в C, и программа <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a> так и делает. Опасно число, которое
+как указатель. Превращать одно в другое разрешено в C, и программа <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a> так и делает. Опасно число, которое
 контролирует атакующий.</p>
 <p>Примените эти три вида к четырём строкам, которых нет среди десяти программ:</p>
 <pre lang="en"><code lang="en">char *buf = malloc(16);
 char *old = buf;
 buf = realloc(buf, 64);
 old[0] = 'x';</code></pre>
-<div class="box check quiz" data-quiz="q-intro-kind"><span class="label">Прогноз</span><div class="q">Здесь функция <code lang="en">realloc</code> завершается успешно, но не может увеличить 16-байтовый блок на месте. Она копирует его содержимое в новый блок из 64 байт, освобождает старый блок и возвращает адрес нового. К какому виду относится ошибка в последней строке?</div><div class="opts" role="group" aria-label="Ваш прогноз"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">А</span><span>Пространственная: <code lang="en">old[0]</code> лежит вне 64-байтового блока, на который теперь указывает <code lang="en">buf</code>.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">Б</span><span>Временна́я: <code lang="en">old</code> указывает в блок, освобождённый функцией <code lang="en">realloc</code>, и время жизни этого блока закончилось.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">В</span><span>Целостность указателей: <code lang="en">old</code> — копия, сделанная до вызова, а не указатель, который вернула функция <code lang="en">realloc</code>.</span></button></div><details class="fallback"><summary>Ответ</summary><p><b>Б.</b> Функция <code lang="en">realloc</code> освободила старый блок, как это сделала бы функция <code lang="en">free</code>. Адрес в <code lang="en">old</code> по-прежнему указывает в этот блок, и индекс 0 лежит внутри него, так что место верное, а время жизни блока закончилось. Перед нами то же использование после освобождения, что в программе <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a>, в другом обличье. Вариант с пространственной ошибкой неверен. Пространственная ошибка означает обращение за пределы объекта, на который указывает указатель, а <code lang="en">old</code> указывает на старый блок и пишет в его байт 0. Вариант с целостностью указателей тоже неверен, потому что <code lang="en">old</code> получен от <code lang="en">malloc</code> обычным копированием указателя. Нарушение целостности указателей — это указатель, сделанный из целого числа, как в программе <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>.</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> Функция <code lang="en">realloc</code> освободила старый блок, как это сделала бы функция <code lang="en">free</code>. Адрес в <code lang="en">old</code> по-прежнему указывает в этот блок, и индекс 0 лежит внутри него, так что место верное, а время жизни блока закончилось. Перед нами то же использование после освобождения, что в программе <a class="prog-ref" href="bugs.html#p05" title="05-use-after-free · Использование после освобождения">05</a>, в другом обличье. Вариант с пространственной ошибкой неверен. Пространственная ошибка означает обращение за пределы объекта, на который указывает указатель, а <code lang="en">old</code> указывает на старый блок и пишет в его байт 0. Вариант с целостностью указателей тоже неверен, потому что <code lang="en">old</code> получен от <code lang="en">malloc</code> обычным копированием указателя. Нарушение целостности указателей — это указатель, сделанный из целого числа, как в программе <a class="prog-ref" href="bugs.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>.</p></div></div>
+<div class="box check quiz" data-quiz="q-intro-kind"><span class="label">Прогноз</span><div class="q">Здесь функция <code lang="en">realloc</code> завершается успешно, но не может увеличить 16-байтовый блок на месте. Она копирует его содержимое в новый блок из 64 байт, освобождает старый блок и возвращает адрес нового. К какому виду относится ошибка в последней строке?</div><div class="opts" role="group" aria-label="Ваш прогноз"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">А</span><span>Пространственная: <code lang="en">old[0]</code> лежит вне 64-байтового блока, на который теперь указывает <code lang="en">buf</code>.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">Б</span><span>Временна́я: <code lang="en">old</code> указывает в блок, освобождённый функцией <code lang="en">realloc</code>, и время жизни этого блока закончилось.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">В</span><span>Целостность указателей: <code lang="en">old</code> — копия, сделанная до вызова, а не указатель, который вернула функция <code lang="en">realloc</code>.</span></button></div><details class="fallback"><summary>Ответ</summary><p><b>Б.</b> Функция <code lang="en">realloc</code> освободила старый блок, как это сделала бы функция <code lang="en">free</code>. Адрес в <code lang="en">old</code> по-прежнему указывает в этот блок, и индекс 0 лежит внутри него, так что место верное, а время жизни блока закончилось. Перед нами то же использование после освобождения, что в программе <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Использование после освобождения">05</a>, в другом обличье. Вариант с пространственной ошибкой неверен. Пространственная ошибка означает обращение за пределы объекта, на который указывает указатель, а <code lang="en">old</code> указывает на старый блок и пишет в его байт 0. Вариант с целостностью указателей тоже неверен, потому что <code lang="en">old</code> получен от <code lang="en">malloc</code> обычным копированием указателя. Нарушение целостности указателей — это указатель, сделанный из целого числа, как в программе <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>.</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> Функция <code lang="en">realloc</code> освободила старый блок, как это сделала бы функция <code lang="en">free</code>. Адрес в <code lang="en">old</code> по-прежнему указывает в этот блок, и индекс 0 лежит внутри него, так что место верное, а время жизни блока закончилось. Перед нами то же использование после освобождения, что в программе <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Использование после освобождения">05</a>, в другом обличье. Вариант с пространственной ошибкой неверен. Пространственная ошибка означает обращение за пределы объекта, на который указывает указатель, а <code lang="en">old</code> указывает на старый блок и пишет в его байт 0. Вариант с целостностью указателей тоже неверен, потому что <code lang="en">old</code> получен от <code lang="en">malloc</code> обычным копированием указателя. Нарушение целостности указателей — это указатель, сделанный из целого числа, как в программе <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a>.</p></div></div>
 
 <h2 id="why">Почему это важно</h2>
 <p>Несколько команд безопасности подсчитали, какая доля их ошибок безопасности приходится на ошибки безопасности
@@ -109,7 +109,7 @@ Security Response Center, 2019</a></td><td data-col="Что считали">уя
 он запускается на программах учебника.</td></tr>
 <tr><td data-col="Уровень">Проверки аллокатора</td><td data-col="Пример"><code lang="en">malloc</code> и <code lang="en">free</code> в <a class="gl" href="glossary.html#glibc">glibc</a></td><td data-col="Что делает">Проверки собственных служебных
 данных аллокатора, достаточно дешёвые для любой программы.</td><td data-col="Ограничения">Эвристики, которые распознают одни виды неправильного
-использования и пропускают другие (глава 1).</td></tr>
+использования и пропускают другие (глава 3).</td></tr>
 <tr><td data-col="Уровень">Усиление в компиляторе</td><td data-col="Пример"><a href="https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html">защита
 стека</a> (<code lang="en" style="white-space:nowrap">-fstack-protector</code>)</td><td data-col="Что делает">При входе в функцию в кадр стека кладётся контрольное значение, при
 выходе оно проверяется. Если оно изменилось, программа останавливается.</td><td data-col="Ограничения">Видна только запись, которая дошла до контрольного значения, и только при возврате.</td></tr>
@@ -121,7 +121,7 @@ Security Response Center, 2019</a></td><td data-col="Что считали">уя
 Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="Что делает">В коде, скомпилированном
 с мандатами, каждый указатель на данные хранит границы и права, и процессор проверяет их при каждом обращении к памяти.
 В коде <a class="gl" href="glossary.html#cheri">CHERI</a>, построенном только на мандатах (pure-capability), мандатами служат и адреса возврата, и указатели на функции. В программах учебника для Capstone адреса возврата и адреса вызываемых функций остаются обычными целыми
-числами (глава 2).</td><td data-col="Ограничения">Что проверяется, зависит от того, что компилятор и аллокатор кладут в каждый указатель. Этому посвящены главы 2–4.</td></tr>
+числами (<a href="#asm-primer">см. ниже</a>).</td><td data-col="Ограничения">Что проверяется, зависит от того, что компилятор и аллокатор кладут в каждый указатель. Этому посвящены главы 1–4.</td></tr>
 <tr><td data-col="Уровень">Аппаратура: тегирование памяти</td><td data-col="Пример">Arm MTE</td><td data-col="Что делает">Каждым 16 байтам памяти назначается 4-битный тег, свой 4-битный тег
 есть и у указателя. При каждой загрузке и записи процессор проверяет, что они совпадают. Теги назначаются и при
 выделении, и при освобождении памяти, поэтому MTE помогает обнаружить и использование после освобождения.</td><td data-col="Ограничения">4-битный тег
@@ -151,15 +151,219 @@ href="https://source.android.com/docs/security/test/memory-safety/arm-mte">ру�
 bugs» (обнаруживает использование после освобождения с несколько меньшей вероятностью). MPX описан в <a href="https://www.kernel.org/doc/html/v5.4/x86/intel_mpx.html">документации Linux 5.4</a>, а его удаление — в <a
 href="https://gcc.gnu.org/gcc-9/changes.html">примечаниях к выпуску GCC 9</a> и в <a
 href="https://kernelnewbies.org/Linux_5.6">списке изменений Linux 5.6</a>.</p></details>
-<p>Защита стека и <code lang="en">_FORTIFY_SOURCE</code> снова появятся в главе 1. gcc из Ubuntu включает обе по умолчанию, и тогда две программы ведут себя на обычной машине иначе.</p>
+<p>Защита стека и <code lang="en">_FORTIFY_SOURCE</code> снова появятся в главах 1 и 2. gcc из Ubuntu включает обе по умолчанию, и тогда две программы ведут себя на обычной машине иначе.</p>
+
+<h2 id="how">Как работает ASan</h2>
+<p><a class="gl" href="glossary.html#asan">AddressSanitizer</a> (ASan) находит ошибки работы с памятью программно, на обычной машине x86-64. Скорее
+всего, именно им вы и будете пользоваться. Вопрос он задаёт другой, чем Capstone, поэтому и слепые зоны у него
+другие.</p>
+<ul>
+<li>Компилятор вставляет проверку перед каждой загрузкой и каждой записью, безопасность которых он не может доказать,
+а ASan заменяет библиотечные функции вроде <code lang="en">strcpy</code> проверяющими версиями. Проверка находит адрес в <em><a class="gl" href="glossary.html#shadow">теневой памяти</a></em>, где один теневой байт отмечает, к каким из 8 байт, за которые он отвечает, можно
+обращаться.</li>
+<li>Аллокатор окружает каждый объект в куче <em><a class="gl" href="glossary.html#redzone">красными зонами</a></em> (redzones), то есть байтами, помеченными как
+недоступные, и компилятор делает то же для буферов на стеке. Переполнение, задевшее красную зону, попадает в отчёт.</li>
+<li>Освобождённая память остаётся помеченной как недоступная, и аллокатор какое-то время придерживает её, прежде чем
+выдать снова. Это называется <em><a class="gl" href="glossary.html#quarantine">карантином</a></em>. Использование после освобождения попадает в отчёт,
+пока память ещё в карантине. Обращение к буферу функции, которая уже вернула управление, ASan ловит только с параметром времени выполнения <code lang="en">detect_stack_use_after_return</code>. С ним ASan держит такие буферы в отдельной области и помечает их недоступными при возврате из функции.</li>
+</ul>
 
 <h2 id="fits">Место этого учебника</h2>
 <p>Учебник подробно разбирает один уровень, мандаты на процессоре Capstone, и сравнивает его с обычной машиной x86-64
-и с <a class="gl" href="glossary.html#asan">AddressSanitizer</a> на тех же десяти программах. Безопасные языки и тегирование памяти здесь не рассматриваются, а остальные средства усиления появляются только там, где они меняют исход. Границы есть во всей аппаратуре с мандатами.
-Ссылка от указателя на объект в куче к времени жизни этого объекта, благодаря которой <code lang="en">free</code> сразу делает
-недействительными все копии, есть только в Capstone (глава 2).</p>
+и с AddressSanitizer на тех же десяти программах. Безопасные языки и тегирование памяти здесь не рассматриваются, а остальные средства усиления появляются только там, где они меняют исход. Границы есть во всей аппаратуре с мандатами.
+</p>
 
-<nav class="pager" aria-label="Предыдущая и следующая страницы"><a class="prev" href="index.html"><small>Назад</small>Безопасность памяти с аппаратными мандатами</a><a class="next" href="bugs.html"><small>Далее</small>Ошибки</a></nav>
+<h2 id="capability">Указатель — это мандат</h2>
+<p>В исходном коде на C нет ни слова о границах и времени жизни. Их задают компилятор и аллокатор, а процессор
+проверяет их при каждой загрузке (чтении из памяти, load) и каждой записи.</p>
+
+<p>На Capstone указатель на данные — аппаратный <dfn>мандат</dfn> (capability). Мандат хранит
+<em>курсор</em>, то есть адрес, на который он указывает, а также диапазон памяти, который он охватывает, права на действия в этом диапазоне, а для объекта в куче ещё и ссылку на время жизни этого объекта. Процессор сверяет с этими полями каждое обращение к памяти через
+мандат, причём проверка входит в инструкцию загрузки или записи и действует для чтения так же, как для записи. Упражнение 3 проверяет правило границ для загрузок.</p>
+<figure class="half-wide"><div class="fig"><svg viewBox="0 0 860 250" role="img" aria-labelledby="cap-anat-t"><title id="cap-anat-t">Мандат: 128-битное значение с адресом, границами, правами и ссылкой на время жизни, плюс тег, который аппаратура хранит рядом. Внизу — память, которую он охватывает.</title>
+<text class="t-h" x="20" y="28">Один мандат = 128 бит + тег</text>
+<g transform="translate(20,44)">
+<rect class="f-panel2 s-cap" x="0" y="0" width="230" height="58" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="14" y="24" style="font-weight:700">адрес (курсор)</text><text class="t" x="14" y="44">куда указывает сейчас</text>
+<rect class="f-panel2 s-cap" x="236" y="0" width="250" height="58" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="250" y="24" style="font-weight:700">границы: base, end</text><text class="t" x="250" y="44">единственные доступные ему байты</text>
+<rect class="f-panel2 s-line" x="492" y="0" width="140" height="58" rx="8" stroke-width="1.5"/>
+<text class="t-m" x="506" y="24" style="font-weight:700">права</text><text class="t" x="506" y="44">чтение, запись, …</text>
+<rect class="f-panel2 s-cap" x="638" y="0" width="140" height="58" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="652" y="24" style="font-weight:700">ссылка на время</text><text class="t" x="652" y="44">жизни объекта</text>
+<rect class="f-panel s-ok" x="790" y="8" width="30" height="42" rx="6" stroke-width="2" stroke-dasharray="3 3"/>
+<text class="t-m t-ok" x="805" y="34" text-anchor="middle" style="font-weight:700">тег</text>
+</g>
+<g transform="translate(20,150)">
+<text class="t" x="0" y="-12">память</text>
+<g class="s-line" stroke-width="1">
+<rect class="f-panel" x="0" y="0" width="760" height="40" rx="6" stroke-dasharray="3 3"/>
+</g>
+<rect class="f-cap-soft s-cap" x="230" y="0" width="256" height="40" rx="6" stroke-width="2"/>
+<path class="s-cap" d="M230 -6V-18H486V-6" fill="none" stroke-width="2.5"/>
+<text class="t-m t-cap" x="358" y="-24" text-anchor="middle">[base, end)</text>
+<path class="s-acc" d="M330 64V44" stroke-width="2"/><path class="f-acc" d="M323 52l7-10 7 10z"/>
+<text class="t-m t-acc" x="330" y="82" text-anchor="middle">адрес</text>
+</g></svg></div>
+<figcaption>Доступ разрешён, только если значение — мандат (его тег установлен), адрес внутри [base, end), права это позволяют, а для объекта в куче — ещё и время жизни объекта не закончилось. Арифметика двигает адрес; расширить границы не может ничто. У обычных данных, например у целого числа, нет тега, поэтому их нельзя использовать как указатель. Поля нарисованы в ряд для наглядности; как аппаратура упаковывает их в биты, ни один протокол здесь не показывает.</figcaption></figure>
+
+<details><summary>Для желающих: почему 128 бит?</summary>
+<p>Под указатель на данные компилятор отводит здесь 128 бит. Скомпилированный код сохраняет регистры-мандаты по 16 байт (<code lang="en">stc</code>) и читает элементы <code lang="en">argv</code> с шагом 16 байт (<code lang="en">ldc s1, 16(a1)</code> читает
+<code lang="en">argv[1]</code>).</p>
+</details>
+
+<h3 id="asm-primer">Как читать ассемблер</h3>
+<p>Дальше в учебнике встречается скомпилированный код. Набор инструкций Capstone состоит из инструкций RISC-V и нескольких инструкций для работы с мандатами; в приведённых фрагментах используются только перечисленные ниже.
+Регистр хранит либо обычное целое число, либо полный мандат.</p>
+<div class="table-scroll"><table class="asm-primer">
+<tr><th>Регистр (номер)</th><th>Роль здесь</th></tr>
+<tr><td><code lang="en">a0</code>–<code lang="en">a7</code><small><code lang="en">x10</code>–<code lang="en">x17</code></small></td><td>Аргументы и возвращаемое
+значение. Первый аргумент функция получает в <code lang="en">a0</code>, второй в <code lang="en">a1</code>.</td></tr>
+<tr><td><code lang="en">s0</code>–<code lang="en">s11</code><small><code lang="en">x8</code>, <code lang="en">x9</code>, <code lang="en">x18</code>–<code lang="en">x27</code></small></td><td>Регистры, которые функция сохраняет между вызовами. <code lang="en">s0</code> часто служит указателем кадра.</td></tr>
+<tr><td><code lang="en">t0</code>–<code lang="en">t6</code><small><code lang="en">x5</code>–<code lang="en">x7</code>, <code lang="en">x28</code>–<code lang="en">x31</code></small></td><td>Временные регистры.</td></tr>
+<tr><td><code lang="en">sp</code><small><code lang="en">x2</code></small></td><td>Указатель стека. Из его мандата выкраиваются мандаты буферов на стеке, а этот мандат охватывает весь стек <span class="prov reason">вывод</span>.</td></tr>
+<tr><td><code lang="en">gp</code><small><code lang="en">x3</code></small></td><td>В этих программах мандат на образ программы: её код, константы и глобальные данные. Из него получают указатели на строковые константы и глобальные переменные (<code lang="en">scc</code>,
+затем <code lang="en">shrink</code>).</td></tr>
+<tr><td><code lang="en">ra</code><small><code lang="en">x1</code></small></td><td>Адрес возврата. В этих программах это обычное целое число,
+его сохраняют инструкцией <code lang="en">sd</code> (8 байт).</td></tr>
+<tr><td><code lang="en">zero</code><small><code lang="en">x0</code></small></td><td>Всегда ноль; всё, что в него записано, отбрасывается.</td></tr>
+</table></div>
+<p>В дизассемблированном коде регистры названы по именам, а в диагностической строке <a class="gl" href="glossary.html#qemu">QEMU</a>, которую он печатает при
+отказе (<a href="#what-ran">см. ниже</a>), — по номерам. </p>
+<div class="table-scroll"><table class="asm-primer">
+<tr><th>Инструкция</th><th>Что делает</th></tr>
+<tr><td><code lang="en">li a0, 16</code></td><td>Помещает константу в регистр.</td></tr>
+<tr><td><code lang="en">add</code>, <code lang="en">addi</code></td><td>Целочисленное сложение (<code lang="en">addi</code> прибавляет
+константу).</td></tr>
+<tr><td><code lang="en">mv a1, s2</code></td><td>Копирует целочисленное значение регистра. Из регистра с мандатом копирует только
+адрес, как обычное целое число.</td></tr>
+<tr><td><code lang="en">movc a0, s2</code></td><td>Копирует мандат полностью, с адресом, границами и остальными полями.</td></tr>
+<tr><td><code lang="en">auipc a1, %pcrel_hi(f)</code><br><code lang="en">addi a1, a1, %pcrel_lo(…)</code></td><td>Вместе вычисляют адрес
+<code lang="en">f</code> относительно текущего pc в виде обычного целого числа. В дизассемблированном коде вместо символов уже
+стоят числа, например <code lang="en">auipc a0, 0x8</code>.</td></tr>
+<tr><td><code lang="en">jalr a1</code></td><td>Вызывает функцию, адрес которой лежит в <code lang="en">a1</code>; адрес возврата попадает в <code lang="en">ra</code>. <code lang="en">jr</code> переходит, не сохраняя его; <code lang="en">ret</code> возвращает управление.</td></tr>
+<tr><td><code lang="en">beqz</code>, <code lang="en">bnez</code>, <code lang="en">bne</code>, <code lang="en">blt</code></td><td>Переход, если ноль, если не ноль, если не равно, если меньше.</td></tr>
+<tr><td><code lang="en">sb a1, 0(a2)</code><br><code lang="en">lb</code>, <code lang="en">lbu</code>, <code lang="en">ld</code>, <code lang="en">sd</code></td><td>Записывает
+младший байт <code lang="en">a1</code> по адресу из <code lang="en">a2</code> плюс 0. <code lang="en">lb</code>/<code lang="en">lbu</code> загружают байт
+(<code lang="en">lbu</code> дополняет его нулями), <code lang="en">ld</code>/<code lang="en">sd</code> загружают и записывают 8 байт. В регистре
+в скобках должен быть мандат. Обращение проверяется по нему.</td></tr>
+<tr><td><code lang="en">ldc</code>, <code lang="en">stc</code></td><td>Загружают или записывают мандат полностью, 16 байт.</td></tr>
+<tr><td><code lang="en">cincoffset a0, s1, s2</code><br><code lang="en">cincoffsetimm a2, a2, 1</code></td><td>Сдвигают курсор мандата на значение регистра или на константу. Границы остаются на месте.</td></tr>
+<tr><td><code lang="en">scc a0, gp, a1</code></td><td>Копирует мандат из <code lang="en">gp</code> и ставит его курсор на адрес из <code lang="en">a1</code>.</td></tr>
+<tr><td><code lang="en">shrink a0, a1, a2</code></td><td>Сужает мандат в <code lang="en">a0</code> до диапазона [<code lang="en">a1</code>,
+<code lang="en">a2</code>), где начало и конец заданы обычными целыми числами. Расширить диапазон нельзя, только сузить.
+Результат заменяет <code lang="en">a0</code>.</td></tr>
+</table></div>
+<p>В этих программах адреса вызываемых функций тоже обычные целые числа. Функция <code lang="en">main</code> программы <a class="prog-ref" href="temporal.html#p07" title="07-use-after-return · Использование после возврата">07</a> вызывает функции
+инструкцией <code lang="en">jalr</code> по адресу, вычисленному <code lang="en">auipc</code> и <code lang="en">addi</code>, и сохраняет
+<code lang="en">ra</code> инструкцией <code lang="en">sd</code>, 8 байт, рядом с 16-байтовыми <code lang="en">stc</code> для остальных регистров
+(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/07-main.capstone.txt">протокол</a>).
+Почему указатели на код здесь обычные целые числа и что это оставляет открытым, рассказано в <a href="integrity.html#code-pointers">главе 4</a>.</p>
+<p>Дизассемблер нумерует инструкции от <code lang="en">0x10000</code>, адреса, с которого скомпонован каждый образ. Как найти в нём инструкцию, которую называет <a class="gl" href="glossary.html#fault-line">строка исключения</a>, объясняет раздел <a href="spatial.html#decode">«Как читать строку исключения»</a> в главе 1.</p>
+
+<h2 id="what-ran">Что выполнялось</h2>
+<ul>
+<li>Программы: скомпилированы с <code lang="en">-O2</code> набором инструментов LLVM для Capstone и скомпонованы с его
+библиотекой C, musl, небольшой библиотекой C для Linux под лицензией MIT
+(<a href="../emu/COPYRIGHT-musl.txt">текст лицензии</a>).</li>
+<li>QEMU: модель Capstone в QEMU, на которой запускается тот же образ Linux, что и на плате.</li>
+<li>FPGA: процессор Capstone на <a class="gl" href="glossary.html#fpga">FPGA-плате</a>, на котором запускается тот же образ Linux с теми же файлами программ, байт
+в байт. Контрольные суммы всех образов лежат в репозитории.</li>
+<li>Протоколы: в <a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs">runs/</a> лежат
+строки результатов каждого прогона, скрипт запуска, <a class="gl" href="glossary.html#prereg">предварительная регистрация</a> (ожидаемый исход каждой
+программы, зафиксированный в репозитории до прогона на плате) и вывод проверяющей программы.</li>
+</ul>
+
+
+<p>Все программы выполнялись за один запуск Linux. Небольшой скрипт сначала запускал заведомо исправную
+<a class="gl" href="glossary.html#control">контрольную программу</a>, затем исправленные программы, затем программы с ошибками. После каждой он печатал её код
+завершения и, если произошло исключение, строку ядра о нём:</p>
+<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 110" role="img" aria-labelledby="rp-t"><title id="rp-t">За один запуск Linux выполняется всё: контрольная программа, исправленные программы, затем программы с ошибками; после каждой программы, вызвавшей исключение, печатается строка ядра об исключении; проверяющая программа читает протокол.</title>
+<defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="f-muted"/></marker></defs>
+<g class="s-muted" stroke-width="1.5" fill="none" marker-end="url(#arr2)"><path d="M140 60H170"/><path d="M320 60H350"/><path d="M500 60H530"/><path d="M700 60H730"/><path d="M900 60H930"/></g>
+<rect class="f-panel2 s-line" x="20" y="30" width="120" height="60" rx="10"/><text class="t-h" x="80" y="58" text-anchor="middle">запуск Linux</text><text class="t-m" x="80" y="78" text-anchor="middle">один запуск</text>
+<rect class="f-panel s-ok" x="170" y="30" width="150" height="60" rx="10" stroke-width="2"/><text class="t-h" x="245" y="58" text-anchor="middle">контрольная</text><text class="t-m t-ok" x="245" y="78" text-anchor="middle">должна вернуть 7</text>
+<rect class="f-panel s-ok" x="350" y="30" width="150" height="60" rx="10" stroke-width="2"/><text class="t-h" x="425" y="58" text-anchor="middle">исправленные</text><text class="t-m t-ok" x="425" y="78" text-anchor="middle">должны вернуть 0</text>
+<rect class="f-panel s-ref" x="530" y="30" width="170" height="60" rx="10" stroke-width="2"/><text class="t-h" x="615" y="58" text-anchor="middle">с ошибками</text><text class="t-m t-ref" x="615" y="78" text-anchor="middle">EDU_READY → ошибка</text>
+<rect class="f-panel2 s-line" x="730" y="30" width="170" height="60" rx="10"/><text class="t-h" x="815" y="58" text-anchor="middle">строка ядра</text><text class="t-m" x="815" y="78" text-anchor="middle">cause, pc, address</text>
+<rect class="f-cap-soft s-cap" x="930" y="30" width="130" height="60" rx="10" stroke-width="2"/><text class="t-h" x="995" y="58" text-anchor="middle">проверка</text><text class="t-m t-cap" x="995" y="78" text-anchor="middle">PASS · FAIL · VOID</text>
+</svg></div>
+<figcaption>Для каждой программы скрипт печатает <code lang="en">EDU_BEGIN</code>, программа печатает свой вывод, затем скрипт печатает <code lang="en">EDU_EXIT</code> с кодом завершения (139 = 128 + сигнал 11, SIGSEGV) и строкой ядра об исключении. Если контрольная программа не прошла, весь прогон недействителен: в нём ничего не оценивается.</figcaption></figure>
+
+<p>В QEMU каждый отказ сопровождается ещё и строкой <code lang="en">[CAPSTONE]</code>, собственной диагностикой эмулятора. В ней названы регистр, через который шло обращение к памяти (поле <code lang="en">rs1</code>), и границы мандата; её можно найти
+на вкладке QEMU под каждым разбором. Плата такой строки не печатает. Строку исключения и там, и там печатает
+ядро. Границы, которые приводятся в учебнике, взяты из диагностики QEMU.</p>
+
+
+<p>Каждая программа с ошибкой печатает строку, начинающуюся с <code lang="en">EDU_READY</code>, прямо перед ошибочным
+оператором и строку, начинающуюся с <code lang="en">EDU_SURVIVED</code>, если выполнение продолжилось после него. По этим двум
+меткам мы отличаем «остановлена на ошибке» от «упала где-то ещё» и от «ошибка никак себя не проявила». Их же читает
+проверяющая программа из упражнения 5 (глава 5). Префикс <code lang="en">EDU_</code> отделяет метки от строк, которые ядро и скрипты запуска
+печатают в ту же консоль.</p>
+<p>Обычная машина здесь — x86-64 с clang 18.1.3 из Ubuntu и glibc 2.39. Программы собраны с <code lang="en">-O2</code> и без
+санитайзера. Этот clang не включает ни <a class="gl" href="glossary.html#stack-protector">защиту стека</a>, ни <code lang="en">_FORTIFY_SOURCE</code>, две проверки усиления из таблицы
+защит выше, которые gcc из Ubuntu включает по умолчанию. Если исход меняется при другом компиляторе или других флагах, об этом
+сказано в ответе и показан прогон такой сборки.</p>
+<details><summary>Записанная конфигурация и то, что каждый компилятор включает по умолчанию</summary>
+<pre lang="en" class="log">Ubuntu clang version 18.1.3 (1ubuntu1)
+ldd (Ubuntu GLIBC 2.39-0ubuntu8.9) 2.39
+x86_64
+ASAN_OPTIONS=detect_leaks=0, every other option at its default
+</pre>
+<pre lang="en" class="log">Ubuntu clang version 18.1.3 (1ubuntu1)
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+ldd (Ubuntu GLIBC 2.39-0ubuntu8.9) 2.39
+x86_64
+gcc -O2 predefines: _FORTIFY_SOURCE 3
+gcc -O2 enables: -fstack-clash-protection -fstack-protector-strong 
+clang -O2 predefines _FORTIFY_SOURCE: 0
+clang -O2 stack protector flags: 
+ASan defaults: detect_stack_use_after_return=true quarantine_size_mb=-1 redzone=16 replace_str=true detect_invalid_pointer_pairs=0
+</pre></details>
+<p>В нескольких листингах встречается <code lang="en">volatile</code>. Каждое обращение к такой переменной или через указатель на <code lang="en">volatile</code> компилятор обязан выполнить так, как написано, и не вправе удалить его или слить с другим. Без
+<code lang="en">volatile</code> компилятор может удалить запись, которую никто не читает, а с ней и ошибку. С ним на всех машинах
+в программе остаётся одна и та же ошибка. В реальных программах ошибки не помечены <code lang="en">volatile</code>, поэтому там та
+же оплошность может исчезнуть при оптимизации, сместиться или превратиться во что-то другое.</p>
+
+<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 250" role="img" aria-labelledby="tc-t"><title id="tc-t">Один и тот же исходный код на C компилируется тремя способами: для Capstone — с запуском в QEMU и на FPGA-плате; и для x86-64 — в обычной сборке и с AddressSanitizer.</title>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="f-muted"/></marker></defs>
+<g class="s-muted" stroke-width="1.5" fill="none" marker-end="url(#arr)">
+<path d="M150 70H215"/><path d="M405 70H455"/><path d="M645 70H695"/><path d="M885 55L935 35"/><path d="M885 85L935 105"/>
+<path d="M90 100V180H215"/><path d="M405 180H455"/><path d="M405 200L455 220"/>
+</g>
+<g>
+<rect class="f-panel2 s-line" x="20" y="40" width="130" height="60" rx="10"/><text class="t-h" x="85" y="68" text-anchor="middle">исходный код на C</text><text class="t-m" x="85" y="88" text-anchor="middle">programs/*.c</text>
+<rect class="f-cap-soft s-cap" x="215" y="40" width="190" height="60" rx="10" stroke-width="2"/><text class="t-h" x="310" y="66" text-anchor="middle">clang для Capstone</text><text class="t t-cap" x="310" y="86" text-anchor="middle">указатели → мандаты</text>
+<rect class="f-cap-soft s-cap" x="455" y="40" width="190" height="60" rx="10" stroke-width="2"/><text class="t-h" x="550" y="66" text-anchor="middle">libc + компоновщик</text><text class="t t-cap" x="550" y="86" text-anchor="middle">тоже собраны для Capstone</text>
+<rect class="f-cap-soft s-cap" x="695" y="40" width="190" height="60" rx="10" stroke-width="2"/><text class="t-h" x="790" y="66" text-anchor="middle">образ программы</text><text class="t-m t-cap" x="790" y="86" text-anchor="middle">те же байты на обеих</text>
+<rect class="f-panel s-cap" x="935" y="12" width="130" height="46" rx="10" stroke-width="2"/><text class="t-h" x="1000" y="41" text-anchor="middle">QEMU</text>
+<rect class="f-panel s-cap" x="935" y="84" width="130" height="46" rx="10" stroke-width="2"/><text class="t-h" x="1000" y="113" text-anchor="middle">FPGA-плата</text>
+<rect class="f-panel2 s-line" x="215" y="155" width="190" height="50" rx="10"/><text class="t-h" x="310" y="185" text-anchor="middle">clang 18, x86-64</text>
+<rect class="f-panel s-line" x="455" y="158" width="190" height="40" rx="10"/><text class="t" x="550" y="183" text-anchor="middle">обычная, -O2</text>
+<rect class="f-panel" style="stroke:var(--sw)" x="455" y="206" width="190" height="40" rx="10"/><text class="t" x="550" y="231" text-anchor="middle">-O2 -fsanitize=address</text>
+</g></svg></div>
+<figcaption>Четыре машины, один исходный код. Образ для Capstone, выполнявшийся в QEMU, — тот же файл, байт в байт, что и выполнявшийся на плате; его контрольная сумма есть в репозитории. Для вашего прогноза QEMU и плата считаются одной машиной — Capstone.</figcaption></figure>
+
+
+<div class="box note"><span class="label">Ошибка точно есть в программе?</span>
+<p>Ошибка, которую компилятор удалил, «выживает» под любой проверкой. В ранних сборках этих программ так и случилось.
+В 05 и 06 пропал <code lang="en">malloc</code> или <code lang="en">free</code>, а в 03 и 08 — вызов <code lang="en">strcpy</code>. Кроме
+<code lang="en">volatile</code>, перед каждым прогоном мы выписываем из скомпилированного кода функции, которые вызывает функция
+<code lang="en">main</code> каждой программы:</p>
+<div class="code-title"><span>runs/2026-12-15/main-calls.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/main-calls.txt#L1" aria-label="протокол: runs/2026-12-15/main-calls.txt">протокол</a></div><pre class="src excerpt" lang="en"><code lang="en"><span class="ln num" data-n="1">01-heap-overflow.dom ['atoi', 'default_malloc', 'printf', 'fflush', 'puts', 'free']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="5">03-off-by-one.dom ['strlen', 'default_malloc', 'strlen', 'strlen', 'printf', 'fflush', 'strcpy', 'printf', 'free']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="8">05-use-after-free.dom ['default_malloc', 'free', 'default_malloc', 'printf', 'fflush', 'printf', 'free']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="10">06-double-free.dom ['default_malloc', 'printf', 'free', 'puts', 'fflush', 'free', 'puts']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="12">07-use-after-return.dom ['remember', 'reuse_stack', 'puts', 'fflush', 'puts']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="14">08-intra-object.dom ['default_malloc', 'strlen', 'printf', 'fflush', 'strcpy', 'printf', 'free']</span></code></pre>
+<p>Такой список показывает, что вызов вроде <code lang="en">strcpy</code> или <code lang="en">free</code> на месте. Загрузку или запись он
+показать не может. Для программы <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Использование после освобождения">05</a>, собранной gcc, список был бы тем же и без записи через устаревший указатель, и запись видна только в дизассемблированном коде.</p>
+<details><summary>Пример на ассемблере Capstone (как его читать, объясняет раздел «Как читать ассемблер» выше)</summary>
+<p>В функции <code lang="en">main</code> программы <a class="prog-ref" href="temporal.html#p07" title="07-use-after-return · Использование после возврата">07</a> на Capstone запись через <code lang="en">saved</code> есть. 'X' (0x58) помещается в <code lang="en">s1</code>, указатель загружается из <code lang="en">saved</code>, и через него записывается байт.</p>
+<div class="code-title"><span>runs/2026-12-15/disasm/07-main.capstone.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/07-main.capstone.txt#L18" aria-label="протокол: runs/2026-12-15/disasm/07-main.capstone.txt">протокол</a></div><pre class="src excerpt" lang="en"><code lang="en"><span class="ln num" data-n="18"><span class="tok-a">   1194c:</span>       <span class="tok-k">li</span>      <span class="tok-r">s1</span>, <span class="tok-n">0x58</span></span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="51"><span class="tok-a">   119b0:</span>       <span class="tok-k">ldc</span>     <span class="tok-r">a1</span>, <span class="tok-n">0x0</span>(<span class="tok-r">a1</span>)</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num hl" data-n="57"><span class="tok-a">   119c0:</span>       <span class="tok-k">sb</span>      <span class="tok-r">s1</span>, <span class="tok-n">0x0</span>(<span class="tok-r">a1</span>)</span></code></pre>
+</details>
+</div>
+
+<h2 id="programs">Десять программ по видам ошибок</h2>
+<p>Каждая из глав 1–4 посвящена одному виду ошибок, и вся история программы собрана в одном месте: что она делает на x86-64, ваш прогноз и что записал Capstone.</p>
+<div class="table-scroll"><table class="programs"><tr><th>Программа</th><th>Вид ошибки</th><th>Глава</th></tr><tr><td class="prog"><a href="spatial.html#p01">01 · Переполнение буфера в куче</a></td><td>пространственная: за концом</td><td><a href="spatial.html">Глава 1</a></td></tr><tr><td class="prog"><a href="spatial.html#p02">02 · Переполнение буфера на стеке</a></td><td>пространственная: за концом</td><td><a href="spatial.html">Глава 1</a></td></tr><tr><td class="prog"><a href="spatial.html#p03">03 · Ошибка на единицу</a></td><td>пространственная: за концом</td><td><a href="spatial.html">Глава 1</a></td></tr><tr><td class="prog"><a href="non-linear.html#p04">04 · Нелинейное переполнение в другой объект в куче</a></td><td>пространственная: нелинейное переполнение</td><td><a href="non-linear.html">Глава 2</a></td></tr><tr><td class="prog"><a href="temporal.html#p05">05 · Использование после освобождения</a></td><td>временная: использование после освобождения</td><td><a href="temporal.html">Глава 3</a></td></tr><tr><td class="prog"><a href="temporal.html#p06">06 · Двойное освобождение</a></td><td>временная: двойное освобождение</td><td><a href="temporal.html">Глава 3</a></td></tr><tr><td class="prog"><a href="temporal.html#p07">07 · Использование после возврата</a></td><td>временная: использование после возврата</td><td><a href="temporal.html">Глава 3</a></td></tr><tr><td class="prog"><a href="non-linear.html#p08">08 · Переполнение внутри объекта</a></td><td>пространственная: внутри одного объекта</td><td><a href="non-linear.html">Глава 2</a></td></tr><tr><td class="prog"><a href="integrity.html#p09">09 · Указатель, восстановленный из целого числа (корректный C)</a></td><td>целостность указателей</td><td><a href="integrity.html">Глава 4</a></td></tr><tr><td class="prog"><a href="non-linear.html#p10">10 · Нелинейное переполнение в другой локальный массив</a></td><td>пространственная: нелинейное переполнение</td><td><a href="non-linear.html">Глава 2</a></td></tr></table></div>
+
+<nav class="pager" aria-label="Предыдущая и следующая страницы"><a class="prev" href="index.html"><small>Назад</small>Безопасность памяти с аппаратными мандатами</a><a class="next" href="spatial.html"><small>Далее</small>Пространственная безопасность: за концом объекта</a></nav>
 </div></main>
 <footer><div class="wrap">
 <p>Материал подготовлен с помощью инструментов ИИ (Claude); мы благодарим School of Computing, NUS за доступ к ним по образовательным грантам.</p>
