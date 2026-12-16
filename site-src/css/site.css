@@ -1040,3 +1040,10 @@ h2 .pnum, h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var
 .author-card .author-name { font: 700 1.15rem/1.2 "Space Grotesk", "IBM Plex Sans", sans-serif; margin: 0 0 6px; }
 .author-card p { margin: 0 0 4px; }
 @media (max-width: 480px) { .author-card { flex-direction: column; align-items: flex-start; } }
+
+/* ---------- predict first: covered sections (gate.js) ---------- */
+.gate-cover { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: .9em 0 1.2em; padding: 12px 16px;
+  border: 1px dashed var(--cell-line); border-radius: 12px; background: var(--panel-2); }
+.gate-cover .gate-say { margin: 0; flex: 1 1 260px; color: var(--muted); font-size: .95rem; }
+.was-title { margin-top: 0; }
+@media print { .gate-cover { display: none; } .gate-body[hidden] { display: block !important; } }

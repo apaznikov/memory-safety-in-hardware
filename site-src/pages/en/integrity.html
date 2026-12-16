@@ -6,18 +6,19 @@ the code pointers that stay plain integers in these programs. The chapter is sho
 program tests this rule.</p>
 </header>
 
-<p>Program 09 is legal C. The other nine programs rest on the rule it tests, that on Capstone a pointer has to come
-from a pointer.</p>
+<p>Program 09 is legal C.</p>
 
 <h2 id="p09"><span class="pnum">09</span>A pointer rebuilt from an integer <span class="tag legal">legal C</span></h2>
 <p>The program turns a pointer into a plain integer and back, then writes through the result into the object it came
 from. This is legal C, and code that keeps pointers in integers is common. An attacker who can write a number into
 memory does the same, making up an address and using it. The question for this program is whether the machine lets
-a number act as a pointer. The source's comment, "an integer is not a capability", describes this toolchain, where
-<code>uintptr_t</code> is a plain integer. Chapter 5 shows a C dialect where it is not.</p>
-<!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
+a number act as a pointer.</p>
+<!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged hide-for-grid=integer~is~not~a~capability-->
 <details><summary>The recorded x86-64 run</summary><!--@log x86 09-forged-pointer--></details>
 <!--@widget scene 09-forged-pointer-->
+<!--@widget predict 09-forged-pointer-->
+<p>The other nine programs rest on the rule program 09 tests, that on Capstone a pointer has to come from a pointer. The source's comment, "an integer is not a capability", describes this toolchain, where <code>uintptr_t</code> is a plain integer. Chapter 5 shows a C dialect where it is not.</p>
+
 
 <h2 id="integrity">Pointer integrity</h2>
 <p>Bounds and lifetimes limit where a pointer may reach. Pointer integrity is a separate rule: a value can be used as
@@ -29,7 +30,8 @@ C type from another. To the hardware, program 08's <code>name</code> field and i
 plain bytes, and reading one struct as another of the same size passes every check, as long as neither
 has a pointer where the other has data <span class="prov reason">reasoned</span>.</p>
 
-<h3 id="forged">Legal C that Capstone refuses <span class="tag legal">compatibility</span></h3>
+<h3 id="forged">09 · On Capstone</h3>
+<p class="was-title"><b>Legal C that Capstone refuses <span class="tag legal">compatibility</span></b></p>
 <p>Program 09 is legal C. The C standard promises that a valid pointer converted to <code>uintptr_t</code> and back
 compares equal to the original (<a href="https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf">C11 draft
 N1570</a>, §7.20.1.4, which states it for pointers to <code>void</code> and makes the type optional). On x86-64 the
@@ -87,6 +89,8 @@ secret's first letter through a second variable, which is now a pointer instead 
 <details><summary>The provided fix (spoiler)</summary>
 <!--@src 09-forged-pointer-fixed-->
 </details>
+<p>Running your fix needs the Capstone toolchain and QEMU; see <a href="instructors.html">For instructors</a>. Without
+them, check the fix on x86-64:</p>
 <ol>
 <li>ASan never reported the original 09, which is legal C and correct on x86-64, so a clean ASan run says nothing
 about its fix.</li>

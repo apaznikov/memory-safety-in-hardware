@@ -50,7 +50,7 @@ fails.</dd>
 <dt id="exploit">exploit</dt><dd>An input or a program that uses a bug to make software do what its authors did
 not intend, such as overwrite a flag or take over its control flow.</dd>
 <dt id="fault-line">fault line</dt><dd>The line the kernel logs when the processor refuses an access, with the cause,
-the pc, the address and where the program's code was loaded (Chapter 1 decodes it). In QEMU a second line, the
+the pc, the address and where the program's code was loaded. Chapter 1 decodes one. In QEMU a second line, the
 emulator's own diagnostic, also names the register and the capability's bounds.</dd>
 <dt id="fortify-source">_FORTIFY_SOURCE</dt><dd>A macro that makes glibc use checking versions of some library functions, such as
 <code>strcpy</code>, when the compiler knows the destination's size; they abort with "buffer overflow detected".
@@ -70,7 +70,7 @@ same struct, as in program 08. A capability for the whole struct does not stop i
 07's <code>main</code> uses it to load the pointer kept in <code>saved</code>.</dd>
 <dt id="lifetime">lifetime</dt><dd>For a heap object, the period from its allocation to the <code>free</code> that
 releases it; a capability for it is usable only during that period. A stack buffer's lifetime in C ends when its
-function returns, but on this toolchain nothing revokes its capability then (program 07).</dd>
+function returns; what happens to its capability then is in Chapter 3.</dd>
 <dt id="link-address">link address</dt><dd>The address a program image is built to start at, 0x10000 here. A fault's
 <code>pc</code>, minus the start of the code in memory, plus the link address, gives the address in the image's symbol
 table.</dd>
@@ -106,20 +106,19 @@ bounds and permissions it may use. A capability carries its provenance; an integ
 <dt id="qemu">QEMU</dt><dd>An emulator. In this tutorial it runs a model of the Capstone processor, as a second machine beside
 the FPGA board.</dd>
 <dt id="quarantine">quarantine</dt><dd>The period during which ASan keeps freed memory poisoned and does not hand it
-out again, so stale pointers hit poisoned memory. With the quarantine switched off, program 05's use after free was
-not reported (Chapter 5).</dd>
+out again, so stale pointers hit poisoned memory. Chapter 5 shows a run with the quarantine switched off.</dd>
 <dt id="recorded-model">RECORDED, MODEL, EMULATED, REASONED</dt><dd>The badges: RECORDED for a value copied from a record, MODEL for a value that
 follows from the machine's rule, the program's source or a recorded run of a similar access rather than this
 program's own run, and EMULATED for a result of the recorded program image run by the emulator in your browser
 (Lab 2), and REASONED for a statement in the text that follows from the mechanism, a listing or a cited source
 and was not run.</dd>
 <dt id="redzone">redzone (guard bytes)</dt><dd>Bytes ASan places around objects and marks as not accessible, so that
-an overflow running into them is reported. An index that jumps over them is not (programs 04 and 10).</dd>
+an overflow running into them is reported. An index that jumps over them is not. Chapter 5 shows both kinds.</dd>
 <dt id="return-address">return address</dt><dd>Where a function continues once the function it called returns. The
 call puts it in register <code>ra</code>, and a function that calls others saves it in its stack frame; in these
 programs it is a plain integer, not a capability (Chapter 0).</dd>
 <dt id="revoke">revoke, revocation</dt><dd>To end an object's lifetime, so that every access through a capability for
-it is refused from then on. On Capstone <code>free</code> revokes; returning from a function does not.</dd>
+it is refused from then on. Chapter 3 shows when it happens on Capstone.</dd>
 <dt id="run-record">run, record</dt><dd>A run is one execution of the programs on one machine, one boot on Capstone. A
 record is a run's saved output, kept under <code>runs/</code> in the repository; every program output on these pages
 is copied from a record, and the links to records read "run log".</dd>
@@ -144,9 +143,7 @@ the function returns. It is off in the clang build recorded here.</dd>
 function does when it saves registers on the stack.</dd>
 <dt id="stpcpy">stpcpy</dt><dd>The C library routine that does the copying for <code>strcpy</code> in these
 programs. The refused stores of 02 and 03 are inside it.</dd>
-<dt id="tag">tag</dt><dd>The bit that marks a value as a capability; plain data has none and cannot be used as a pointer
-(program 09, cause 24). A revoked capability keeps its tag (program 05, cause 25), and the tag is not Arm MTE's 4-bit
-memory tag (Chapter 0).</dd>
+<dt id="tag">tag</dt><dd>The bit that marks a value as a capability; plain data has none and cannot be used as a pointer (Chapter 4). A revoked capability keeps its tag, and the tag is not Arm MTE's 4-bit memory tag (Chapter 0).</dd>
 <dt id="tcache">tcache</dt><dd>glibc's cache of recently freed small blocks, which it hands out again first. Its cheap
 double-free check misses a double free when the block was handed out again in between.</dd>
 <dt id="temporal">temporal safety</dt><dd>No access to an object after its lifetime has ended. On Capstone the lifetime check covers heap objects

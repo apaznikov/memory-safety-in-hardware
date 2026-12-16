@@ -1,8 +1,7 @@
 <header class="chapter-head">
 <span class="kicker">Chapter 2</span>
 <h1>Spatial safety: non-linear and intra-object overflows</h1>
-<p class="lede">A capability belongs to a pointer, not to bytes of memory, and it covers a whole object. This chapter
-takes an index that jumps to another heap object, a write into the next local array, and an overflow inside one
+<p class="lede">This chapter takes an index that jumps to another heap object, a write into the next local array, and an overflow inside one
 struct.</p>
 </header>
 
@@ -28,7 +27,8 @@ it. Such an index can jump over any gap and land in another live object, as this
 
 <!--@widget predict 04-overflow-into-neighbour-->
 
-<h3 id="cap-04">04 · Non-linear overflow: valid memory, wrong pointer</h3>
+<h3 id="cap-04">04 · On Capstone</h3>
+<p class="was-title"><b>04 · Non-linear overflow: valid memory, wrong pointer</b></p>
 <p>The write lands on allocated memory, inside <code>b</code>. It is refused anyway, because it goes through
 <code>a</code>, and <code>a</code>'s capability does not reach <code>b</code>. The check uses the bounds of the pointer
 the store goes through, and the location of <code>b</code> plays no part. An index outside <code>a</code>'s 16 bytes
@@ -49,9 +49,29 @@ as a constant and the store stays in the compiled program (shown below).</p>
 
 <!--@widget predict 10-overflow-between-locals-->
 
-<h3 id="cap-10">10 · Between local arrays: narrowed inside the function</h3>
+<div class="box think"><span class="label">Think it through</span>
+<p>In program 02 the <code>shrink</code> comes just before <code>buf</code>'s address is handed to
+<code>strcpy</code>. Is narrowing there enough? Suppose <code>greet</code> had a second local array next to
+<code>buf</code>, and <code>greet</code>'s own code wrote past the end of <code>buf</code> into it, without calling
+anything. Would that store be refused?</p>
+<details><summary>Answer (recorded)</summary>
+<p>Yes. Program 10 is this case, and it was run. Its <code>main</code> has two local arrays and passes neither
+address to any function. Each array gets a capability narrowed to its own 16 bytes, and the store
+<code>a[distance] = 'X'</code> goes through <code>a</code>'s. <code>shrink s3, a2, a3</code> narrows <code>a</code>,
+<code>cincoffset a0, s3, a0</code> moves the cursor by <code>distance</code>, and <code>sb a1, 0x0(a0)</code>
+stores. The store was refused with cause 28 at that instruction, by the same check as program 04's on the heap
+(program 10's Capstone section, below, shows the listing and the fault).</p>
+<p>The compiler therefore narrows every pointer to a local array, and every load or store base derived from one, to
+that object, whether or not the address leaves the function <span class="prov reason">reasoned</span>.</p>
+<p>Narrowing does not cover the compiler's own slots, such as saved registers and arguments passed on the stack,
+which C code cannot name.  Nor does it cover hand-written assembly, which can use <code>sp</code> directly.
+Narrowing is the compiler's decision; the hardware does not require it.</p>
+</details></div>
+
+<h3 id="cap-10">10 · On Capstone</h3>
+<p class="was-title"><b>10 · Between local arrays: narrowed inside the function</b></p>
 <p>Program 10's store goes through <code>a</code>'s capability, which the compiler narrowed to <code>a</code>'s 16
-bytes although <code>a</code>'s address never leaves <code>main</code> (the "Think it through" box below says why). <code>a[distance]</code> is
+bytes although <code>a</code>'s address never leaves <code>main</code> (the "Think it through" box above says why). <code>a[distance]</code> is
 <code>b[0]</code>, outside those bounds, so the store instruction is refused with cause 28:</p>
 <!--@excerpt runs/2026-12-15/disasm/10-overflow-between-locals.fault.txt 3-7 hl=7-->
 <details><summary>The recorded QEMU run<!--@ifboard--> and the board's<!--@endif--></summary><!--@log qemu 10-overflow-between-locals--><!--@ifboard--><!--@log board 10-overflow-between-locals--><!--@endif--></details>
@@ -78,7 +98,10 @@ A: The program printed <code>is_admin=33</code>. The second '!' (33 in ASCII) an
 
 <!--@widget predict 08-intra-object-->
 
-<h3 id="cap-08">An overflow inside one object <span class="tag missed">not stopped</span></h3>
+<h3 id="cap-08">08 · On Capstone</h3>
+<p class="was-title"><b>An overflow inside one object <span class="tag missed">not stopped</span></b></p>
+<p>A capability belongs to a pointer, not to bytes of memory, and it covers a whole object. Narrowing does not cover
+an overflow inside one object, such as from one field of a struct into the next.</p>
 <p>Program 08 overflows the 8-byte <code>name</code> field into the <code>is_admin</code> flag of the same struct.
 Every byte it writes is inside the struct, and the struct is one object with one capability. Capstone let it through,
 and so did the clang build on x86-64, with and without ASan:</p>
@@ -92,35 +115,16 @@ Q: Could the compiler have given u->name its own, narrower capability before pas
 - Yes, but only for a field at a non-zero offset, and name is at offset 0.
 A: Whether to narrow is the compiler's decision, and it would use <code>shrink</code>, the instruction it uses for stack buffers. <code>shrink</code> accepts any start and end inside the capability it narrows, so a field could get its own bounds wherever it sits; offset 0 only means that the pointer to <code>name</code> has the struct's address. At this call the compiler did not narrow, and <code>is_admin=33</code> on Capstone too. Narrowing every field would also break code that legitimately goes from a pointer to a field back to the struct that contains it, as the <code>container_of</code> pattern does. Another C dialect for capability hardware offers per-field narrowing as an option (see <a href="compared.html#cheri">Capstone and CHERI</a> in Chapter 5).
 <!--@end-->
+<div class="qgate" data-quiz="q-lim-07">
 <p>The compiled call shows why. The pointer <code>u</code> is loaded into <code>a0</code>, the first-argument register,
 and passed to <code>strcpy</code> unchanged. Since <code>name</code> is at offset 0, the pointer to the field is the
 pointer to the struct, with the struct's bounds:</p>
 <!--@excerpt runs/2026-12-15/disasm/08-main.capstone.txt 79-85 hl=79,85-->
-
-<div class="box think"><span class="label">Think it through</span>
-<p>In program 02 the <code>shrink</code> comes just before <code>buf</code>'s address is handed to
-<code>strcpy</code>. Is narrowing there enough? Suppose <code>greet</code> had a second local array next to
-<code>buf</code>, and <code>greet</code>'s own code wrote past the end of <code>buf</code> into it, without calling
-anything. Would that store be refused?</p>
-<details><summary>Answer (recorded)</summary>
-<p>Yes. Program 10 is this case, and it was run. Its <code>main</code> has two local arrays and passes neither
-address to any function. Each array gets a capability narrowed to its own 16 bytes, and the store
-<code>a[distance] = 'X'</code> goes through <code>a</code>'s. <code>shrink s3, a2, a3</code> narrows <code>a</code>,
-<code>cincoffset a0, s3, a0</code> moves the cursor by <code>distance</code>, and <code>sb a1, 0x0(a0)</code>
-stores. The store was refused with cause 28 at that instruction, by the same check as program 04's on the heap
-(program 10's Capstone section, above, shows the listing and the fault).</p>
-<p>The compiler therefore narrows every pointer to a local array, and every load or store base derived from one, to
-that object, whether or not the address leaves the function <span class="prov reason">reasoned</span>.</p>
-<p>Narrowing does not cover the compiler's own slots, such as saved registers and arguments passed on the stack,
-which C code cannot name. It does not cover an overflow inside one object, such as from one field of a struct into the
-next (program 08, above). Nor does it cover hand-written assembly, which can use <code>sp</code> directly.
-Narrowing is the compiler's decision; the hardware does not require it.</p>
-</details></div>
+</div>
 
 <h2 id="ex1">Exercise 1: from fault line to instruction</h2>
-<p class="ex-meta">Practises Chapters 0 and 1 · about 15 min</p>
-<p>Take each program so far whose access Capstone refused: 01, 02, 03, 04 and 10 (Exercise 1 continues in Chapters 3
-and 4 with the programs there). Answer the four questions from its fault line, then check the answers in
+<p class="ex-meta">Practises Chapters 0 to 2 · about 15 min</p>
+<p>Take each program so far whose access Capstone refused: 01, 02, 03, 04 and 10 (Exercise 1 continues in later chapters with the programs there). Answer the four questions from its fault line, then check the answers in
 the decoder below. Questions 1 and 4 also need QEMU's diagnostic line, the <code>[CAPSTONE]</code> line in the QEMU
 tab under each replay in Chapters 1 to 4. For program 10 it is in
 <a href="#cap-10">its Capstone section</a>, above.</p>

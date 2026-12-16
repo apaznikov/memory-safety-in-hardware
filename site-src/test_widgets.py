@@ -36,6 +36,12 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch()
         ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+        # the widgets below each prediction row are covered until that program is predicted (gate.js, tested in
+        # test_gates); here every program counts as shown, so the replays and decoders can be driven
+        ctx.add_init_script("try { localStorage.setItem('msih-scene-shown', JSON.stringify(Object.fromEntries("
+                            "['01-heap-overflow','02-stack-overflow','03-off-by-one','04-overflow-into-neighbour','05-use-after-free',"
+                            "'06-double-free','07-use-after-return','08-intra-object','09-forged-pointer','10-overflow-between-locals']"
+                            ".map(n => [n, 1])))); } catch (e) {}")
         for name in PAGES:
             pg = ctx.new_page()
             errs = []
@@ -132,14 +138,19 @@ def main():
                     q.wait_for_timeout(200)
                     check(q.locator('#' + frag).count() == 1, f'matrix link {h} lands on an element')
                     q.close()
-                truth = {f"{r['prog']}:{j}": r['cells'][j]['kind'] for r in E['matrix'] if r['kind'] == 'memory-error'
-                         for j in range(3) if r['cells'][j] and r['cells'][j]['kind'] in ('caught', 'missed')}
+                def score_kind(r, c):   # charts.js scoreKind: legal C (09) counts as stopped where refused, else not stopped
+                    if not c:
+                        return None
+                    if r['kind'] == 'memory-error':
+                        return c['kind'] if c['kind'] in ('caught', 'missed') else None
+                    return ('caught' if 'cause' in c else 'missed') if c['kind'] == 'legal' else None
+                truth = {f"{r['prog']}:{j}": score_kind(r, r['cells'][j]) for r in E['matrix'] for j in range(3) if score_kind(r, r['cells'][j])}
                 pg.evaluate('t => localStorage.setItem("msih-predictions", JSON.stringify(t))', truth)
                 pg.reload()
                 pg.wait_for_timeout(300)
                 want = len(truth) - pg.locator('[data-widget=matrix] table.matrix tr td:not(.cap-col) sup.dep, [data-widget=matrix] table.matrix tr td.cap-col:nth-child(4) sup.dep').count()
                 score = pg.locator('[data-widget=matrix] .score b').inner_text()
-                check(want == 20 and score.startswith('20') and score.count('20') == 2, f'matrix: the recorded outcomes as predictions score 20 of 20 (got "{score}", {want} scored)')
+                check(want == 23 and score.startswith('23') and score.count('23') == 2, f'matrix: the recorded outcomes as predictions score 23 of 23, 09 included (got "{score}", {want} scored)')
                 pg.evaluate('() => localStorage.removeItem("msih-predictions")')
                 pg.reload()
                 pg.wait_for_timeout(300)
@@ -152,7 +163,7 @@ def main():
                     check((I['refused'] in tags[2]) == cap_refused, f'lab a[{idx}]: Capstone {"refuses" if cap_refused else "allows"}')
             if name == 'compared.html':
                 cells = pg.locator('[data-widget=predict] .pcell')
-                check(pg.locator('[data-widget=predict]').count() == 1 and cells.count() == 27, f'compared: one prediction grid, 27 cells (got {cells.count()})')
+                check(pg.locator('[data-widget=predict]').count() == 1 and cells.count() == 30, f'compared: one prediction grid, 30 cells, 09 included (got {cells.count()})')
                 cells.first.click()
                 check(pg.evaluate("JSON.parse(localStorage.getItem('msih-predictions'))") is not None, 'a prediction is saved')
                 pg.evaluate("() => localStorage.removeItem('msih-predictions')")
@@ -164,7 +175,7 @@ def main():
                 for prog in rows:
                     ok = pg.evaluate('''p => { const w = document.querySelector('[data-widget=predict][data-arg="' + p + '"]');
                         const s = document.querySelector('.w[data-widget=scene][data-arg^="' + p + '"]'), h = document.getElementById('p' + p.slice(0, 2));
-                        const cap = document.getElementById('cap-' + p.slice(0, 2)) || document.getElementById('exact');
+                        const cap = document.getElementById('cap-' + p.slice(0, 2)) || document.getElementById('exact') || document.getElementById('forged');
                         return w.querySelectorAll('.pcell').length === 3 && !!(s.compareDocumentPosition(w) & 4) && !!(h.compareDocumentPosition(w) & 4)
                                && !!(w.compareDocumentPosition(cap) & 4); }''', prog)
                     check(ok, f'{name}: {prog}: its row has 3 cells, after its scene, before its Capstone section')
@@ -225,6 +236,7 @@ def main():
         check(sw[0] <= sw[1], f'labs.html at 390 px: no horizontal page scroll (scrollWidth {sw[0]})')
         ctx.close()
         test_nav(b)
+        test_gates(b)
         test_moved(b)
         test_resume(b)
         test_migrate(b)
@@ -437,6 +449,68 @@ def test_nav(b):
         check(got == nxt, f'pager: {a} leads to {nxt} (got {got})')
     nav = pg.eval_on_selector_all('.chapters a', 'as => as.map(a => a.getAttribute("href"))')
     check(nav[:7] == order[1:8], f'nav: the chapters in order, then the labs ({nav})')
+    ctx.close()
+
+
+def test_gates(b):
+    """Predict first, on the page: below each prediction row, what states the program's outcome is covered until that
+    program is predicted for ASan and Capstone, or "Show anyway" is pressed (shared with its memory scene). Rows on one
+    page keep each other's answers (a click reads the stored value first), and Chapter 5 scores them."""
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(f'{BASE}/non-linear.html')
+    pg.wait_for_timeout(300)
+    I = pg.evaluate('window.EDU.i18n')
+    P = '08-intra-object'
+    state = lambda sel: pg.evaluate('s => [...document.querySelectorAll(s)].map(g => [g.querySelector(":scope > .gate-body").hidden, '
+                                    '(g.querySelector(":scope > .gate-cover") || {}).hidden])', sel)
+    st = state(f'.pgate[data-prog="{P}"]')
+    check(len(st) >= 1 and all(b and not c for b, c in st), f'gates: 08\'s sections are covered before its prediction ({st})')
+    heads = pg.eval_on_selector_all('#cap-08, .toc a[href="#cap-08"]', 'es => es.map(e => e.textContent.trim())')
+    check(all(w not in h for h in heads for w in ('not stopped', 'не пресечено', 'inside one object', 'внутри одного объекта')) and len(heads) == 2,
+          f'gates: 08\'s heading and its contents-list entry are neutral ({heads})')
+    row = pg.locator(f'[data-widget=predict][data-arg="{P}"] .pcell')
+    row.nth(1).click()
+    check(all(b for b, _ in state(f'.pgate[data-prog="{P}"]')), 'gates: one of the two predictions (ASan) is not enough')
+    row.nth(2).click()
+    pg.wait_for_timeout(100)
+    st = state(f'.pgate[data-prog="{P}"]')
+    check(all(not b and c for b, c in st), f'gates: predicting ASan and Capstone opens 08\'s sections ({st})')
+    # Show anyway, on 04's covered part, opens them and 04's memory scene
+    pg.locator('.pgate[data-prog="04-overflow-into-neighbour"][data-first] > .gate-cover .gate-show').click()
+    pg.wait_for_timeout(100)
+    shown = pg.evaluate("() => (JSON.parse(localStorage.getItem('msih-scene-shown') || '{}'))['04-overflow-into-neighbour']")
+    st = state('.pgate[data-prog="04-overflow-into-neighbour"]')
+    check(bool(shown) and all(not b for b, _ in st), f'gates: Show anyway opens the covered parts and is remembered ({st})')
+    # a quiz's explanation opens when the quiz is answered
+    pg.goto(f'{BASE}/spatial.html')
+    pg.evaluate("() => localStorage.setItem('msih-scene-shown', JSON.stringify({'01-heap-overflow': 1}))")
+    pg.reload()
+    pg.wait_for_timeout(300)
+    qg = pg.locator('.qgate[data-quiz="q-uth-check"]')
+    check(state('.qgate[data-quiz="q-uth-check"]') == [[True, False]], 'gates: the explanation under q-uth-check waits for its answer')
+    pg.locator('.quiz[data-quiz="q-uth-check"] .opt').first.click()
+    check(state('.qgate[data-quiz="q-uth-check"]') == [[False, True]], 'gates: answering q-uth-check opens it')
+    # F1: two rows on one page keep each other's answers; Chapter 5 scores both
+    pg.evaluate("() => { localStorage.removeItem('msih-predictions'); }")
+    pg.reload()
+    pg.wait_for_timeout(300)
+    for prog in ('02-stack-overflow', '03-off-by-one'):
+        for j in range(3):
+            pg.locator(f'[data-widget=predict][data-arg="{prog}"] .pcell').nth(j).click()
+    pg.locator('[data-widget=predict][data-arg="01-heap-overflow"] .pcell').first.click()
+    pg.reload()
+    pg.wait_for_timeout(300)
+    saved = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-predictions') || '{}')")
+    kept = all(f'{prog}:{j}' in saved for prog in ('02-stack-overflow', '03-off-by-one') for j in range(3)) and '01-heap-overflow:0' in saved
+    check(kept, f'predictions: rows on one page keep each other\'s answers after a reload ({sorted(saved)})')
+    pg.goto(f'{BASE}/compared.html')
+    pg.wait_for_timeout(300)
+    score = pg.locator('[data-widget=matrix] .score b').inner_text()
+    check(score.split()[-1] == '6', f'predictions: Chapter 5 scores the 6 cells that are not marked † (02 on x86-64 is) (got "{score}")')
+    check(not errs, f'gates: no page errors {errs[:2]}')
     ctx.close()
 
 
@@ -835,6 +909,10 @@ def test_scene(b):
     ctx.close()
     # a phone: every scene open, nothing wider than the screen
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+    ctx.add_init_script("try { localStorage.setItem('msih-scene-shown', JSON.stringify(Object.fromEntries("
+                        "['01-heap-overflow','02-stack-overflow','03-off-by-one','04-overflow-into-neighbour','05-use-after-free',"
+                        "'06-double-free','07-use-after-return','08-intra-object','09-forged-pointer','10-overflow-between-locals']"
+                        ".map(n => [n, 1])))); } catch (e) {}")   # the sections below the rows open too
     pg = ctx.new_page()
     for spage in SCENE_PAGES:
         pg.goto(f'{BASE}/{spage}')

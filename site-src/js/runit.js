@@ -195,7 +195,7 @@
         result.appendChild(dl);
       }
       result.appendChild(W.el('p', { class: 'cite', text: W.t('emu_stats', { insns: r.insns.toLocaleString(document.documentElement.lang), ms: r.ms }) }));
-      said.textContent = prog + ': ' + verdict + (r.status !== null ? ', ' + W.t('emu_status', { status: r.status }) : '') + '.';
+      said.textContent = prog + ': ' + verdict + (r.status !== null && r.kind !== 'exit' ? ', ' + W.t('emu_status', { status: r.status }) : '') + '.';   /* an exit verdict already says its status */
     }
     function show(name, args, msg) {
       render(name, args, msg);

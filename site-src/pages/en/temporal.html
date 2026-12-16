@@ -41,6 +41,7 @@ Q: In program 05, the stale write goes to address 0x<!--@val qemu.programs.05-us
 - No: the new object is at a different address.
 A: The recorded bounds are [0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.0-->, 0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.1-->), 24 bytes, and the write is at offset 16, the balance field. It is refused with cause 25 because the lifetime ended; the bounds allow it.
 <!--@end-->
+<div class="qgate" data-quiz="q-uth-stale">
 <p>A stale pointer still has the right bounds for the old object, so bounds cannot stop a use after free. Each heap
 object therefore also has a lifetime, and every capability for it is linked to that lifetime. The C library's
 <code>free</code>, which is ordinary software, <em>revokes</em> the object, ending its lifetime. From then on the
@@ -52,10 +53,10 @@ has a new lifetime and new capabilities.</p>
 <p>This lifetime link is Capstone's own design, and the records show only its effect, the refusal. CHERI systems
 handle lifetimes differently (<a href="compared.html#cheri">Chapter 5</a>).</p>
 <!--@widget timeline-->
+</div>
 
-
-
-<h3 id="cap-05">05 · Use after free: right bounds, ended lifetime</h3>
+<h3 id="cap-05">05 · On Capstone</h3>
+<p class="was-title"><b>05 · Use after free: right bounds, ended lifetime</b></p>
 <p>The stale pointer's bounds are fine. Its lifetime has ended.</p>
 <!--@widget replay 05-use-after-free--><p>QEMU's line for the refused store shows <code>imm = 16</code> from a cursor at the start of 24-byte bounds, and that
 store was refused by the lifetime check (cause 25), not by the bounds check.</p>
@@ -82,12 +83,14 @@ A: glibc's allocator (2.39 here) has a cheap check for this pattern and aborts w
 
 <!--@widget predict 06-double-free-->
 
-<h3 id="cap-06">06 · Double free: caught inside free</h3>
+<h3 id="cap-06">06 · On Capstone</h3>
+<p class="was-title"><b>06 · Double free: caught inside free</b></p>
 <p>The second <code>free</code> stops inside the C library's own code. Its first access to the object is refused
 before it has changed anything. The fault in program 06 is a load refused by the lifetime check. <a href="#double-free">The next section</a> explains why a double free is caught at all.</p>
 <!--@widget replay 06-double-free-->
 
-<h3 id="double-free">Why a double free is caught too</h3>
+<h3 id="double-free">06 · Inside free</h3>
+<p class="was-title"><b>Why a double free is caught too</b></p>
 <p>In program 06's image, <code>free</code> is a four-instruction stub that jumps to <code>__libc_free</code>, which
 starts like this:</p>
 <!--@excerpt runs/2026-12-15/disasm/06-free.capstone.txt 1-5-->
@@ -118,7 +121,8 @@ and the global still points at it. The <code>strcpy</code> into <code>local</cod
 
 <!--@widget predict 07-use-after-return-->
 
-<h3 id="cap-07">A pointer into a finished function's frame <span class="tag missed">not stopped</span></h3>
+<h3 id="cap-07">07 · On Capstone</h3>
+<p class="was-title"><b>A pointer into a finished function's frame <span class="tag missed">not stopped</span></b></p>
 <p>Program 07 keeps a pointer to a local buffer after the function that owns the buffer has returned. The compiler
 narrowed the buffer's capability to its 16 bytes, and <code>remember</code> stores that capability into
 <code>saved</code> (<a href="spatial.html#stack-bounds">Chapter 1</a>), so the pointer reaches nothing
@@ -133,7 +137,7 @@ hardware:</p>
 <!--@excerpt runs/2026-12-15/disasm/07-main.capstone.txt 18-18 44-57 hl=18,51,57-->
 <!--@widget replay 07-use-after-return-->
 <p>ASan reported this one in this run (<span class="tag caught solid">reported: <!--@val asan.07-use-after-return.asan--></span>),
-through its run-time option <code>detect_stack_use_after_return</code> (<a href="compared.html#how">Chapter 5</a>). With
+through its run-time option <code>detect_stack_use_after_return</code> (<a href="intro.html#how">Chapter 0</a>). With
 the option off (<code>ASAN_OPTIONS=detect_stack_use_after_return=0</code>) the same binary ran to the end (record
 <code>07-use-after-return.asan-no-uar</code> in <code>runs/2026-12-15/x86-variants/</code>).</p>
 

@@ -117,7 +117,7 @@ MOVED = {
                     'forged': 'integrity.html#forged', 'replay-09-forged-pointer': 'integrity.html#replay-09-forged-pointer',
                     'code-pointers': 'integrity.html#code-pointers', 'crash': 'compared.html#crash', 'cost': 'compared.html#capstone-cost',
                     'trust': 'compared.html#trust', 'cheri': 'compared.html#cheri'},
-    'asan.html': {'': 'compared.html', 'page-title': 'compared.html', 'how': 'compared.html#how', 'neighbour': 'compared.html#asan-04',
+    'asan.html': {'': 'compared.html', 'page-title': 'compared.html', 'how': 'intro.html#how', 'neighbour': 'compared.html#asan-04',
                   'tq-t': 'compared.html#tq-t', 'uaf': 'compared.html#asan-05', 'matrix': 'compared.html#matrix',
                   'cost': 'compared.html#cost', 'side-by-side': 'compared.html#side-by-side'},
     'exercises.html': {'': 'index.html#chapter-list', 'page-title': 'index.html#chapter-list', 'ex1': 'non-linear.html#ex1',
@@ -127,7 +127,7 @@ MOVED = {
                      'lab3': 'labs.html#lab3'},
 }
 JS_ORDER = ['core', 'theme', 'resume', 'memstrip', 'replay', 'hero', 'lab', 'timeline', 'decoder', 'splice', 'asmx', 'grader',
-            'quiz', 'charts', 'machine', 'runit', 'scene']
+            'quiz', 'charts', 'machine', 'runit', 'scene', 'gate']
 
 
 class BuildError(Exception):
@@ -932,6 +932,44 @@ def add_toc(body, fname, ids=None, collect=None, sections=None):
     return toc + body
 
 
+# ---------- reveal gating: what states a program's outcome after its prediction row stays covered until it is predicted ----------
+ZONE_END = re.compile(r'<h2 id="(?:p\d\d|ex[^"]*)"')
+HEADING = re.compile(r'<h[23]\b[^>]*>.*?</h[23]>', re.S)
+
+
+def gate_zones(body, fname):
+    """Each program's zone runs from its prediction row to the next program or exercise heading. The content between the
+    zone's headings is wrapped in <div class="pgate" data-prog=P>; gate.js covers it until the reader has predicted P for
+    ASan and Capstone (or asks to see it), as the memory scenes do. The headings stay outside, so the page's contents
+    list works; they are neutral ("06 · On Capstone"), and each old title opens the covered body."""
+    out, pos = [], 0
+    for m in re.finditer(r'<div class="w wide" data-widget="predict" data-arg="(\d\d-[\w-]+)">', body):
+        end_row = body.index('</div></div>', m.end()) + len('</div></div>')
+        z = ZONE_END.search(body, end_row)
+        zend = z.start() if z else len(body)
+        out.append(body[pos:end_row])
+        zone, first, k = body[end_row:zend], True, 0
+        parts = []
+        for h in list(HEADING.finditer(zone)) + [None]:
+            seg = zone[k:h.start() if h else len(zone)]
+            if seg.strip():
+                lead = len(seg) - len(seg.lstrip())
+                parts.append(seg[:lead] + f'<div class="pgate" data-prog="{m[1]}"{" data-first" if first else ""}>' + seg[lead:].rstrip() + '</div>\n')
+                first = False
+            else:
+                parts.append(seg)
+            if h:
+                parts.append(h[0])
+                k = h.end()
+        out.append(''.join(parts))
+        pos = zend
+    out.append(body[pos:])
+    res = ''.join(out)
+    if res.count('<div') != body.count('<div') + res.count('class="pgate"'):
+        raise BuildError(f'{fname}: gate_zones broke the markup')
+    return res
+
+
 ICONS = {
     'sun': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
     'menu': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
@@ -1307,6 +1345,7 @@ def build(lang, run, dev, pending=False):
         secs = []
         body = add_toc(link_programs(render_body(src.read_text(encoding='utf-8'), data, sc), page[0], data['catalog']),
                        page[0], ids[page[0]] if ids else None, sections=secs)
+        body = gate_zones(body, page[0])
         html = page_html(i, page, link_glossary(body, lang, page[0]), lang, strings)
         rendered.append((page[0], ru_typography(html) if lang == 'ru' else html))
         # the start page's "Continue" button names another page's section: every page's headings, in this language
@@ -1494,6 +1533,25 @@ def emu_gate():
     return out.split('\n')[-1]
 
 
+def predict_gate_run():
+    """Run site-src/predict_gate.py on docs/: predict first, on what the reader sees (Playwright, like the emulator gate).
+    Its exit status decides; a gate that fails to start fails the build."""
+    py = os.environ.get('EMU_GATE_PYTHON')
+    if not py:
+        try:
+            import playwright  # noqa: F401
+            py = sys.executable
+        except ImportError:
+            py = os.path.expanduser('~/.venvs/shots/bin/python')
+    if not Path(py).exists():
+        raise BuildError(f'predict gate: no Python with Playwright ({py}); set EMU_GATE_PYTHON')
+    r = subprocess.run([py, str(HERE / 'predict_gate.py'), str(OUT)], capture_output=True, text=True)
+    out = (r.stdout + r.stderr).strip()
+    if r.returncode != 0:
+        raise BuildError(f'predict gate (exit {r.returncode}):\n' + out)
+    return out.split('\n')[-1]
+
+
 def same_program_refs():
     """Every page must cite the same programs in both languages: a page that names program 10 in English and never in
     Russian is a translation that lost a fact. Counts differ legitimately (a Russian sentence may say «в 05 и 06» where
@@ -1533,6 +1591,8 @@ def main():
         if {'en', 'ru'} <= set(a.lang.split(',')):
             same_program_refs()
         print(emu_gate())
+        if {'en', 'ru'} <= set(a.lang.split(',')):
+            print(predict_gate_run())
     except (BuildError, D.RecordError, scenarios.ScenarioError, SC.SceneError, OSError, KeyError) as e:
         print(f'build failed: {type(e).__name__}: {e}', file=sys.stderr)
         return 1

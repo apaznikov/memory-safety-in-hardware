@@ -56,7 +56,7 @@
   "valid": "valid",
   "ended": "ended (revoked)",
   "live": "live",
-  "hero_in": "Byte 15 is the last byte inside p's bounds, so the store is allowed. Program 01 wrote bytes 0 to 15 before its fault.",
+  "hero_in": "Byte 15 is the last byte inside p's bounds, so the store is allowed.",
   "hero_out": "Byte 16 is p's end, the first address it may not reach. Program 01 tried exactly this store, and it was refused with cause 28: out of bounds.",
   "hero_free": "After free, every copy of p belongs to an ended lifetime, and an access through it is refused even inside the bounds. A stale write into a freed object in program 05 was refused with this cause, 25: the capability was revoked.",
   "hero_forge": "An integer holding p's address is not a capability. Program 09 tried to write a byte at this address through a pointer made from such an integer, and the write was refused with cause 24: not a capability.",
@@ -654,5 +654,9 @@
   "sc_predict": "Predict now",
   "sc_predict_aria": "Predict {m} for this program in the grid below",
   "sc_reset": "Start over",
-  "sc_reset_aria": "Start over: the first step, the recorded value, x86-64 drawn"
+  "sc_reset_aria": "Start over: the first step, the recorded value, x86-64 drawn",
+  "pg_cover": "This part shows what ASan and Capstone did with program {p}. It opens once you have predicted ASan and Capstone for {p} in the grid above.",
+  "pg_cover_more": "Covered until you predict program {p} above.",
+  "pg_label": "Covered until you predict program {p}",
+  "qg_cover": "This explains the answer to the question above. Answer it first."
 }

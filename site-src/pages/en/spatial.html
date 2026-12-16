@@ -23,7 +23,8 @@ A: Nothing checks the 17th byte. The program printed <code>EDU_SURVIVED</code> a
 
 <!--@widget predict 01-heap-overflow-->
 
-<h3 id="cap-01">01 · Heap overflow: the 17th byte</h3>
+<h3 id="cap-01">01 · On Capstone</h3>
+<p class="was-title"><b>01 · Heap overflow: the 17th byte</b></p>
 <p>Step through the program. The capability <code>malloc</code> returned covers 16 bytes, and the loop's 17th store is
 the first one outside it.</p>
 <!--@widget replay 01-heap-overflow--><p>When QEMU says <code>rs1 = x12</code> about program 01's refused <code>sb a1, 0x0(a2)</code>, <code>x12</code> is
@@ -40,15 +41,11 @@ and the disassembly numbers its instructions from there. The kernel loads the co
 fault line's <code>code=</code>. <code>pc</code> minus the start of the code is therefore the position inside the
 image, and adding <code>0x10000</code> gives the address to look up in the disassembly.</p>
 <!--@widget decoder 01-->
-<!--@ifboard--><p>On the FPGA board, <!--@val board_summary.same--> of <!--@val board_summary.total--> programs (the ten programs of
-Chapters 1 to 4 and their <!--@val fixed_summary.total--> fixed versions) ended as in QEMU, with the same exit status and,
+<!--@ifboard--><p>On the FPGA board, <!--@val board_summary.same--> of <!--@val board_summary.total--> programs (the ten programs and their <!--@val fixed_summary.total--> fixed versions) ended as in QEMU, with the same exit status and,
 for every fault, the same cause, instruction offset and address. Process ids and timestamps are not compared.</p><!--@else-->
 <p class="box note"><span class="label">FPGA run pending</span> This version's programs are pre-registered for a run
 on the FPGA board; until it lands, the comparison shows QEMU only. In this tutorial's first version, every program that
 ran on both machines ended as in QEMU (<a href="v1/hardware.html">version 1</a>).</p><!--@endif-->
-
-<h3 id="bounds">Where the bounds come from</h3>
-<!--@svg bounds-sources-->
 
 <h3 id="heap-bounds">Heap: malloc</h3>
 <p>Program 01's capability came out of <code>malloc(16)</code>. QEMU's diagnostic line in the recorded run gives its
@@ -65,12 +62,14 @@ Q: Program 01 writes buf[16]. Where in the compiled program is the bounds check 
 - A call to a checking function before the store.
 A: The compiled loop below has three instructions: a byte store, a cursor increment and the loop branch. The check is part of <code>sb</code>, against the bounds that <code>malloc</code> put in the capability.
 <!--@end-->
+<div class="qgate" data-quiz="q-uth-check">
 <p>Below is the loop that writes the bytes, as each compiler emitted it. On x86-64 nothing checks the store. With
 AddressSanitizer the compiler adds a check before every store. On Capstone there is no check instruction.</p>
 <!--@widget strips-->
 <p>The x86-64 compilers unrolled this loop eight times and the Capstone
 compiler did not, so here Capstone spends more instructions per byte than plain x86-64. The Capstone loop has no
 compare against 16 and no call to a checker.</p>
+</div>
 
 <details><summary>The same loop in LLVM IR (optional)</summary>
 <p>In the compiler's intermediate representation every data pointer lives in address space 200, the capability address
@@ -108,7 +107,8 @@ to a stack-protector check appears anywhere in <code>main</code>.</p>
 
 <!--@widget predict 02-stack-overflow-->
 
-<h3 id="cap-02">02 · Stack overflow: inside strcpy</h3>
+<h3 id="cap-02">02 · On Capstone</h3>
+<p class="was-title"><b>02 · Stack overflow: inside strcpy</b></p>
 <p>The refused store is in the C library, in <code>stpcpy</code>, the function <code>strcpy</code> calls to do the copying. This
 ordinary library code, compiled for Capstone, was handed a capability ending where <code>buf</code> ends.</p>
 <!--@widget replay 02-stack-overflow-->
@@ -161,9 +161,13 @@ ever notices depends on what lies there.</p>
 <!--@file runs/2026-12-15/x86-variants/out/03-word24.clang.txt--></details>
 <!--@widget scene 03-off-by-one-->
 
-<!--@widget predict 03-off-by-one-->
+<!--@widget predict 03-off-by-one--><h3 id="bounds">Where the bounds come from</h3>
+<!--@svg bounds-sources-->
 
-<h3 id="exact">How exact are the bounds?</h3>
+
+
+<h3 id="exact">03 · On Capstone</h3>
+<p class="was-title"><b>How exact are the bounds?</b></p>
 <p>Program 03 allocates <code>strlen("capability")</code> bytes, that is 10, which is not a multiple of 8 or 16. Had
 the allocator rounded this up to 16, the terminating NUL would have landed inside the bounds and nobody would notice.
 QEMU's diagnostic shows a capability from <code>0x<!--@val qemu.programs.03-off-by-one.diag.0.bounds.0--></code>
@@ -175,10 +179,8 @@ sizes was not measured.</p>
 
 <div class="box try" id="break-it"><span class="label">Before Chapter 2: break the detector</span>
 <p>You have now seen the bounds check fire. Before turning the page, write down a memory error that you
-think Capstone would <em>not</em> stop, and the reason: which check should fire, and why would it not? Chapters 2 and 3
-show the ones we found, and Exercise 4 (Chapter 4) asks you to compare yours with them. After Chapter 5 you can also
-test it in <a href="labs.html#lab1">the capability machine</a>. It is a model, so compare what it says with Chapters 2
-and 3.</p></div>
+think Capstone would <em>not</em> stop, and the reason: which check should fire, and why would it not? Later chapters show the ones we found, and Exercise 4 (Chapter 4) asks you to compare yours with them. After Chapter 5 you can also
+test it in <a href="labs.html#lab1">the capability machine</a>. It is a model, so compare what it says with them.</p></div>
 
 <h2 id="ex3">Exercise 3: a read past the end</h2>
 <p class="ex-meta">Practises Chapters 0 and 1 · about 15 min</p>
@@ -205,6 +207,7 @@ Q: The fault line gives <code>cause=28</code>, the bounds check, and <code>addre
 * The address, 0x3ff7fdb050, is where the bounds end: the first byte they leave out.
 A: QEMU's bounds cover p's 16 bytes, from 0x3ff7fdb040 up to 0x3ff7fdb050, which they exclude (Heap: malloc, above). The load's address is 0x3ff7fdb040 + 16 = 0x3ff7fdb050, the first byte past the end. Program 01's refused store went to the same address, through a capability with the same bounds. The cursor lies inside the bounds, and the program used p before the read, calling <code>memset(p, 'A', 16)</code> and printing <code>EDU_READY</code>. The distance from the cursor is allowed while the address stays inside the bounds. 
 <!--@end-->
+<p class="cite">Program 05's store in Chapter 3 also has <code>imm = 16</code>: compare it there.</p>
 <p>x86-64. The plain build ran to the end and printed <code>c=0</code>. The ASan build reported a heap-buffer-overflow READ of size 1.</p>
 <!--@excerpt runs/2026-12-15/x86-overread/volatile.plain.txt 1-3-->
 <!--@excerpt runs/2026-12-15/x86-overread/volatile.asan.txt 3-4-->

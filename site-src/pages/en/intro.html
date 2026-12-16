@@ -133,6 +133,22 @@ and its removal in the <a href="https://gcc.gnu.org/gcc-9/changes.html">GCC 9 re
 <p>The stack protector and <code>_FORTIFY_SOURCE</code> return in Chapters 1 and 2. Ubuntu's gcc turns both on by default,
 and they change what an ordinary machine does with two of the programs.</p>
 
+<h2 id="how">How ASan works</h2>
+<p>AddressSanitizer (ASan) finds memory errors in software, on an ordinary x86-64 machine. It is the tool
+you are most likely to use. It asks a different question from Capstone, so it has different blind spots.</p>
+<ul>
+<li>The compiler inserts a check before every load and store whose safety it cannot prove, and ASan replaces library
+functions such as <code>strcpy</code> with checking versions. The check looks the address up in <em>shadow
+memory</em>, where one shadow byte records which of the 8 bytes it covers may be accessed.</li>
+<li>The allocator surrounds each heap object with <em>redzones</em>, bytes marked as not accessible, and the compiler
+does the same for stack buffers. An overflow that runs into a redzone is reported.</li>
+<li>Freed memory stays marked inaccessible, and the allocator holds it back for a while before handing it out again.
+This holding area is the <em>quarantine</em>. A use after free is reported while the memory is still in quarantine.
+An access to a buffer whose function has returned is caught only with the run-time option
+<code>detect_stack_use_after_return</code>, which is on by default in the ASan used here. The option keeps such
+buffers in a separate area and marks them inaccessible when the function returns.</li>
+</ul>
+
 <h2 id="fits">Where this tutorial fits</h2>
 <p>This tutorial examines one layer, capabilities, on the Capstone processor, and sets it beside an ordinary x86-64
 machine and AddressSanitizer on the same ten programs. Memory-safe languages and memory tagging are not covered, and
@@ -194,7 +210,7 @@ equal, less than.</td></tr>
 <tr><td><code>sb a1, 0(a2)</code><br><code>lb</code>, <code>lbu</code>, <code>ld</code>, <code>sd</code></td><td>Store
 the low byte of <code>a1</code> at the address in <code>a2</code> plus 0. <code>lb</code>/<code>lbu</code> load a byte
 (<code>lbu</code> zero-extends it), <code>ld</code>/<code>sd</code> load and store 8 bytes. The register in
-parentheses must hold a capability. The access is checked against it, and a plain integer there is refused with cause 24.</td></tr>
+parentheses must hold a capability. The access is checked against it.</td></tr>
 <tr><td><code>ldc</code>, <code>stc</code></td><td>Load or store a complete capability, 16 bytes.</td></tr>
 <tr><td><code>cincoffset a0, s1, s2</code><br><code>cincoffsetimm a2, a2, 1</code></td><td>Move a capability's cursor by
 a register's value or by a constant. The bounds stay where they were.</td></tr>
@@ -211,7 +227,7 @@ next to the 16-byte <code>stc</code> of its other registers
 <a href="integrity.html#code-pointers">Chapter 4</a> explains why code pointers are plain integers here and what that
 leaves open.</p>
 <p>The disassembly numbers its instructions from <code>0x10000</code>, the address each image is linked at.
-<a href="spatial.html#decode">Reading a fault line</a>, in Chapter 1, shows how to find a faulting instruction in it from a fault line.</p>
+<a href="spatial.html#decode">Reading a fault line</a>, in Chapter 1, shows how to find in it the instruction a fault line names.</p>
 
 <h2 id="what-ran">What ran</h2>
 <ul>
