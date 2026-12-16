@@ -15,7 +15,7 @@ Q: On x86-64, built as described in Chapter 0, what is bob's balance when the pr
 * 1000000: the stale write landed in bob's new account.
 A: The allocator gave bob's account the address alice's had, so the stale pointer now pointed into bob's account, and the write changed his balance to 1000000. Attackers value use after free because they can often choose what the new object is. Built with Ubuntu's gcc, the program prints 0, because gcc removed the stale store (below).
 <!--@end-->
-<details><summary>The recorded x86-64 run, and the two gcc builds</summary>
+<div class="qgate" data-quiz="q05-x86"><details><summary>The recorded x86-64 run, and the two gcc builds</summary>
 <p>In this program <code>volatile</code> qualifies the pointer <code>alias</code> and leaves the account it points to
 ordinary memory, so <code>alias-&gt;balance = 1000000</code> is an ordinary store. clang, the compiler used for this
 run, kept it. Ubuntu's gcc 13 at <code>-O2</code>, on the same machine, left the store out of the compiled program,
@@ -30,7 +30,7 @@ in the compiled code (see "Is the bug really in the program?" in <a href="intro.
 <p class="cite">Where the stale store should be, gcc 13 -O2 loads <code>alias</code> (it is volatile) and goes straight on.
 With -fno-tree-dse the store of 1000000 (0xf4240) is there:</p>
 <!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.gcc.main.txt 32-34 hl=33-->
-<!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt 36-40 hl=40--></details>
+<!--@excerpt runs/2026-12-15/x86-variants/out/05-use-after-free.gcc-no-dse.main.txt 36-40 hl=40--></details></div>
 <!--@widget scene 05-use-after-free q05-x86-->
 
 <!--@widget predict 05-use-after-free--><h3 id="lifetimes">Lifetimes: what free does</h3>
@@ -51,16 +51,28 @@ carries a link to its object's lifetime metadata, the check on every access cons
 <code>free</code> marks the lifetime ended there. If the allocator hands out the same memory again, the new object
 has a new lifetime and new capabilities.</p>
 <p>This lifetime link, from a heap pointer to its object's lifetime, which lets <code>free</code> invalidate every copy at once,
-is Capstone's own design; bounds are common to capability hardware. The records show only its effect, the refusal. CHERI systems
-handle lifetimes differently (<a href="compared.html#cheri">Chapter 5</a>).</p>
+is Capstone's own design; bounds are common to capability hardware. The records show only its effect, the refusal. CheriBSD and CHERIoT handle lifetimes differently (<a href="compared.html#cheri">Chapter 5</a>).</p>
 <!--@widget timeline-->
+<div class="box note"><span class="label">What the records do not show</span>
+<p>This lifetime mechanism is specific to the implementation that ran the programs <span class="prov reason">reasoned</span>.
+The public ISA reference ends lifetimes differently: it revokes through revocation capabilities, with its own REVOKE
+instruction. The instructions this allocator uses to give an object a lifetime and to end it, and the format of
+lifetimes, are not in that reference; the emulator follows the QEMU model that ran the programs
+(<a href="instructors.html#about">About this material</a>).</p>
+<p>Three questions the records do not answer: whether a lifetime record is ever reused, and if so what keeps an old copy
+of a capability from becoming valid again; what authority ending a lifetime needs, beyond <code>free</code> doing it in
+these programs; and what the check costs per access, which was not measured.</p>
+<p>Giving each object an identifier and checking a pointer's copy of it on every access is known in software as
+lock-and-key, or identifier-based, temporal checking; CETS (Compiler-Enforced Temporal Safety for C, ISMM 2010) is one
+example. Linear capabilities are out of scope here.</p></div>
 </div>
 
 <h3 id="cap-05">05 · On Capstone</h3>
-<p class="was-title"><b>05 · Use after free: right bounds, ended lifetime</b></p>
-<p>The stale pointer's bounds are fine. Its lifetime has ended.</p>
-<!--@widget replay 05-use-after-free--><p>QEMU's line for the refused store shows <code>imm = 16</code> from a cursor at the start of 24-byte bounds, and that
-store was refused by the lifetime check (cause 25), not by the bounds check.</p>
+<!--@widget replay 05-use-after-free-->
+<div class="qgate" data-quiz="q-uth-stale"><p class="was-title"><b>05 · Use after free: right bounds, ended lifetime</b></p>
+<p>The stale pointer's bounds are fine. Its object's lifetime has ended.</p>
+<p>QEMU's line for the refused store shows <code>imm = 16</code> from a cursor at the start of 24-byte bounds, and that
+store was refused by the lifetime check (cause 25), not by the bounds check.</p></div>
 
 
 <h2 id="p06"><span class="pnum">06</span>Double free</h2>
@@ -73,13 +85,13 @@ Q: On x86-64, built as described in Chapter 0, what happens at the second free?
 - The processor raises an exception.
 A: glibc's allocator (2.39 here) has a cheap check for this pattern and aborts with "free(): double free detected in tcache 2" (exit status 134). The check is a heuristic that keeps <code>free</code> fast, and it misses double frees that look different. Three variants ran on the same machine (below). Freeing p, then q, then p again was caught the same way. When the memory had been handed out again between the two frees, the second free went unnoticed. The program ran to the end, and that free released an object that now belonged to someone else. With the allocator's cache for this size already full, the double-free check did not fire, and glibc aborted with a message from another of its routines about the damage it found, "malloc_consolidate(): invalid chunk size".
 <!--@end-->
-<details><summary>The recorded x86-64 run, and the three double frees</summary><!--@log x86 06-double-free-->
+<div class="qgate" data-quiz="q06-x86"><details><summary>The recorded x86-64 run, and the three double frees</summary><!--@log x86 06-double-free-->
 <p class="cite">The three variants
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/double-free.c">source</a>):
 (1) <code>free(p); free(q); free(p)</code>. (2) The memory handed out again in between. (3) glibc's cache of freed blocks (tcache) filled first.</p>
 <!--@file runs/2026-12-15/x86-variants/out/double-free.1.txt-->
 <!--@file runs/2026-12-15/x86-variants/out/double-free.2.txt-->
-<!--@file runs/2026-12-15/x86-variants/out/double-free.3.txt--></details>
+<!--@file runs/2026-12-15/x86-variants/out/double-free.3.txt--></details></div>
 <!--@widget scene 06-double-free q06-x86-->
 
 <!--@widget predict 06-double-free-->
@@ -138,7 +150,8 @@ hardware:</p>
 <!--@excerpt runs/2026-12-15/disasm/07-main.capstone.txt 18-18 44-57 hl=18,51,57-->
 <!--@widget replay 07-use-after-return-->
 <p>ASan reported this one in this run (<span class="tag caught solid">reported: <!--@val asan.07-use-after-return.asan--></span>),
-through its run-time option <code>detect_stack_use_after_return</code> (<a href="intro.html#how">Chapter 0</a>). With
+through its run-time option <code>detect_stack_use_after_return</code>, on by default in the ASan used here
+(<a href="intro.html#how">Chapter 0</a>). With
 the option off (<code>ASAN_OPTIONS=detect_stack_use_after_return=0</code>) the same binary ran to the end (record
 <code>07-use-after-return.asan-no-uar</code> in <code>runs/2026-12-15/x86-variants/</code>).</p>
 
@@ -148,21 +161,20 @@ versions that ran to completion with no fault: <!--@val fixed_summary.qemu_ok-->
 QEMU<!--@ifboard-->, <!--@val fixed_summary.board_ok--> of <!--@val fixed_summary.total--> on the board; the grader
 checks both<!--@else-->; the FPGA run is pending<!--@endif-->.</p>
 
-<h2 id="ex1-more">Exercise 1, continued: 05 and 06</h2>
-<p>Answer the four questions of <a href="non-linear.html#ex1">Exercise 1</a> for programs 05 and 06, whose accesses
-Capstone refused in this chapter.</p>
+<h2 id="ex2-more">Exercise 2, continued: 05 and 06</h2>
+<p class="ex-meta">Practises Chapters 0 to 3 · about 10 min</p>
+<!--@xgate 05,06--><p>Answer the four questions of <a href="non-linear.html#ex2">Exercise 2</a> for programs 05 and 06.</p>
 <!--@widget decoder 05,06-->
 <details><summary>Answer key</summary>
 <div class="table-scroll"><table>
 <tr><th>#</th><th>Cause</th><th>Function</th><th>Access</th></tr>
 <tr><td>05</td><td><!--@val qemu.programs.05-use-after-free.faults.0.cause-->, lifetime</td><td><code><!--@val sites.05-use-after-free.symbol--></code></td><td>the store <code>alias->balance = 1000000</code>; <code>sd</code> through <code>a0</code>, <code>rs1 = <!--@val qemu.programs.05-use-after-free.diag.0.rs1--></code></td></tr>
 <tr><td>06</td><td><!--@val qemu.programs.06-double-free.faults.0.cause-->, lifetime</td><td><code><!--@val sites.06-double-free.symbol--></code> in the C library</td><td>the one-byte load at its start, not a store; <code>lbu</code> through <code>a1</code>, <code>rs1 = <!--@val qemu.programs.06-double-free.diag.0.rs1--></code></td></tr>
-</table></div></details>
+</table></div></details><!--@xgate-end-->
 
-<h2 id="ex2">Exercise 2: fix the bugs</h2>
+<h2 id="ex3">Exercise 3: fix the bugs</h2>
 <p class="ex-meta">Practises Chapters 1 to 3 · about 20 min</p>
-<p>Write your own fixed version of each program of Chapters 1 to 3 except 04, which exists only for the comparison with
-ASan; 09's comes in Chapter 4. Do not
+<p>Write your own fixed version of each program of Chapters 1 to 3 except 04, which has no fixed version; 09's comes in Chapter 4. Do not
 look at the provided fixes first. A fixed program keeps its purpose: 01 still fills its buffer and 02 still greets. It
 also prints <code>EDU_OK:&lt;name&gt;-fixed</code> and exits with status 0. Then compare your fixes with the provided
 ones.</p>
@@ -183,9 +195,9 @@ ones.</p>
 since freeing <code>NULL</code> is allowed, or give the object a single owner. For 08, bound the copy as the provided
 fix does, reject names that do not fit, or keep the flag where a name cannot reach. Only the last one also protects
 against the next bug of the same kind.</p></details></div>
-<p>Running your fixes needs the Capstone toolchain and QEMU; see <a href="instructors.html">For instructors</a>.
+<p>Running your fixes needs the Capstone toolchain and QEMU; see <a href="labs.html#lab3">Lab 3</a>.
 Without them, check the fixes on x86-64:</p>
-<ol>
+<!--@xgate 08,10--><ol>
 <li>Build each fix with <code>clang -fsanitize=address</code> and run it. ASan catches most of what a fix misses, but
 it never reported the original 08 or 10, so a clean ASan run says nothing about those two fixes. 08 overflows inside
 one object, and the index in 10 jumps over the redzone into the next
@@ -195,4 +207,4 @@ Ubuntu's gcc with its default <code>_FORTIFY_SOURCE</code> aborted the original 
 call in your fix too, but not stores in general.</li>
 <li>For 10, read your fix too. Every store into <code>b</code> must go through <code>b</code>, and every index into
 <code>a</code> must stay below 16.</li>
-</ol>
+</ol><!--@xgate-end-->

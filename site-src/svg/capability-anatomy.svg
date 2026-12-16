@@ -1,4 +1,4 @@
-<figure class="half-wide"><div class="fig"><svg viewBox="0 0 860 250" role="img" aria-labelledby="cap-anat-t"><title id="cap-anat-t">A capability: a 128-bit value with an address, bounds, permissions and a lifetime link, plus a tag the hardware keeps beside it. Below, the memory it may reach.</title>
+<figure class="half-wide"><div class="fig"><svg class="fig-wide-only" viewBox="0 0 860 250" role="img" aria-labelledby="cap-anat-t"><title id="cap-anat-t">A capability: a 128-bit value with an address, bounds, permissions and a lifetime link, plus a tag the hardware keeps beside it. Below, the memory it may reach.</title>
 <text class="t-h" x="20" y="28">One capability = 128 bits + a tag</text>
 <g transform="translate(20,44)">
 <rect class="f-panel2 s-cap" x="0" y="0" width="230" height="58" rx="8" stroke-width="2"/>
@@ -22,9 +22,30 @@
 <text class="t-m t-cap" x="358" y="-24" text-anchor="middle">[base, end)</text>
 <path class="s-acc" d="M330 64V44" stroke-width="2"/><path class="f-acc" d="M323 52l7-10 7 10z"/>
 <text class="t-m t-acc" x="330" y="82" text-anchor="middle">address</text>
+</g></svg>
+<svg class="fig-narrow-only" viewBox="0 0 300 420" role="img" aria-labelledby="cap-anat-t">
+<text class="t-h" x="4" y="22">One capability = 128 bits + a tag</text>
+<rect class="f-panel2 s-cap" x="4" y="36" width="244" height="54" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="16" y="58" style="font-weight:700">address (cursor)</text><text class="t" x="16" y="78">where it points now</text>
+<rect class="f-panel2 s-cap" x="4" y="96" width="244" height="54" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="16" y="118" style="font-weight:700">bounds: base, end</text><text class="t" x="16" y="138">the only bytes it may reach</text>
+<rect class="f-panel2 s-line" x="4" y="156" width="244" height="54" rx="8" stroke-width="1.5"/>
+<text class="t-m" x="16" y="178" style="font-weight:700">permissions</text><text class="t" x="16" y="198">read, write, …</text>
+<rect class="f-panel2 s-cap" x="4" y="216" width="244" height="54" rx="8" stroke-width="2"/>
+<text class="t-m t-cap" x="16" y="238" style="font-weight:700">lifetime link</text><text class="t" x="16" y="258">to its object</text>
+<rect class="f-panel s-ok" x="256" y="36" width="40" height="234" rx="6" stroke-width="2" stroke-dasharray="3 3"/>
+<text class="t-m t-ok" x="276" y="158" text-anchor="middle" style="font-weight:700">tag</text>
+<g transform="translate(4,326)">
+<text class="t" x="0" y="-30">memory</text>
+<rect class="f-panel s-line" x="0" y="0" width="292" height="40" rx="6" stroke-width="1" stroke-dasharray="3 3"/>
+<rect class="f-cap-soft s-cap" x="80" y="0" width="130" height="40" rx="6" stroke-width="2"/>
+<path class="s-cap" d="M80 -6V-18H210V-6" fill="none" stroke-width="2.5"/>
+<text class="t-m t-cap" x="145" y="-24" text-anchor="middle">[base, end)</text>
+<path class="s-acc" d="M130 64V44" stroke-width="2"/><path class="f-acc" d="M123 52l7-10 7 10z"/>
+<text class="t-m t-acc" x="130" y="82" text-anchor="middle">address</text>
 </g></svg></div>
 <figcaption>An access is allowed only if the value is a capability (its tag is set), the address is inside
 [base, end), the permissions allow it, and, for a heap object, the object's lifetime has not ended. Arithmetic moves
 the address; nothing can widen the bounds. Plain data, such as an integer, has no valid tag, so it cannot be used as a
-pointer. The fields are drawn in a row for clarity; how the hardware packs them is not shown by any record
+pointer. The fields are drawn apart for clarity; how the hardware packs them is not shown by any record
 here.</figcaption></figure>

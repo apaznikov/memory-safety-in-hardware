@@ -91,7 +91,8 @@ memory. Every capability has them; none of this tutorial's programs fails a perm
 <dt id="pointer-integrity">pointer integrity</dt><dd>The rule that a value can be used as a pointer only if it was
 derived from another pointer, never rebuilt from an integer. On Capstone the tag enforces it (program 09, Chapter 4).
 The CHERI C/C++ Programming Guide calls this rule provenance validity and counts it, with the rule that a corrupted
-pointer cannot be used, as referential safety (§3.2).</dd>
+pointer cannot be used, as referential safety (§3.2). Not to be confused with code-pointer integrity (CPI) or pointer authentication (Arm PAC), which protect stored
+pointers from being overwritten; <a href="integrity.html#code-pointers">Chapter 4</a> shows that code pointers here are plain integers.</dd>
 <dt id="poisoned">poisoned memory</dt><dd>ASan's word for bytes that its shadow memory marks as not accessible, such as
 redzones and freed memory in quarantine.</dd>
 <dt id="prereg">pre-registration</dt><dd>The expected outcome of every program, written down and committed before
@@ -105,8 +106,8 @@ The images here are linked to start at 0x10000 (see link address).</dd>
 bounds and permissions it may use. A capability carries its provenance; an integer does not (program 09).</dd>
 <dt id="qemu">QEMU</dt><dd>An emulator. In this tutorial it runs a model of the Capstone processor, as a second machine beside
 the FPGA board.</dd>
-<dt id="quarantine">quarantine</dt><dd>The period during which ASan keeps freed memory poisoned and does not hand it
-out again, so stale pointers hit poisoned memory. Chapter 5 shows a run with the quarantine switched off.</dd>
+<dt id="quarantine">quarantine</dt><dd>A queue of freed memory, bounded in size, that ASan keeps poisoned and does not hand out again until newer frees
+push it out, so stale pointers hit poisoned memory. Chapter 5 shows a run with the quarantine switched off.</dd>
 <dt id="recorded-model">RECORDED, MODEL, EMULATED, REASONED</dt><dd>The badges: RECORDED for a value copied from a record, MODEL for a value that
 follows from the machine's rule, the program's source or a recorded run of a similar access rather than this
 program's own run, and EMULATED for a result of the recorded program image run by the emulator in your browser

@@ -11,7 +11,7 @@
 
    The page writes "widget scene PROGRAM [QUIZ]". The scene stays folded until the program's answer is on the page:
    its quiz answered, or (gate "fold") its record fold opened. ASan and Capstone stay covered until the reader has
-   predicted them for this program in its row of the grid (the predict widget just below the scene), or asks to see them ("Show anyway",
+   checked their prediction for this program in its row (the predict widget just below the scene), or asks to see them ("Show anyway",
    shared with the covered sections below the row, gate.js): nothing about their outcome is in the page before that. */
 (function () {
   'use strict';
@@ -63,17 +63,22 @@
     var recV = SP.rec;   /* the recorded value, per machine */
 
     var f = W.shell(root, W.t('sc_title'), W.t('sc_foot'));
+    /* a heading, so heading navigation stops at the scene (it jumped from the program's h2 to its Capstone h3) */
+    f.head.querySelector('.w-title').setAttribute('role', 'heading'); f.head.querySelector('.w-title').setAttribute('aria-level', '3');
     root.classList.add('scene-closed');
     var body = W.el('div', { class: 'sc' });
     var built = false;
     function open(ev) {
       if (built) return;
       built = true;
-      if (gate.parentNode) gate.parentNode.removeChild(gate);
+      var fromGate = !!gate.parentNode;
+      if (fromGate) gate.parentNode.removeChild(gate);
       root.classList.remove('scene-closed');
       f.body.appendChild(body);
       build();
       if (ev && ev.type === 'click') (ctl || playBtn).focus();
+      /* opened by an answer or a button: said once, where it starts (it does not play by itself after keyboard use) */
+      if (fromGate) setTimeout(function () { live.textContent = W.t('sc_opened', { n: last() + 1 }); }, 60);
     }
     var gate = W.el('div', { class: 'sc-gate' }, [W.el('p', { text: W.t(SP.gate.fold ? 'sc_gate_fold' : 'sc_gate') }),
       W.el('button', { class: 'btn', type: 'button', text: W.t('sc_gate_btn'), on: { click: open } })]);
@@ -227,7 +232,7 @@
       if (op === 'copy') return W.t(k === 'cap' ? 'sc_n_copy_cap' : 'sc_n_copy', { d: nm(st.dst), s: nm(st.src) });
       if (op === 'toint') return W.t(k === 'cap' ? 'sc_n_toint_cap' : 'sc_n_toint', { d: st.dst, s: nm(st.src) });
       if (op === 'toptr') return W.t(k === 'cap' ? 'sc_n_toptr_cap' : 'sc_n_toptr', { d: st.dst, s: nm(st.src) });
-      if (op === 'int' || op === 'arith') { var iv = sn.vars[st.dst]; return W.t('sc_n_value', { d: st.dst, v: iv && iv.v !== null ? iv.v : '?' }); }
+      if (op === 'int' || op === 'arith') { var iv = sn.vars[st.dst]; return W.t('sc_n_value', { d: NAME(st.dst), v: iv && iv.v !== null ? iv.v : '?' }); }
       if (op === 'print') {
         var pr = mk.result.prints.filter(function (p) { return p.line === st.line; })[0];
         return pr ? W.t('sc_n_print', { t: pr.text }) : '';
@@ -373,7 +378,7 @@
       }
       var lo = SP.control.lo, hi = SP.control.hi;
       ctl = W.el('input', { id: id, type: 'range', min: lo, max: hi, value: state.v });
-      ctlOut = W.el('output', { class: 'sc-nval', for: id });
+      ctlOut = W.el('output', { class: 'sc-nval', for: id, 'aria-live': 'off' });   /* the slider and the live line say it */
       var less = W.el('button', { class: 'btn sc-pm', type: 'button', 'aria-label': W.t('sc_less_' + CK), text: '−' });
       var more = W.el('button', { class: 'btn sc-pm', type: 'button', 'aria-label': W.t('sc_more_' + CK), text: '+' });
       less.addEventListener('click', function () { setV(+state.v - 1, true); });
@@ -405,7 +410,7 @@
       stepBtn.addEventListener('click', function () { if (off(stepBtn)) return; stop(); go(state.frame + 1); say(); });
       endBtn.addEventListener('click', function () { if (off(endBtn)) return; stop(); go(last()); say(); });
       resetBtn.addEventListener('click', startOver);
-      document.addEventListener('edu-predictions', function () { if (!state.shown && predicted()) { state.shown = true; draw(); ensureEmu(); } });
+      document.addEventListener('edu-checked', function () { if (!state.shown && predicted()) { state.shown = true; draw(); ensureEmu(); } });
       /* "Show anyway" pressed on this program's covered sections below (gate.js) shows the scene's machines too */
       document.addEventListener('edu-shown', function (ev) { if (!state.shown && ev.detail === P) { state.shown = true; draw(); ensureEmu(); } });
       window.addEventListener('beforeprint', function () { stop(); go(last()); });
@@ -422,7 +427,8 @@
         go(0);
         if ('IntersectionObserver' in window) {
           var io = new IntersectionObserver(function (es) {
-            if (es.some(function (x) { return x.isIntersecting; })) { io.disconnect(); if (state.frame === 0 && !state.playing) play(false); }
+            /* plays by itself only for a pointer reader: after keyboard use it waits at step 1 for Play or Step */
+            if (es.some(function (x) { return x.isIntersecting; })) { io.disconnect(); if (state.frame === 0 && !state.playing && W.inputMode() !== 'key') play(false); }
           }, { threshold: 0.4 });
           io.observe(figure);
         } else go(last());
@@ -442,26 +448,18 @@
       resetBtn.focus();
     }
     /* "Show anyway", remembered per program on this device */
-    function shownStored() { return !!(W.store.get('scene-shown', {}) || {})[P]; }
+    function shownStored() { return !!W.store.get('scene-shown', {})[P]; }
     function showAnyway(focusK) {
-      var m = W.store.get('scene-shown', {}) || {};
+      var m = W.store.get('scene-shown', {});
       m[P] = true; W.store.set('scene-shown', m);
       document.dispatchEvent(new CustomEvent('edu-shown', { detail: P }));   /* gate.js opens this program's covered sections */
       state.shown = true; draw(); ensureEmu(); say();
       var r = rows.querySelector('[data-m="' + (focusK || 'asan') + '"]'); if (r) r.focus();
     }
     /* "Predict now": the program's cell for this machine in its row of the grid, below the scene */
-    function predictNow(k) {
-      var cell = document.querySelector('[data-widget=predict] [data-key="' + P + ':' + MCOL[k] + '"]');
-      if (!cell) { var g = document.getElementById('predict'); if (g) g.scrollIntoView(); return; }
-      cell.scrollIntoView({ block: 'center', behavior: W.reduced ? 'auto' : 'smooth' });
-      cell.focus({ preventScroll: true });
-    }
-    function predicted() {
-      if (!SP.grid) return false;
-      var p = W.store.get('predictions', {}) || {};
-      return p[P + ':' + MCOL.asan] !== undefined && p[P + ':' + MCOL.cap] !== undefined;
-    }
+    function predictNow(k) { if (W.predFocus) W.predFocus(P, MCOL[k]); }
+    /* the program's row checked ("Check my prediction", charts.js): choosing alone uncovers nothing */
+    function predicted() { return !!SP.grid && !!(W.predChecked && W.predChecked(P)); }
     function setV(v, announce) {
       if (num) { v = Math.max(SP.control.lo, Math.min(SP.control.hi, +v)); if (ctl) ctl.value = v; }
       stop();
@@ -487,6 +485,7 @@
     function select(k, focus) {
       state.sel = k; draw();
       if (focus) { var b = rows.querySelector('[data-m="' + k + '"]'); if (b) b.focus(); }
+      live.textContent = W.t('sc_drawing', { m: W.t(MS[k]) });
     }
 
     /* ---- drawing ---- */
@@ -495,7 +494,7 @@
       var fr = state.frame;
       if (visible().indexOf(state.sel) < 0) state.sel = 'x86';
       if (ctlOut) ctlOut.textContent = String(state.v);
-      if (ctl && ctl.type === 'range') ctl.setAttribute('aria-valuetext', String(state.v) + (state.v === recV.x86 ? ', ' + W.t('sc_tick_rec', { n: state.v }) : ''));
+      if (ctl && ctl.type === 'range') ctl.setAttribute('aria-valuetext', state.v === recV.x86 ? W.t('sc_tick_rec', { n: state.v }) : String(state.v));
       (ctlBox || ticks || W.el('div')).querySelectorAll('[data-v]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === state.v ? 'true' : 'false'); });
       playBtn.textContent = state.playing ? '❚❚ ' + W.t('pause') : '▶ ' + W.t('play');
       playBtn.setAttribute('aria-label', state.playing ? W.t('pause') : W.t('sc_play_aria'));
@@ -508,7 +507,11 @@
       figure.appendChild(grid(state.sel, fr));
       W.fitBox(figure);
       drawPtrs(fr);
+      /* the machine rows are drawn anew: a focused one keeps the focus (the emulator's late answer, a resize or a play
+         tick would otherwise drop it to the page) */
+      var fm = rows.contains(document.activeElement) ? document.activeElement.getAttribute('data-m') : null;
       drawRows(fr);
+      if (fm) { var nb = rows.querySelector('[data-m="' + fm + '"]'); if (nb) nb.focus({ preventScroll: true }); }
       drawCover();
     }
     function drawCode(fr) {
@@ -528,7 +531,9 @@
         prev = n;
         var html = srcLines[n - 1].replace(/\s*<span class="tok-c">[^<]*<\/span>\s*$/, '').replace(/^ {2}/, '');
         var on = n === lit || (lit !== null && n === lit - 1 && /^\s*for \(/.test(srcPlain[n - 1]));
-        var ln = W.el('span', { class: 'ln num' + (on ? (bad && n === lit ? ' hl-bad' : ' hl') : ''), 'data-n': n, html: html });
+        /* a long line wraps with a hanging indent of its own indent (--i), as the full listings do */
+        var ind = Math.max(0, srcPlain[n - 1].length - srcPlain[n - 1].replace(/^ +/, '').length - 2);
+        var ln = W.el('span', { class: 'ln num' + (on ? (bad && n === lit ? ' hl-bad' : ' hl') : ''), 'data-n': n, style: '--i:' + ind, html: html });
         if (VALUED && n === focusC) ln.appendChild(W.el('span', { class: 'sc-chip', text: W.t('sc_chip_' + P.slice(0, 2), { v: state.v }) }));
         if (A.j !== null && n === focusC && A.cur && A.stmt.op === 'fill') ln.appendChild(W.el('span', { class: 'sc-chip hot', text: 'i = ' + (A.shown.length - 1) }));
         c.appendChild(ln);
@@ -564,13 +569,16 @@
       var A = at(k, fr), mk = A.mk, sn = A.sn, V = mk.view, LO = V[0], HI = V[1], base = mk.base;
       var avail = figure.clientWidth || 600, narrow = avail < 520;
       var G = narrow ? 76 : 70, RL = narrow ? 0 : 178, TOP = narrow ? 50 : 70, PADX = narrow ? 4 : 18, GAP = narrow ? 3 : 4;
-      var CW = narrow ? Math.max(22, Math.min(34, Math.floor((avail - 2 * PADX - G) / 8) - GAP)) : 42, CH = CW;
+      var CW = narrow ? Math.max(20, Math.min(34, Math.floor((avail - 2 * PADX - G) / 8) - GAP)) : 42, CH = CW;
       var nrows = (HI - LO) / ROW, gw = ROW * (CW + GAP) - GAP;
       var Wd = PADX * 2 + G + gw + (narrow ? 2 : 14) + RL, H = TOP + nrows * (CH + GAP) - GAP + (narrow ? 18 : 26);
       var x0 = PADX + G, xOf = function (off) { return x0 + (((off - LO) % ROW) + ROW) % ROW * (CW + GAP); };
       var yOf = function (off) { return TOP + Math.floor((off - LO) / ROW) * (CH + GAP); };
       var s = W.svg('svg', { class: 'mem-svg sheet-svg sc-svg sc-k-' + k + (narrow ? ' narrow' : ''), viewBox: '0 0 ' + Wd + ' ' + H, width: Wd, height: H, role: 'img',
         'aria-label': gridAria(A) });
+      /* a drawing a little wider than the box is scaled to fit (core.js fitBox): the labels grow by as much, so they
+         are drawn at 11 px or more on the screen (CSS: calc(11px / var(--k))) */
+      s.style.setProperty('--k', (Wd > avail ? avail / Wd : 1).toFixed(3));
       var hid = W.nextId('sch');
       s.appendChild(W.svg('defs', null, [W.svg('pattern', { id: hid, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
         [W.svg('rect', { width: 2.2, height: 6, fill: 'var(--hatch)' })])]));
@@ -673,7 +681,7 @@
             var rev = pv.cap.life !== null && sn.objs[pv.cap.life] && sn.objs[pv.cap.life].state === 'freed';
             s.appendChild(W.svg('path', { class: 'sc-capbox' + (rev ? ' revoked' : ''), d: outline(c0, c1, LO, x0, TOP, CW, CH, GAP, narrow ? 4 : 6) }));
             var lbl = W.t(rev ? 'sc_cap_lbl_rev' : 'sc_cap_lbl', { p: NAME(pn), lo: fmtOff(pv.cap.base - base, an), hi: fmtOff(pv.cap.end - base, an) });
-            var tw = lbl.length * (narrow ? 6.2 : 7.2) + 12, ya = yOf(c0) - (narrow ? 4 : 6);
+            var tw = lbl.length * (narrow ? 6.8 : 7.2) + 12, ya = yOf(c0) - (narrow ? 4 : 6);
             var tx = Math.min(x0 + gw - tw + (narrow ? 4 : 6), Math.max(x0, xOf(c0)));
             s.appendChild(W.svg('rect', { class: 'sc-captab' + (rev ? ' revoked' : ''), x: tx, y: ya - (narrow ? 8 : 10), width: tw, height: narrow ? 16 : 20, rx: 4 }));
             s.appendChild(W.svg('text', { class: 'cap-lbl sc-captxt' + (rev ? ' revoked' : ''), x: tx + tw / 2, y: ya + 4, 'text-anchor': 'middle', text: lbl }));
@@ -736,13 +744,17 @@
       }
       var layout = regs.map(function (u) { return regLabel(u.r) + ' [' + u.lo + ', ' + u.hi + ')'; }).join(', ');
       var w = A.shown.filter(function (a) { return a.ok && a.write; }).length;
-      return W.t('sc_aria', { m: W.t(MS[A.k]), v: state.v, w: w, layout: layout, s: sentence(A.k, state.frame) });
+      /* the value only where the scene has one ("n = 17"), and the bytes only where this statement wrote some */
+      var val = VALUED ? ', ' + W.t('sc_chip_' + P.slice(0, 2), { v: state.v }) : '';
+      return W.t('sc_aria', { m: W.t(MS[A.k]) + val, w: w ? W.t('sc_aria_w', { w: w }) + ' ' : '', layout: layout, s: sentence(A.k, state.frame) });
     }
     /* the pointers of this step, by name: where each points, and on Capstone what its capability covers */
     function drawPtrs(fr) {
       ptrs.innerHTML = '';
       var A = at(state.sel, fr), sn = A.sn, an = NAME(SP.anchor), names = Object.keys(sn.vars).filter(function (n) { return sn.vars[n].t === 'ptr'; });
       if (names.length < 2 && VALUED) return;
+      /* the layout is the drawn machine's (x86-64 puts b 32 bytes below a, Capstone 16): say so */
+      if (names.length) ptrs.appendChild(W.el('span', { class: 'sc-ptrs-m', text: W.t(MS[A.k]) + ':' }));
       names.forEach(function (n) {
         var v = sn.vars[n], d = v.a - A.mk.base, chip = W.el('span', { class: 'sc-ptr' }, [W.el('code', { text: NAME(n) }), ' → ' + (d === 0 ? an + '+0' : fmtOff(d, an))]);
         if (A.k === 'cap' && v.cap) {

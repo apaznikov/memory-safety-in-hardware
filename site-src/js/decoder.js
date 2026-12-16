@@ -26,7 +26,7 @@
     var explain = W.el('div', { class: 'explain' });
     var said = W.el('p', { class: 'sr-only', 'aria-live': 'polite' });
     f.body.appendChild(lineBox); f.body.appendChild(explain); f.body.appendChild(said);
-    var current = 'cause', comparing = false;
+    var current = 'cause', comparing = false, lead = '';
 
     function parse(line) {
       var out = {}, re = /(\w+)=(\S+)/g, m;
@@ -62,7 +62,17 @@
       var q = it.qemu, kv = parse(q.line);
       explain.innerHTML = '';
       explain.appendChild(W.el('b', { lang: 'en', text: current + ' = ' + (kv[current] || '') }));
-      said.textContent = current + ' = ' + (kv[current] || '') + '. ' + W.t('fd_' + current);
+      /* what is said: the field and what it works out to (the offset, the function, the instruction), after what
+         changed (another program, the FPGA line); the field's definition only where nothing is computed */
+      var site0 = E.sites[it.prog], fi0 = E.fault_insns && E.fault_insns[it.prog], insn = '';
+      if (fi0) fi0.lines.forEach(function (l, k) { if (k > 0 && l.indexOf(q.objdump.replace(/^0x/, '') + ':') >= 0) insn = l.replace(/^\s*[0-9a-f]+:\s*/, '').replace(/\s+/g, ' '); });
+      var computed = current === 'cause' ? W.causeName(q.cause)
+        : current === 'pc' || current === 'code' ? W.t('dec_said_pc', { off: q.offset, a: q.objdump, f: site0 ? site0.symbol : W.t('dec_nosite'), i: insn })
+        : current === 'address' && it.diag && it.diag.bounds ? W.t('dec_bounds', { lo: '0x' + it.diag.bounds[0], hi: '0x' + it.diag.bounds[1], a: q.address,
+          v: hexn(q.address.replace(/^0x/, '')) >= hexn(it.diag.bounds[0]) && hexn(q.address.replace(/^0x/, '')) < hexn(it.diag.bounds[1]) ? W.t('inside') : W.t('outside') })
+        : W.t('fd_' + current);
+      said.textContent = (lead ? lead + ' ' : '') + current + ' = ' + (kv[current] || '') + ': ' + computed;
+      lead = '';
       explain.appendChild(W.el('p', { style: 'margin:.4em 0', text: W.t('fd_' + current) }));
       var math = W.el('div', { class: 'math' });
       if (current === 'cause') math.textContent = W.causeName(q.cause);
@@ -86,14 +96,31 @@
         var pre = W.el('pre', { class: 'log', lang: 'en', style: 'margin:10px 0 0;font-size:12px' });
         fi.lines.forEach(function (l, k) {
           var hit = k > 0 && l.indexOf(q.objdump.replace(/^0x/, '') + ':') >= 0;
-          pre.appendChild(W.el('span', { class: hit ? 'k-fault' : (k === 0 ? 'k-dim' : ''), text: l + '\n' }));
+          /* the refused instruction is a <mark>, so it can be found without its colour */
+          pre.appendChild(W.el(hit ? 'mark' : 'span', { class: hit ? 'k-fault fl-hit' : (k === 0 ? 'k-dim' : ''), text: l + '\n' }));
         });
+        /* a disassembly header names the nearest label, which may be a local one inside the function */
+        var lbl = fi.lines[1] && /<(\.L[^>+]*)>:/.exec(fi.lines[1]);
+        if (lbl && E.sites[it.prog]) explain.appendChild(W.el('p', { class: 'cite', style: 'margin:6px 0 0' , text: W.t('dec_label_note', { l: lbl[1], f: E.sites[it.prog].symbol }) }));
         explain.appendChild(W.el('div', { class: 'cite', style: 'margin:8px 0 0' }, [W.t('dec_insn') + ' ', W.el('a', { href: 'https://github.com/apaznikov/memory-safety-in-hardware/blob/main/' + fi.src, text: fi.src })]));
         explain.appendChild(pre);
       }
     }
-    sel.addEventListener('change', render);
-    cmp.addEventListener('click', function () { comparing = !comparing; cmp.setAttribute('aria-pressed', comparing ? 'true' : 'false'); cmp.classList.toggle('primary', comparing); render(); });
+    sel.addEventListener('change', function () {
+      var it = items[+sel.value];
+      lead = W.t('dec_said_prog', { p: it.prog, c: it.qemu.cause, n: W.causeName(it.qemu.cause) });
+      render();
+    });
+    cmp.addEventListener('click', function () {
+      comparing = !comparing; cmp.setAttribute('aria-pressed', comparing ? 'true' : 'false'); cmp.classList.toggle('primary', comparing);
+      var it = items[+sel.value];
+      if (comparing && it.board) {
+        var a = parse(it.qemu.line), b = parse(it.board.line), n = 0, same = 0, diff = [];
+        FIELDS.forEach(function (k) { if (a[k] === undefined) return; n++; if (a[k] === b[k]) same++; else diff.push(k); });
+        lead = W.t('dec_said_cmp', { s: same, n: n, d: diff.join(', ') || '–' });
+      } else lead = comparing ? W.t('dec_no_board') : W.t('dec_said_nocmp');
+      render();
+    });
     render();
   });
 })();

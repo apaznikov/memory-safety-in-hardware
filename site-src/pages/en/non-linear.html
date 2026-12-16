@@ -39,7 +39,7 @@ is outside them wherever <code>b</code> lies, so with <code>b</code> allocated f
 <h2 id="p10"><span class="pnum">10</span>Non-adjacent overflow into another local array</h2>
 <p>Program 04's jump again, now between two arrays, <code>a</code> and <code>b</code>, on the stack of one function.
 <code>main</code> calls only <code>printf</code> and <code>fflush</code>, and passes neither array's address to them.
-Why that matters on Capstone is shown below, in this chapter.</p>
+Whether that matters on Capstone is shown below, in this chapter.</p>
 <!--@src 10-overflow-between-locals mark=a[distance]~=~'X'-->
 <p>In the x86-64 build <code>b</code> lies below <code>a</code> on the stack, so the distance is negative and the printed index wraps around to just under
 2<sup>64</sup>. The index <code>distance</code> is read through <code>volatile</code>, so the compiler cannot treat it
@@ -64,8 +64,8 @@ address to any function. Each array gets a capability narrowed to its own 16 byt
 <code>cincoffset a0, s3, a0</code> moves the cursor by <code>distance</code>, and <code>sb a1, 0x0(a0)</code>
 stores. The store was refused with cause 28 at that instruction, by the same check as program 04's on the heap
 (program 10's Capstone section, below, shows the listing and the fault).</p>
-<p>The compiler therefore narrows every pointer to a local array, and every load or store base derived from one, to
-that object, whether or not the address leaves the function <span class="prov reason">reasoned</span>.</p>
+<p>So here the compiler narrowed both arrays: each pointer to a local array, and each load or store base derived from
+one, was narrowed to that array, whether or not the address left the function <span class="prov reason">reasoned</span>.</p>
 <p>Narrowing does not cover the compiler's own slots, such as saved registers and arguments passed on the stack,
 which C code cannot name.  Nor does it cover hand-written assembly, which can use <code>sp</code> directly.
 Narrowing is the compiler's decision; the hardware does not require it.</p>
@@ -92,11 +92,11 @@ Q: On x86-64, built as described in Chapter 0 (no _FORTIFY_SOURCE), what does th
 - Nothing: the copy crashes the program first.
 A: The program printed <code>is_admin=33</code>. The second '!' (33 in ASCII) and the terminating NUL landed in the flag, the two bytes past the 8-byte field. Built with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the program never gets there. Its checked <code>strcpy</code> aborts with "buffer overflow detected", so that build shows the third option. clang with <code>-D_FORTIFY_SOURCE=2</code> still printed <code>is_admin=33</code>. A checked <code>strcpy</code> can use only a destination size the compiler has worked out, and gcc's was given the size of the 8-byte field <span class="prov reason">reasoned</span>. The runs do not show why clang's let the copy through. Such a check covers only library calls whose destination size the compiler can see, not ordinary stores.
 <!--@end-->
-<details><summary>The recorded x86-64 run, and two fortified builds</summary><!--@log x86 08-intra-object-->
+<div class="qgate" data-quiz="q08-x86"><details><summary>The recorded x86-64 run, and two fortified builds</summary><!--@log x86 08-intra-object-->
 <p class="cite">gcc 13 -O2, Ubuntu's defaults:</p>
 <!--@file runs/2026-12-15/x86-variants/out/08-intra-object.gcc.txt-->
 <p class="cite">clang -O2 -D_FORTIFY_SOURCE=2:</p>
-<!--@file runs/2026-12-15/x86-variants/out/08-intra-object.clang-fortify2.txt--></details>
+<!--@file runs/2026-12-15/x86-variants/out/08-intra-object.clang-fortify2.txt--></details></div>
 <!--@widget scene 08-intra-object q08-x86-->
 
 <!--@widget predict 08-intra-object-->
@@ -125,9 +125,9 @@ pointer to the struct, with the struct's bounds:</p>
 <!--@excerpt runs/2026-12-15/disasm/08-main.capstone.txt 79-85 hl=79,85-->
 </div>
 
-<h2 id="ex1">Exercise 1: from fault line to instruction</h2>
+<h2 id="ex2">Exercise 2: from fault line to instruction</h2>
 <p class="ex-meta">Practises Chapters 0 to 2 · about 15 min</p>
-<p>Take each program so far whose access Capstone refused: 01, 02, 03, 04 and 10 (Exercise 1 continues in later chapters with the programs there). Answer the four questions from its fault line, then check the answers in
+<!--@xgate 01,02,03,04,08,10--><p>Take each program so far whose access Capstone refused: 01, 02, 03, 04 and 10 (Exercise 2 continues in later chapters with the programs there). Answer the four questions from its fault line, then check the answers in
 the decoder below. Questions 1 and 4 also need QEMU's diagnostic line, the <code>[CAPSTONE]</code> line in the QEMU
 tab under each replay in Chapters 1 to 4. For program 10 it is in
 <a href="#cap-10">its Capstone section</a>, above.</p>
@@ -160,4 +160,4 @@ the disassembly by its ABI name (<code>a2</code>). The register table in
 </table></div>
 <p>For question 3, the check happens wherever a capability is used. The C library was recompiled for Capstone, but its
 copy routine contains no bounds test of its own. The refusal came from the store instruction, so library code is
-protected the same way as the program's.</p></details>
+protected the same way as the program's.</p></details><!--@xgate-end-->

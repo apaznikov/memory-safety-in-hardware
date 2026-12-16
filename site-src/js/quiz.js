@@ -14,8 +14,11 @@
         group.setAttribute('aria-labelledby', qText.id);
         group.removeAttribute('aria-label');
       }
-      var retry = W.el('button', { type: 'button', class: 'btn quiz-retry', text: W.t('q_retry') });
-      reveal.appendChild(retry);
+      /* the answer is focused when it opens, which a screen reader reads: it is not also a live region (it was read
+         twice), and "Try again" sits after it, not inside what is read */
+      reveal.removeAttribute('aria-live');
+      var retry = W.el('button', { type: 'button', class: 'btn quiz-retry', hidden: true, text: W.t('q_retry') });
+      reveal.parentNode.insertBefore(retry, reveal.nextSibling);
       q.classList.add('is-live');
       function show(idx, save) {
         var rightKey = '';
@@ -29,7 +32,7 @@
           if (o.getAttribute('data-right') === '1') rightKey = o.querySelector('.key').textContent;
         });
         word.textContent = (opts[idx].getAttribute('data-right') === '1' ? W.t('q_right') : W.t('q_wrong')) + ' ' + W.t('q_answer_is', { k: rightKey });
-        reveal.hidden = false;
+        reveal.hidden = false; retry.hidden = false;
         reveal.setAttribute('tabindex', '-1');
         if (save) reveal.focus();
         if (save) { answers[id] = idx; W.store.set('quiz', answers); }
@@ -42,7 +45,7 @@
           o.removeAttribute('aria-disabled');
         });
         word.textContent = '';
-        reveal.hidden = true;
+        reveal.hidden = true; retry.hidden = true;
         delete answers[id]; W.store.set('quiz', answers);
         if (opts[0]) opts[0].focus();
       }

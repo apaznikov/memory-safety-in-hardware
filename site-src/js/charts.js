@@ -17,6 +17,8 @@
   var DEPENDS = { '02-stack-overflow:0': 1, '08-intra-object:0': 1, '04-overflow-into-neighbour:1': 1, '05-use-after-free:1': 1,
     '07-use-after-return:1': 1, '08-intra-object:1': 1, '10-overflow-between-locals:1': 1 };
   function depends(prog, j) { return !!DEPENDS[prog + ':' + j]; }
+  /* the columns Chapter 5 scores: ASan and Capstone. x86-64 is recall (each chapter shows that run first) */
+  function SCORED(j) { return j === 1 || j === 2; }
   function depMark() {   /* the dagger is visual; its meaning is read out */
     return W.el('span', null, [W.el('sup', { class: 'dep', 'aria-hidden': 'true', title: W.t('dep_title'), style: 'margin-left:3px;font-weight:700;color:var(--warn)', text: '\u2020' }),
       W.el('span', { class: 'sr-only', text: ' (' + W.t('not_scored') + ')' })]);
@@ -71,7 +73,12 @@
           td.appendChild(tag);
           if (r.kind === 'memory-error' && depends(r.prog, j)) td.appendChild(depMark());
         }
-        var sk = j < 3 ? scoreKind(r, c) : null;
+        var sk = SCORED(j) ? scoreKind(r, c) : null;
+        if (opts && opts.predictions && j === 0 && opts.predictions[r.prog + ':0']) {
+          /* x86-64: each chapter shows that run before the prediction, so the cell is recall, shown and not scored */
+          td.appendChild(W.el('span', { class: 'guess', title: W.t('pred_recall') }, [W.el('span', { class: 'sr-only', text: W.t('your_guess') + ': ' }),
+            W.t('you_' + opts.predictions[r.prog + ':0']) + ' \u00b7 ' + W.t('pred_recall')]));
+        }
         if (opts && opts.predictions && sk) {
           var guess = opts.predictions[r.prog + ':' + j];
           if (guess && depends(r.prog, j)) {
@@ -96,18 +103,22 @@
 
   W.register('matrix', function (root) {
     var rows = W.EDU.matrix;
-    var preds = W.store.get('predictions', null);
+    var preds = scoredPredictions();
+    if (!root.hasAttribute('data-redraw')) {   /* a check (Chapter 5's grid, Clear) redraws the scores */
+      root.setAttribute('data-redraw', '');
+      document.addEventListener('edu-checked', function () { root.innerHTML = ''; W.mount(root); });
+    }
     var f = W.shell(root, W.t('matrix_title'), W.t('matrix_foot'));
     /* only this matrix's cells count: a key left by an older version of the grid is ignored */
     var mine = null, hits = 0, tot = 0;
     if (preds) rows.forEach(function (r) {
       r.cells.forEach(function (c, j) {
-        var g = preds[r.prog + ':' + j], sk = j < 3 ? scoreKind(r, c) : null;
+        var g = preds[r.prog + ':' + j], sk = SCORED(j) ? scoreKind(r, c) : null;
         if (g && j < 3) mine = preds;
         if (g && sk && !depends(r.prog, j)) { tot++; if (g === sk) hits++; }
       });
     });
-    if (mine) {
+    if (mine && tot) {
       f.body.appendChild(W.el('p', { class: 'score', html: W.t('score_line', { h: hits, t: tot }) }));
     } else {
       f.body.appendChild(W.el('p', { class: 'score', html: W.t('score_none') }));
@@ -119,67 +130,198 @@
       W.el('span', { html: '<span class="tag legal">' + W.t('lg_legal') + '</span>' })]));
   });
 
-  /* Predict the matrix before seeing it. Each cell cycles ? -> stopped -> not stopped. A cell in DEPENDS can be
-     predicted for the stated build, but is marked and not scored. "widget predict PROGRAM" is that program's row alone,
-     in its own chapter, before its Capstone record; Chapter 5's grid (no argument) collects every row. Both keep the
-     answers under the same keys, so a prediction made in one shows in the other. */
+  /* Predictions. 'predictions' holds the reader's choice per cell ("P:j": "caught" = stopped, "missed" = not stopped);
+     'checked' holds, per program, the row as it stood when the reader pressed "Check my prediction" (how: "check") or
+     asked to see the outcome first ("Show anyway", how: "shown"). Only a checked program opens its covered parts
+     (gate.js, scene.js), and Chapter 5 scores only checked rows, as they were then: a choice made after the outcome was
+     on the page does not count. core.js moves the earlier format over once. */
+  var CHOICES = ['caught', 'missed'];
+  function preds() { return W.store.get('predictions', {}); }
+  function checks() { return W.store.get('checked', {}); }
+  function isChecked(P) { var c = checks()[P]; return !!c && typeof c === 'object'; }
+  function snapshot(P, how) {
+    var p = preds(), o = { how: how };
+    ['0', '1', '2'].forEach(function (j) { var v = p[P + ':' + j]; o[j] = CHOICES.indexOf(v) >= 0 ? v : null; });
+    return o;
+  }
+  function freeze(P, how) {   /* the first freeze wins: a checked row stays as it was checked */
+    var c = checks();
+    if (c[P]) return false;
+    c[P] = snapshot(P, how); W.store.set('checked', c);
+    document.dispatchEvent(new CustomEvent('edu-checked', { detail: P }));
+    return true;
+  }
+  /* what Chapter 5 scores: the checked rows' cells */
+  function scoredPredictions() {
+    var c = checks(), out = {}, any = false;
+    Object.keys(c).forEach(function (P) {
+      var o = c[P];
+      if (!o || typeof o !== 'object') return;
+      ['0', '1', '2'].forEach(function (j) { if (CHOICES.indexOf(o[j]) >= 0) { out[P + ':' + j] = o[j]; any = true; } });
+    });
+    return any ? out : null;
+  }
+  W.predChecked = isChecked;
+  /* "Predict now": the first of ASan and Capstone still open in P's row, else its Check button */
+  W.predFocus = function (P, j) {
+    var row = document.querySelector('[data-widget=predict][data-arg="' + P + '"]') || document.querySelector('[data-widget=predict]:not([data-arg])');
+    if (!row) { var g = document.getElementById('predict'); if (g) g.scrollIntoView(); return; }
+    var p = preds(), target = null;
+    var want = j !== undefined ? [j] : [1, 2];
+    want.forEach(function (k) { if (!target && (j !== undefined || p[P + ':' + k] === undefined)) target = row.querySelector('[role=radiogroup][data-key="' + P + ':' + k + '"] [role=radio][tabindex="0"]'); });
+    if (!target) target = row.querySelector('button.pred-check');
+    if (!target) return;
+    target.scrollIntoView({ block: 'center', behavior: W.reduced ? 'auto' : 'smooth' });
+    target.focus({ preventScroll: true });
+  };
+  /* "Show anyway" anywhere (gate.js, scene.js) freezes the program's row as it stands */
+  document.addEventListener('edu-shown', function (ev) { if (ev.detail) freeze(ev.detail, 'shown'); });
+
+  /* Predict the matrix before seeing it. Each cell is a radio group of two explicit choices, stopped and not stopped,
+     with nothing chosen at first; choosing opens nothing. "widget predict PROGRAM" is that program's row alone, in its
+     own chapter, before its Capstone record: its "Check my prediction" (ready once ASan and Capstone are chosen) opens
+     the program's covered parts and locks the row. Chapter 5's grid (no argument) collects every row, locked where
+     already checked; its "Check my predictions" checks every row that is ready. Both keep the answers under the same
+     keys. A cell in DEPENDS can be predicted for the stated build, but is marked and not scored. */
   W.register('predict', function (root, only) {
     var rows = W.EDU.matrix.filter(function (r) { return !only || r.prog === only; });
     if (only && rows.length !== 1) throw new Error('predict: no program ' + only);
-    var preds = W.store.get('predictions', {}) || {};
-    /* the instructions come before the 27 cells (they were the footer, after them) and describe the table; a single
-       row keeps them in a fold, since every program's chapter has one */
     /* legal C (09) has no bug to stop: its row asks which machine refuses the access */
     var f = W.shell(root, W.t(only && rows[0].kind !== 'memory-error' ? 'pred_title_legal' : 'pred_title'));
+    f.head.querySelector('.w-title').setAttribute('role', 'heading'); f.head.querySelector('.w-title').setAttribute('aria-level', '3');
     var howId = W.nextId('pred-how');
-    var how = W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_foot') });
-    f.body.appendChild(only ? W.el('details', { class: 'pred-fold' }, [W.el('summary', { text: W.t('pred_how') }), how]) : how);
-    var tb = W.el('table', { class: 'matrix predict', 'aria-describedby': howId }, W.el('caption', { class: 'sr-only', text: W.t('pred_title') }));
-    tb.appendChild(W.el('tr', null, [W.el('th', { scope: 'col', text: W.t('g_program') })].concat(COLS.slice(0, 3).map(function (c, j) { return W.el('th', { scope: 'col', class: j >= 2 ? 'cap-col' : '', text: W.t(j === 2 ? 'm_cap' : c) }); }))));
-    var count = W.el('span', { class: 'mono', role: 'status', style: 'font-size:.85rem;color:var(--muted)' });
-    function label(v) { return v === 'caught' ? '\u2715 ' + W.t('you_caught') : v === 'missed' ? '\u2192 ' + W.t('you_missed') : '?'; }
-    /* a cell's name has the words, not the glyphs, and says when the cell is not scored */
-    function name(r, j, v) { return r.title + ', ' + W.t(j === 2 ? 'm_cap' : COLS[j]) + ': ' + (v ? W.t('you_' + v) : W.t('pred_none')) + (depends(r.prog, j) ? ' (' + W.t('not_scored') + ')' : ''); }
-    function paint(b, r, j, v) {
-      b.className = 'pcell ' + (v || 'none'); b.textContent = label(v);
-      if (depends(r.prog, j)) b.appendChild(W.el('span', { class: 'dep', 'aria-hidden': 'true', title: W.t('dep_title'), text: ' \u2020' }));
-      b.setAttribute('aria-label', name(r, j, v));
+    /* the instructions come before the cells, unfolded: they say how the cells work and what Check does */
+    f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t(only ? 'pred_foot' : 'pred_foot_all') }));
+    var title = W.t(only && rows[0].kind !== 'memory-error' ? 'pred_title_legal' : 'pred_title');
+    var tb = W.el('table', { class: 'matrix predict', 'aria-describedby': howId }, W.el('caption', { class: 'sr-only', text: title }));
+    var colIds = [];
+    tb.appendChild(W.el('tr', null, [W.el('th', { scope: 'col', text: W.t('g_program') })].concat(COLS.slice(0, 3).map(function (c, j) {
+      var id = W.nextId('pred-col'); colIds.push(id);
+      return W.el('th', { scope: 'col', id: id, class: j >= 2 ? 'cap-col' : '' }, [W.t(j === 2 ? 'm_cap' : c),
+        j === 0 ? W.el('span', { class: 'sub', text: W.t('pred_recall') }) : null]);
+    }))));
+    var status = W.el('p', { class: 'pred-status', role: 'status' });
+    var groups = {};   /* program -> [3 groups] */
+    function colName(j) { return W.t(j === 2 ? 'm_cap' : COLS[j]); }
+    function paintGroup(g, v, locked) {
+      g.querySelectorAll('[role=radio]').forEach(function (b, k) {
+        var on = b.getAttribute('data-v') === v;
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.setAttribute('tabindex', (v ? on : k === 0) ? '0' : '-1');
+        if (locked) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+      });
+      g.classList.toggle('locked', !!locked);
+      g.classList.toggle('chosen', !!v);
     }
-    function upd() {   /* count only this grid's cells, never a key left over from an older version */
-      var n = 0; rows.forEach(function (r) { for (var j = 0; j < 3; j++) if (preds[r.prog + ':' + j] !== undefined) n++; });
-      count.textContent = W.t('pred_count', { n: n, of: rows.length * 3 });
+    function ready(P) { var p = preds(); return p[P + ':1'] !== undefined && p[P + ':2'] !== undefined; }
+    function paintRow(r) {
+      var P = r.prog, c = checks()[P], p = preds();
+      groups[P].forEach(function (g, j) { paintGroup(g, c ? c[String(j)] : p[P + ':' + j], !!c); });
+    }
+    function set(r, j, v, focus) {
+      var P = r.prog;
+      if (isChecked(P)) return;
+      /* read, merge, write: another row on this page (or another tab) may have saved since this grid was drawn */
+      var p = preds();
+      if (v) p[P + ':' + j] = v; else delete p[P + ':' + j];
+      W.store.set('predictions', p);
+      document.dispatchEvent(new CustomEvent('edu-predictions'));
+      paintRow(r);
+      if (focus) { var b = groups[P][j].querySelector('[data-v="' + v + '"]'); if (b) b.focus(); }
+      upd(r.prog.slice(0, 2) + ' · ' + colName(j) + ': ' + (v ? W.t('you_' + v) : W.t('pred_none')) + '.');
     }
     rows.forEach(function (r) {
-      var tr = W.el('tr', null, W.el('th', { class: 'prog', scope: 'row' }, [W.el('span', { text: r.prog.slice(0, 2) + ' \u00b7 ' + r.title })]));
-      [0, 1, 2].forEach(function (j) {
-        var key = r.prog + ':' + j, b = W.el('button', { type: 'button', 'data-key': key });   /* the memory scenes jump here */
-        paint(b, r, j, preds[key]);
-        b.addEventListener('click', function () {
-          /* read, merge, write: another row on this page (or another tab) may have saved since this grid was drawn */
-          preds = W.store.get('predictions', {}) || {};
-          var v = preds[key] === undefined ? 'caught' : preds[key] === 'caught' ? 'missed' : undefined;
-          if (v) preds[key] = v; else delete preds[key];
-          W.store.set('predictions', preds);
-          document.dispatchEvent(new CustomEvent('edu-predictions'));
-          paint(b, r, j, v);
-          upd();
+      var thId = W.nextId('pred-row');
+      var tr = W.el('tr', null, W.el('th', { class: 'prog', scope: 'row', id: thId }, [W.el('span', { text: r.prog.slice(0, 2) + ' · ' + r.title })]));
+      groups[r.prog] = [0, 1, 2].map(function (j) {
+        var key = r.prog + ':' + j, dep = depends(r.prog, j);
+        /* named by its row and column headers; its radios say only "stopped" / "not stopped", so no name on the page
+           pairs a program with an outcome */
+        var depId = dep ? W.nextId('pred-dep') : null;
+        var g = W.el('div', { role: 'radiogroup', class: 'pgroup', 'data-key': key, 'aria-labelledby': thId + ' ' + colIds[j] + (depId ? ' ' + depId : '') });
+        CHOICES.forEach(function (v) {
+          var b = W.el('button', { type: 'button', role: 'radio', class: 'pchoice', 'data-v': v, 'data-key': key, 'aria-checked': 'false', tabindex: '-1' },
+            [W.el('span', { class: 'pdot', 'aria-hidden': 'true' }), W.t('you_' + v)]);
+          b.addEventListener('click', function () { set(r, j, v, false); });
+          g.appendChild(b);
         });
-        tr.appendChild(W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': W.t(j === 2 ? 'm_cap' : COLS[j]) }, b));
+        g.addEventListener('keydown', function (e) {
+          var k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+          if (!k || isChecked(r.prog)) return;
+          var cur = CHOICES.indexOf(e.target.getAttribute('data-v'));
+          if (cur < 0) return;
+          e.preventDefault(); e.stopPropagation();
+          set(r, j, CHOICES[(cur + k + CHOICES.length) % CHOICES.length], true);
+        });
+        var td = W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': colName(j) + (j === 0 ? ' · ' + W.t('pred_recall') : '') }, g);
+        if (dep) td.appendChild(W.el('span', { class: 'dep', id: depId, title: W.t('dep_title') }, [W.el('span', { 'aria-hidden': 'true', text: '†' }), W.el('span', { class: 'sr-only', text: W.t('not_scored') })]));
+        tr.appendChild(td);
+        return g;
       });
       tb.appendChild(tr);
+      paintRow(r);
     });
     f.body.appendChild(W.el('div', { class: 'table-scroll', style: 'margin:0' }, tb));
-    if (only) return;   /* one row: no count, no Clear (it would clear the other chapters' rows), no link away */
-    var reset = W.el('button', { class: 'btn', type: 'button', text: W.t('pred_reset') });
-    reset.addEventListener('click', function () {
-      preds = {}; W.store.set('predictions', preds); root.innerHTML = ''; W.mount(root); document.dispatchEvent(new CustomEvent('edu-predictions'));
-      /* the grid was rebuilt: focus its first cell (not the page) and say what happened */
-      var first = root.querySelector('.pcell'), st = root.querySelector('[role=status]');
-      if (first) first.focus();
-      if (st) setTimeout(function () { st.textContent = W.t('pred_cleared') + ' \u00b7 ' + st.textContent; }, 60);
+    var check = W.el('button', { class: 'btn primary pred-check', type: 'button', text: W.t(only ? 'pred_check_row' : 'pred_check_all') });
+    var clear = W.el('button', { class: 'btn ' + (only ? 'pred-clear' : 'pred-reset'), type: 'button', text: W.t('pred_reset'),
+      'aria-label': only ? W.t('pred_clear_aria') : null });
+    function readyRows() { return rows.filter(function (r) { return !isChecked(r.prog) && ready(r.prog); }); }
+    /* the status line: what changed, then where the row (or grid) stands */
+    function upd(lead) {
+      var msg;
+      if (only) {
+        var P = rows[0].prog, c = checks()[P];
+        check.setAttribute('aria-disabled', !c && ready(P) ? 'false' : 'true');
+        if (c) { check.textContent = W.t(c.how === 'shown' ? 'pred_shown_btn' : 'pred_checked_btn'); clear.hidden = true; }
+        msg = c ? W.t(c.how === 'shown' ? 'pred_done_shown' : 'pred_done_row') : ready(P) ? W.t('pred_ready') : W.t('pred_need');
+      } else {
+        var p = preds(), n = 0;
+        rows.forEach(function (r) { for (var j = 0; j < 3; j++) if (p[r.prog + ':' + j] !== undefined || (checks()[r.prog] || {})[String(j)]) n++; });
+        check.setAttribute('aria-disabled', readyRows().length ? 'false' : 'true');
+        msg = W.t('pred_count', { n: n, of: rows.length * 3 });
+      }
+      status.textContent = (lead ? lead + ' ' : '') + msg;
+    }
+    check.addEventListener('click', function () {
+      if (check.getAttribute('aria-disabled') === 'true') {
+        if (only && !isChecked(rows[0].prog)) upd(W.t('pred_need_first'));
+        else if (!only) upd(W.t('pred_none_ready'));
+        return;
+      }
+      var done = readyRows();
+      done.forEach(function (r) { freeze(r.prog, 'check'); });
+      rows.forEach(paintRow);
+      upd(only ? '' : W.t('pred_done_all', { n: done.length }));
     });
-    f.body.appendChild(W.el('div', { class: 'controls' }, [count, reset, W.el('a', { class: 'btn primary', href: '#matrix', text: W.t('pred_check') })]));
-    upd();
+    clear.addEventListener('click', function () {
+      if (only) {
+        var P = rows[0].prog;
+        if (isChecked(P)) return;
+        var p = preds();
+        [0, 1, 2].forEach(function (j) { delete p[P + ':' + j]; });
+        W.store.set('predictions', p);
+        document.dispatchEvent(new CustomEvent('edu-predictions'));
+        paintRow(rows[0]);
+        upd(W.t('pred_cleared_row'));
+        var first = groups[P][0].querySelector('[tabindex="0"]'); if (first) first.focus();
+        return;
+      }
+      /* Chapter 5: forget this browser's predictions, checks and "Show anyway", so the chapters are covered again */
+      W.store.set('predictions', {}); W.store.set('checked', {}); W.store.set('scene-shown', {});
+      root.innerHTML = ''; W.mount(root);
+      document.dispatchEvent(new CustomEvent('edu-predictions'));
+      document.dispatchEvent(new CustomEvent('edu-checked', { detail: null }));
+      /* the grid was rebuilt: focus its first cell (not the page) and say what happened */
+      var first = root.querySelector('[role=radio][tabindex="0"]'), st = root.querySelector('[role=status]');
+      if (first) first.focus();
+      if (st) setTimeout(function () { st.textContent = W.t('pred_cleared') + ' · ' + st.textContent; }, 60);
+    });
+    /* a check elsewhere on the page (Show anyway on a covered part, the scene) locks the row here too */
+    document.addEventListener('edu-checked', function () { if (root.contains(status)) { rows.forEach(paintRow); upd(''); } });
+    var ctl = [check, clear, status];
+    if (!only) ctl.push(W.el('a', { class: 'btn', href: '#matrix', text: W.t('pred_check') }));
+    f.body.appendChild(W.el('div', { class: 'controls pred-controls' }, ctl));
+    upd('');
   });
 
   /* dot-and-range chart: one row per loop and build, a bar from 0 to the median, whiskers for min..max */
@@ -251,7 +393,7 @@
 
   /* Comments hidden in a program listing (build.py src_block): a comment that would answer a question on the page is
      replaced by a labelled marker. It comes back when you click the marker, when you answer the quiz in the same
-     section (kind "quiz"), or when you have predicted all three machines for that program in the grid (kind "grid"). */
+     section (kind "quiz"), or when that program's row is checked (kind "grid"). */
   function revealGroup(g, focus) {
     document.querySelectorAll('.hid-cmt[data-group="' + g + '"]').forEach(function (n) {
       if (focus && n === focus) {   /* the button removes itself: focus moves to the text it revealed, not to the page */
@@ -279,14 +421,12 @@
       var mo = new MutationObserver(function () { if (!rv.hidden) { mo.disconnect(); revealGroup(g); } });
       mo.observe(rv, { attributes: true, attributeFilter: ['hidden'] });
     });
-    function gridCheck() {
-      var preds = W.store.get('predictions', {}) || {};
+    function gridCheck() {   /* once the program's row is checked (or shown anyway), as its covered parts */
       document.querySelectorAll('button.hid-cmt[data-kind="grid"]').forEach(function (b) {
-        var p = b.getAttribute('data-prog');
-        if (preds[p + ':0'] && preds[p + ':1'] && preds[p + ':2']) revealGroup(b.getAttribute('data-group'));
+        if (isChecked(b.getAttribute('data-prog'))) revealGroup(b.getAttribute('data-group'));
       });
     }
-    document.addEventListener('edu-predictions', gridCheck);
+    document.addEventListener('edu-checked', gridCheck);
     gridCheck();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initHidden); else initHidden();

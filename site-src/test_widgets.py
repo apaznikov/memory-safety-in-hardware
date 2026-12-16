@@ -41,7 +41,9 @@ def main():
         ctx.add_init_script("try { localStorage.setItem('msih-scene-shown', JSON.stringify(Object.fromEntries("
                             "['01-heap-overflow','02-stack-overflow','03-off-by-one','04-overflow-into-neighbour','05-use-after-free',"
                             "'06-double-free','07-use-after-return','08-intra-object','09-forged-pointer','10-overflow-between-locals']"
-                            ".map(n => [n, 1])))); } catch (e) {}")
+                            ".map(n => [n, 1])))); if (localStorage.getItem('msih-checked') === null) localStorage.setItem('msih-checked', '{}'); } catch (e) {}")
+        # (an empty checks key: shown, not frozen, so the rows below can still be driven; core.js would otherwise take
+        # every program shown anyway as checked with nothing chosen)
         for name in PAGES:
             pg = ctx.new_page()
             errs = []
@@ -57,6 +59,9 @@ def main():
                 if kind == 'splice' and not board:
                     continue
                 check(live, f'{name}: widget {kind} {arg or ""} mounted')
+            # a part that answers a quiz (an x86-64 run's fold, 05's Capstone section) opens with that quiz: "Show anyway" on
+            # each, so the widgets inside can be driven (test_gates checks the covers themselves)
+            pg.evaluate("() => document.querySelectorAll('.qgate > .gate-cover .gate-show').forEach(b => b.click())")
             # replays: the last step shows the recorded outcome
             for kind, arg, live in widgets:
                 if kind != 'replay' or not live:
@@ -85,7 +90,7 @@ def main():
                 check(qid in ids, f'{name}: quiz {qid} is on the page')
             for i in range(qs.count()):
                 q = qs.nth(i)
-                # a quiz may sit in a folded answer (Exercise 3 asks about its records only after you open them)
+                # a quiz may sit in a folded answer (Exercise 1 asks about its records only after you open them)
                 q.evaluate("q => { for (let d = q.parentElement.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; }")
                 first = q.locator('.opt').first
                 right = first.get_attribute('data-right') == '1'
@@ -109,6 +114,11 @@ def main():
                     pg.wait_for_timeout(100)
                     got = pg.locator('[data-widget=grader] .verdict .tag').first.inner_text()
                     check(got == verdict, f'grader on "{opt}" reads {verdict} (got {got})')
+                    if verdict == 'FAIL':   # the failing row first, its rule in a sentence of the page's language
+                        first = pg.locator('[data-widget=grader] .g-table tr').nth(1)
+                        heads = first.locator('.g-why-head').all_inner_texts()
+                        check(first.locator('.tag').inner_text() == 'FAIL' and heads and heads[0].strip() != '',
+                              f'grader on "{opt}": the failing row comes first and says its rule ({heads[:1]})')
             # each decoder offers only the programs its data-arg names (the ones already predicted there), and decodes each
             for k in range(pg.locator('[data-widget=decoder]').count()):
                 d = pg.locator('[data-widget=decoder]').nth(k)
@@ -146,12 +156,20 @@ def main():
                     return ('caught' if 'cause' in c else 'missed') if c['kind'] == 'legal' else None
                 truth = {f"{r['prog']}:{j}": score_kind(r, r['cells'][j]) for r in E['matrix'] for j in range(3) if score_kind(r, r['cells'][j])}
                 pg.evaluate('t => localStorage.setItem("msih-predictions", JSON.stringify(t))', truth)
+                # Chapter 5 scores checked rows: each row checked as the records say
+                snaps = {}
+                for k, v in truth.items():
+                    snaps.setdefault(k.rsplit(':', 1)[0], {'how': 'check'})[k.rsplit(':', 1)[1]] = v
+                pg.evaluate('c => localStorage.setItem("msih-checked", JSON.stringify(c))', snaps)
                 pg.reload()
                 pg.wait_for_timeout(300)
-                want = len(truth) - pg.locator('[data-widget=matrix] table.matrix tr td:not(.cap-col) sup.dep, [data-widget=matrix] table.matrix tr td.cap-col:nth-child(4) sup.dep').count()
-                score = pg.locator('[data-widget=matrix] .score b').inner_text()
-                check(want == 23 and score.startswith('23') and score.count('23') == 2, f'matrix: the recorded outcomes as predictions score 23 of 23, 09 included (got "{score}", {want} scored)')
-                pg.evaluate('() => localStorage.removeItem("msih-predictions")')
+                # scored: the ASan and Capstone cells (x86-64 is recall), less those marked †
+                want = sum(1 for k in truth if k.endswith((':1', ':2'))) - pg.locator('[data-widget=matrix] table.matrix tr td:nth-child(3) sup.dep, [data-widget=matrix] table.matrix tr td:nth-child(4) sup.dep').count()
+                score = pg.locator('[data-widget=matrix] .score b').inner_text().replace('\u00a0', ' ')   # RU binds the numbers
+                check(want == 15 and score in ('15 of 15', '15 из 15'), f'matrix: the recorded outcomes as predictions score 15 of 15 (ASan and Capstone, 09 included; x86-64 is recall) (got "{score}", {want} scored)')
+                recall = pg.locator('[data-widget=matrix] table.matrix tr td:nth-child(2) .guess').count()
+                check(recall == len([k for k in truth if k.endswith(':0')]), f'matrix: each x86-64 prediction is shown as recall, not scored ({recall})')
+                pg.evaluate('() => { localStorage.removeItem("msih-predictions"); localStorage.setItem("msih-checked", "{}"); }')
                 pg.reload()
                 pg.wait_for_timeout(300)
                 lab = pg.locator('[data-widget=lab]')
@@ -162,9 +180,9 @@ def main():
                     tags = lab.locator('.capcard .tag').all_inner_texts()
                     check((I['refused'] in tags[2]) == cap_refused, f'lab a[{idx}]: Capstone {"refuses" if cap_refused else "allows"}')
             if name == 'compared.html':
-                cells = pg.locator('[data-widget=predict] .pcell')
+                cells = pg.locator('[data-widget=predict] [role=radiogroup]')
                 check(pg.locator('[data-widget=predict]').count() == 1 and cells.count() == 30, f'compared: one prediction grid, 30 cells, 09 included (got {cells.count()})')
-                cells.first.click()
+                cells.first.locator('[role=radio]').first.click()
                 check(pg.evaluate("JSON.parse(localStorage.getItem('msih-predictions'))") is not None, 'a prediction is saved')
                 pg.evaluate("() => localStorage.removeItem('msih-predictions')")
             rows = pg.eval_on_selector_all('[data-widget=predict]', 'ws => ws.map(w => w.dataset.arg).filter(a => a)')
@@ -176,7 +194,7 @@ def main():
                     ok = pg.evaluate('''p => { const w = document.querySelector('[data-widget=predict][data-arg="' + p + '"]');
                         const s = document.querySelector('.w[data-widget=scene][data-arg^="' + p + '"]'), h = document.getElementById('p' + p.slice(0, 2));
                         const cap = document.getElementById('cap-' + p.slice(0, 2)) || document.getElementById('exact') || document.getElementById('forged');
-                        return w.querySelectorAll('.pcell').length === 3 && !!(s.compareDocumentPosition(w) & 4) && !!(h.compareDocumentPosition(w) & 4)
+                        return w.querySelectorAll('[role=radiogroup]').length === 3 && !!(s.compareDocumentPosition(w) & 4) && !!(h.compareDocumentPosition(w) & 4)
                                && !!(w.compareDocumentPosition(cap) & 4); }''', prog)
                     check(ok, f'{name}: {prog}: its row has 3 cells, after its scene, before its Capstone section')
             if name == 'non-linear.html':
@@ -186,12 +204,14 @@ def main():
                 check(n_hid >= 1, f'non-linear.html: {n_hid} hidden comments')
                 hid.first.click()
                 check(pg.locator('button.hid-cmt').count() == n_hid - 1, 'a hidden comment shows on click')
-                # a hidden comment of kind "grid" comes back once its program's row is predicted on all three machines
+                # a hidden comment of kind "grid" comes back once its program's row is checked, not on a choice alone
                 g = pg.locator('button.hid-cmt[data-kind=grid]').first.get_attribute('data-prog')
                 for j in range(3):
-                    pg.locator(f'[data-widget=predict][data-arg="{g}"] .pcell').nth(j).click()
-                check(pg.locator(f'button.hid-cmt[data-kind=grid][data-prog="{g}"]').count() == 0, f'non-linear.html: predicting {g} in its row shows its hidden comments')
-                pg.evaluate("() => localStorage.removeItem('msih-predictions')")
+                    choose(pg, g, j, 'caught')
+                check(pg.locator(f'button.hid-cmt[data-kind=grid][data-prog="{g}"]').count() > 0, f'non-linear.html: choosing {g}\'s cells alone keeps its hidden comments hidden')
+                pg.locator(f'[data-widget=predict][data-arg="{g}"] button.pred-check').click()
+                check(pg.locator(f'button.hid-cmt[data-kind=grid][data-prog="{g}"]').count() == 0, f'non-linear.html: checking {g} in its row shows its hidden comments')
+                pg.evaluate("() => { localStorage.removeItem('msih-predictions'); localStorage.setItem('msih-checked', '{}'); }")
             if name == 'index.html':
                 btns = pg.locator('.access-btn')
                 for k in range(btns.count()):
@@ -212,7 +232,7 @@ def main():
                     check(needle in tl.locator('.narr').inner_text(), f'timeline on {label}: {needle}')
             if name == 'labs.html':
                 test_machine(pg, E, I)
-            # Exercise 3's program is offered nowhere before Exercise 3's records, and there only inside their fold
+            # Exercise 1's program is offered nowhere before Exercise 1's records, and there only inside their fold
             early = pg.locator('[data-arg="11-over-read"], option[value="11-over-read"]').count()
             if name != 'spatial.html':
                 check(early == 0, f'{name}: 11-over-read is not offered (got {early})')
@@ -237,6 +257,10 @@ def main():
         ctx.close()
         test_nav(b)
         test_gates(b)
+        test_predict_check(b)
+        test_scene_a11y(b)
+        test_round4_misc(b)
+        test_addendum(b)
         test_storage_failure(b)
         test_moved(b)
         test_resume(b)
@@ -309,18 +333,18 @@ def test_emu(pg, E, I):
 
 def test_emu_ex3(pg, E, I):
     w = pg.locator('[data-widget=emu][data-arg="11-over-read"]')
-    check(w.count() == 1, 'spatial: Exercise 3 has the emulator for 11-over-read')
-    # on a fresh load (the quizzes above opened every fold): inside Exercise 3's closed fold, after #ex3, the chapter's
-    # last section, and before the pager (nothing follows Exercise 3 in its chapter)
+    check(w.count() == 1, 'spatial: Exercise 1 has the emulator for 11-over-read')
+    # on a fresh load (the quizzes above opened every fold): inside Exercise 1's closed fold, after #ex1, the chapter's
+    # last section, and before the pager (nothing follows Exercise 1 in its chapter)
     fresh = pg.context.new_page()
     fresh.goto(pg.url)
     fresh.wait_for_timeout(300)
     folded = fresh.locator('[data-widget=emu][data-arg="11-over-read"]').evaluate(
-        "el => { const d = el.closest('details'), a = document.getElementById('ex3'), b = document.querySelector('main .pager');"
+        "el => { const d = el.closest('details'), a = document.getElementById('ex1'), b = document.querySelector('main .pager');"
         " const hs = [...document.querySelectorAll('main h2, main h3')], last = hs[hs.length - 1];"
         " return !!d && !d.open && last === a && !!(a.compareDocumentPosition(el) & 4) && !!(el.compareDocumentPosition(b) & 4); }")
     fresh.close()
-    check(folded, 'spatial: the 11-over-read panel is inside a closed fold of Exercise 3, the last section of Chapter 1')
+    check(folded, 'spatial: the 11-over-read panel is inside a closed fold of Exercise 1, the last section of Chapter 1')
     w.evaluate("el => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; }")
     out = emu_run(pg, w)
     rec = E['emu']['records']['11-over-read']['faults'][0]
@@ -475,24 +499,29 @@ def test_gates(b):
     check(all(w not in h for h in heads for w in ('not stopped', 'не пресечено', 'inside one object', 'внутри одного объекта')) and len(heads) == 2,
           f'gates: 08\'s heading and its contents-list entry are neutral ({heads})')
     # Predict now goes to the first cell still open, ASan before Capstone
-    pg.locator(f'.pgate[data-prog="{P}"][data-first] .gate-predict').click()
+    pg.locator(f'.pgate[data-prog="{P}"][data-first]:not(.xgate) .gate-predict').click()
     pg.wait_for_timeout(300)
     check(pg.evaluate('document.activeElement.getAttribute("data-key")') == f'{P}:1', 'gates: Predict now focuses the ASan cell first')
-    row = pg.locator(f'[data-widget=predict][data-arg="{P}"] .pcell')
-    row.nth(1).click()
-    pg.locator(f'.pgate[data-prog="{P}"][data-first] .gate-predict').click()
+    choose(pg, P, 1, 'caught')
+    pg.locator(f'.pgate[data-prog="{P}"][data-first]:not(.xgate) .gate-predict').click()
     pg.wait_for_timeout(300)
     check(pg.evaluate('document.activeElement.getAttribute("data-key")') == f'{P}:2', 'gates: then the Capstone cell')
     check(all(b for b, _ in state(f'.pgate[data-prog="{P}"]')), 'gates: one of the two predictions (ASan) is not enough')
-    row.nth(2).click()
+    choose(pg, P, 2, 'missed')
+    pg.wait_for_timeout(100)
+    check(all(b for b, _ in state(f'.pgate[data-prog="{P}"]')), 'gates: both chosen, still covered until Check')
+    pg.locator(f'.pgate[data-prog="{P}"][data-first] .gate-predict').click()
+    pg.wait_for_timeout(300)
+    check(pg.evaluate('document.activeElement.classList.contains("pred-check")'), 'gates: with both chosen, Predict now focuses the Check button')
+    pg.keyboard.press('Enter')
     pg.wait_for_timeout(100)
     st = state(f'.pgate[data-prog="{P}"]')
-    check(all(not b and c for b, c in st), f'gates: predicting ASan and Capstone opens 08\'s sections, and their covers are gone ({st})')
+    check(all(not b and c for b, c in st), f'gates: Check opens 08\'s sections, and their covers are gone ({st})')
     pg.wait_for_timeout(200)
     said = pg.evaluate("() => [...document.querySelectorAll('[aria-live=polite]')].map(e => e.textContent).join(' | ')")
     check(I['pg_opened'].replace('{p}', '08') in said, f'gates: the opening is announced ({said[:80]})')
     # Show anyway, on 04's covered part, opens them and 04's memory scene
-    pg.locator('.pgate[data-prog="04-overflow-into-neighbour"][data-first] > .gate-cover .gate-show').focus()
+    pg.locator('.pgate[data-prog="04-overflow-into-neighbour"][data-first]:not(.xgate) > .gate-cover .gate-show').focus()
     pg.keyboard.press('Enter')
     pg.wait_for_timeout(150)
     foc = pg.evaluate("() => !!document.activeElement.closest('.pgate[data-prog=\"04-overflow-into-neighbour\"]') && document.activeElement.classList.contains('gate-body')")
@@ -525,18 +554,405 @@ def test_gates(b):
     pg.wait_for_timeout(300)
     for prog in ('02-stack-overflow', '03-off-by-one'):
         for j in range(3):
-            pg.locator(f'[data-widget=predict][data-arg="{prog}"] .pcell').nth(j).click()
-    pg.locator('[data-widget=predict][data-arg="01-heap-overflow"] .pcell').first.click()
+            choose(pg, prog, j, 'caught')
+    choose(pg, '01-heap-overflow', 0, 'caught')
     pg.reload()
     pg.wait_for_timeout(300)
     saved = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-predictions') || '{}')")
     kept = all(f'{prog}:{j}' in saved for prog in ('02-stack-overflow', '03-off-by-one') for j in range(3)) and '01-heap-overflow:0' in saved
     check(kept, f'predictions: rows on one page keep each other\'s answers after a reload ({sorted(saved)})')
+    for prog in ('02-stack-overflow', '03-off-by-one'):
+        pg.locator(f'[data-widget=predict][data-arg="{prog}"] button.pred-check').click()
     pg.goto(f'{BASE}/compared.html')
     pg.wait_for_timeout(300)
     score = pg.locator('[data-widget=matrix] .score b').inner_text()
-    check(score.split()[-1] == '6', f'predictions: Chapter 5 scores the 6 cells that are not marked † (02 on x86-64 is) (got "{score}")')
+    check(score.split()[-1] == '5', f'predictions: Chapter 5 scores 5 cells: ASan and Capstone of the two rows checked here, and 08 on Capstone checked above; x86-64 is recall, and 01, chosen but not checked, is not scored (got "{score}")')
     check(not errs, f'gates: no page errors {errs[:2]}')
+    ctx.close()
+
+
+def choose(pg, P, j, v, scope=None):
+    """Choose v ('caught' = stopped, 'missed' = not stopped) for program P on machine j (0 x86-64, 1 ASan, 2 Capstone):
+    the radio of that choice in P's row (scope: a widget selector; default the program's own row, else any grid)."""
+    sel = scope or f'[data-widget=predict][data-arg="{P}"]'
+    if pg.locator(sel).count() == 0:
+        sel = '[data-widget=predict]'
+    grp = pg.locator(f'{sel} [role=radiogroup][data-key="{P}:{j}"]')
+    if grp.count():
+        grp.first.locator(f'[role=radio][data-v="{v}"]').click(force=True)   # a locked row ignores it (aria-disabled)
+        return
+    # the cycling cell of earlier versions (? -> stopped -> not stopped): kept so this test fires on them
+    c = pg.locator(f'{sel} .pcell[data-key="{P}:{j}"]').first
+    for _ in range(1 if v == 'caught' else 2):
+        c.click()
+
+
+def covered(pg, P):
+    """True for each of P's covered parts whose body is not rendered"""
+    return pg.evaluate('P => [...document.querySelectorAll(`.pgate[data-prog="${P}"] > .gate-body`)].map(b => getComputedStyle(b).display === "none" && b.offsetHeight === 0)', P)
+
+
+def test_predict_check(b):
+    """A1: a prediction is two explicit choices per machine (a radio group), and nothing opens on a choice: only "Check
+    my prediction" does, once ASan and Capstone are chosen. The row then keeps its answer, and Chapter 5 scores what was
+    chosen when it was checked (or when "Show anyway" showed the outcome). Keyboard: one Tab stop per group, arrows move
+    and choose, aria-checked carries the state, a role=status line says what changed."""
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(f'{BASE}/non-linear.html')
+    pg.wait_for_timeout(300)
+    I = pg.evaluate('window.EDU.i18n')
+    P = '08-intra-object'
+    for j, v in ((0, 'missed'), (1, 'missed'), (2, 'missed')):
+        choose(pg, P, j, v)
+    pg.wait_for_timeout(150)
+    st = covered(pg, P)
+    check(len(st) >= 1 and all(st), f'predict: choosing "not stopped" for ASan and Capstone opens nothing before Check ({st})')
+    scene = pg.locator('.w[data-widget=scene][data-arg^="08-"]')
+    scene.evaluate('w => { let d = w.previousElementSibling; while (d && d.tagName !== "DETAILS") d = d.previousElementSibling; if (d) d.open = true; }')
+    pg.locator('.quiz[data-quiz="q08-x86"] .opt').first.click()
+    pg.wait_for_timeout(150)
+    check(scene.locator('.sc-row.covered').count() == 2, 'predict: the scene keeps ASan and Capstone covered before Check')
+    row = pg.locator(f'[data-widget=predict][data-arg="{P}"]')
+    btn = row.locator('button.pred-check')
+    check(btn.count() == 1, 'predict: the row has a "Check my prediction" button')
+    g = row.locator(f'[role=radiogroup][data-key="{P}:1"]')
+    radios = g.locator('[role=radio]')
+    check(radios.count() == 2 and [radios.nth(k).get_attribute('aria-checked') for k in range(2)] == ['false', 'true'],
+          'predict: the ASan cell is a radio group of two, "not stopped" checked')
+    check(g.get_attribute('aria-labelledby') is not None or g.get_attribute('aria-label') is not None, 'predict: each group is named')
+    # keyboard: the checked radio is the group's one Tab stop; arrows move and choose
+    tabs = [radios.nth(k).get_attribute('tabindex') for k in range(2)]
+    check(tabs == ['-1', '0'], f'predict: roving tabindex on the checked radio ({tabs})')
+    radios.nth(1).focus()
+    pg.keyboard.press('ArrowLeft')
+    pg.wait_for_timeout(100)
+    foc = pg.evaluate('document.activeElement.getAttribute("data-v")')
+    saved = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-predictions') || '{}')")
+    check(foc == 'caught' and radios.nth(0).get_attribute('aria-checked') == 'true' and saved.get(f'{P}:1') == 'caught',
+          f'predict: ArrowLeft moves to "stopped" and chooses it ({foc}, {saved.get(P + ":1")})')
+    stat = row.locator('[role=status]').inner_text()
+    check(I['you_caught'] in stat, f'predict: the row\'s status line says the new value ({stat!r})')
+    pg.keyboard.press('ArrowRight')
+    pg.keyboard.press('ArrowRight')   # wraps
+    check(radios.nth(0).get_attribute('aria-checked') == 'true', 'predict: arrows wrap within the group')
+    pg.keyboard.press('ArrowRight')
+    check(radios.nth(1).get_attribute('aria-checked') == 'true', 'predict: back to "not stopped"')
+    # Clear empties the row; Check is not ready then
+    row.locator('button.pred-clear').click()
+    saved = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-predictions') || '{}')")
+    check(not any(k.startswith(P) for k in saved) and btn.get_attribute('aria-disabled') == 'true',
+          f'predict: Clear empties the row and Check waits ({sorted(saved)})')
+    btn.click(force=True)   # aria-disabled: Playwright would wait for it to be enabled
+    check(all(covered(pg, P)) and I['pred_need'] in row.locator('[role=status]').inner_text(),
+          'predict: Check with nothing chosen opens nothing and says what is missing')
+    choose(pg, P, 2, 'missed')
+    check(btn.get_attribute('aria-disabled') == 'true', 'predict: Capstone alone does not make Check ready')
+    choose(pg, P, 1, 'missed')
+    check(btn.get_attribute('aria-disabled') == 'false', 'predict: ASan and Capstone chosen make Check ready')
+    check(all(covered(pg, P)), 'predict: still nothing open before Check')
+    btn.focus()
+    pg.keyboard.press('Enter')
+    pg.wait_for_timeout(200)
+    st = covered(pg, P)
+    check(st and not any(st), f'predict: Check opens 08\'s covered parts ({st})')
+    check(scene.locator('button.sc-row').count() == 3, 'predict: Check uncovers the scene\'s ASan and Capstone')
+    said = pg.evaluate("() => [...document.querySelectorAll('[aria-live=polite],[role=status]')].map(e => e.textContent).join(' | ')")
+    check(I['pg_opened'].replace('{p}', '08') in said, f'predict: the opening is announced ({said[:100]})')
+    check(pg.evaluate('document.activeElement.classList.contains("pred-check")'), 'predict: focus stays on the Check button')
+    # checked: the row keeps its answer
+    radios.nth(0).click(force=True)
+    saved = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-predictions') || '{}')")
+    chk = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-checked') || '{}')")
+    check(saved.get(f'{P}:1') == 'missed' and radios.nth(0).get_attribute('aria-disabled') == 'true' and chk.get(P, {}).get('1') == 'missed',
+          f'predict: a checked row is locked and its snapshot kept ({chk.get(P)})')
+    # Show anyway freezes the row as it stands (here: x86-64 only), and Chapter 5 scores only what was in it then
+    P4 = '04-overflow-into-neighbour'
+    choose(pg, P4, 0, 'missed')
+    pg.locator(f'.pgate[data-prog="{P4}"][data-first] > .gate-cover .gate-show').click()
+    pg.wait_for_timeout(150)
+    choose(pg, P4, 2, 'caught')
+    chk = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-checked') || '{}')")
+    saved = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-predictions') || '{}')")
+    check(chk.get(P4, {}).get('2') is None and f'{P4}:2' not in saved, f'predict: after Show anyway the row is frozen as it was ({chk.get(P4)})')
+    pg.goto(f'{BASE}/compared.html')
+    pg.wait_for_timeout(300)
+    score = pg.locator('[data-widget=matrix] .score b').inner_text()
+    # 08: x86-64 † (not scored), ASan † (not scored), Capstone scored; 04: x86-64 scored (ASan † was never chosen)
+    check(score.split()[-1] == '1', f'predict: Chapter 5 scores the checked ASan and Capstone cells only (08 Capstone; 04\'s x86-64 is recall) (got "{score}")')
+    # Chapter 5's grid: rows checked in a chapter are locked there too; Check my predictions checks the rest
+    P1 = '01-heap-overflow'
+    grid = '[data-widget=predict]'
+    choose(pg, P1, 1, 'caught', grid)
+    choose(pg, P1, 2, 'caught', grid)
+    pg.locator(f'{grid} button.pred-check').click()
+    pg.wait_for_timeout(200)
+    score = pg.locator('[data-widget=matrix] .score b').inner_text()
+    check(score.split()[-1] == '3', f'predict: Chapter 5\'s Check scores 01 too and the table updates (got "{score}")')
+    locked = pg.locator(f'{grid} [role=radiogroup][data-key="{P}:2"] [role=radio]').first.get_attribute('aria-disabled')
+    check(locked == 'true', 'predict: a row checked in its chapter is locked in Chapter 5\'s grid')
+    # Clear (Chapter 5) forgets predictions, checks and Show anyway, so a laptop can be covered again
+    pg.locator(f'{grid} button.pred-reset').click()
+    pg.wait_for_timeout(150)
+    left = pg.evaluate("() => ['predictions', 'checked', 'scene-shown'].map(k => JSON.parse(localStorage.getItem('msih-' + k) || '{}')).map(o => Object.keys(o).length)")
+    check(left == [0, 0, 0], f'predict: Clear forgets predictions, checks and Show anyway ({left})')
+    pg.goto(f'{BASE}/non-linear.html')
+    pg.wait_for_timeout(300)
+    check(all(covered(pg, P)) and all(covered(pg, P4)), 'predict: after Clear 04 and 08 are covered again')
+    check(not errs, f'predict: no page errors {errs[:2]}')
+    ctx.close()
+    # migration: a reader of the earlier version who predicted ASan and Capstone (no checks stored) keeps the parts open
+    # and the score; a program shown anyway is frozen as it was. Control: with the checks key present nothing is added.
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/glossary.html')
+    seed = {f'{P}:1': 'missed', f'{P}:2': 'missed', f'{P1}:0': 'missed', f'{P1}:2': 'caught', f'{P4}:0': 'missed'}
+    def run(checks):
+        pg.evaluate('() => localStorage.clear()')
+        pg.evaluate('([p, c]) => { localStorage.setItem("msih-predictions", JSON.stringify(p)); localStorage.setItem("msih-scene-shown", JSON.stringify({"04-overflow-into-neighbour": true}));'
+                    ' if (c) localStorage.setItem("msih-checked", JSON.stringify(c)); }', [seed, checks])
+        pg.goto(f'{BASE}/non-linear.html')
+        pg.wait_for_timeout(300)
+        return pg.evaluate("() => JSON.parse(localStorage.getItem('msih-checked') || 'null')"), covered(pg, P)
+    chk, st = run(None)
+    check(chk and sorted(chk) == [P4, P] and chk[P].get('2') == 'missed' and chk[P4].get('0') == 'missed' and st and not any(st),
+          f'predict migration: rows predicted for ASan and Capstone, and programs shown anyway, count as checked ({chk})')
+    check(P1 not in (chk or {}), 'predict migration: a row with Capstone only is not checked')
+    chk, st = run({})
+    check(chk == {} and all(st), f'predict migration: with the checks key present nothing is added (control) ({chk})')
+    ctx.close()
+
+
+SHOWN_ALL = ("try { localStorage.setItem('msih-scene-shown', JSON.stringify(Object.fromEntries(window.EDU.matrix.map(r => [r.prog, 1])))); "
+             "localStorage.setItem('msih-checked', '{}'); } catch (e) {}")
+
+
+def test_scene_a11y(b):
+    """The memory scenes and the decoder, by keyboard and screen reader (round 4): a scene opened from the keyboard
+    says so once and does not play by itself (control: opened with the mouse, it plays); Show anyway leaves the focus in
+    the scene, also after the emulator's late redraw; an image description has the scene's value as "n = 17" and no
+    "value None"; the pointer chips name the machine whose layout they show; choosing a machine is said; the decoder
+    says what a field works out to, which program it switched to, and what the FPGA line adds."""
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(f'{BASE}/spatial.html')
+    pg.wait_for_timeout(300)
+    I = pg.evaluate('window.EDU.i18n')
+    w1 = pg.locator('.w[data-widget=scene][data-arg^="01-"]')
+    opt = pg.locator('.quiz[data-quiz="q01-x86"] .opt').first
+    opt.focus()
+    pg.keyboard.press('Enter')
+    w1.scroll_into_view_if_needed()
+    pg.wait_for_timeout(2500)
+    live = w1.locator('p.sr-only[aria-live]').first.text_content()
+    play = w1.locator('.sc-play').inner_text()
+    stepno = w1.locator('.sc-narr .stepno').inner_text()
+    check(I.get('sc_opened', '\u0000sc_opened').split('{n}')[0] in live, f'scene a11y: opened from the keyboard, the scene says so once ({live!r})')
+    check(I['play'] in play, f'scene a11y: opened from the keyboard, it does not play by itself ({play!r}, {stepno!r})')
+    # control: opened with the mouse and scrolled into view, the same kind of scene plays
+    w2 = pg.locator('.w[data-widget=scene][data-arg^="02-"]')
+    pg.locator('.quiz[data-quiz="q02-x86"] .opt').first.click()
+    pg.mouse.wheel(0, 10)
+    w2.scroll_into_view_if_needed()
+    pg.wait_for_timeout(900)
+    moved = w2.locator('.sc-play').inner_text()
+    check(I['pause'] in moved or w2.locator('.sc-narr .stepno').inner_text() != stepno,
+          f'scene a11y (control): opened with the mouse, the scene plays ({moved!r})')
+    # Show anyway, by keyboard: the focus stays in the scene, after the emulator answers too
+    show = w1.locator('.sc-row.covered .sc-show').first
+    show.focus()
+    pg.keyboard.press('Enter')
+    pg.wait_for_timeout(2500)
+    where = pg.evaluate("() => { const a = document.activeElement; return [a.tagName, a.getAttribute('data-m'), !!a.closest('.w[data-widget=scene]')]; }")
+    check(where[2] and where[1] == 'asan', f'scene a11y: after Show anyway the focus is on the ASan row, also after the redraws ({where})')
+    # choosing a machine is said
+    w1.locator('button.sc-row[data-m="cap"]').click()
+    said = w1.locator('p.sr-only[aria-live]').first.text_content()
+    check(I.get('sc_drawing', '\u0000sc_drawing').replace('{m}', I['m_cap']) in said, f'scene a11y: choosing Capstone is said ({said!r})')
+    aria = w1.locator('svg.sc-svg').get_attribute('aria-label')
+    check('None' not in aria and 'n = ' in aria, f'scene a11y: 01\'s image says "n = ..." ({aria[:70]!r})')
+    pg.goto(f'{BASE}/non-linear.html')
+    pg.evaluate(SHOWN_ALL)
+    pg.reload()
+    pg.wait_for_timeout(400)
+    w10 = pg.locator('.w[data-widget=scene][data-arg^="10-"]')
+    w10.locator('.sc-transport .btn').nth(3).click()   # to the end
+    aria = w10.locator('svg.sc-svg').get_attribute('aria-label')
+    chips = w10.locator('.sc-ptrs').inner_text()
+    check('None' not in aria and ', value' not in aria and ', значение' not in aria, f'scene a11y: 10\'s image has no "value None" ({aria[:70]!r})')
+    check(chips.startswith(I['m_x86'] + ':'), f'scene a11y: 10\'s pointer chips name the machine they show ({chips[:40]!r})')
+    narr = w10.locator('.sc-narr').inner_text()
+    check('distance' in narr or pg.evaluate("window.EDU.scenes.scenes['10-overflow-between-locals'].names.d") == 'distance',
+          'scene a11y: 10\'s narration calls the variable distance, as the source does')
+    # the decoder
+    d = pg.locator('[data-widget=decoder]').first
+    said = lambda: d.locator('p.sr-only[aria-live]').text_content()
+    d.locator('.fl button.k-pc').first.click()
+    E = pg.evaluate('window.EDU')
+    prog = d.locator('select option:checked').inner_text()
+    fl = E['qemu']['programs'][prog]['faults'][0]
+    site = E['sites'][prog]['symbol']
+    check(fl['objdump'] in said() and site in said() and fl['offset'] in said(), f'decoder a11y: pc says its offset, address and function ({said()[:90]!r})')
+    check(d.locator('mark.fl-hit').count() == 1, 'decoder a11y: the refused instruction is marked')
+    d.locator('select').select_option(index=1)
+    p2 = d.locator('select option:checked').inner_text()
+    check(I.get('dec_said_prog', '\u0000dec_said_prog').split('{p}')[0] + p2 in said(), f'decoder a11y: switching the program says which ({said()[:60]!r})')
+    d.locator('.controls .btn').click()
+    check(I.get('dec_said_cmp', '\u0000dec_said_cmp').split('{s}')[0] in said() or I['dec_no_board'] in said(), f'decoder a11y: Compare says what appeared ({said()[:70]!r})')
+    check(not errs, f'scene a11y: no page errors {errs[:2]}')
+    ctx.close()
+
+
+def test_round4_misc(b):
+    """Round 4, the rest: stored values of the wrong type are ignored (C7); a warm load of a link into a covered part
+    lands on its cover (C2); the GitHub Pages prefix move takes 'seen' and applies the moved theme (C3; control: once
+    moved, nothing is copied); without JavaScript there are no quiz or hidden-comment buttons (C8); the emulator runs
+    on Enter and says a repeated default as a count (B36); a command that scrolls sideways is a named Tab stop (B38)."""
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(f'{BASE}/glossary.html')
+    pg.evaluate("""() => { localStorage.setItem('msih-predictions', '"str"'); localStorage.setItem('msih-seen', '"s"');
+                         localStorage.setItem('msih-checked', '[1]'); localStorage.setItem('msih-scene-shown', '7'); localStorage.setItem('msih-quiz', '"q"'); }""")
+    for page in ('index.html', 'spatial.html', 'compared.html'):
+        pg.goto(f'{BASE}/{page}')
+        pg.wait_for_timeout(300)
+    pg.goto(f'{BASE}/spatial.html')
+    pg.wait_for_timeout(300)
+    choose(pg, '01-heap-overflow', 1, 'caught')
+    choose(pg, '01-heap-overflow', 2, 'caught')
+    pg.locator('[data-widget=predict][data-arg="01-heap-overflow"] button.pred-check').click()
+    pg.wait_for_timeout(150)
+    st = covered(pg, '01-heap-overflow')
+    check(not errs and st and not any(st), f'storage of the wrong type: no page errors, and predicting still works ({errs[:1]}, {st})')
+    errs.clear()
+    # C2: a warm load (reload) of a link into a covered part still lands on its cover
+    pg.evaluate('() => localStorage.clear()')
+    pg.goto(f'{BASE}/spatial.html#replay-02-stack-overflow')
+    pg.wait_for_timeout(400)
+    pg.reload()
+    pg.wait_for_timeout(800)
+    got = pg.evaluate("() => { const a = document.activeElement; return [a.tagName, a.className, (a.closest('.pgate') || {getAttribute: () => null}).getAttribute('data-prog')]; }")
+    check('gate-cover' in got[1] and got[2] == '02-stack-overflow', f'a reload of a link into a covered part lands on its cover ({got})')
+    ctx.close()
+    # C3: the prefix move on GitHub Pages, served here under that name
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    ctx.route('https://edu-test.github.io/**', lambda route: route.fulfill(response=route.fetch(url=route.request.url.replace('https://edu-test.github.io', BASE))))
+    pg = ctx.new_page()
+    def moved(pre_moved):
+        pg.goto('https://edu-test.github.io/glossary.html')
+        pg.evaluate('m => { localStorage.clear(); localStorage.setItem("edu-seen", JSON.stringify({"intro.html": true})); localStorage.setItem("edu-theme", "dark"); if (m) localStorage.setItem("msih-moved", "1"); }', pre_moved)
+        pg.goto('https://edu-test.github.io/index.html')
+        pg.wait_for_timeout(300)
+        return pg.evaluate("() => [localStorage.getItem('msih-seen'), document.documentElement.getAttribute('data-theme')]")
+    got = moved(False)
+    check(got[0] and 'intro.html' in got[0] and got[1] == 'dark', f'prefix move: "seen" is moved and the moved theme applies at once ({got})')
+    got = moved(True)
+    check(got[0] is None and got[1] != 'dark', f'prefix move, control: once moved, nothing is copied ({got})')
+    ctx.close()
+    # C8: no JavaScript
+    ctx = b.new_context(java_script_enabled=False)
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/spatial.html')
+    vis = pg.evaluate("() => [...document.querySelectorAll('.quiz .opt, .hid-cmt')].filter(e => e.offsetParent !== null).length")
+    n = pg.evaluate("() => document.querySelectorAll('.quiz .opt, .hid-cmt').length")
+    check(n > 0 and vis == 0, f'no JavaScript: none of the {n} quiz and hidden-comment buttons is shown ({vis} visible)')
+    ctx.close()
+    # B36: the emulator runs on Enter; the repeated default is said as a count. B38: a sideways command is a Tab stop
+    ctx = b.new_context(viewport={'width': 320, 'height': 800})
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/labs.html')
+    pg.wait_for_timeout(400)
+    I = pg.evaluate('window.EDU.i18n')
+    w = pg.locator('[data-widget=emu]')
+    w.locator('select.emu-pick').select_option('02-stack-overflow')
+    said = w.locator('[role=status]').inner_text()
+    hint = w.locator('.emu-hint').inner_text()
+    check(re.search(r'\b23\b', hint) is not None and 'AAAAA' not in hint, f'emulator: the default is said as a count ({hint[:90]!r})')
+    check(I['emu_arg_name'] in said, f'emulator: another program says its argument field ({said!r})')
+    w.locator('.emu-arg').fill('AAAA')
+    w.locator('.emu-arg').press('Enter')
+    pg.wait_for_function('w => !w.querySelector(".emu-result").hidden', arg=w.element_handle(), timeout=20000)
+    check(w.locator('.emu-result').is_visible(), 'emulator: Enter in the argument runs it')
+    pg.goto(f'{BASE}/compared.html')
+    pg.evaluate(SHOWN_ALL)
+    pg.reload()
+    pg.wait_for_timeout(500)
+    bad = pg.evaluate("""() => [...document.querySelectorAll('main pre')].filter(p => p.offsetParent !== null && p.scrollWidth > p.clientWidth + 2)
+        .filter(p => !(p.getAttribute('tabindex') === '0' && p.getAttribute('aria-label'))).map(p => p.textContent.slice(0, 40))""")
+    check(not bad, f'at 320 px every listing or command that scrolls sideways is a named Tab stop ({bad[:2]})')
+    ctx.close()
+
+
+def test_addendum(b):
+    """Round 4 with the pages engineer's exercise gates: an exercise is ONE cover listing its programs (data-progs),
+    open once each is checked or shown, whose text names the programs still missing and their chapters; a link into a
+    part covered twice lands on the outermost cover; the prediction row labels x86-64 as recall; a reading place saved
+    on a renumbered exercise's old id follows the page's alias."""
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(f'{BASE}/non-linear.html')
+    pg.wait_for_timeout(300)
+    I = pg.evaluate('window.EDU.i18n')
+    xg = pg.locator('.pgate.xgate[data-progs*="01-heap-overflow"]')
+    nested = pg.evaluate("() => document.querySelectorAll('.pgate .pgate.xgate, .pgate.xgate .pgate').length")
+    check(xg.count() == 1 and nested == 0, f'exercise gate: Exercise 2 is one cover, not nested ones ({xg.count()}, {nested} nested)')
+    say = lambda: xg.locator(':scope > .gate-cover .gate-say').inner_text()
+    t0 = say()
+    check(I['xg_in'].replace('{p}', '01').replace('{c}', '1') in t0 and I['xg_here'].replace('{p}', '04') in t0,
+          f'exercise gate: the cover names each missing program and its chapter ({t0[-90:]!r})')
+    for P in ('04-overflow-into-neighbour', '10-overflow-between-locals', '08-intra-object'):
+        choose(pg, P, 1, 'caught'); choose(pg, P, 2, 'caught')
+        pg.locator(f'[data-widget=predict][data-arg="{P}"] button.pred-check').click()
+    pg.wait_for_timeout(150)
+    t1 = say()
+    body_hidden = lambda: xg.evaluate('g => getComputedStyle(g.querySelector(":scope > .gate-body")).display === "none"')
+    check(body_hidden() and I['xg_here'].replace('{p}', '04') not in t1 and I['xg_in'].replace('{p}', '02').replace('{c}', '1') in t1,
+          f'exercise gate: this chapter\'s programs checked, still covered for Chapter 1\'s ({t1[-70:]!r})')
+    pg.evaluate("""() => { const c = JSON.parse(localStorage.getItem('msih-checked') || '{}');
+        for (const P of ['01-heap-overflow', '02-stack-overflow', '03-off-by-one']) c[P] = {'0': null, '1': 'caught', '2': 'caught', how: 'check'};
+        localStorage.setItem('msih-checked', JSON.stringify(c)); }""")
+    pg.reload()
+    pg.wait_for_timeout(300)
+    check(not body_hidden(), 'exercise gate: every program checked opens it')
+    # Show anyway on the exercise shows each of its programs (here Chapter 4's, 07 and 08)
+    pg.goto(f'{BASE}/integrity.html')
+    pg.wait_for_timeout(300)
+    xg2 = pg.locator('.pgate.xgate[data-progs*="07-use-after-return"]')
+    xg2.locator(':scope > .gate-cover .gate-show').click()
+    pg.wait_for_timeout(150)
+    shown = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-scene-shown') || '{}')")
+    check(xg2.evaluate('g => getComputedStyle(g.querySelector(":scope > .gate-body")).display !== "none"') and shown.get('07-use-after-return') and shown.get('08-intra-object'),
+          f'exercise gate: Show anyway opens it and shows each of its programs ({sorted(shown)})')
+    ctx.close()
+    # a link into a part covered twice (a quiz's explanation inside a program's covered part) lands on the outer cover
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/spatial.html')
+    pg.wait_for_timeout(300)
+    got = pg.evaluate("""() => { const e = [...document.querySelectorAll('.pgate .qgate [id]')][0]; if (!e) return null;
+        location.hash = e.id; return e.id; }""")
+    pg.wait_for_timeout(300)
+    where = pg.evaluate("() => { const a = document.activeElement; return [a.classList.contains('gate-cover'), !!a.closest('.qgate'), (a.closest('.pgate') || {getAttribute: () => null}).getAttribute('data-prog')]; }")
+    check(got and where[0] and not where[1] and where[2] == '01-heap-overflow', f'a link into a part covered twice lands on the outer cover ({got}, {where})')
+    head = pg.locator('[data-widget=predict][data-arg="01-heap-overflow"] th[scope=col]').nth(1).inner_text()
+    check(I['pred_recall'] in head, f'the prediction row labels x86-64 as recall ({head!r})')
+    # a reading place saved on an old exercise id follows the alias
+    pg.evaluate("() => { localStorage.clear(); localStorage.setItem('msih-resume', JSON.stringify({pages: {'spatial.html': {id: 'ex3', i: 9, n: 12, done: false, t: Date.now()}}})); }")
+    pg.goto(f'{BASE}/spatial.html')
+    pg.wait_for_timeout(300)
+    saved = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-resume')).pages['spatial.html'].id")
+    lab = dict(map(tuple, [p for p in pg.evaluate('window.EDU.pages') if p['file'] == 'spatial.html'][0]['sections']))
+    bar = pg.locator('.resume-bar')
+    check(saved == 'ex1' and bar.count() == 1 and lab['ex1'] in bar.inner_text(), f'resume: a place saved on #ex3 continues at #ex1 ({saved})')
+    check(not errs, f'addendum: no page errors {errs[:2]}')
     ctx.close()
 
 
@@ -552,17 +968,20 @@ def test_storage_failure(b):
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(f'{BASE}/spatial.html')
         pg.wait_for_timeout(300)
-        cell = lambda j: pg.locator(f'.pcell[data-key="01-heap-overflow:{j}"]')
-        labels = []
-        for _ in range(3):
-            cell(1).click()
-            labels.append(cell(1).inner_text().strip()[:1])
-        cell(1).click()
-        cell(2).click()
+        grp = pg.locator('[data-widget=predict][data-arg="01-heap-overflow"] [role=radiogroup][data-key="01-heap-overflow:1"]')
+        states = []
+        for v in ('caught', 'missed', 'caught'):
+            choose(pg, '01-heap-overflow', 1, v)
+            states.append(grp.locator('[role=radio][aria-checked=true]').get_attribute('data-v'))
+        choose(pg, '01-heap-overflow', 2, 'caught')
+        pg.wait_for_timeout(150)
+        early = pg.evaluate("() => [...document.querySelectorAll('.pgate[data-prog=\"01-heap-overflow\"] > .gate-body')].some(b => getComputedStyle(b).display !== 'none')")
+        pg.locator('[data-widget=predict][data-arg="01-heap-overflow"] button.pred-check').click()
         pg.wait_for_timeout(150)
         opened = pg.evaluate("() => [...document.querySelectorAll('.pgate[data-prog=\"01-heap-overflow\"] > .gate-body')].every(b => getComputedStyle(b).display !== 'none')")
-        check(len(set(labels)) == 3 and opened, f'storage {mode}: the ASan cell cycles ({labels}) and predicting opens 01\'s sections ({opened})')
-        pg.locator('.pgate[data-prog="02-stack-overflow"][data-first] .gate-show').click()
+        check(states == ['caught', 'missed', 'caught'] and not early and opened,
+              f'storage {mode}: the ASan choice changes ({states}), nothing opens before Check ({early}), Check opens 01\'s sections ({opened})')
+        pg.locator('.pgate[data-prog="02-stack-overflow"][data-first]:not(.xgate) > .gate-cover .gate-show').click()
         pg.wait_for_timeout(150)
         opened = pg.evaluate("() => [...document.querySelectorAll('.pgate[data-prog=\"02-stack-overflow\"] > .gate-body')].every(b => getComputedStyle(b).display !== 'none')")
         check(opened and not errs, f'storage {mode}: Show anyway opens 02\'s sections, no page errors ({errs[:1]})')
@@ -597,6 +1016,22 @@ def test_moved(b):
     pg.goto(f'{BASE}/hardware.html#no-such-anchor')
     pg.wait_for_url(lambda u: 'hardware.html' not in u, timeout=5000)
     check(pg.url.endswith(M['hardware.html']['']), f'moved: an unknown anchor lands on the default ({pg.url})')
+    # anchors a page that still exists has lost (the exercises renumbered in reading order, the old "What you need"):
+    # the page sends each on to its new place
+    bad = []
+    for url, want in (('spatial.html#ex3', 'spatial.html#ex1'), ('non-linear.html#ex1', 'non-linear.html#ex2'),
+                      ('temporal.html#ex1-more', 'temporal.html#ex2-more'), ('temporal.html#ex2', 'temporal.html#ex3'),
+                      ('intro.html#needs', 'index.html#before')):
+        pg.goto(f'{BASE}/{url}')
+        try:
+            pg.wait_for_url(lambda u: u.endswith('/' + want), timeout=5000)
+        except Exception:
+            bad.append((url, pg.url))
+            continue
+        frag = want.split('#')[1]
+        if pg.locator(f'[id="{frag}"]').count() != 1:
+            bad.append((url, 'no element', frag))
+    check(not bad, f'moved: 5 old anchors on pages that still exist reach their new place ({bad[:3]})')
     ctx.close()
     ctx = b.new_context(java_script_enabled=False)
     pg = ctx.new_page()
@@ -822,11 +1257,13 @@ def test_scene(b):
               check(key == f'{P}:2', f'scene {P}: "Predict now" on the Capstone row focuses its cell in the grid (got {key})')
               check(w.locator('.sc-row.covered').count() == 2, f'scene {P}: "Predict now" alone uncovers nothing')
           if P == '01-heap-overflow':
-              # the grid path: one of the two predictions is not enough, both open the cover
-              cells = pg.locator('[data-widget=predict] .pcell')
-              cells.nth(1).click()
+              # the row path: one of the two predictions is not enough, both are not enough either, Check opens
+              choose(pg, P, 1, 'caught')
               check(w.locator('button.sc-row').count() == 1, 'scene 01: one of the two predictions is not enough')
-              cells.nth(2).click()
+              choose(pg, P, 2, 'caught')
+              pg.wait_for_timeout(100)
+              check(w.locator('button.sc-row').count() == 1, 'scene 01: both chosen uncover nothing before Check')
+              pg.locator(f'[data-widget=predict][data-arg="{P}"] button.pred-check').click()
               pg.wait_for_timeout(100)
           else:
               w.locator('.sc-row.covered .sc-show').first.click()
@@ -905,7 +1342,7 @@ def test_scene(b):
     w.locator('input[type=range]').focus()
     pg.keyboard.press('ArrowRight')
     check(w.locator('.sc-nval').text_content() == str(int(recN) + 1), 'scene 01: ArrowRight on the slider writes one byte more')
-    said = w.locator('[aria-live]').text_content()
+    said = w.locator('p.sr-only[aria-live=polite]').text_content()
     check(all(I[k] in said for k in ('m_x86', 'm_asan', 'm_cap')), f'scene 01: the live region names every machine ({said[:80]})')
     # Start over: a moved scene goes back to step 0, the recorded value and x86-64, and stays open and shown
     w.locator('input[type=range]').fill('25')
@@ -997,7 +1434,7 @@ def test_scene_emu(b):
     E = pg.evaluate('window.EDU')
     SC = E['scenes']['scenes']
     pg.evaluate("""() => { const p = {}; for (const r of window.EDU.matrix) for (let j = 0; j < 3; j++) p[r.prog + ':' + j] = 'caught';
-        localStorage.setItem('msih-predictions', JSON.stringify(p)); }""")
+        localStorage.setItem('msih-predictions', JSON.stringify(p)); localStorage.removeItem('msih-checked'); }""")   # core.js takes them as checked
 
     def open_page(spage):
         pg.goto(f'{BASE}/{spage}')

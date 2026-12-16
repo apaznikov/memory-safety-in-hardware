@@ -42,15 +42,21 @@ python3 grader/grade.py runs/2026-12-10/board.result-lines.txt runs/2026-12-10/e
 python3 grader/grade.py runs/2026-12-09/qemu-twin.result-lines.txt programs/expected.tsv     # run 1
 ```
 
-Regenerate the site (Python 3, no dependencies):
+Regenerate the site (Python 3; the gates it runs need Playwright with Chromium, or `EMU_GATE_PYTHON` naming a Python
+that has them):
 
 ```sh
 python3 site-src/build.py              # English into docs/, Russian into docs/ru/
 ```
 
-The build refuses to publish if a record is missing, a directive does not resolve, the board and QEMU records disagree,
-or the output contains a local path. Every number the pages show is read from `runs/`; the widgets get the same data
-in `docs/data.js`.
+The build writes into `.docs-build/` (a copy of `docs/`), runs every gate on that copy, and only then puts it in place of
+`docs/`; a build that fails leaves `docs/` exactly as it was and says so. It refuses to publish if a record is missing,
+a directive does not resolve, the board and QEMU records disagree, any published file (read as bytes) holds a local
+path, a user name or an unresolved directive, an internal link or anchor is broken (`link_check.py`), an anchor the site has published no longer
+lands (`published_ids.json`), the in-browser emulator or the capability machine differs from its Python twin
+(`emu_gate.py`, `machine_gate.py`), or a page states a program's outcome before the reader predicts it
+(`predict_gate.py`, run on every language built). Every number the pages show is read from `runs/`; the widgets get
+the same data in `docs/data.js`.
 
 Tests (they need Playwright with Chromium):
 

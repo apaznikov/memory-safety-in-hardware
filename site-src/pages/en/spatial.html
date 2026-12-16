@@ -15,10 +15,10 @@ Q: On x86-64, built as described in Chapter 0 with no sanitizer, what happens wh
 * Nothing you can see: the loop finishes and the program exits normally.
 A: Nothing checks the 17th byte. The program printed <code>EDU_SURVIVED</code> and exited with status 0. glibc hands out 24 usable bytes for a 16-byte request (recorded below), so the byte landed in spare bytes of buf's own block and overwrote nothing. A longer overflow reaches the next block's bookkeeping or data, and the damage shows up later, somewhere else, or never.
 <!--@end-->
-<details><summary>The recorded x86-64 run, and glibc's usable sizes</summary><!--@log x86 01-heap-overflow-->
+<div class="qgate" data-quiz="q01-x86"><details><summary>The recorded x86-64 run, and glibc's usable sizes</summary><!--@log x86 01-heap-overflow-->
 <p class="cite"><code>malloc_usable_size</code> for a few requests, and the distance between two 16-byte blocks
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/usable-size.c">source</a>):</p>
-<!--@file runs/2026-12-15/x86-variants/out/usable-size.clang.txt--></details>
+<!--@file runs/2026-12-15/x86-variants/out/usable-size.clang.txt--></details></div>
 <!--@widget scene 01-heap-overflow q01-x86-->
 
 <!--@widget predict 01-heap-overflow-->
@@ -91,7 +91,7 @@ Q: On x86-64, built as described in Chapter 0 (clang -O2, no stack protector, no
 - The processor: the store past buf faults.
 A: Nothing in this build checks the copy, and <code>strcpy</code> does not know how large <code>buf</code> is. The compiler reserved 24 bytes for the frame, so the 8 extra bytes fell into padding, and the program printed the full greeting and exited with status 0. A longer name would have reached the saved registers and the return address. Three of the four other builds on the same machine end differently; all four runs are below. With clang's <code>-fstack-protector-strong</code> the program aborts with "stack smashing detected". With <code>-D_FORTIFY_SOURCE=2</code>, or with Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, the checked <code>strcpy</code> aborts it with "buffer overflow detected". gcc's own stack protector, with <code>_FORTIFY_SOURCE</code> turned off, let it through. A stack protector notices only a write that reaches its guard value, so whether the 8 extra bytes are caught depends on where each compiler put the guard in the frame <span class="prov reason">reasoned</span>.
 <!--@end-->
-<details><summary>The recorded x86-64 run, the compiled frame, and the other builds</summary><!--@log x86 02-stack-overflow-->
+<div class="qgate" data-quiz="q02-x86"><details><summary>The recorded x86-64 run, the compiled frame, and the other builds</summary><!--@log x86 02-stack-overflow-->
 <!--@excerpt runs/2026-12-15/disasm/02-main.x86.txt 4-4 19-22 hl=4,19-->
 <p class="cite"><code>sub rsp,0x18</code> reserves 24 bytes and <code>buf</code> starts at <code>rsp</code>. No call
 to a stack-protector check appears anywhere in <code>main</code>.</p>
@@ -102,7 +102,7 @@ to a stack-protector check appears anywhere in <code>main</code>.</p>
 <p class="cite">gcc 13 -O2, Ubuntu's defaults (<code>_FORTIFY_SOURCE=3</code>, <code>-fstack-protector-strong</code>):</p>
 <!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc.txt-->
 <p class="cite">gcc 13 -O2 -U_FORTIFY_SOURCE (its stack protector still on):</p>
-<!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc-nofortify.txt--></details>
+<!--@file runs/2026-12-15/x86-variants/out/02-stack-overflow.gcc-nofortify.txt--></details></div>
 <!--@widget scene 02-stack-overflow q02-x86-->
 
 <!--@widget predict 02-stack-overflow-->
@@ -174,12 +174,11 @@ sizes was not measured.</p>
 
 <div class="box try" id="break-it"><span class="label">Before Chapter 2: break the detector</span>
 <p>You have now seen the bounds check fire. Before turning the page, write down a memory error that you
-think Capstone would <em>not</em> stop, and the reason: which check should fire, and why would it not? Later chapters show the ones we found, and Exercise 4 (Chapter 4) asks you to compare yours with them. After Chapter 5 you can also
-test it in <a href="labs.html#lab1">the capability machine</a>. It is a model, so compare what it says with them.</p></div>
+think Capstone would <em>not</em> stop, and the reason: which check should fire, and why would it not? Later chapters show the ones we found, and Exercise 4 (Chapter 4) asks you to compare yours with them. After Chapter 5 you can also try it in <a href="labs.html#lab1">the capability machine</a> (Lab 1). It is a model, not a recorded run, so check its verdict against the bugs the chapters show.</p></div>
 
-<h2 id="ex3">Exercise 3: a read past the end</h2>
+<h2 id="ex1">Exercise 1: a read past the end</h2>
 <p class="ex-meta">Practises Chapters 0 and 1 · about 15 min</p>
-<p>This program (numbered 11; not one of the ten) reads one byte past the end of a buffer instead of writing it.
+<!--@xgate 01--><p>This program (numbered 11; not one of the ten) reads one byte past the end of a buffer instead of writing it.
 Before you open the records:</p>
 <ol>
 <li>predict what each machine does;</li>
@@ -237,4 +236,4 @@ bounds is refused like a store.</p>
 <p>The Capstone image of this exercise also runs in the emulator of <a href="labs.html#emulator">Lab 2</a>. Run it
 and compare its output with the records above.</p>
 <!--@widget emu 11-over-read-->
-</details>
+</details><!--@xgate-end-->

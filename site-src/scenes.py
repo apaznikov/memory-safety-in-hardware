@@ -89,8 +89,8 @@ SPECS = [
      'code': lambda v: subst('09-forged-pointer', [("forged[0] = 'X'", f"{v}[0] = 'X'")]),
      'rec': (r'(rebuilt from an integer)', lambda s: 'forged'), 'anchor': 'secret', 'names': {}, 'view': None, 'emu': None},
     {'program': '10-overflow-between-locals', 'gate': {}, 'grid': True, 'control': {'kind': 'steps'},
-     'code': lambda v: PRESET['10-overflow-between-locals']['code'], 'rec': None, 'key': 6, 'anchor': 'a', 'names': {}, 'view': None,
-     'clamp': (-48, 64), 'emu': None},
+     'code': lambda v: PRESET['10-overflow-between-locals']['code'], 'rec': None, 'key': 6, 'anchor': 'a', 'names': {'d': 'distance'},
+     'view': None, 'clamp': (-48, 64), 'emu': None},   # the model's d is the source's distance
 ]
 
 # The record wins: cases where a run did what the model does not say. Each is shown as recorded, with a note that the
