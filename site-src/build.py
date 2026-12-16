@@ -47,8 +47,8 @@ ROOT = HERE.parent
 OUT = ROOT / 'docs'
 REPO = 'https://github.com/apaznikov/memory-safety-in-hardware'
 AUTHOR_NAME = 'Alexey Paznikov'   # shown on the start page with the author's portrait
-ACK = ('This material was developed with the help of AI tools (Claude); we thank the NUS School of Computing for access '
-       'to them through its educational grants.')
+ACK = ('This material was developed with the help of AI tools (Claude). The authors thank NUS School of Computing for the '
+       'generous AI Tools grant which facilitated exploration and creation of the content.')
 PAGES = [  # file, nav label, chapter, title, description
     ('index.html', 'Start', '', 'Memory Safety with Hardware Capabilities',
      'An interactive tutorial: C memory errors run on Capstone, a RISC-V processor that checks every data pointer in hardware.'),
