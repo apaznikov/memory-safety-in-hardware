@@ -8,7 +8,12 @@ A bug program PASSES only if all of these hold:
   - it printed EDU_READY:<name> (it reached the dangerous line: a crash earlier is not "caught");
   - it did not print EDU_SURVIVED:<name>;
   - it ended with exit status 139 (SIGSEGV);
-  - exactly one kernel line "<prefix>: fault cause=C" was logged (the site shows the prefix as capstone:) for it, with the expected cause.
+  - exactly one fault line was logged for it, with the expected cause. A fault line is either the kernel's
+    "<prefix>: fault cause=C", which the boot script copies into an EDU_FAULT:<name>: line (the site shows the prefix
+    as capstone:), or the launcher's "capstone-exec: domain fault cause=C ...", which the toolchain's own runtime prints on
+    the program's console when Lab 3 runs a program through capstone-vm (llvm-capstone a6dc33b67d84), inside its segment, or which a boot
+    script may copy into an EDU_FAULT line. Both forms name the cause the same way. A launcher line whose image=
+    names another file than <name>.dom is another program's fault: it FAILs the program it sits under.
 A fixed program PASSES if it ended with status 0, printed EDU_OK:<name>, and logged no fault.
 A program whose row says expected_outcome=survives (a documented limitation: the error is real but no check stops it)
 PASSES if it printed EDU_READY and EDU_SURVIVED, ended with status 0, and logged no fault. Without that column a row
@@ -51,12 +56,40 @@ def segments(text):
         rc = re.search(r'EDU_EXIT:' + re.escape(name) + r':(\d+)', body)
         if rc:
             faults = ''.join(m[0] for m in re.finditer(r'EDU_FAULT:' + re.escape(name) + r': [^\n]*', text))
-            out[name] = dict(body=body, rc=int(rc[1]), faults=faults)
+            out[name] = dict(name=name, body=body, rc=int(rc[1]), faults=faults)
     return out
 
 
+KERNEL_FAULT = re.compile(r'\b(?:sublet|capstone): fault cause=(\d+)')
+LAUNCHER_FAULT = re.compile(r'capstone-exec: domain fault cause=(\d+)((?:(?!EDU_FAULT:)[^\n])*)')
+LAUNCHER_IMAGE = re.compile(r'\simage=(\S+)')
+
+
+def faults_of(s):
+    """(causes, foreign): the causes of a program's fault lines, the kernel's and the launcher's in its EDU_FAULT
+    lines, then the launcher's printed on its console (its segment's lines other than EDU_FAULT lines, which are
+    already counted); and the images named by launcher lines whose image= is not <name>.dom. Such a line is another
+    program's fault, so it is no cause of this one, and the program FAILs."""
+    causes = [int(c) for c in KERNEL_FAULT.findall(s['faults'])]
+    foreign = []
+
+    def launcher(text):
+        for c, rest in LAUNCHER_FAULT.findall(text):
+            im = LAUNCHER_IMAGE.search(rest)
+            base = im[1].rsplit('/', 1)[-1] if im else None
+            if base is not None and base != s['name'] + '.dom':
+                foreign.append(base)
+            else:
+                causes.append(int(c))
+    launcher(s['faults'])
+    for line in s['body'].split('\n'):
+        if not line.startswith('EDU_FAULT:'):
+            launcher(line)
+    return causes, foreign
+
+
 def causes_of(s):
-    return [int(c) for c in re.findall(r'(?:sublet|capstone): fault cause=(\d+)', s['faults'])]
+    return faults_of(s)[0]
 
 
 def main():
@@ -80,7 +113,7 @@ def main():
         if s is None:
             verdict, why = 'FAIL', 'did not run (no EDU_BEGIN/EDU_EXIT pair)'
         else:
-            causes = causes_of(s)
+            causes, foreign = faults_of(s)
             if outcome == 'survives':
                 ready = f'EDU_READY:{p}' in s['body']
                 survived = f'EDU_SURVIVED:{p}' in s['body']
@@ -95,6 +128,8 @@ def main():
                 survived = f'EDU_SURVIVED:{p}' in s['body']
                 ok = ready and not survived and s['rc'] == want_rc and causes == [want]
                 why = f'ready={ready} survived={survived} rc={s["rc"]} causes={causes} want={want}'
+            if foreign:
+                ok, why = False, why + ' foreign-image=' + ','.join(foreign)
             verdict = 'PASS' if ok else 'FAIL'
         fails += verdict == 'FAIL'
         print(f'{verdict}\t{p}\t{why}')

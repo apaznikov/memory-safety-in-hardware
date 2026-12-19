@@ -1,0 +1,192 @@
+{
+  "_about": "The course's learning objectives and each chapter's goals, one source for the start page, the instructors' page and the chapter pages (build.py). Texts are HTML. A goal lists the objectives it serves by number. A goal sits above every prediction of its chapter, so it may name a check or a skill but never what a program does on any machine (predict_gate.py reads it on the built page).",
+  "objectives": [
+    {
+      "en": "tell spatial, temporal and pointer-integrity errors apart, and name the Capstone check that covers each: the\nbounds, the lifetime or the tag;",
+      "ru": "отличать пространственные и временны́е ошибки от нарушений целостности указателей и называть проверку Capstone,\nкоторая отвечает за каждый вид: границы, время жизни или тег;"
+    },
+    {
+      "en": "read a capability: its address, its bounds, and whether the lifetime of its object has ended;",
+      "ru": "читать мандат: определять по нему адрес, границы и то, не закончилось ли время жизни объекта;"
+    },
+    {
+      "en": "say where a pointer's bounds come from: the allocator for heap objects, the compiler for stack buffers;",
+      "ru": "объяснить, откуда берутся границы указателя: для объектов в куче их задаёт аллокатор, для буферов на стеке —\nкомпилятор;"
+    },
+    {
+      "en": "turn a hardware fault line into the instruction and the function that caused it;",
+      "ru": "по строке исключения найти инструкцию и функцию, которые его вызвали;"
+    },
+    {
+      "en": "predict, for a small new program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the\ncheck that decides each;",
+      "ru": "предсказать для новой небольшой программы, что сделают Capstone, AddressSanitizer и обычная машина, и назвать\nпроверку, от которой зависит исход в каждом случае;"
+    },
+    {
+      "en": "write a program with a memory error that Capstone, as built here, does not catch, and explain why;",
+      "ru": "написать программу с ошибкой работы с памятью, которую Capstone в этой сборке не ловит, и объяснить почему;"
+    },
+    {
+      "en": "check that a \"stopped\" or \"not stopped\" result is real, by showing that the program reached the bug, the compiler\nkept it, and the known-good control program behaved as expected;",
+      "ru": "проверить, что результат «остановлена» или «не остановлена» достоверен: программа дошла до ошибки,\nкомпилятор её не удалил, а заведомо исправная контрольная программа повела себя как ожидалось;"
+    },
+    {
+      "en": "fix each of these errors so that the program keeps its purpose, and say which fixes a clean ASan run can confirm\nand which it cannot.",
+      "ru": "исправлять каждую из этих ошибок так, чтобы программа сохраняла своё назначение, и объяснять, какие исправления\nможет подтвердить чистый запуск под ASan, а какие нет."
+    }
+  ],
+  "chapters": {
+    "intro.html": [
+      {
+        "objectives": [
+          1
+        ],
+        "en": "sort a memory error in one line of C as spatial, temporal or pointer integrity;",
+        "ru": "относить ошибку в строке C к пространственным, временны́м или к нарушениям целостности указателей;"
+      },
+      {
+        "objectives": [
+          2
+        ],
+        "en": "name what a capability holds besides its address;",
+        "ru": "перечислять, что хранит мандат помимо адреса;"
+      },
+      {
+        "objectives": [
+          4
+        ],
+        "en": "find in a RISC-V listing the load or store that a line of C became;",
+        "ru": "находить в листинге RISC-V загрузку или запись, в которую превратилась строка C;"
+      },
+      {
+        "objectives": [
+          7
+        ],
+        "en": "say how a run shows that it reached its bug and the compiler kept it.",
+        "ru": "объяснять, как прогон показывает, что он дошёл до ошибки и компилятор её не удалил."
+      }
+    ],
+    "spatial.html": [
+      {
+        "objectives": [
+          2
+        ],
+        "en": "read a capability's address and bounds from QEMU's diagnostic line;",
+        "ru": "читать адрес и границы мандата по диагностической строке QEMU;"
+      },
+      {
+        "objectives": [
+          3
+        ],
+        "en": "say where the bounds of a heap buffer and of a stack buffer come from;",
+        "ru": "объяснять, откуда берутся границы буфера в куче и буфера на стеке;"
+      },
+      {
+        "objectives": [
+          4
+        ],
+        "en": "take a fault line apart: which check it names, which instruction, which address;",
+        "ru": "разбирать строку исключения по полям: какую проверку она называет, какую инструкцию, какой адрес;"
+      },
+      {
+        "objectives": [
+          5
+        ],
+        "en": "predict, in Exercise 1, what each machine does with a program that is not among the ten, and name the rule behind each prediction.",
+        "ru": "предсказывать в упражнении 1, что каждая машина сделает с программой не из числа десяти, и называть правило, на котором держится каждый прогноз."
+      }
+    ],
+    "non-linear.html": [
+      {
+        "objectives": [
+          1
+        ],
+        "en": "tell an overflow past the end of a buffer from an index that jumps into another object and from an overflow inside one object;",
+        "ru": "отличать переполнение за конец буфера от индекса, который перепрыгивает в другой объект, и от переполнения внутри одного объекта;"
+      },
+      {
+        "objectives": [
+          3
+        ],
+        "en": "find in a listing which capability an access to a local array uses;",
+        "ru": "находить в листинге, какой мандат использует обращение к локальному массиву;"
+      },
+      {
+        "objectives": [
+          4
+        ],
+        "en": "compute from a fault line where its instruction sits in the program image, and check the result with the decoder, as Exercise 2 asks.",
+        "ru": "вычислять по строке исключения, где в образе программы лежит её инструкция, и проверять результат декодером, как в упражнении 2."
+      }
+    ],
+    "temporal.html": [
+      {
+        "objectives": [
+          1
+        ],
+        "en": "tell this chapter's three kinds of error apart by what the stale pointer points to;",
+        "ru": "различать три вида ошибок этой главы по тому, на что указывает устаревший указатель;"
+      },
+      {
+        "objectives": [
+          2
+        ],
+        "en": "read from a capability whether the lifetime of its object has ended;",
+        "ru": "определять по мандату, закончилось ли время жизни его объекта;"
+      },
+      {
+        "objectives": [
+          8
+        ],
+        "en": "fix each bug of Chapters 1 to 3 so that the program keeps its purpose, and say whether a clean ASan run confirms the fix, as Exercise 3 asks.",
+        "ru": "исправлять каждую ошибку глав 1–3 так, чтобы программа сохраняла своё назначение, и говорить, подтверждает ли исправление чистый запуск под ASan, как в упражнении 3."
+      }
+    ],
+    "integrity.html": [
+      {
+        "objectives": [
+          1
+        ],
+        "en": "say what the tag tells apart and what it does not;",
+        "ru": "объяснять, что тег различает, а чего не различает;"
+      },
+      {
+        "objectives": [
+          1
+        ],
+        "en": "explain why calls and return addresses are plain integers in these programs;",
+        "ru": "объяснять, почему в этих программах вызовы и адреса возврата остаются обычными целыми числами;"
+      },
+      {
+        "objectives": [
+          6
+        ],
+        "en": "write a program with a memory error that Capstone, as built here, does not catch, and argue from the mechanism which check should fire, as Exercise 4 asks.",
+        "ru": "написать программу с ошибкой работы с памятью, которую Capstone в этой сборке не ловит, и объяснить по механизму, какая проверка должна сработать, как в упражнении 4."
+      }
+    ],
+    "compared.html": [
+      {
+        "objectives": [
+          5
+        ],
+        "en": "score your predictions for the ten programs against the recorded runs, and name the check that decided each cell;",
+        "ru": "сверять свои прогнозы по десяти программам с записанными прогонами и называть проверку, от которой зависит каждая клетка;"
+      },
+      {
+        "objectives": [
+          1,
+          5
+        ],
+        "en": "say how ASan's shadow memory and Capstone's capabilities differ in what they check;",
+        "ru": "объяснять, чем теневая память ASan и мандаты Capstone различаются в том, что они проверяют;"
+      },
+      {
+        "objectives": [
+          7
+        ],
+        "en": "grade a boot log, as Exercise 5 does, and tell a real result from a void one.",
+        "ru": "проверять протокол загрузки проверяющей программой, как в упражнении 5, и отличать настоящий результат от недействительного."
+      }
+    ]
+  }
+}

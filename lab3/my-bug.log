@@ -1,0 +1,8 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:my-bug
+EDU_READY:my-bug writing scores[0..8] into an array of 8
+capstone-exec: domain fault cause=28 pc=0x3fbb18d878 address=0x3fbb20f060 ra=0x3fbb18d84c fp=0x3fbb0fff50 entry=0x3fbb180760 code=0x3fbb180000-0x3fbb200000 last=0x42 preparing=0x42 sha256=d2b2e269bd01b4192a841e94f11441a4c288d420dec6d812bd95479e70f831e6 image=./my-bug.dom chain=0x3fbb180994,0x3fbb1800a8
+Segmentation fault
+EDU_EXIT:my-bug:139
+EDU_DONE

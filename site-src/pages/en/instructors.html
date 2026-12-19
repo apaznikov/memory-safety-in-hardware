@@ -8,23 +8,15 @@ can print from this page.</p>
 <section class="objectives">
 <h2>Learning objectives</h2>
 <p>The same eight objectives are on the <a href="index.html">start page</a>; the plans below refer to them by number.</p>
-<ol>
-<li>tell spatial, temporal and pointer-integrity errors apart, and name the Capstone check that covers each: the
-bounds, the lifetime or the tag;</li>
-<li>read a capability: its address, its bounds, and whether the lifetime of its object has ended;</li>
-<li>say where a pointer's bounds come from: the allocator for heap objects, the compiler for stack buffers;</li>
-<li>turn a hardware fault line into the instruction and the function that caused it;</li>
-<li>predict, for a small new program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the
-check that decides each;</li>
-<li>write a program with a memory error that Capstone, as built here, does not catch, and explain why;</li>
-<li>check that a "stopped" or "not stopped" result is real, by showing that the program reached the bug, the compiler
-kept it, and the known-good control program behaved as expected;</li>
-<li>fix each of these errors so that the program keeps its purpose, and say which fixes a clean ASan run can confirm
-and which it cannot.</li>
-</ol>
+<!--@objectives-->
 </section>
 
+<h2 id="goals">Goals by chapter</h2>
+<p>Each chapter page lists its goals under its title, from the same source as this table. Next to each goal are the objectives above that it serves.</p>
+<!--@goals-table-->
+
 <h2 id="plans">Lesson plans</h2>
+<p>The Objectives column names what each segment practises in class. It can differ from the goals of the chapter it covers, because a segment takes only part of a chapter, and the predictions made in class practise objective 5 in every chapter.</p>
 <div class="table-scroll"><table class="plan">
 <tr><th>Plan</th><th>Segment</th><th>Time</th><th>Objectives</th></tr>
 <tr><td rowspan="7">One 50-minute class</td><td>Before class: read Chapter 0 and each program's x86-64 run in Chapters 1 to 4. Predict only the
@@ -188,15 +180,13 @@ claim.</p></details>
 
 <h2 id="environment">Running the programs yourself</h2>
 <p>The toolchain (<a href="https://github.com/project-starch/llvm-capstone/tree/29027126">llvm-capstone</a>, at the commit that compiled these
-programs) is public; <a href="labs.html#lab3">Lab 3</a> lists everything a run needs. The QEMU model
-is not yet public. Exercises 3 and 4, and objective 6, ask students to write programs of their own; checking those
-on Capstone needs QEMU or a board. Until the QEMU build is public, the capability machine of
-<a href="labs.html#lab1">Lab 1</a> is the fallback: it runs small programs on a model of the three machines, and the
-notes on Exercise 4 above say which answers it can check. The emulator of Lab 2 runs only the recorded images.
-Instructors who want students to build and run their own programs can ask for a ready-to-run
-environment, with the toolchain, QEMU, a Linux image and the boot script, by opening an issue in
-<a href="https://github.com/apaznikov/memory-safety-in-hardware/issues">the tutorial's repository</a>. One boot runs
-all the programs in a few seconds.</p>
+programs), the Capstone QEMU and the Linux image are built from their repositories (the QEMU repository is being opened); <a href="labs.html#lab3">Lab 3</a>
+lists them and their build steps. Exercises 3 and 4, and objective 6, ask students to write programs of their own,
+and <a href="labs.html#own">Run your own program</a> in Lab 3 runs such a program on Capstone in QEMU and grades its
+log. A supervised lab session can use Lab 3, with everything it lists built once beforehand for the class; one boot
+runs all the programs in a few seconds. The capability machine of <a href="labs.html#lab1">Lab 1</a> stays the quick
+check in the browser. It runs small programs on a model of the three machines, and the notes on Exercise 4 above say which answers it can check. The emulator of Lab 2 runs only
+the recorded images.</p>
 <p>The x86-64 runs need only Linux and clang. The recorded ones used Ubuntu's clang 18.1.3 and glibc 2.39. Each
 program was built twice, plain and with AddressSanitizer, and run with leak checking off and every other ASan option
 at its default; the script is <code>runs/2026-12-15/x86.sh</code>. For one program:</p>

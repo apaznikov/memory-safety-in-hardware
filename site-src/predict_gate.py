@@ -333,7 +333,14 @@ SELFTEST = {   # shape: each must be caught before the row, and pass after the p
     'chapter reference': '<p>Chapter 3 shows the bug Capstone does not stop: it is not stopped.</p>',
     'glossary entry linked': '<p>See <a class="gl" href="glossary.html#lifetime">lifetime</a>.</p>',
     'quiz answer': '<div class="quiz"><div class="reveal" hidden><p>07 was not stopped on Capstone.</p></div></div>',
+    'chapter goals list': ('<div class="cg"><h2 class="cg-h">After this chapter you can</h2>'
+                           '<ul><li>explain why Capstone does not stop a use after return;</li></ul></div>'),
 }
+# A chapter's goals sit under its header, above its first question (build.py, objectives.json): one that names an outcome
+# must be caught there, and one that names only a skill must pass.
+GOALS_LEAK = SELFTEST['chapter goals list']
+GOALS_OK = GOALS_LEAK.replace('explain why Capstone does not stop a use after return;',
+                              'tell use after free, double free and use after return apart by what the stale pointer points to;')
 
 
 def selftest(browser):
@@ -365,6 +372,8 @@ def selftest(browser):
                   ('Chapter 5, text inside a widget: the neutral label', '<div data-widget="matrix" data-arg="cover" data-open=""><table><tr><td>Legal C (not a memory error; not counted in the tallies)</td></tr></table></div>', 'ch5', False),
                   ('Chapter 5, a matrix with every row on view', '<div data-widget="matrix" data-arg="cover" data-open="05-x,07-x"></div>', 'ch5', True),
                   ('Chapter 5, a matrix with 07\'s row covered', '<div data-widget="matrix" data-arg="cover" data-open="05-x"></div>', 'ch5', False),
+                  ('chapter goals at the top of the chapter, naming an outcome', GOALS_LEAK, 'top', True),
+                  ('chapter goals at the top of the chapter, naming a skill', GOALS_OK, 'top', False),
                   ('x86 answer after its quiz, not covered', '<p>07 on x86-64 printed EDU_SURVIVED.</p>', 'quiz', True),
                   ('x86 answer after its quiz, covered by it', '<div class="qgate"><div hidden><p>07 on x86-64 printed EDU_SURVIVED.</p></div></div>', 'quiz', False)]
         for name, leak, placed, want in cases:
@@ -373,6 +382,8 @@ def selftest(browser):
             if placed == 'before':
                 pages['intro.html'] += leak
                 pages['temporal.html'] += row
+            elif placed == 'top':   # the chapter's goals, under its header, before its first program
+                pages['temporal.html'] += leak + row
             elif placed == 'zone':
                 pages['temporal.html'] += row + leak
             elif placed == 'exercise':

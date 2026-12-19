@@ -73,7 +73,7 @@ call through a code capability (<code>CJALR</code>) and save <code>ra</code> as 
 bug that overwrote a saved return address, or a function pointer kept in memory, could send control to any instruction within PCC's bounds, but not outside them <span class="prov reason">reasoned</span>. No program
 here overwrites a code pointer, and PCC's bounds are not in the records.</p>
 
-<h2 id="ex-09">Exercises 2 and 3, continued: 09</h2>
+<h2 id="ex-09">Exercises 2 and 3, continued</h2>
 <p class="ex-meta">Practises Chapters 0 to 4 · about 15 min</p>
 <!--@xgate 09--><p>Answer the four questions of <a href="non-linear.html#ex2">Exercise 2</a> for program 09. For 09, say what the register
 held instead of a capability.</p>
@@ -90,8 +90,8 @@ secret's first letter through a second variable, which is now a pointer instead 
 <details><summary>The provided fix (spoiler)</summary>
 <!--@src 09-forged-pointer-fixed-->
 </details>
-<p>Running your fix needs the Capstone toolchain and QEMU; see <a href="labs.html#lab3">Lab 3</a>. Without
-them, check the fix on x86-64:</p>
+<p><a href="labs.html#own">Run your own program</a> in Lab 3 runs your fix on Capstone, in QEMU. Without
+QEMU, check the fix on x86-64:</p>
 <ol>
 <li>ASan never reported the original 09, which is legal C and correct on x86-64, so a clean ASan run says nothing
 about its fix.</li>
@@ -110,7 +110,9 @@ reason as one of them.</li>
 </ol>
 <p>A good answer names the check that should have fired, bounds or lifetime, and says why it did not. It says what
 the program needs so that the compiler cannot delete the bug (see "Is the bug really in the program?" in Chapter 0),
-and what a run would have to show to confirm it.</p>
+and what a run would have to show to confirm it. To run the program on Capstone, use QEMU as
+<a href="labs.html#own">Run your own program</a> in Lab 3 describes; <a href="labs.html#lab1">the capability
+machine</a> of Lab 1 is the quick check for the cases its rules cover.</p>
 <details><summary>A worked answer <span class="prov reason">reasoned</span></summary>
 <p>Besides 07 and 08, an overflow from one element of a heap array into the next works, by the same mechanism as 08.
 Every byte it writes is inside one allocation, so the bounds check has nothing to refuse.</p>

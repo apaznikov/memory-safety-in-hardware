@@ -164,7 +164,7 @@ versions that ran to completion with no fault: <!--@val fixed_summary.qemu_ok-->
 QEMU<!--@ifboard-->, <!--@val fixed_summary.board_ok--> of <!--@val fixed_summary.total--> on the board; the grader
 checks both<!--@else-->; the FPGA run is pending<!--@endif-->.</p>
 
-<h2 id="ex2-more">Exercise 2, continued: 05 and 06</h2>
+<h2 id="ex2-more">Exercise 2, continued</h2>
 <p class="ex-meta">Practises Chapters 0 to 3 · about 10 min</p>
 <!--@xgate 05,06--><p>Answer the four questions of <a href="non-linear.html#ex2">Exercise 2</a> for programs 05 and 06.</p>
 <!--@widget decoder 05,06-->
@@ -177,7 +177,7 @@ checks both<!--@else-->; the FPGA run is pending<!--@endif-->.</p>
 
 <h2 id="ex3">Exercise 3: fix the bugs</h2>
 <p class="ex-meta">Practises Chapters 1 to 3 · about 20 min</p>
-<p>Write your own fixed version of each program of Chapters 1 to 3 except 04, which has no fixed version; 09's comes in Chapter 4. Do not
+<p>Write your own fixed version of each program of Chapters 1 to 3 except 04, which has no fixed version because the write into <code>b</code> is its only purpose, and a fix would delete it; 09's comes in Chapter 4. Do not
 look at the provided fixes first. A fixed program keeps its purpose: 01 still fills its buffer and 02 still greets. It
 also prints <code>EDU_OK:&lt;name&gt;-fixed</code> and exits with status 0. Then compare your fixes with the provided
 ones.</p>
@@ -198,9 +198,9 @@ ones.</p>
 since freeing <code>NULL</code> is allowed, or give the object a single owner. For 08, bound the copy as the provided
 fix does, reject names that do not fit, or keep the flag where a name cannot reach. Only the last one also protects
 against the next bug of the same kind.</p></details></div>
-<p>Running your fixes needs the Capstone toolchain and QEMU; see <a href="labs.html#lab3">Lab 3</a>.
-Without them, check the fixes on x86-64:</p>
-<!--@xgate 08,10--><ol>
+<p><a href="labs.html#own">Run your own program</a> in Lab 3 runs your fixes on Capstone, in QEMU.</p>
+<!--@xgate 08,10--><p>Without QEMU, check the fixes on x86-64:</p>
+<ol>
 <li>Build each fix with <code>clang -fsanitize=address</code> and run it. ASan catches most of what a fix misses, but
 it never reported the original 08 or 10, so a clean ASan run says nothing about those two fixes. 08 overflows inside
 one object, and the index in 10 jumps over the redzone into the next
