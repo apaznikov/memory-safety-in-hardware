@@ -1,0 +1,8 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:08-intra-object
+EDU_READY:08-intra-object copying 10 bytes into an 8-byte field; is_admin=0
+EDU_SURVIVED:08-intra-object is_admin=33
+capstone-exec: exit image=./08-intra-object.dom sha256=17dc2c18dc061136d0ed790ee4ffd89a12a9f7ea1fc9a71d1d5819eada7aa80e
+EDU_EXIT:08-intra-object:0
+EDU_DONE

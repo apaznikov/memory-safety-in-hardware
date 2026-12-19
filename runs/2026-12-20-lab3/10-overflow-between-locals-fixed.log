@@ -1,0 +1,7 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:10-overflow-between-locals-fixed
+EDU_OK:10-overflow-between-locals-fixed b[0] is now 'X'
+capstone-exec: exit image=./10-overflow-between-locals-fixed.dom sha256=293252dc7acefe6db9dec72a4308f468c6dd5f07922ac01e484d1a6330b4cd34
+EDU_EXIT:10-overflow-between-locals-fixed:0
+EDU_DONE

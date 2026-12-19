@@ -1,0 +1,7 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:01-heap-overflow-fixed
+EDU_OK:01-heap-overflow-fixed
+capstone-exec: exit image=./01-heap-overflow-fixed.dom sha256=3421e5909d4c575b4bcc8d9daa968838f12e172334be85a03972b98cdeb04fa2
+EDU_EXIT:01-heap-overflow-fixed:0
+EDU_DONE

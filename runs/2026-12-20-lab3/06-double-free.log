@@ -1,0 +1,9 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:06-double-free
+using session token
+EDU_READY:06-double-free freeing the same pointer again
+capstone-exec: domain fault cause=25 pc=0x3f9690e83c address=0x3f969a3040 ra=0x3f9690d958 fp=0x3f967ffef0 entry=0x3f96900760 code=0x3f96900000-0x3f96980000 last=0x42 preparing=0x42 sha256=55eec98d0d8c9b3f61f8ff5f33524b4e32082ddd7799dbde40a7f8c541738225 image=./06-double-free.dom chain=0x3f9690d958,0x3f96900994,0x3f969000a8
+Segmentation fault
+EDU_EXIT:06-double-free:139
+EDU_DONE

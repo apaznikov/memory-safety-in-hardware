@@ -1,0 +1,8 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:10-overflow-between-locals
+EDU_READY:10-overflow-between-locals writing a[18446744073709551600], which is b[0]
+capstone-exec: domain fault cause=28 pc=0x3f83f8d8fc address=0x3f83effed0 ra=0x3f83f8d8ec fp=0x3f83efff50 entry=0x3f83f80760 code=0x3f83f80000-0x3f84000000 last=0x42 preparing=0x42 sha256=76c454792b556fb2ad69082cfe0b23dc6307494f5f08ed38bcf1fd957b51ca0a image=./10-overflow-between-locals.dom chain=0x3f83f80994,0x3f83f800a8
+Segmentation fault
+EDU_EXIT:10-overflow-between-locals:139
+EDU_DONE

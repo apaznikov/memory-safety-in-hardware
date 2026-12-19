@@ -1,0 +1,2 @@
+PASS	09-forged-pointer	ready=True survived=False rc=139 causes=[24] want=24
+ALL PASS (1 programs)

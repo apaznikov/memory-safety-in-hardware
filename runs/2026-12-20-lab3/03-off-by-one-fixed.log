@@ -1,0 +1,7 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:03-off-by-one-fixed
+EDU_OK:03-off-by-one-fixed copy=capability
+capstone-exec: exit image=./03-off-by-one-fixed.dom sha256=997d44c8fafa357fb9b1893b7281a48daf82d5d902487f4229776967627e5d51
+EDU_EXIT:03-off-by-one-fixed:0
+EDU_DONE
