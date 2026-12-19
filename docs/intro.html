@@ -8,9 +8,10 @@
 <meta property="og:title" content="Motivation: memory safety and hardware capabilities · Memory Safety with Hardware Capabilities">
 <meta property="og:description" content="What a memory-safety error is, how often such errors are behind real attacks, the defences in use today, what a hardware capability is, how to read the assembly, what ran, and the ten programs by kind of error.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
-<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/intro.html">
-<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/intro.html">
-<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/intro.html">
+<link rel="alternate" hreflang="en" href="https://edu.kisp-lab.org/memory-safety-in-hardware/intro.html">
+<link rel="alternate" hreflang="ru" href="https://edu.kisp-lab.org/memory-safety-in-hardware/ru/intro.html">
+<link rel="alternate" hreflang="x-default" href="https://edu.kisp-lab.org/memory-safety-in-hardware/intro.html">
+<link rel="canonical" href="https://edu.kisp-lab.org/memory-safety-in-hardware/intro.html">
 <script>(function(){var m={"needs":"index.html#before"};function go(){var h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}if(Object.prototype.hasOwnProperty.call(m,h))location.replace(m[h]);}go();window.addEventListener("hashchange",go);})();</script>
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -72,7 +73,7 @@ program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer �
 char *old = buf;
 buf = realloc(buf, 64);
 old[0] = 'x';</code></pre>
-<div class="box check quiz" data-quiz="q-intro-kind" id="quiz-q-intro-kind"><span class="label">Predict</span><div class="q">Here <code>realloc</code> succeeds but cannot grow the 16-byte block where it is. It copies the contents to a new 64-byte block, releases the old block and returns the new one's address. Which kind of error is the last line?</div><div class="opts" role="group" aria-label="Your prediction"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>Spatial: <code>old[0]</code> lies outside the 64-byte block that <code>buf</code> now points to.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">B</span><span>Temporal: <code>old</code> points into the block <code>realloc</code> released, whose lifetime has ended.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">C</span><span>Pointer integrity: <code>old</code> is a copy made before the call, not the pointer <code>realloc</code> returned.</span></button></div><details class="fallback"><summary>Answer</summary><p><b>B.</b> <code>realloc</code> released the old block, as <code>free</code> would. The address in <code>old</code> is still that block's, and index 0 is inside it, so the place is right and the block's lifetime has ended. It is program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a>'s use after free in another form. Spatial is wrong because a spatial error is an access outside the object its pointer points to, and <code>old</code> points to the old block, whose byte 0 it writes. Pointer integrity is wrong because <code>old</code> came from <code>malloc</code> through an ordinary copy of a pointer. A pointer-integrity error uses a pointer made from an integer, the rule program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> tests (09 itself is legal C).</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> <code>realloc</code> released the old block, as <code>free</code> would. The address in <code>old</code> is still that block's, and index 0 is inside it, so the place is right and the block's lifetime has ended. It is program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a>'s use after free in another form. Spatial is wrong because a spatial error is an access outside the object its pointer points to, and <code>old</code> points to the old block, whose byte 0 it writes. Pointer integrity is wrong because <code>old</code> came from <code>malloc</code> through an ordinary copy of a pointer. A pointer-integrity error uses a pointer made from an integer, the rule program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> tests (09 itself is legal C).</p></div></div>
+<div class="box check quiz" data-quiz="q-intro-kind" id="quiz-q-intro-kind"><span class="label" role="heading" aria-level="4">Question</span><div class="q">Here <code>realloc</code> succeeds but cannot grow the 16-byte block where it is. It copies the contents to a new 64-byte block, releases the old block and returns the new one's address. Which kind of error is the last line?</div><div class="opts" role="group" aria-label="Your answer"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>Spatial: <code>old[0]</code> lies outside the 64-byte block that <code>buf</code> now points to.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">B</span><span>Temporal: <code>old</code> points into the block <code>realloc</code> released, whose lifetime has ended.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">C</span><span>Pointer integrity: <code>old</code> is a copy made before the call, not the pointer <code>realloc</code> returned.</span></button></div><details class="fallback"><summary>Answer</summary><p><b>B.</b> <code>realloc</code> released the old block, as <code>free</code> would. The address in <code>old</code> is still that block's, and index 0 is inside it, so the place is right and the block's lifetime has ended. It is program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a>'s use after free in another form. Spatial is wrong because a spatial error is an access outside the object its pointer points to, and <code>old</code> points to the old block, whose byte 0 it writes. Pointer integrity is wrong because <code>old</code> came from <code>malloc</code> through an ordinary copy of a pointer. A pointer-integrity error uses a pointer made from an integer, the rule program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> tests (09 itself is legal C).</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> <code>realloc</code> released the old block, as <code>free</code> would. The address in <code>old</code> is still that block's, and index 0 is inside it, so the place is right and the block's lifetime has ended. It is program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a>'s use after free in another form. Spatial is wrong because a spatial error is an access outside the object its pointer points to, and <code>old</code> points to the old block, whose byte 0 it writes. Pointer integrity is wrong because <code>old</code> came from <code>malloc</code> through an ordinary copy of a pointer. A pointer-integrity error uses a pointer made from an integer, the rule program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> tests (09 itself is legal C).</p></div></div>
 
 <h2 id="why">Why it matters</h2>
 <p>Several security teams have counted how many of their security bugs are memory-safety errors. Each figure below
@@ -118,17 +119,21 @@ the guard is seen, and only at return.</td></tr>
 C library calls, such as <code>strcpy</code>, are replaced by checked versions when the compiler can tell the size of
 the destination. A failed check aborts the program.</td><td data-col="Where it falls short">Only those calls, and only when the size is known.
 Plain loads and stores are not checked.</td></tr>
+<tr><td data-col="Layer"><a class="gl" href="glossary.html#exploit">Exploit</a> mitigations</td><td data-col="Example">ASLR, non-executable memory (W^X), control-flow
+integrity, shadow stacks (Intel CET), Arm pointer authentication (PAC)</td><td data-col="What it does">They make a memory
+error harder to turn into control of the program.</td><td data-col="Where it falls short">The memory error still
+happens. CFI, shadow stacks and PAC guard control flow, so an attack that changes only data, such as a flag, gets past
+them; ASLR hinders such an attack only where it needs to know an address.</td></tr>
 <tr><td data-col="Layer">Hardware: capabilities</td><td data-col="Example"><a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI</a>, Arm
 Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="What it does">In code compiled for capabilities, every data
-pointer carries bounds and permissions, and the processor checks them on every access. <a class="gl" href="glossary.html#cheri">CHERI</a>'s pure-capability code
-makes return addresses and function pointers capabilities too. In the Capstone programs here, return addresses and
-call targets are plain integers (<a href="#asm-primer">below</a>).</td><td data-col="Where it falls short">What is checked depends on what the compiler
+pointer carries bounds and permissions, and the processor checks them on every access. In the Capstone programs here,
+return addresses and call targets are plain integers (<a href="#asm-primer">below</a>); Chapter 5 compares <a class="gl" href="glossary.html#cheri">CHERI</a>.</td><td data-col="Where it falls short">What is checked depends on what the compiler
 and allocator put in each pointer, the subject of Chapters 1 to 4.</td></tr>
 <tr><td data-col="Layer">Hardware: memory tagging</td><td data-col="Example">Arm MTE</td><td data-col="What it does">Every 16 bytes of memory get a 4-bit tag, and each pointer
 carries a 4-bit tag too. The processor checks that they match on each load and store. Allocation and deallocation both
 set tags, so MTE also helps detect use after free.</td><td data-col="Where it falls short">A 4-bit tag can match by
-chance, so detection is probabilistic. Android's default mode gives adjacent allocations different tags, so it always
-catches a linear overflow into a neighbour. An overflow within one 16-byte granule is not seen, and Android's default
+chance, so detection is probabilistic. With MTE enabled, Android's allocator by default gives adjacent allocations
+different tags, so it always catches a linear overflow into a neighbour. An overflow within one 16-byte granule is not seen, and Android's default
 mode has a slightly reduced chance of catching a use after free.</td></tr>
 <tr><td data-col="Layer">Hardware: bounds checking</td><td data-col="Example">Intel MPX</td><td data-col="What it does">Processor features that, together with compiler changes,
 check memory references for buffer overflow and underflow.</td><td data-col="Where it falls short">GCC 9 and Linux 5.6 removed
@@ -137,10 +142,7 @@ support.</td></tr>
 <details><summary>Sources for the hardware rows</summary>
 <p>Morello is from the
 <a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI project page</a>, which calls it "an
-experimental superscalar CHERI-ARM processor (based on the Neoverse N1), SoC, and evaluation board". Pure-capability
-code is defined in the <a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming
-Guide</a> (2020): it "utilizes CHERI capabilities for all memory accesses – including loads, stores, and instruction
-fetches", and in CHERI C/C++ "return addresses" are among the pointers "implemented using capabilities" (§1.1, §3).
+experimental superscalar CHERI-ARM processor (based on the Neoverse N1), SoC, and evaluation board".
 Capstone is described in the paper
 <a href="https://www.usenix.org/conference/usenixsecurity23/presentation/yu-jason">"Capstone: A Capability-based Foundation for Trustless Secure Memory
 Access"</a> (32nd USENIX Security Symposium, 2023) and in its public
@@ -162,8 +164,9 @@ you are most likely to use. It asks a different question from Capstone, so it ha
 <ul>
 <li>The compiler inserts a check before every load and store whose safety it cannot prove, and ASan replaces library
 functions such as <code>strcpy</code> with checking versions. The check looks the address up in <em><a class="gl" href="glossary.html#shadow">shadow
-memory</a></em>, where one shadow byte records how many of the 8 bytes it covers, counted from the first, may be accessed.</li>
-<li>The allocator surrounds each heap object with <em><a class="gl" href="glossary.html#redzone">redzones</a></em>, bytes marked as not accessible, and the compiler
+memory</a></em>, where one shadow byte describes the 8 bytes it covers. A shadow byte of 0 means all 8 may be accessed, a
+value k from 1 to 7 means only the first k, and a negative value means none (a <a class="gl" href="glossary.html#redzone">redzone</a> or freed memory).</li>
+<li>The allocator surrounds each heap object with <em>redzones</em>, bytes marked as not accessible, and the compiler
 does the same for stack buffers. An overflow that runs into a redzone is reported.</li>
 <li>Freed memory stays marked inaccessible, and the allocator holds it back for a while before handing it out again.
 This holding area is the <em><a class="gl" href="glossary.html#quarantine">quarantine</a></em>. A use after free is reported while the memory is still in quarantine.
@@ -238,7 +241,7 @@ the address; nothing can widen the bounds. Plain data, such as an integer, has n
 pointer. The fields are drawn apart for clarity; how the hardware packs them is not shown by any record
 here.</figcaption></figure>
 
-<details><summary>Optional: why 128 bits?</summary>
+<details><summary>Optional: where the 128 bits show</summary>
 <p>128 bits is the size the compiler uses for a data pointer here. The compiled code saves capability registers 16
 bytes at a time (<code>stc</code>) and reads <code>argv</code>'s entries at a 16-byte stride
 (<code>ldc s1, 16(a1)</code> reads <code>argv[1]</code>).</p>
@@ -302,9 +305,13 @@ To find the instruction a <a class="gl" href="glossary.html#fault-line">fault li
 
 <h2 id="what-ran">What ran</h2>
 <ul>
-<li>Programs: compiled with the Capstone LLVM toolchain at <code>-O2</code> and linked with its C library, musl, a
+<li>Programs: compiled with the Capstone LLVM toolchain through its driver, <code class="nw">capstone-cc -O2</code>, which adds
+code-generation options of its own, among them <code class="nw">-capstone-gp-free</code>. That option is off by default in the
+compiler, and it makes calls and return addresses plain integers (<a href="integrity.html#code-pointers">Chapter 4</a>).
+They were linked with the toolchain's C library, musl, a
 small C library for Linux under the MIT licence (<a href="emu/COPYRIGHT-musl.txt">notice</a>). In this toolchain
-<code>uintptr_t</code> is a plain 64-bit integer, not a capability; CHERI C differs (Chapter 5).</li>
+<code>uintptr_t</code> is a plain 64-bit integer, not a capability; Chapter 5 says how other C dialects for capability
+hardware differ.</li>
 <li>QEMU: the Capstone QEMU model, booting the same Linux image as the board.</li>
 <li>FPGA: a Capstone processor on an <a class="gl" href="glossary.html#fpga">FPGA board</a>, booting the same Linux image with the same program files, byte for
 byte. The checksums of every image are in the repository.</li>
@@ -331,7 +338,10 @@ line for it:</p>
 
 <p>In QEMU each refusal also prints a <code>[CAPSTONE]</code> line, the emulator's own diagnostic. It names the
 register the access went through (as <code>rs1</code>) and the capability's bounds, and you will find it in the QEMU
-tab under each replay. The board prints no such line. Its fault line comes from the kernel, as QEMU's does. The bounds
+tab under each replay. On an out-of-bounds line (OOB, short for out of bounds) its other fields are <code>cursor</code>, the capability's cursor; <code>imm</code>, the
+offset written in the instruction (0 in <code>sb a1, 0(a2)</code>); <code>addr</code> = <code>cursor</code> +
+<code>imm</code>, the address the access reached; <code>size</code>, the number of bytes read or written;
+and <code>insn</code>, the instruction's encoding. A line for a <a class="gl" href="glossary.html#revoke">revoked</a> capability has fewer fields. The board prints no such line. Its fault line comes from the kernel, as QEMU's does. The bounds
 quoted in this tutorial come from QEMU's diagnostic.</p>
 
 
@@ -340,7 +350,7 @@ starting <code>EDU_SURVIVED</code> if it gets past it. The two markers tell "sto
 somewhere else" and from "the bug did nothing visible", and the grader of Exercise 5 (Chapter 5) reads them. The prefix
 <code>EDU_</code> keeps them apart from the lines the kernel and the boot scripts print on the same console.</p>
 <p>The ordinary machine here is x86-64 with Ubuntu's clang 18.1.3 and glibc 2.39, the programs built with
-<code>-O2</code> and no sanitizer. This clang turns on neither a stack protector nor <code>_FORTIFY_SOURCE</code>,
+<code class="nw">-O2</code> and no sanitizer. This clang turns on neither a stack protector nor <code>_FORTIFY_SOURCE</code>,
 the two hardening checks in the table of defences above that Ubuntu's gcc enables by default. Where an outcome changes under another
 compiler or other flags, the answer says so and shows the run of that build.</p>
 <details><summary>The recorded toolchain, and what each compiler turns on by default</summary>
@@ -387,7 +397,7 @@ that ran on the board; the repository lists its checksum. For your predictions, 
 machine, Capstone.</figcaption></figure>
 
 
-<div class="box note"><span class="label">Is the bug really in the program?</span>
+<div class="box note"><span class="label" role="heading" aria-level="4">Is the bug really in the program?</span>
 <p>A bug that the compiler has deleted "survives" every checker. Early builds of these programs lost bugs this way.
 05 and 06 had lost a <code>malloc</code> or a <code>free</code>, and 03 and 08 their <code>strcpy</code> call. Besides
 using <code>volatile</code>, before each run we list the functions each <code>main</code> calls in the compiled
@@ -405,8 +415,10 @@ disassembly shows the store.</p>
 
 <h2 id="programs">The ten programs, by kind of error</h2>
 <p>Chapters 1 and 2 take spatial errors, Chapter 3 temporal ones and Chapter 4 pointer integrity, and each program's story is in one place: what it does on x86-64, your
-prediction, and what Capstone recorded.</p>
-<div class="table-scroll"><table class="programs"><tr><th>Program</th><th>Kind of error</th><th>Chapter</th></tr><tr><td class="prog"><a href="spatial.html#p01">01 · Heap buffer overflow</a></td><td>spatial: buffer overflow</td><td><a href="spatial.html">Chapter 1</a></td></tr><tr><td class="prog"><a href="spatial.html#p02">02 · Stack buffer overflow</a></td><td>spatial: buffer overflow</td><td><a href="spatial.html">Chapter 1</a></td></tr><tr><td class="prog"><a href="spatial.html#p03">03 · Off-by-one error</a></td><td>spatial: buffer overflow</td><td><a href="spatial.html">Chapter 1</a></td></tr><tr><td class="prog"><a href="non-linear.html#p04">04 · Non-adjacent overflow into another heap object</a></td><td>spatial: non-adjacent overflow</td><td><a href="non-linear.html">Chapter 2</a></td></tr><tr><td class="prog"><a href="temporal.html#p05">05 · Use after free</a></td><td>temporal: use after free</td><td><a href="temporal.html">Chapter 3</a></td></tr><tr><td class="prog"><a href="temporal.html#p06">06 · Double free</a></td><td>temporal: double free</td><td><a href="temporal.html">Chapter 3</a></td></tr><tr><td class="prog"><a href="temporal.html#p07">07 · Use after return</a></td><td>temporal: use after return</td><td><a href="temporal.html">Chapter 3</a></td></tr><tr><td class="prog"><a href="non-linear.html#p08">08 · Intra-object overflow</a></td><td>spatial: inside one object</td><td><a href="non-linear.html">Chapter 2</a></td></tr><tr><td class="prog"><a href="integrity.html#p09">09 · A pointer rebuilt from an integer (legal C)</a></td><td>pointer integrity</td><td><a href="integrity.html">Chapter 4</a></td></tr><tr><td class="prog"><a href="non-linear.html#p10">10 · Non-adjacent overflow into another local array</a></td><td>spatial: non-adjacent overflow</td><td><a href="non-linear.html">Chapter 2</a></td></tr></table></div>
+prediction, and what Capstone recorded. The last column gives each program's entry in MITRE's Common Weakness
+Enumeration (CWE), the list of weakness types that vulnerability databases use; a dash means that no entry is given
+here.</p>
+<div class="table-scroll"><table class="programs"><tr><th>Program</th><th>Kind of error</th><th>Chapter</th><th>CWE</th></tr><tr><td class="prog"><a href="spatial.html#p01">01 · Heap buffer overflow</a></td><td>spatial: buffer overflow</td><td><a href="spatial.html">Chapter 1</a></td><td><a href="https://cwe.mitre.org/data/definitions/122.html">CWE-122</a></td></tr><tr><td class="prog"><a href="spatial.html#p02">02 · Stack buffer overflow</a></td><td>spatial: buffer overflow</td><td><a href="spatial.html">Chapter 1</a></td><td><a href="https://cwe.mitre.org/data/definitions/121.html">CWE-121</a></td></tr><tr><td class="prog"><a href="spatial.html#p03">03 · Off-by-one error</a></td><td>spatial: buffer overflow</td><td><a href="spatial.html">Chapter 1</a></td><td><a href="https://cwe.mitre.org/data/definitions/193.html">CWE-193</a></td></tr><tr><td class="prog"><a href="non-linear.html#p04">04 · Non-adjacent overflow into another heap object</a></td><td>spatial: non-adjacent overflow</td><td><a href="non-linear.html">Chapter 2</a></td><td><a href="https://cwe.mitre.org/data/definitions/787.html">CWE-787</a></td></tr><tr><td class="prog"><a href="temporal.html#p05">05 · Use after free</a></td><td>temporal: use after free</td><td><a href="temporal.html">Chapter 3</a></td><td><a href="https://cwe.mitre.org/data/definitions/416.html">CWE-416</a></td></tr><tr><td class="prog"><a href="temporal.html#p06">06 · Double free</a></td><td>temporal: double free</td><td><a href="temporal.html">Chapter 3</a></td><td><a href="https://cwe.mitre.org/data/definitions/415.html">CWE-415</a></td></tr><tr><td class="prog"><a href="temporal.html#p07">07 · Use after return</a></td><td>temporal: use after return</td><td><a href="temporal.html">Chapter 3</a></td><td><a href="https://cwe.mitre.org/data/definitions/825.html">CWE-825</a></td></tr><tr><td class="prog"><a href="non-linear.html#p08">08 · Intra-object overflow</a></td><td>spatial: inside one object</td><td><a href="non-linear.html">Chapter 2</a></td><td>—</td></tr><tr><td class="prog"><a href="integrity.html#p09">09 · A pointer rebuilt from an integer (legal C)</a></td><td>pointer integrity</td><td><a href="integrity.html">Chapter 4</a></td><td>—</td></tr><tr><td class="prog"><a href="non-linear.html#p10">10 · Non-adjacent overflow into another local array</a></td><td>spatial: non-adjacent overflow</td><td><a href="non-linear.html">Chapter 2</a></td><td><a href="https://cwe.mitre.org/data/definitions/787.html">CWE-787</a></td></tr></table></div>
 
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="index.html"><small>Previous</small>Memory Safety with Hardware Capabilities</a><a class="next" href="spatial.html"><small>Next</small>Spatial safety I: buffer overflows</a></nav>
 </div></main>
@@ -417,10 +429,11 @@ prediction, and what Capstone recorded.</p>
 On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
 <code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, its <code>EDU_EXIT:&lt;program&gt;:N</code>
 lines are shown as <code>exit status N</code> and its <code>EDU_BEGIN</code> lines are left out, and ASan reports are
-shortened, with process ids and local paths replaced. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
+shortened, with process ids and local paths replaced. Excerpts of a record file, shown with its line numbers, keep
+their lines as recorded. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
 Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code: MIT
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">licence</a>).</p>
-<p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/">Compiling neural networks</a> · <a href="https://apaznikov.github.io/#teaching">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p>
+<p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/">Compiling neural networks</a> · <a href="https://apaznikov.github.io/teaching/">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p>
 </div></footer>
 <div class="tip" hidden role="tooltip"></div>
 <script src="data.js"></script>

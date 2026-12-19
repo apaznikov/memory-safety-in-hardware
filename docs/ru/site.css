@@ -401,7 +401,7 @@ input[type="range"] { width: 100%; accent-color: var(--cap); }
 .mem-svg .cell.other { fill: var(--panel-2); }
 .mem-svg .cell.corrupt { fill: var(--refuse-soft); stroke: var(--refuse); }
 .mem-svg .cell-txt { font: 600 12px "JetBrains Mono", monospace; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
-.mem-svg .addr { font: 400 10.5px "JetBrains Mono", monospace; fill: var(--muted); }
+.mem-svg .addr { font: 400 11px "JetBrains Mono", monospace; fill: var(--muted); }
 .mem-svg .lbl { font: 600 11.5px "IBM Plex Sans", sans-serif; fill: var(--ink-2); }
 .mem-svg .bracket { fill: none; stroke: var(--cap); stroke-width: 2.5; }
 .mem-svg .bracket-fill { fill: var(--cap-soft); }
@@ -448,7 +448,7 @@ input[type="range"] { width: 100%; accent-color: var(--cap); }
 .mc-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .mc-lbl { font: 600 .82rem/1.2 "JetBrains Mono", monospace; color: var(--muted); }
 .mc-pick { font: 500 .92rem/1.2 "IBM Plex Sans", sans-serif; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); max-width: 100%; min-width: 0; }
-.mc-check { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--ink-2); cursor: pointer; }
+.mc-check { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: .88rem; color: var(--ink-2); cursor: pointer; }
 .mc-check input { width: 18px; height: 18px; accent-color: var(--cap); flex: none; }
 .mc-note { margin: 10px 0 0; font-size: .86rem; color: var(--warn); }
 .mc-editor { margin-top: 12px; }
@@ -563,12 +563,15 @@ input[type="range"] { width: 100%; accent-color: var(--cap); }
 
 /* ---------- decoder ---------- */
 .fl { font: 400 .86rem/1.9 "JetBrains Mono", monospace; word-break: break-all; padding: 12px 14px; border-radius: 12px; background: var(--code-bg); border: 1px solid var(--line-2); }
-.fl button { font: inherit; color: var(--ink); background: transparent; border: 0; border-bottom: 2px solid var(--cap); padding: 0 1px; cursor: pointer; border-radius: 2px; }
-.fl button:hover, .fl button[aria-pressed="true"] { background: var(--cap-soft); }
-.fl button.k-cause { border-bottom-color: var(--refuse); }
-.fl button.k-pc { border-bottom-color: var(--access); }
-.fl button.same { border-bottom: 3px solid var(--ok); }
-.fl button.same::after { content: " ="; content: " =" / ""; color: var(--ok); font-weight: 700; }
+/* a field is marked under its text, and its background is clipped to the text: on a phone the button is padded to 44px,
+   and a border or a background on the padded box crossed the next line out */
+.fl button { font: inherit; color: var(--ink); background: transparent; background-clip: content-box; border: 0; padding: 0 1px; cursor: pointer; border-radius: 2px;
+  text-decoration: underline 2px var(--cap); text-underline-offset: 3px; }
+.fl button:hover, .fl button[aria-pressed="true"] { background-color: var(--cap-soft); }
+.fl button.k-cause { text-decoration-color: var(--refuse); }
+.fl button.k-pc { text-decoration-color: var(--access); }
+.fl button.same { text-decoration-color: var(--ok); background-color: var(--ok-soft); }
+.fl button.same::after { content: " \2713"; content: " \2713" / ""; color: var(--ok); font-weight: 700; }
 .explain { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); min-height: 4em; }
 .explain .math { font: 400 .84rem/1.7 "JetBrains Mono", monospace; color: var(--ink-2); }
 .explain .math-row { display: flex; flex-wrap: wrap; column-gap: 1em; }
@@ -723,7 +726,7 @@ h3 .tag { vertical-align: .2em; margin-left: .4em; }
 .sheet-svg .sheet-tb { fill: var(--panel-2); stroke: var(--line); }
 .sheet-svg .sheet-tb-line { stroke: var(--line); }
 .sheet-svg .sheet-tb-t { font: 700 11px "JetBrains Mono", monospace; fill: var(--ink-2); letter-spacing: .06em; }
-.sheet-svg .sheet-tb-s { font: 400 10.5px "JetBrains Mono", monospace; fill: var(--muted); letter-spacing: .06em; }
+.sheet-svg .sheet-tb-s { font: 400 11px "JetBrains Mono", monospace; fill: var(--muted); letter-spacing: .06em; }
 .sheet-svg .dim { stroke: var(--cap); stroke-width: 1.6; fill: none; }
 .sheet-svg .dim-arrow { fill: var(--cap); }
 .sheet-svg .dim.revoked { stroke: var(--revoked); stroke-dasharray: 6 4; } .sheet-svg .dim-arrow.revoked { fill: var(--revoked); }
@@ -750,6 +753,12 @@ h3 .tag { vertical-align: .2em; margin-left: .4em; }
 
 /* figures pan sideways on phones instead of shrinking their text */
 @media (max-width: 700px) { .fig { overflow-x: auto; padding: 12px; } .fig svg { min-width: 760px; } }
+/* on a phone a figure pans instead of shrinking: wide enough that its smallest text (12 units) stays at 11px or more */
+@media (max-width: 700px) {
+  .fig svg[viewBox^="0 0 1080 "]:not(.fig-2row):not(.fig-narrow-only) { min-width: 990px; }
+  .fig svg[viewBox^="0 0 860 "]:not(.fig-2row):not(.fig-narrow-only) { min-width: 790px; }
+  .fig svg[viewBox^="0 0 560 "]:not(.fig-2row):not(.fig-narrow-only) { min-width: 515px; }
+}
 
 .quiz .opt[aria-disabled="true"] { cursor: default; }
 .quiz .reveal:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -760,6 +769,9 @@ h3 .tag { vertical-align: .2em; margin-left: .4em; }
   .w { break-inside: avoid; }
   body.print-handout main .page > * { display: none !important; }
   body.print-handout main .page > #handout-box { display: block !important; margin: 0; box-shadow: none; }
+  /* the handout sits in a fold (it states outcomes): printing it alone shows the fold and only the handout in it */
+  body.print-handout main .page > details.handout-fold { display: block !important; border: 0; padding: 0; margin: 0; }
+  body.print-handout main .page > details.handout-fold > :not(#handout-box) { display: none !important; }
   /* the answer key in the quizzes prints with the page; a student's handout never shows it */
   .js .quiz.is-live .fallback { display: block; }
   .quiz .reveal { display: none !important; }
@@ -783,6 +795,7 @@ html { scroll-padding-top: 118px; }
 .big-ratios b { font: 700 2.3rem/1 "IBM Plex Sans", sans-serif; color: var(--sw); letter-spacing: -.02em; }
 .big-ratios span { font-size: .85rem; color: var(--muted); }
 .chart { overflow-x: auto; } .chart svg { min-width: 560px; }
+.chart.chart-fit svg { min-width: 0; width: auto; max-width: none; }   /* drawn at the box's width, 1:1 (charts.js) */
 .insbar { display: flex; gap: 2px; flex-wrap: wrap; margin: 6px 0 4px; }
 .insbar i { width: 12px; height: 22px; border-radius: 3px; background: var(--panel-2); border: 1px solid var(--line); }
 .insbar i.mem { background: var(--access-soft); border-color: var(--access); }
@@ -937,9 +950,9 @@ h2 .pnum, h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var
 .sc-nval { font: 700 1.5rem/1 "JetBrains Mono", monospace; color: var(--access); min-width: 2.2ch; text-align: right; }
 .sc-slider { display: flex; align-items: center; gap: 8px; }
 .sc-slider input[type="range"] { flex: 1; min-width: 0; accent-color: var(--access); }
-.sc-pm { min-width: 40px; justify-content: center; font-size: 1.05rem; }
+.sc-pm { min-width: 44px; justify-content: center; font-size: 1.05rem; }
 .sc-ticks { display: flex; flex-wrap: wrap; gap: 6px; }
-.sc-tick { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink-2); font: 600 .78rem/1.4 "JetBrains Mono", monospace; cursor: pointer; }
+.sc-tick { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; gap: 5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink-2); font: 600 .78rem/1.4 "JetBrains Mono", monospace; cursor: pointer; }
 .sc-tick:hover { border-color: var(--cap); }
 .sc-tick[aria-pressed="true"] { border-color: var(--access); color: var(--access); background: var(--access-soft); }
 .sc-tick .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
@@ -1079,10 +1092,11 @@ h2 .pnum, h3 .pnum, .capcard .nm { color: color-mix(in srgb, var(--cap) 82%, var
 /* long words in a chapter title (RU «Пространственная», «непоследовательные») and a bare URL wrap instead of widening
    the page (WCAG 1.4.10 at 320 px) */
 h1 { overflow-wrap: break-word; }
-html[lang="ru"] h1 { hyphens: auto; }   /* the long Russian words; English titles never hyphenate */
+html[lang="ru"] h1 { hyphens: manual; overflow-wrap: break-word; }   /* no hyphen inside a title word (it read as «па-мяти»); a word wider than the screen still wraps */
 @media (max-width: 360px) { h1 { font-size: 1.75rem; } }
 #handout-box li, #handout-box p, .legend > span, .w-foot { overflow-wrap: anywhere; }
-.matrix td .tag, .matrix .guess { overflow-wrap: anywhere; }
+/* an outcome chip wraps between words and breaks a word only when the word alone is wider than its cell («не остано|влена» was split) */
+.matrix td .tag, .matrix .guess { overflow-wrap: break-word; hyphens: manual; }
 /* the matrix as cards at 320 px: the machine name above its outcome, never under it */
 @media (max-width: 360px) {
   .matrix:not(.predict) td[data-col] { grid-template-columns: minmax(0, 1fr) auto; }
@@ -1107,7 +1121,7 @@ html[lang="ru"] h1 { hyphens: auto; }   /* the long Russian words; English title
 .fig svg.fig-narrow-only { display: none; }
 @media (max-width: 480px) {
   .fig svg.fig-wide-only { display: none; }
-  .fig svg.fig-narrow-only { display: block; min-width: 0; max-width: 420px; margin: 0 auto; }
+  .fig svg.fig-narrow-only { display: block; min-width: 275px; max-width: 420px; margin: 0 auto; }   /* 12-unit text stays at 11px or more */
 }
 @media (max-width: 700px) { .fig svg.fig-2row { min-width: 520px; } }
 /* touch: every control at least 44 px tall (24 px for a checkbox, whose label is the target) */
@@ -1152,3 +1166,20 @@ html:not(.js) .quiz .opt, html:not(.js) .hid-cmt { display: none !important; }
 @media (max-width: 600px) { .g-table .g-lbl { display: inline; font: 600 .8rem/1.4 "IBM Plex Sans", sans-serif; color: var(--ink); } }
 /* the contents strip: a thin scrollbar where there is a mouse, so the chips past the fade can be reached */
 @media (pointer: fine) { .toc ol { scrollbar-width: thin; } .toc ol::-webkit-scrollbar { display: block; height: 6px; } .toc ol::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; } }
+
+/* a chapter's prediction row after Check: each scored cell says whether it matched the record */
+.pgroup.pmatch { box-shadow: 0 0 0 2px var(--ok); border-radius: 8px; }
+.pgroup.pmiss { box-shadow: 0 0 0 2px var(--refuse); border-radius: 8px; }
+.pmark { display: block; margin-top: 4px; font-size: .8rem; font-weight: 600; }
+.pmark.hit { color: var(--ok); } .pmark.miss { color: var(--refuse); }
+.pred-record { margin: 8px 0 0; font-size: .9rem; }
+
+code.nw { white-space: nowrap; }
+
+/* a strip scaled to fit on a desktop (core.js fitBox) draws its text larger by the same factor, so it renders at its set size */
+.mem-svg.fits .addr, .mem-svg.fits .svg-stamp .st-word { font-size: calc(11px * var(--up, 1)) !important; }
+.mem-svg.fits .lbl, .mem-svg.fits .cap-lbl { font-size: calc(11.5px * var(--up, 1)) !important; }
+.mem-svg.fits .cell-txt { font-size: calc(12px * var(--up, 1)) !important; }
+
+/* on a phone a long section name wraps inside its chip, so a focused chip fits the strip whole */
+@media (max-width: 760px) { .toc li a { white-space: normal; max-width: calc(100vw - 96px); } }

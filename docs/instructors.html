@@ -8,9 +8,10 @@
 <meta property="og:title" content="For instructors · Memory Safety with Hardware Capabilities">
 <meta property="og:description" content="Learning objectives, lesson plans, an answer key and a printable handout.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
-<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/instructors.html">
-<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/instructors.html">
-<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/instructors.html">
+<link rel="alternate" hreflang="en" href="https://edu.kisp-lab.org/memory-safety-in-hardware/instructors.html">
+<link rel="alternate" hreflang="ru" href="https://edu.kisp-lab.org/memory-safety-in-hardware/ru/instructors.html">
+<link rel="alternate" hreflang="x-default" href="https://edu.kisp-lab.org/memory-safety-in-hardware/instructors.html">
+<link rel="canonical" href="https://edu.kisp-lab.org/memory-safety-in-hardware/instructors.html">
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
@@ -29,40 +30,65 @@
 <nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol><li class="l2"><a href="#learning-objectives">Learning objectives</a></li><li class="l2"><a href="#plans">Lesson plans</a></li><li class="l2"><a href="#classroom">In the classroom</a></li><li class="l2"><a href="#answers">Answer key</a></li><li class="l2"><a href="#expected">What students will see</a></li><li class="l2"><a href="#pitfalls">Common pitfalls</a></li><li class="l2"><a href="#numbers">Old program numbers</a></li><li class="l2"><a href="#questions">Questions students ask</a></li><li class="l2"><a href="#environment">Running the programs yourself</a></li><li class="l2"><a href="#handout">One-page handout</a></li><li class="l2"><a href="#about">About this material</a></li></ol></details></nav><header class="chapter-head">
 <span class="kicker">For instructors</span>
 <h1 id="page-title" tabindex="-1">Teaching with this tutorial</h1>
-<p class="lede">Objectives, two lesson plans, what students will see, the common pitfalls, and a one-page handout you
+<p class="lede">Objectives, four lesson plans, what students will see, the common pitfalls, and a one-page handout you
 can print from this page.</p>
 </header>
 
 <section class="objectives">
 <h2 id="learning-objectives">Learning objectives</h2>
-<p>The objectives are the seven numbered on the <a href="index.html">start page</a>; the plans below refer to them
-by number.</p>
+<p>The same eight objectives are on the <a href="index.html">start page</a>; the plans below refer to them by number.</p>
+<ol>
+<li>tell spatial, temporal and pointer-integrity errors apart, and name the Capstone check that covers each: the
+<a class="gl" href="glossary.html#bounds">bounds</a>, the <a class="gl" href="glossary.html#lifetime">lifetime</a> or the <a class="gl" href="glossary.html#tag">tag</a>;</li>
+<li>read a <a class="gl" href="glossary.html#capability">capability</a>: its address, its bounds, and whether the lifetime of its object has ended;</li>
+<li>say where a pointer's bounds come from: the <a class="gl" href="glossary.html#allocator">allocator</a> for <a class="gl" href="glossary.html#heap">heap</a> objects, the compiler for stack buffers;</li>
+<li>turn a hardware <a class="gl" href="glossary.html#fault-line">fault line</a> into the instruction and the function that caused it;</li>
+<li>predict, for a small new program, what Capstone, <a class="gl" href="glossary.html#asan">AddressSanitizer</a> and an ordinary machine will do, and name the
+check that decides each;</li>
+<li>write a program with a memory error that Capstone, as built here, does not catch, and explain why;</li>
+<li>check that a "stopped" or "not stopped" result is real, by showing that the program reached the bug, the compiler
+kept it, and the known-good <a class="gl" href="glossary.html#control">control program</a> behaved as expected;</li>
+<li>fix each of these errors so that the program keeps its purpose, and say which fixes a clean ASan run can confirm
+and which it cannot.</li>
+</ol>
 </section>
 
 <h2 id="plans">Lesson plans</h2>
 <div class="table-scroll"><table class="plan">
 <tr><th>Plan</th><th>Segment</th><th>Time</th><th>Objectives</th></tr>
 <tr><td rowspan="7">One 50-minute class</td><td>Before class: read Chapter 0 and each program's x86-64 run in Chapters 1 to 4. Predict only the
-x86-64 cell of each row: predicting ASan and Capstone opens the answers, which the class is for</td><td>reading</td><td>5</td></tr>
-<tr><td>The <a href="index.html">start page</a>'s sheet, one pointer and four accesses, revealed together: <a class="gl" href="glossary.html#bounds">bounds</a>, <a class="gl" href="glossary.html#lifetime">lifetime</a> and
-<a class="gl" href="glossary.html#tag">tag</a>, one check each</td><td>3 min</td><td>1, 2</td></tr>
+x86-64 cell of each row, a warm-up that is not scored: predicting ASan and Capstone opens the answers, which the class is for</td><td>reading</td><td></td></tr>
+<tr><td>The <a href="index.html">start page</a>'s drawing, one pointer and four accesses, three of them refused, one by each
+check: bounds, lifetime and tag</td><td>3 min</td><td>1, 2</td></tr>
 <tr><td>Chapters 0 and 1: <a href="intro.html#capability">A pointer is a capability</a>, <a href="spatial.html#heap-bounds">Heap: malloc</a>
-for 01, <a href="spatial.html#stack-bounds">Stack: shrink</a> for 02; the replay of 01, and its <a class="gl" href="glossary.html#fault-line">fault line</a> decoded together
+for 01, <a href="spatial.html#stack-bounds">Stack: shrink</a> for 02 (after predicting 02); the replay of 01, and its fault line decoded together
 (<a href="spatial.html#decode">Reading a fault line</a>)</td><td>15 min</td><td>2, 3, 4</td></tr>
 <tr><td>Chapters 2 and 3: the replays of 04 and 05, the timeline under <a href="temporal.html#lifetimes">Lifetimes: what free does</a>;
-one limit, 08 (Chapter 2) or 07 (Chapter 3), discussed</td><td>20 min</td><td>1, 2, 6</td></tr>
+one limit discussed (see the key)</td><td>15 min</td><td>1, 2, 6</td></tr>
 <tr><td>Chapter 5: the bounds explorer under <a href="compared.html#asan-04">Program 04: an index that jumps</a>;
-<a href="compared.html#matrix">The ten programs, four machines</a>, which scores the grid</td><td>10 min</td><td>5</td></tr>
-<tr><td>Slack for questions</td><td>2 min</td><td></td></tr>
-<tr><td>Homework: <a href="labs.html#lab1">the capability machine</a>, Tasks 1 to 4; Exercises 1, 4 and 5</td><td>at home</td><td>5, 6, 7</td></tr>
-<tr><td rowspan="7">Two 50-minute classes</td><td>Before Class 1: read Chapter 0</td><td>reading</td><td></td></tr>
+<a href="compared.html#matrix">The ten programs, four machines</a>, which scores the grid. Chapter 5's results open
+once each program is checked in the grid at its top, so fill the remaining rows in together first, or press Show anyway</td><td>15 min</td><td>5</td></tr>
+<tr><td>Spare time for questions; hand out the one-page handout at the end</td><td>2 min</td><td></td></tr>
+<tr><td>Homework: <a href="labs.html#lab1">the capability machine</a>, Tasks 1 to 4; <a href="spatial.html#ex1">Exercise 1</a>, <a href="integrity.html#ex4">Exercise 4</a> and <a href="compared.html#ex5">Exercise 5</a></td><td>at home</td><td>5, 6, 7</td></tr>
+<tr><td rowspan="8">Two 50-minute classes</td><td>Before Class 1: read Chapter 0</td><td>reading</td><td></td></tr>
 <tr><td>Class 1: Chapter 1, programs <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Heap buffer overflow">01</a> to 03 on x86-64 with their predictions, bounds and <code>shrink</code>, and 01's fault line decoded</td><td>25 min</td><td>2, 3, 4, 5</td></tr>
 <tr><td>Class 1: Chapter 2, programs <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Non-adjacent overflow into another heap object">04</a>, <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Non-adjacent overflow into another local array">10</a> and <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Intra-object overflow">08</a> with their predictions and Capstone records</td><td>25 min</td><td>1, 5, 6</td></tr>
+<tr><td>Before Class 2: read Chapters 3 and 4 (predict only the x86-64 cell; the ASan and Capstone cells are for class)</td><td>reading</td><td></td></tr>
 <tr><td>Class 2: Chapter 3, programs <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a> to 07 with their predictions, and <a class="gl" href="glossary.html#revoke">revocation</a></td><td>15 min</td><td>1, 2, 6</td></tr>
-<tr><td>Class 2: Chapter 4 (09), then Chapter 5</td><td>25 min</td><td>1, 5, 6</td></tr>
-<tr><td>Class 2: Exercise 5 in pairs</td><td>10 min</td><td>7</td></tr>
-<tr><td>Homework: <a href="labs.html#lab1">the capability machine</a>, Tasks 1 to 4; Exercises 1, 2 and 4</td><td>at home</td><td>1, 4, 5, 6</td></tr>
+<tr><td>Class 2: Chapter 4 (09), then Chapter 5</td><td>20 min</td><td>1, 5, 6</td></tr>
+<tr><td>Class 2: <a href="compared.html#ex5">Exercise 5</a> in pairs; hand out the one-page handout at the end</td><td>15 min</td><td>7</td></tr>
+<tr><td>Homework: <a href="labs.html#lab1">the capability machine</a>, Tasks 1 to 4; <a href="spatial.html#ex1">Exercise 1</a>, <a href="non-linear.html#ex2">Exercise 2</a> and <a href="integrity.html#ex4">Exercise 4</a></td><td>at home</td><td>1, 4, 5, 6</td></tr>
+<tr><td rowspan="3">One 90-minute class</td><td>Before class: read Chapter 0</td><td>reading</td><td></td></tr>
+<tr><td>Class 1 and Class 2 of the two-class plan back to back, without <a href="compared.html#ex5">Exercise 5</a>; hand out the one-page handout at the end</td><td>85 min</td><td>1 to 6</td></tr>
+<tr><td>Homework: <a href="labs.html#lab1">the capability machine</a>, Tasks 1 to 4; <a href="spatial.html#ex1">Exercise 1</a>, <a href="non-linear.html#ex2">Exercise 2</a>, <a href="integrity.html#ex4">Exercise 4</a> and <a href="compared.html#ex5">Exercise 5</a></td><td>at home</td><td>1, 4, 5, 6, 7</td></tr>
+<tr><td rowspan="6">Three sessions: two 50-minute classes and one 90-minute lab</td><td>Before Class 1: read Chapters 0 and 1 (predict only the x86-64 cell; the ASan and Capstone cells are for class)</td><td>reading</td><td></td></tr>
+<tr><td>Class 1: Chapters 1 and 2, with the predictions polled</td><td>50 min</td><td>1, 2, 3, 4, 5</td></tr>
+<tr><td>Before Class 2: read Chapters 3 and 4 (predict only the x86-64 cell; the ASan and Capstone cells are for class)</td><td>reading</td><td></td></tr>
+<tr><td>Class 2: Chapters 3 to 5</td><td>50 min</td><td>1, 2, 5, 6</td></tr>
+<tr><td>Lab, supervised: hand out the one-page handout at the start (its register table and pc-to-function rule serve Exercise 2); <a href="labs.html#lab1">the capability machine</a>, Tasks 1 to 4; <a href="labs.html#lab2">Lab 2</a>; <a href="non-linear.html#ex2">Exercise 2</a>'s Chapter 2 part with the decoder (its continuations in Chapters 3 and 4 go home)</td><td>90 min</td><td>4, 5, 6</td></tr>
+<tr><td>Homework to hand in: <a href="temporal.html#ex3">Exercise 3</a> and <a href="integrity.html#ex4">Exercise 4</a>, graded with the exercise rubrics below; <a href="compared.html#ex5">Exercise 5</a></td><td>at home</td><td>6, 7, 8</td></tr>
 </table></div>
+<p>Objective 8, fixing the bugs, is reached only by the three-session plan, through Exercise 3.</p>
 <p>Times are for class. Chapter 0 and the x86-64 parts of Chapters 1 to 4 are long, with a listing for every program and
 several questions, so for the one-class plan students need half an hour or more to read them before class. Students install nothing, because every
 output is recorded and every widget runs in the browser.</p>
@@ -72,21 +98,30 @@ the convention that exit status 139 means "killed by signal 11, SIGSEGV". Assemb
 
 <h2 id="classroom">In the classroom</h2>
 <ul>
-<li><b>What a prediction opens.</b> Once ASan and Capstone are predicted for a program, its covered sections open, and
+<li><b>What a prediction opens.</b> Once a program's prediction is checked, its covered sections open, and
 they stay open in that browser. Students who predicted everything before class have seen the answers; ask them to
 predict only the x86-64 cells at home, or treat the class as a discussion of answers already seen.</li>
 <li><b>Presenting.</b> The browser keeps predictions and every "Show anyway" between visits. Present from a private
-window, which starts with nothing predicted and nothing shown. When projecting, zoom the browser to about 150%; the
+window, which starts with nothing predicted and nothing shown. Chapter 5's recorded results stay covered until each
+program is checked in the grid at the top of that page, or until "Show anyway" is pressed there. When projecting, zoom the browser to about 150%; the
 pages reflow to fit.</li>
-<li><b>Polls.</b> Every PREDICT question below has four or fewer answers and explains its answer once answered, so
-each works as a show of hands or a clicker question. The link opens the question on its page.</li>
+<li><b>Polls.</b> Every PREDICT and QUESTION item below has four or fewer answers and explains its answer once answered, so
+each works as a show of hands or a clicker question. Several sit in a section that opens after a program's prediction
+is checked; the key's last column names that program, and the link stops at the section's cover. Check the prediction
+with the class first, or press Show anyway. The Chapter 5 question checks recall: its section opens only after 01, 04
+and 10 are checked.</li>
 </ul>
-<div class="table-scroll"><table class="quizzes"><tr><th>Where</th><th>Question</th><th>Answer</th></tr><tr><td><a href="intro.html#quiz-q-intro-kind">Chapter 0</a></td><td>Here <code>realloc</code> succeeds but cannot grow the 16-byte block where it is. It copies the contents to a new 64-byte block, releases the old block and returns the new one's address. Which kind of error is the last line?</td><td>B</td></tr><tr><td><a href="spatial.html#quiz-q01-x86">Chapter 1</a></td><td>On x86-64, built as described in Chapter 0 with no sanitizer, what happens when the loop writes the byte at index 16?</td><td>C</td></tr><tr><td><a href="spatial.html#quiz-q-uth-check">Chapter 1</a></td><td>Program <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Heap buffer overflow">01</a> writes buf[16]. Where in the compiled program is the bounds check for that store?</td><td>B</td></tr><tr><td><a href="spatial.html#quiz-q02-x86">Chapter 1</a></td><td>On x86-64, built as described in Chapter 0 (clang -O2, no <a class="gl" href="glossary.html#stack-protector">stack protector</a>, no _FORTIFY_SOURCE), what checks the copy of 24 bytes into buf?</td><td>A</td></tr><tr><td><a href="spatial.html#quiz-q-uth-shrink">Chapter 1</a></td><td>Which instruction gives <code>local</code>'s <a class="gl" href="glossary.html#capability">capability</a> its bounds, and which register holds that capability when <code>stc</code> stores it into <code>saved</code>?</td><td>D</td></tr><tr><td><a href="spatial.html#quiz-q-ex3-bounds">Chapter 1</a></td><td>The fault line gives <code>cause=28</code>, the bounds check, and <code>address=0x3ff7fdb050</code>; <a class="gl" href="glossary.html#qemu">QEMU</a>'s line gives <code>cursor&nbsp;=&nbsp;3ff7fdb040</code>, <code>imm&nbsp;=&nbsp;16</code>, <code>size&nbsp;=&nbsp;1</code> and <code>bounds&nbsp;=&nbsp;(3ff7fdb040, 3ff7fdb050)</code>. What in these numbers shows that the load is out of bounds?</td><td>C</td></tr><tr><td><a href="spatial.html#quiz-q-ex3-kept">Chapter 1</a></td><td>The plain x86-64 build printed <code>c=0</code> and exited normally. Which record shows that this build read <code>p[16]</code>, and that the compiler did not leave the read out?</td><td>B</td></tr><tr><td><a href="non-linear.html#quiz-q08-x86">Chapter 2</a></td><td>On x86-64, built as described in Chapter 0 (no _FORTIFY_SOURCE), what does the program print as is_admin after the copy?</td><td>A</td></tr><tr><td><a href="non-linear.html#quiz-q-lim-07">Chapter 2</a></td><td>Could the compiler have given u->name its own, narrower capability before passing it to strcpy?</td><td>B</td></tr><tr><td><a href="temporal.html#quiz-q05-x86">Chapter 3</a></td><td>On x86-64, built as described in Chapter 0, what is bob's balance when the program prints it?</td><td>C</td></tr><tr><td><a href="temporal.html#quiz-q-uth-stale">Chapter 3</a></td><td>In program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a>, the stale write goes to address 0x3ff7fdb040 + 16. Is that address inside the stale pointer's bounds?</td><td>B</td></tr><tr><td><a href="temporal.html#quiz-q06-x86">Chapter 3</a></td><td>On x86-64, built as described in Chapter 0, what happens at the second free?</td><td>B</td></tr><tr><td><a href="integrity.html#quiz-q-hw-cause">Chapter 4</a></td><td>Programs <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Heap buffer overflow">01</a>, <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Stack buffer overflow">02</a>, <a class="prog-ref" href="spatial.html#p03" title="03-off-by-one · Off-by-one error">03</a>, <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Non-adjacent overflow into another heap object">04</a> and <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Non-adjacent overflow into another local array">10</a> end with cause 28, programs <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a> and <a class="prog-ref" href="temporal.html#p06" title="06-double-free · Double free">06</a> with cause 25, and program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a> (above) with cause 24. What decides the cause?</td><td>B</td></tr><tr><td><a href="compared.html#quiz-q-asan-store">Chapter 5</a></td><td>With ASan's default options, which of these stores would ASan report?</td><td>A</td></tr></table></div>
+<details class="answers"><summary>Poll answer key (opens answers)</summary>
+<div class="table-scroll"><table class="quizzes"><tr><th>Where</th><th>Question</th><th>Answer</th><th>Opens after</th></tr><tr><td><a href="intro.html#quiz-q-intro-kind">Chapter 0</a></td><td>Here <code>realloc</code> succeeds but cannot grow the 16-byte block where it is. It copies the contents to a new 64-byte block, releases the old block and returns the new one's address. Which kind of error is the last line?</td><td>B</td><td>—</td></tr><tr><td><a href="spatial.html#quiz-q01-x86">Chapter 1</a></td><td>On x86-64, built as described in Chapter 0 with no sanitizer, what happens when the loop writes the byte at index 16?</td><td>C</td><td>—</td></tr><tr><td><a href="spatial.html#quiz-q-uth-check">Chapter 1</a></td><td>Before the loop, <code>cincoffset a0, s1, s2</code> makes a capability whose cursor is buf + 17, past buf's end. In the loop, <code>cincoffsetimm</code> moves a2 to buf + 16 just before the 17th store. Which of these did Capstone refuse?</td><td>C</td><td>01</td></tr><tr><td><a href="spatial.html#quiz-q02-x86">Chapter 1</a></td><td>On x86-64, built as described in Chapter 0 (clang -O2, no <a class="gl" href="glossary.html#stack-protector">stack protector</a>, no _FORTIFY_SOURCE), what checks the copy of 24 bytes into buf?</td><td>A</td><td>—</td></tr><tr><td><a href="spatial.html#quiz-q-uth-shrink">Chapter 1</a></td><td>Which instruction gives <code>local</code>'s capability its bounds, and which register holds that capability when <code>stc</code> stores it into <code>saved</code>?</td><td>D</td><td>02</td></tr><tr><td><a href="spatial.html#quiz-q-ex3-bounds">Chapter 1</a></td><td>The fault line gives <code>cause=28</code>, the bounds check, and <code>address=0x3ff7fdb050</code>; <a class="gl" href="glossary.html#qemu">QEMU</a>'s line gives <code>cursor&nbsp;=&nbsp;3ff7fdb040</code>, <code>imm&nbsp;=&nbsp;16</code>, <code>size&nbsp;=&nbsp;1</code> and <code>bounds&nbsp;=&nbsp;(3ff7fdb040, 3ff7fdb050)</code>. What in these numbers shows that the load is out of bounds?</td><td>C</td><td>01</td></tr><tr><td><a href="spatial.html#quiz-q-ex3-kept">Chapter 1</a></td><td>The plain x86-64 build printed <code>c=0</code> and exited normally. Which record shows that this build read <code>p[16]</code>, and that the compiler did not leave the read out?</td><td>B</td><td>01</td></tr><tr><td><a href="non-linear.html#quiz-q08-x86">Chapter 2</a></td><td>On x86-64, built as described in Chapter 0 (no _FORTIFY_SOURCE), what does the program print as is_admin after the copy?</td><td>A</td><td>—</td></tr><tr><td><a href="non-linear.html#quiz-q-lim-07">Chapter 2</a></td><td>Which statement about giving u->name its own bounds before the call to strcpy is right?</td><td>B</td><td>08</td></tr><tr><td><a href="temporal.html#quiz-q05-x86">Chapter 3</a></td><td>On x86-64, built as described in Chapter 0, what is bob's balance when the program prints it?</td><td>C</td><td>—</td></tr><tr><td><a href="temporal.html#quiz-q-uth-stale">Chapter 3</a></td><td>QEMU gives the stale pointer's bounds as (0x3ff7fdb040, 0x3ff7fdb058), the 24-byte account. The stale write goes to 0x3ff7fdb040 + 16. Where is that address?</td><td>B</td><td>05</td></tr><tr><td><a href="temporal.html#quiz-q06-x86">Chapter 3</a></td><td>On x86-64, built as described in Chapter 0, what happens at the second free?</td><td>B</td><td>—</td></tr><tr><td><a href="integrity.html#quiz-q-hw-cause">Chapter 4</a></td><td><code>char *p = malloc(16); uintptr_t n = (uintptr_t)p; free(p); char *q = (char *)n; q[0] = 'X';</code> This program contains a use after free. In the capability machine (Lab 1), which check refuses the store?</td><td>B</td><td>09</td></tr><tr><td><a href="compared.html#quiz-q-asan-store">Chapter 5</a></td><td>With ASan's default options, which of these stores would ASan report?</td><td>A</td><td>01, 04, 10</td></tr></table></div>
+</details>
 
 <h2 id="answers">Answer key</h2>
+<details class="answers"><summary>Exercise rubrics (opens answers)</summary>
 <p>Each quiz question explains its answer once a student answers it. Every checkpoint, the "Think it through" boxes in
-Chapters 2 and 5, Exercises 1, 2, 4 and 5, the Exercise 3 checkpoint and the capability machine's four tasks have a
-collapsed answer on the page. The notes below add what to accept in the open exercises.</p>
+Chapters 2 and 5, Exercises 1, 2, 4 and 5, the Exercise 3 checkpoint, the capability machine's four tasks and Lab 2's
+questions have a collapsed answer on the page, so for graded work collect what no fold supplies: Exercise 1's prediction
+and rule written before the records are opened, Exercise 2's arithmetic for 05, 06 and 09, and an Exercise 4 program
+that differs from the worked answer. The notes below add what to accept in the open exercises.</p>
 <ul>
 <li><b>"Think it through" in Chapters 2 and 5.</b> The collapsed answers under the boxes in
 <a href="non-linear.html#bounds">Chapter 2</a>, after program <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Non-adjacent overflow into another local array">10</a>'s row, and, in Chapter 5, under <a href="compared.html#predict">Your
@@ -98,10 +133,13 @@ base + 16
 A good answer names the rule for each machine and what a run would have to show, including the load in the
 disassembly, since a list of calls cannot show that a read was kept. The two questions under the exercise come after
 the prediction and check its last two steps, reading the bounds from the numbers and finding the load.</li>
+<li><b>Exercise 3.</b> A fix passes if it keeps the program's purpose, prints <code>EDU_OK:&lt;name&gt;-fixed</code> and
+exits with status 0. Ask for one sentence per fix on whether a clean ASan run confirms it; for 08 and 10 the answer is
+no, and for 06 and 08 more than one fix is correct (the exercise's checkpoint).</li>
 <li><b>Exercise 4.</b> Accept any of these, provided the student says which check should fire and why it does not:
 <ul>
-<li>an error inside one object's bounds, as in 08, the worked answer's overflow from one array element into the
-next, an overflow between objects that the program's own <a class="gl" href="glossary.html#allocator">allocator</a> carved out of one <code>malloc</code> block, or a
+<li>an error inside one object's bounds, as in 08; an overflow from one array element into the next, which counts
+only if it differs from the worked answer (another type, field or allocation); an overflow between objects that the program's own allocator carved out of one <code>malloc</code> block, or a
 confusion between two types of the same size that hold no pointers;</li>
 <li>a stale pointer into a stack frame, as in 07;</li>
 <li>a read of a reused block before it is written, which on Capstone returns the previous owner's data only if the
@@ -114,8 +152,10 @@ machine</a> can check only some of these answers: a struct field overflowed (as 
 <code>malloc</code> block as "no memory error the model can see", the same verdict as a correct program, so do not take
 that verdict as a student's answer being wrong.</li>
 </ul>
+</details>
 
 <h2 id="expected">What students will see</h2>
+<details class="answers"><summary>Recorded outcomes of all ten programs (opens answers)</summary>
 <p>Each student's predictions are kept and scored in that student's own browser. The table below shows
 the recorded runs, with this browser's predictions if any were made.</p>
 <div class="w wide" data-widget="matrix" data-arg=""><div class="fallback"><div class="table-scroll"><table class="matrix"><tr><th>Program</th><th>x86-64</th><th>ASan</th><th>Capstone QEMU</th><th>Capstone FPGA</th></tr><tr><td class="prog">01-heap-overflow</td><td><span class="tag missed">not stopped</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag caught">stopped: cause 28</span></td></tr><tr><td class="prog">02-stack-overflow</td><td><span class="tag missed">not stopped</span></td><td><span class="tag caught">reported: stack-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag caught">stopped: cause 28</span></td></tr><tr><td class="prog">03-off-by-one</td><td><span class="tag missed">not stopped: copy=capability</span></td><td><span class="tag caught">reported: heap-buffer-overflow</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag caught">stopped: cause 28</span></td></tr><tr><td class="prog">04-overflow-into-neighbour</td><td><span class="tag missed">not stopped: b is now &quot;Xecret&quot;</span></td><td><span class="tag missed">not stopped: b is now &quot;Xecret&quot;</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag caught">stopped: cause 28</span></td></tr><tr><td class="prog">05-use-after-free</td><td><span class="tag missed">not stopped: bob&#x27;s balance=1000000</span></td><td><span class="tag caught">reported: heap-use-after-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag caught">stopped: cause 25</span></td></tr><tr><td class="prog">06-double-free</td><td><span class="tag caught">aborted by <a class="gl" href="glossary.html#glibc">glibc</a></span></td><td><span class="tag caught">reported: attempting double-free</span></td><td><span class="tag caught">stopped: cause 25</span></td><td><span class="tag caught">stopped: cause 25</span></td></tr><tr><td class="prog">07-use-after-return</td><td><span class="tag missed">not stopped</span></td><td><span class="tag caught">reported: stack-use-after-return</span></td><td><span class="tag missed">not stopped</span></td><td><span class="tag missed">not stopped</span></td></tr><tr><td class="prog">08-intra-object</td><td><span class="tag missed">not stopped: is_admin=33</span></td><td><span class="tag missed">not stopped: is_admin=33</span></td><td><span class="tag missed">not stopped: is_admin=33</span></td><td><span class="tag missed">not stopped: is_admin=33</span></td></tr><tr><td class="prog">09-forged-pointer</td><td><span class="tag plain">runs, as C allows</span></td><td><span class="tag plain">runs, as C allows</span></td><td><span class="tag legal">refused: cause 24</span></td><td><span class="tag legal">refused: cause 24</span></td></tr><tr><td class="prog">10-overflow-between-locals</td><td><span class="tag missed">not stopped: b[0] is now &#x27;X&#x27;</span></td><td><span class="tag missed">not stopped: b[0] is now &#x27;X&#x27;</span></td><td><span class="tag caught">stopped: cause 28</span></td><td><span class="tag caught">stopped: cause 28</span></td></tr></table></div></div></div>
@@ -123,32 +163,35 @@ the recorded runs, with this browser's predictions if any were made.</p>
 9, ASan 9 of 9, QEMU
 9 of 9, FPGA 9 of
 9.</p>
+</details>
 
 <h2 id="pitfalls">Common pitfalls</h2>
+<details class="answers"><summary>Pitfalls (name outcomes)</summary>
 <ul>
-<li>The optimiser can delete the bug. Code whose result is never used can be removed at <code>-O2</code>, along with
+<li>The optimiser can delete the bug. Code whose result is never used can be removed at <code class="nw">-O2</code>, along with
 the bug, so before trusting a "survived", check that the bug is still in the compiled program. When the bug is a call
 (<code>strcpy</code>, <code>free</code>), list the functions <code>main</code> calls, resolving each call's target
 rather than counting call instructions. When it is a load or a store, find that instruction in the disassembly, which a
 list of calls cannot show. It happened to us four times with calls: 05 and 06 lost a <code>malloc</code> or a
 <code>free</code> in the first run, 03 and 08 lost their <code>strcpy</code> in the second. Loads and stores can go
-too. Exercise 1 shows a read the compiler deleted, and Ubuntu's gcc at <code>-O2</code> printed
+too. Exercise 1 shows a read the compiler deleted, and Ubuntu's gcc at <code class="nw">-O2</code> printed
 <code>balance=0</code> for program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a>, but <code>balance=1000000</code> with dead-store elimination turned off
-(records <code>05-use-after-free.gcc</code> and <code>.gcc-no-dse</code> in
+(records <code class="nw">05-use-after-free.gcc</code> and <code class="nw">.gcc-no-dse</code> in
 <code>runs/2026-12-15/x86-variants/</code>). The 07 image that ran on Capstone does contain its stale store
 (<code>runs/2026-12-15/disasm/07-main.capstone.txt</code>).</li>
 <li>"Stopped here" does not mean "stops every memory error". The sections where students learn what capabilities do
 not cover, in Chapters 2 to 5, are not optional.</li>
-<li>The cause names the check, not the bug. Students often map 28 to "<a class="gl" href="glossary.html#heap">heap</a> overflow", but program <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Stack buffer overflow">02</a> is a stack buffer
+<li>The cause names the check, not the bug. Students often map 28 to "heap overflow", but program <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Stack buffer overflow">02</a> is a stack buffer
 overflow and program <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Non-adjacent overflow into another heap object">04</a> lands in valid memory, and both are 28.</li>
 <li>Students may take exact bounds for granted. <a href="spatial.html#exact">Chapter 1</a> says what the
 records show, and <a href="compared.html#cheri">Capstone and CHERI</a> says how CHERI's compressed bounds differ.</li>
 </ul>
+</details>
 
 <h2 id="numbers">Old program numbers</h2>
 <p>The programs keep the numbers compiled into their recorded images. Version 1 of the tutorial, the records in
-<code>runs/2026-12-09</code>, <code>runs/2026-12-10</code> and <code>runs/2026-12-14</code>, and anything written before
-16 December 2026, reader feedback included, use the old numbers. The records in <code>runs/2026-12-15</code> and this
+<code class="nw">runs/2026-12-09</code>, <code class="nw">runs/2026-12-10</code> and <code class="nw">runs/2026-12-14</code>, and anything written before
+16 December 2026 use the old numbers. The records in <code class="nw">runs/2026-12-15</code> and this
 version use the new ones:</p>
 <div class="table-scroll"><table><tr><th>old</th><th>new</th><th>program</th></tr><tr><td>01</td><td>01</td><td>Heap buffer overflow</td></tr><tr><td>04</td><td>02</td><td>Stack buffer overflow</td></tr><tr><td>06</td><td>03</td><td>Off-by-one error</td></tr><tr><td>05</td><td>04</td><td>Non-adjacent overflow into another heap object</td></tr><tr><td>02</td><td>05</td><td>Use after free</td></tr><tr><td>03</td><td>06</td><td>Double free</td></tr><tr><td>09</td><td>07</td><td>Use after return</td></tr><tr><td>07</td><td>08</td><td>Intra-object overflow</td></tr><tr><td>08</td><td>09</td><td>A pointer rebuilt from an integer</td></tr><tr><td>—</td><td>10</td><td>Non-adjacent overflow into another local array (new)</td></tr></table></div>
 <p>The exercises were renumbered on 16 December 2026, to follow the reading order: old Exercise 3 (a read past the
@@ -175,35 +218,41 @@ claim.</p></details>
 <h2 id="environment">Running the programs yourself</h2>
 <p>The toolchain (<a href="https://github.com/project-starch/llvm-capstone/tree/29027126">llvm-capstone</a>, at the commit that compiled these
 programs) is public; <a href="labs.html#lab3">Lab 3</a> lists everything a run needs. The QEMU model
-is not yet public. Instructors who want students to build and run their own programs can ask for a ready-to-run
+is not yet public. Exercises 3 and 4, and objective 6, ask students to write programs of their own; checking those
+on Capstone needs QEMU or a board. Until the QEMU build is public, the capability machine of
+<a href="labs.html#lab1">Lab 1</a> is the fallback: it runs small programs on a model of the three machines, and the
+notes on Exercise 4 above say which answers it can check. The emulator of Lab 2 runs only the recorded images.
+Instructors who want students to build and run their own programs can ask for a ready-to-run
 environment, with the toolchain, QEMU, a Linux image and the boot script, by opening an issue in
 <a href="https://github.com/apaznikov/memory-safety-in-hardware/issues">the tutorial's repository</a>. One boot runs
 all the programs in a few seconds.</p>
 <p>The x86-64 runs need only Linux and clang. The recorded ones used Ubuntu's clang 18.1.3 and glibc 2.39. Each
-program was built twice, plain and with <a class="gl" href="glossary.html#asan">AddressSanitizer</a>, and run with leak checking off and every other ASan option
-at its default; the script is <code>runs/2026-12-15/x86.sh</code>. For one program:</p>
+program was built twice, plain and with AddressSanitizer, and run with leak checking off and every other ASan option
+at its default; the script is <code class="nw">runs/2026-12-15/x86.sh</code>. For one program:</p>
 <pre>clang -O2 -g -o 01-heap-overflow programs/01-heap-overflow.c
 clang -O2 -g -fsanitize=address -o 01-heap-overflow.asan programs/01-heap-overflow.c
 ./01-heap-overflow; echo "exit status $?"
 ASAN_OPTIONS=detect_leaks=0 ./01-heap-overflow.asan; echo "exit status $?"</pre>
 
 <h2 id="handout">One-page handout</h2>
-<p class="noprint">Print this page to get the handout; the browser's print view keeps the sections below.</p>
+<details class="answers handout-fold"><summary>One-page handout (it states outcomes of the programs)</summary>
+<p class="noprint">The button prints the handout alone. Printing the page prints the whole instructors' page, answer key
+included; do not copy that for students.</p>
 <p class="noprint"><button class="btn" type="button" data-print-handout>Print only the handout</button></p>
-<div class="box note" id="handout-box"><span class="label">Handout: reading a Capstone fault</span>
+<div class="box note" id="handout-box"><span class="label" role="heading" aria-level="4">Handout: reading a Capstone fault</span>
 <ul>
-<li><b>The tutorial</b>: https://apaznikov.github.io/memory-safety-in-hardware/</li>
-<li><b>Capability</b> = address + bounds [base, end) + permissions + lifetime link, plus a tag that marks it as a
+<li><b>The tutorial</b>: https://edu.kisp-lab.org/memory-safety-in-hardware/</li>
+<li><b>Capability</b> = address + bounds [base, end) + permissions + (for heap objects) a lifetime link, plus a tag that marks it as a
 capability. A revoked capability keeps its tag, so 05 is cause 25, not 24.</li>
 <li><b>Bounds</b>: set by <code>malloc</code> (heap) or by a <code>shrink</code> instruction the compiler inserts
 (stack). Arithmetic never widens them.</li>
 <li><b>Lifetime</b> (heap objects): ended by <code>free</code>; an access through any copy of the capability is
 refused afterwards.</li>
 <li><b>Fault line</b>: <code>cause</code> = which check failed (28 out of bounds, 25 revoked, 24 not a capability); <code>pc</code> = the refused
-instruction; <code>address</code> = what it tried to reach; <code>code=start-end</code> = where the program
+instruction; <code>address</code> = what it tried to reach; <code class="nw">code=start-end</code> = where the program
 was loaded.</li>
 <li><b>pc to function</b>: pc − code start + 0x10000, then look the result up with the decoder (Exercise 2) or in the
-program's symbol table (<code>runs/2026-12-15/disasm/</code>).</li>
+program's symbol table (<code class="nw">runs/2026-12-15/disasm/</code>).</li>
 <li><b>Worked example</b> (program <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Heap buffer overflow">01</a>, QEMU): <code>cause=28
 pc=0x3ff7fe1a44 address=0x3ff7fdb050
 … code=0x3ff7fe0000-0x3ff7fec000</code>.
@@ -218,9 +267,12 @@ the address is the end, the first byte outside them.</li>
 x18–x27 = s2–s11, x28–x31 = t3–t6.</li>
 <li><b>Exit status 139</b> = killed by SIGSEGV (128 + 11).</li>
 <li><b>Not caught by these capabilities</b>: an overflow inside one object, and a pointer into the frame of a
-function that has returned; see Chapters 2 and 3. On x86-64, gcc's default <code>_FORTIFY_SOURCE</code> caught the first in
-program <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Intra-object overflow">08</a>, and ASan with its default options reported the second.</li>
+function that has returned; see Chapters 2 and 3. On x86-64, Ubuntu's gcc 13, which defines <code>_FORTIFY_SOURCE</code> by default, caught the first in
+program <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Intra-object overflow">08</a>, and ASan with its default options reported the second. Also not covered, by reasoning: reads of a reused
+block's old contents, objects carved from one <code>malloc</code> block, code pointers (plain integers in this build),
+and reading one struct as another; see Chapters 4 and 5.</li>
 </ul></div>
+</details>
 
 <h2 id="about">About this material</h2>
 <p>This tutorial grew out of research on Capstone, a capability extension of RISC-V, its compiler and its hardware
@@ -259,10 +311,11 @@ of Computing for the generous AI Tools grant which facilitated exploration and c
 On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
 <code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, its <code>EDU_EXIT:&lt;program&gt;:N</code>
 lines are shown as <code>exit status N</code> and its <code>EDU_BEGIN</code> lines are left out, and ASan reports are
-shortened, with process ids and local paths replaced. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
+shortened, with process ids and local paths replaced. Excerpts of a record file, shown with its line numbers, keep
+their lines as recorded. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
 Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code: MIT
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">licence</a>).</p>
-<p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/">Compiling neural networks</a> · <a href="https://apaznikov.github.io/#teaching">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p>
+<p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/">Compiling neural networks</a> · <a href="https://apaznikov.github.io/teaching/">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p>
 </div></footer>
 <div class="tip" hidden role="tooltip"></div>
 <script src="data.js"></script>

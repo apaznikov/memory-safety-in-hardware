@@ -8,9 +8,10 @@
 <meta property="og:title" content="Memory Safety with Hardware Capabilities">
 <meta property="og:description" content="An interactive tutorial: C memory errors run on Capstone, a RISC-V processor that checks every data pointer in hardware.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
-<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/index.html">
-<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/index.html">
-<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/index.html">
+<link rel="alternate" hreflang="en" href="https://edu.kisp-lab.org/memory-safety-in-hardware/index.html">
+<link rel="alternate" hreflang="ru" href="https://edu.kisp-lab.org/memory-safety-in-hardware/ru/index.html">
+<link rel="alternate" hreflang="x-default" href="https://edu.kisp-lab.org/memory-safety-in-hardware/index.html">
+<link rel="canonical" href="https://edu.kisp-lab.org/memory-safety-in-hardware/index.html">
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
@@ -60,12 +61,14 @@ bounds, the lifetime or the tag;</li>
 <li>turn a hardware <a class="gl" href="glossary.html#fault-line">fault line</a> into the instruction and the function that caused it;</li>
 <li>predict, for a small new program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the
 check that decides each;</li>
-<li>write a program with a memory error that capabilities do not catch, and explain why;</li>
+<li>write a program with a memory error that Capstone, as built here, does not catch, and explain why;</li>
 <li>check that a "stopped" or "not stopped" result is real, by showing that the program reached the bug, the compiler
-kept it, and the known-good <a class="gl" href="glossary.html#control">control program</a> behaved as expected.</li>
+kept it, and the known-good <a class="gl" href="glossary.html#control">control program</a> behaved as expected;</li>
+<li>fix each of these errors so that the program keeps its purpose, and say which fixes a clean ASan run can confirm
+and which it cannot.</li>
 </ol>
-<p class="plan">The six chapters take about 190 minutes to read, and their exercises about
-115 minutes. The three labs take from 20 minutes to several hours. Each card below gives its own
+<p class="plan">The six chapters take about 195 minutes to read, and their exercises about
+130 minutes. The three labs take from 20 minutes to several hours. Each card below gives its own
 time, estimated at 200 words a minute plus a fixed time for each listing, question and interactive figure. Chapters 1 and 2 take spatial errors, Chapter 3 temporal ones, Chapter 4 pointer integrity.</p>
 </section>
 
@@ -82,21 +85,25 @@ time, estimated at 200 words a minute plus a fixed time for each listing, questi
 <p>Values tagged <span class="prov rec">recorded</span>, such as an address, a capability's bounds or a cause, are
 copied from a run. Steps tagged <span class="prov model">model</span> follow from the C source, or from a recorded run
 of a similar access, and are drawn to explain the recorded result. Statements tagged <span class="prov reason">reasoned</span> follow from the
-mechanism, a listing or a cited source, and were not run. When a record does not show something, the page says
+mechanism, a listing or a cited source, and were not run. Results tagged <span class="prov emu">emulated</span> were
+computed in your browser by running a recorded image (Lab 2). When a record does not show something, the page says
 so.</p>
 
 <h2 id="chapter-list">The chapters</h2>
 <div class="cards">
 <a class="card" href="intro.html" data-page="intro.html"><span class="n">00</span><b>Motivation: memory safety and hardware capabilities</b><span>What a memory-safety error is, why it matters, the defences in use today; then what a capability is, how to read the assembly, what ran, and the ten programs by kind of error.</span><span class="mins">25 min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="spatial.html" data-page="spatial.html"><span class="n">01</span><span class="strand s-spatial">spatial</span><b>Spatial safety I: buffer overflows</b><span>Programs 01, 02 and 03: a heap buffer, a stack buffer and an off-by-one, each on x86-64, your prediction, its Capstone record, how to read a fault line, and how malloc and the compiler set the bounds.</span><span class="mins">45 min + exercise 15 min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="non-linear.html" data-page="non-linear.html"><span class="n">02</span><span class="strand s-spatial">spatial</span><b>Spatial safety II: non-adjacent and intra-object overflows</b><span>Programs 04, 10 and 08: an index that jumps into another heap object, a write into the next local array, and an overflow inside one struct.</span><span class="mins">35 min + exercise 15 min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="non-linear.html" data-page="non-linear.html"><span class="n">02</span><span class="strand s-spatial">spatial</span><b>Spatial safety II: non-adjacent and intra-object overflows</b><span>Programs 04, 10 and 08: an index that jumps into another heap object, a write into the next local array, and an overflow inside one struct.</span><span class="mins">35 min + exercise 30 min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="temporal.html" data-page="temporal.html"><span class="n">03</span><span class="strand s-temporal">temporal</span><b>Temporal safety: use after free, double free, use after return</b><span>Programs 05, 06 and 07: use after free and what <code>free</code> does to every copy of a pointer, double free and use after return.</span><span class="mins">40 min + exercise 30 min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="integrity.html" data-page="integrity.html"><span class="n">04</span><span class="strand s-integrity">pointer integrity</span><b>Pointer integrity: pointers made from integers</b><span>Program 09, a pointer rebuilt from an integer, what the tag does and does not tell apart, and the code pointers in these programs. A short chapter.</span><span class="mins">15 min + exercise 40 min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="compared.html" data-page="compared.html"><span class="n">05</span><b>Comparison with ASan and CHERI</b><span>AddressSanitizer on the same programs, your predictions scored, what stopping a program gives you, the cost, and CHERI.</span><span class="mins">30 min + exercise 15 min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="compared.html" data-page="compared.html"><span class="n">05</span><b>Comparison with ASan and CHERI</b><span>AddressSanitizer on the same programs, your predictions scored, what stopping a program gives you, the cost, and CHERI.</span><span class="mins">35 min + exercise 15 min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="labs.html" data-page="labs.html"><span class="n">·</span><b>Labs</b><span>A model of three machines, the recorded images in an in-browser emulator, and the real processor.</span><span class="mins">3 labs: 20 min (easy), 30 min (medium), several hours (advanced)</span><span class="check" aria-hidden="true">✓</span></a>
 </div>
-<p><a href="instructors.html">For instructors</a> has learning objectives, two lesson plans, an answer key and a
-printable handout. The <a href="glossary.html">glossary</a> explains the terms.</p>
+<p>If you have less than an hour, start with Chapter 5. It compares all ten programs on every machine, its results
+open with one click, and its <a href="compared.html#side-by-side">Side by side</a> table links back to each run.</p>
+<p><a href="instructors.html">For instructors</a> has learning objectives, four lesson plans, an answer key and a
+printable handout. The <a href="glossary.html">glossary</a> explains the terms, and
+<a href="instructors.html#about">About this material</a> says how the records are checked.</p>
 <p>Program sources appear as they are in the repository, except where a comment would give away the answer to a
 question or a prediction on the same page. Such a comment is replaced by a marked placeholder (<i>comment hidden
 until…</i>) and appears when you answer, or at once if you choose the placeholder. The "source" link above each
@@ -110,11 +117,15 @@ frame</a> are.</li>
 argument, the text says what it does. <a href="intro.html#asm-primer">Chapter 0</a> has a short guide to reading the assembly, and the
 <a href="glossary.html">glossary</a> lists the main Capstone instructions.</li>
 <li>Exercise 2 asks for a little hexadecimal arithmetic: subtracting and adding addresses.</li>
+<li>A program killed by a signal exits with status 128 plus the signal's number, so status 139 means it was killed by
+signal 11, SIGSEGV.</li>
 <li>It helps if you have seen how these bugs become an <a class="gl" href="glossary.html#exploit">exploit</a>: an overflow that overwrites a neighbouring object, a
 <a class="gl" href="glossary.html#dangling">dangling pointer</a> that ends up pointing at a new object. If not, <a href="intro.html">Chapter 0</a> introduces them.</li>
-<li>You need nothing installed. Every program output shown is a recorded one, every widget runs in your browser, and
-the grader checks the recorded logs. To run the programs yourself, see <a href="labs.html#lab3">Lab 3</a>; the x86-64 runs need only
-Linux and clang.</li>
+<li>You need nothing installed. Every program output in the chapters is copied from a recorded run; the Lab 2
+emulator computes new ones in your browser and tags them <span class="prov emu">emulated</span>. Every widget runs in
+your browser, and the grader checks the recorded logs. To run the programs yourself, see <a href="labs.html#lab3">Lab 3</a>.
+The x86-64 runs need only Linux and clang. Running your own C on Capstone needs the Capstone QEMU build, which is not
+yet public; until then, the capability machine of Lab 1 and the recorded images in Lab 2 are what runs here.</li>
 </ul>
 
 <h2 id="author">Author</h2>
@@ -138,10 +149,11 @@ generous AI Tools grant which facilitated exploration and creation of the conten
 On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
 <code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, its <code>EDU_EXIT:&lt;program&gt;:N</code>
 lines are shown as <code>exit status N</code> and its <code>EDU_BEGIN</code> lines are left out, and ASan reports are
-shortened, with process ids and local paths replaced. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
+shortened, with process ids and local paths replaced. Excerpts of a record file, shown with its line numbers, keep
+their lines as recorded. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
 Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code: MIT
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">licence</a>).</p>
-<p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/">Compiling neural networks</a> · <a href="https://apaznikov.github.io/#teaching">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p>
+<p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/">Compiling neural networks</a> · <a href="https://apaznikov.github.io/teaching/">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p>
 </div></footer>
 <div class="tip" hidden role="tooltip"></div>
 <script src="data.js"></script>

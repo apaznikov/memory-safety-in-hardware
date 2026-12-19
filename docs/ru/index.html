@@ -8,9 +8,10 @@
 <meta property="og:title" content="Безопасность памяти с аппаратными мандатами">
 <meta property="og:description" content="Интерактивный учебник: ошибки работы с памятью в C на Capstone — процессоре RISC-V, который аппаратно проверяет каждый указатель на данные.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
-<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/index.html">
-<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/index.html">
-<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/index.html">
+<link rel="alternate" hreflang="en" href="https://edu.kisp-lab.org/memory-safety-in-hardware/index.html">
+<link rel="alternate" hreflang="ru" href="https://edu.kisp-lab.org/memory-safety-in-hardware/ru/index.html">
+<link rel="alternate" hreflang="x-default" href="https://edu.kisp-lab.org/memory-safety-in-hardware/index.html">
+<link rel="canonical" href="https://edu.kisp-lab.org/memory-safety-in-hardware/ru/index.html">
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preload" href="fonts/plex-sans-var-cyr.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
@@ -61,12 +62,14 @@
 <li>по <a class="gl" href="glossary.html#fault-line">строке исключения</a> найти инструкцию и функцию, которые его вызвали;</li>
 <li>предсказать для новой небольшой программы, что сделают Capstone, AddressSanitizer и обычная машина, и назвать
 проверку, от которой зависит исход в каждом случае;</li>
-<li>написать программу с ошибкой работы с памятью, которую мандаты не ловят, и объяснить почему;</li>
+<li>написать программу с ошибкой работы с памятью, которую Capstone в этой сборке не ловит, и объяснить почему;</li>
 <li>проверить, что результат «остановлена» или «не остановлена» достоверен: программа дошла до ошибки,
-компилятор её не удалил, а заведомо исправная <a class="gl" href="glossary.html#control">контрольная программа</a> повела себя как ожидалось.</li>
+компилятор её не удалил, а заведомо исправная <a class="gl" href="glossary.html#control">контрольная программа</a> повела себя как ожидалось;</li>
+<li>исправлять каждую из этих ошибок так, чтобы программа сохраняла своё назначение, и объяснять, какие исправления
+может подтвердить чистый запуск под ASan, а какие нет.</li>
 </ol>
-<p class="plan">Чтение шести глав занимает около 185 минут, упражнения к ним — около
-115 минут. Три лабораторные работы занимают от 20 минут до нескольких часов. На каждой карточке
+<p class="plan">Чтение шести глав занимает около 195 минут, упражнения к ним — около
+130 минут. Три лабораторные работы занимают от 20 минут до нескольких часов. На каждой карточке
 ниже указано её время: из расчёта 200 слов в минуту и фиксированного времени на каждый листинг, вопрос и интерактивный рисунок. Главы 1 и 2 посвящены пространственным ошибкам, глава 3 — временны́м, глава 4 — нарушениям целостности указателей.</p>
 </section>
 
@@ -81,20 +84,26 @@
 <span><i class="sw chk"></i> проверка, выполненная программно (AddressSanitizer)</span>
 </div>
 <p>Значения с пометкой <span class="prov rec">протокол</span>, например адрес, границы мандата или причина
-исключения, скопированы из прогона. Шаги с пометкой <span class="prov model">модель</span> следуют из исходного кода на C или из протокола прогона с похожим обращением к памяти; они нарисованы, чтобы пояснить записанный результат. Утверждения с пометкой <span class="prov reason">вывод</span> следуют
-из устройства механизма, листинга или источника по ссылке и прогоном не проверялись. Если в протоколе чего-то нет, на странице так и сказано.</p>
+исключения, скопированы из прогона. Шаги с пометкой <span class="prov model">модель</span> следуют из исходного кода на C или из протокола прогона с похожим обращением к памяти; они нарисованы, чтобы пояснить записанный результат. Утверждения с пометкой <span class="prov reason">рассуждение</span> следуют
+из устройства механизма, листинга или источника по ссылке и прогоном не проверялись. Результаты с пометкой
+<span class="prov emu">эмуляция</span> получены в вашем браузере запуском записанного образа (лабораторная работа 2).
+Если в протоколе чего-то нет, на странице так и сказано.</p>
 
 <h2 id="chapter-list">Главы</h2>
 <div class="cards">
-<a class="card" href="intro.html" data-page="intro.html"><span class="n">00</span><b>Мотивация: безопасность памяти и аппаратные мандаты</b><span>Что такое ошибка безопасности памяти, почему это важно, какие защиты применяются сегодня; затем что такое мандат, как читать ассемблер, что выполнялось, и десять программ по видам ошибок.</span><span class="mins">20 мин</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="intro.html" data-page="intro.html"><span class="n">00</span><b>Мотивация: безопасность памяти и аппаратные мандаты</b><span>Что такое ошибка безопасности памяти, почему это важно, какие защиты применяются сегодня; затем что такое мандат, как читать ассемблер, что выполнялось, и десять программ по видам ошибок.</span><span class="mins">25 мин</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="spatial.html" data-page="spatial.html"><span class="n">01</span><span class="strand s-spatial">пространственная</span><b>Пространственная безопасность I: переполнения буфера</b><span>Программы 01, 02 и 03: буфер в куче, буфер на стеке и ошибка на единицу, каждая на x86-64, ваш прогноз, её протокол на Capstone, как читать строку исключения и как malloc и компилятор задают границы.</span><span class="mins">45 мин + упражнение 15 мин</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="non-linear.html" data-page="non-linear.html"><span class="n">02</span><span class="strand s-spatial">пространственная</span><b>Пространственная безопасность II: несмежные и внутриобъектные переполнения</b><span>Программы 04, 10 и 08: индекс, который прыгает в другой объект в куче, запись в соседний локальный массив и переполнение внутри одной структуры.</span><span class="mins">35 мин + упражнение 15 мин</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="temporal.html" data-page="temporal.html"><span class="n">03</span><span class="strand s-temporal">временная</span><b>Временна́я безопасность: использование после освобождения, двойное освобождение, использование после возврата</b><span>Программы 05, 06 и 07: использование после освобождения и то, что <code lang="en">free</code> делает со всеми копиями указателя, двойное освобождение и использование после возврата.</span><span class="mins">40 мин + упражнение 30 мин</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="non-linear.html" data-page="non-linear.html"><span class="n">02</span><span class="strand s-spatial">пространственная</span><b>Пространственная безопасность II: несмежные и внутриобъектные переполнения</b><span>Программы 04, 10 и 08: индекс, который прыгает в другой объект в куче, запись в соседний локальный массив и переполнение внутри одной структуры.</span><span class="mins">35 мин + упражнение 30 мин</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="temporal.html" data-page="temporal.html"><span class="n">03</span><span class="strand s-temporal">временна́я</span><b>Временна́я безопасность: использование после освобождения, двойное освобождение, использование после возврата</b><span>Программы 05, 06 и 07: использование после освобождения и то, что <code lang="en">free</code> делает со всеми копиями указателя, двойное освобождение и использование после возврата.</span><span class="mins">40 мин + упражнение 30 мин</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="integrity.html" data-page="integrity.html"><span class="n">04</span><span class="strand s-integrity">целостность указателей</span><b>Целостность указателей: указатели из целых чисел</b><span>Программа 09, указатель, восстановленный из целого числа, что тег различает и чего не различает, и указатели на код в этих программах. Короткая глава.</span><span class="mins">15 мин + упражнение 40 мин</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="compared.html" data-page="compared.html"><span class="n">05</span><b>Сравнение с ASan и CHERI</b><span>AddressSanitizer на тех же программах, проверка вашего прогноза, что даёт остановка программы, цена и CHERI.</span><span class="mins">30 мин + упражнение 15 мин</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="compared.html" data-page="compared.html"><span class="n">05</span><b>Сравнение с ASan и CHERI</b><span>AddressSanitizer на тех же программах, проверка вашего прогноза, что даёт остановка программы, цена и CHERI.</span><span class="mins">35 мин + упражнение 15 мин</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="labs.html" data-page="labs.html"><span class="n">·</span><b>Лабораторные работы</b><span>Модель трёх машин, записанные образы в эмуляторе в браузере и настоящий процессор.</span><span class="mins">3 работы: 20 мин (начальный уровень), 30 мин (средний), несколько часов (продвинутый)</span><span class="check" aria-hidden="true">✓</span></a>
 </div>
-<p>В разделе <a href="instructors.html">для преподавателей</a> собраны цели обучения, два плана занятий, ответы и раздаточный материал для печати. Термины объяснены в <a href="glossary.html">глоссарии</a>.</p>
+<p>Если у вас меньше часа, начните с главы 5. Она сравнивает все десять программ на всех машинах, её результаты
+открываются одним нажатием, а таблица <a href="compared.html#side-by-side">«ASan и Capstone рядом»</a> ведёт к каждому
+прогону.</p>
+<p>В разделе <a href="instructors.html">для преподавателей</a> собраны цели обучения, четыре плана занятий, ответы и раздаточный материал для печати. Термины объяснены в <a href="glossary.html">глоссарии</a>, а раздел
+<a href="instructors.html#about">«Об этом материале»</a> рассказывает, как проверяются протоколы.</p>
 <p>Исходные тексты программ и всё, что программы напечатали, приведены по-английски, как они записаны в репозитории и в протоколах. Это первоисточники, и их не переводили. Комментарий, который выдал бы ответ на вопрос или прогноз с той
 же страницы, заменён помеченной заглушкой (<i>комментарий скрыт…</i>). Он появится, когда вы ответите, или сразу, если
 нажать на заглушку. Полный файл открывается по ссылке «исходный код» над листингом.</p>
@@ -106,11 +115,15 @@
 рассуждения, в тексте сказано, что она делает. В <a href="intro.html#asm-primer">главе 0</a> есть короткая памятка по чтению ассемблера, а основные
 инструкции Capstone собраны в <a href="glossary.html">глоссарии</a>.</li>
 <li>В упражнении 2 понадобится немного шестнадцатеричной арифметики: вычитать и складывать адреса.</li>
+<li>Программа, завершённая сигналом, возвращает код 128 плюс номер сигнала, поэтому код 139 значит, что её завершил
+сигнал 11, SIGSEGV.</li>
 <li>Хорошо, если вы уже встречали эти ошибки со стороны атакующего и видели, как из них делают <a class="gl" href="glossary.html#exploit">эксплойт</a>: переполнение, которое затирает соседний объект,
 или <a class="gl" href="glossary.html#dangling">висячий указатель</a>, который в итоге указывает на новый объект. Если нет, о них рассказывает
 <a href="intro.html">глава 0</a>.</li>
-<li>Ничего устанавливать не нужно. Весь показанный вывод программ взят из записанных прогонов, все виджеты работают в браузере, а проверяющая программа разбирает готовые протоколы. Как запустить программы самостоятельно, описано в <a
-href="labs.html#lab3">лабораторной работе 3</a>; для прогонов на x86-64 достаточно Linux и clang.</li>
+<li>Ничего устанавливать не нужно. Весь вывод программ в главах взят из записанных прогонов; эмулятор лабораторной
+работы 2 вычисляет новый вывод в браузере и помечает его <span class="prov emu">эмуляция</span>. Все виджеты работают в браузере, а проверяющая программа разбирает готовые протоколы. Как запустить программы самостоятельно, описано в <a
+href="labs.html#lab3">лабораторной работе 3</a>. Для прогонов на x86-64 достаточно Linux и clang. Чтобы запускать на Capstone свой код на C, нужна сборка QEMU для Capstone, которая пока не опубликована; до тех пор здесь работают
+мандатная машина лабораторной работы 1 и записанные образы в лабораторной работе 2.</li>
 </ul>
 
 <h2 id="author">Автор</h2>
@@ -133,11 +146,11 @@ AI Tools, благодаря которому стали возможны исс
 <p>Все программы, протоколы и инструменты, стоящие за этими страницами, лежат в <a href="https://github.com/apaznikov/memory-safety-in-hardware">github.com/apaznikov/memory-safety-in-hardware</a>. Вывод программ скопирован из записанных прогонов, а не набран вручную.
 На этих страницах префикс журнала ядра показан как <code lang="en">capstone:</code>, префикс скрипта запуска
 <code lang="en">EDU_FAULT:&lt;program&gt;:</code> убран из строк исключений, его строки <code lang="en">EDU_EXIT:&lt;program&gt;:N</code>
-показаны как <code lang="en">exit status N</code>, а строки <code lang="en">EDU_BEGIN</code> опущены; отчёты ASan сокращены: идентификаторы процессов и локальные пути заменены. Программы, исходные тексты и протоколы приведены в оригинале, на английском.
+показаны как <code lang="en">exit status N</code>, а строки <code lang="en">EDU_BEGIN</code> опущены; отчёты ASan сокращены: идентификаторы процессов и локальные пути заменены. Выдержки из файла протокола, показанные с номерами его строк, оставлены как записаны. Программы, исходные тексты и протоколы приведены в оригинале, на английском.
 <a href="../index.html">Английская версия</a> — основная. <a href="../v1/index.html">Первая версия этого учебника</a> сохранена без изменений.
 Текст и схемы: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; код: MIT
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">лицензия</a>).</p>
-<p class="more">Другие курсы: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/">GPU изнутри</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/ru/">Компиляция нейросетей</a> · <a href="https://apaznikov.github.io/#teaching">все курсы</a>. <a href="https://apaznikov.github.io/">Сайт автора</a>.</p>
+<p class="more">Другие курсы: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/">GPU изнутри</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/ru/">Компиляция нейросетей</a> · <a href="https://apaznikov.github.io/teaching/">все курсы</a>. <a href="https://apaznikov.github.io/">Сайт автора</a>.</p>
 </div></footer>
 <div class="tip" hidden role="tooltip"></div>
 <script src="data.js"></script>

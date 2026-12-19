@@ -8,9 +8,10 @@
 <meta property="og:title" content="Glossary · Memory Safety with Hardware Capabilities">
 <meta property="og:description" content="The tutorial&#x27;s terms, in one place.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%2308121f%22/%3E%3Cpath%20d%3D%22M10%208H7v16h3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M22%208h3v16h-3%22%20fill%3D%22none%22%20stroke%3D%22%235ee0ff%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%222.5%203%22/%3E%3Crect%20x%3D%2212.5%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%221.5%22%20fill%3D%22%23ffb547%22/%3E%3C/svg%3E">
-<link rel="alternate" hreflang="en" href="https://apaznikov.github.io/memory-safety-in-hardware/glossary.html">
-<link rel="alternate" hreflang="ru" href="https://apaznikov.github.io/memory-safety-in-hardware/ru/glossary.html">
-<link rel="alternate" hreflang="x-default" href="https://apaznikov.github.io/memory-safety-in-hardware/glossary.html">
+<link rel="alternate" hreflang="en" href="https://edu.kisp-lab.org/memory-safety-in-hardware/glossary.html">
+<link rel="alternate" hreflang="ru" href="https://edu.kisp-lab.org/memory-safety-in-hardware/ru/glossary.html">
+<link rel="alternate" hreflang="x-default" href="https://edu.kisp-lab.org/memory-safety-in-hardware/glossary.html">
+<link rel="canonical" href="https://edu.kisp-lab.org/memory-safety-in-hardware/glossary.html">
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
@@ -55,8 +56,8 @@ process.</dd>
 revoked; 24, not a capability, because the value used as a pointer has no tag. The public Capstone ISA reference names
 them "Capability out of bound" (28), "Invalid capability" (25) and "Unexpected operand type" (24).</dd>
 <dt id="cheri">CHERI</dt><dd>Capability Hardware Enhanced RISC Instructions, a family of capability architectures
-that includes CHERI-RISC-V and Arm Morello (Chapter 0). Capstone shares its bounded capabilities and handles lifetimes
-differently (<a href="compared.html#cheri">Chapter 5</a>).</dd>
+that includes CHERI-RISC-V and Arm Morello (Chapter 0). <a href="compared.html#cheri">Chapter 5</a> compares it with
+Capstone.</dd>
 <dt id="cincoffset">cincoffset, cincoffsetimm</dt><dd>Capstone instructions that move a capability's cursor by a
 register or by a constant. The bounds do not move.</dd>
 <dt id="control">control program</dt><dd>A known-good program run first in every boot (<code>smoke.dom</code>). If it
@@ -99,6 +100,9 @@ same struct, as in program <a class="prog-ref" href="non-linear.html#p08" title=
 <dt id="lifetime">lifetime</dt><dd>For a heap object, the period from its allocation to the <code>free</code> that
 releases it; a capability for it is usable only during that period. A stack buffer's lifetime in C ends when its
 function returns; what happens to its capability then is in Chapter 3.</dd>
+<dt id="linear">linear capability</dt><dd>A capability that, by the Capstone ISA reference, never aliases another
+capability that grants memory access and is in an architecturally visible location; instructions move it between
+registers but do not copy it. The records do not show any of this tutorial's programs using one (<a href="compared.html#capstone-adds">Chapter 5</a>).</dd>
 <dt id="link-address">link address</dt><dd>The address a program image is built to start at, 0x10000 here. A fault's
 <code>pc</code>, minus the start of the code in memory, plus the link address, gives the address in the image's symbol
 table.</dd>
@@ -106,20 +110,20 @@ table.</dd>
 writes a register to memory, and Capstone checks both against the capability they go through.</dd>
 <dt id="movc">movc</dt><dd>Capstone instruction: copy a capability from one register to another, bounds and all.</dd>
 <dt id="musl">musl</dt><dd>A small C library for Linux. The Capstone programs here are linked with it, so its
-<code>malloc</code> and <code>free</code> are the allocator that sets heap bounds and revokes (Chapters 1 and 3).</dd>
+<code>malloc</code> and <code>free</code> are the allocator that sets heap bounds and ends lifetimes. Chapters 1 and 3 show how.</dd>
 <dt id="non-linear">non-adjacent overflow (non-linear overflow)</dt><dd>An out-of-bounds access whose index jumps straight into another
 object instead of running off the end of one, as in programs <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Non-adjacent overflow into another heap object">04</a> and <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Non-adjacent overflow into another local array">10</a>.</dd>
 <dt id="padding">padding</dt><dd>Bytes left unused, by the compiler to align data in a stack frame or a struct, or by
-the allocator when it rounds a request up. An overflow that lands only in padding changes nothing visible, as in
-programs <a class="prog-ref" href="spatial.html#p01" title="01-heap-overflow · Heap buffer overflow">01</a> and <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Stack buffer overflow">02</a> on x86-64.</dd>
+the allocator when it rounds a request up. An overflow that lands only in padding changes nothing visible, as when an
+overflow on x86-64 stays inside glibc's rounding of a block (Chapter 1).</dd>
 <dt id="pc">pc</dt><dd>Program counter, the address of the instruction being executed. In a fault line it is the
 address of the refused instruction.</dd>
 <dt id="permissions">permissions</dt><dd>The operations a capability allows its holder, such as reading or writing
 memory. Every capability has them; none of this tutorial's programs fails a permission check.</dd>
 <dt id="pointer-integrity">pointer integrity</dt><dd>The rule that a value can be used as a pointer only if it was
-derived from another pointer, never rebuilt from an integer. On Capstone the tag enforces it (program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a>, Chapter 4).
+derived from another pointer, never rebuilt from an integer. On Capstone the tag enforces it (<a href="integrity.html">Chapter 4</a>).
 The CHERI C/C++ Programming Guide calls this rule provenance validity and counts it, with the rule that a corrupted
-pointer cannot be used, as referential safety (§3.2). Not to be confused with code-pointer integrity (CPI) or pointer authentication (Arm PAC), which protect stored
+pointer may not be used, as referential safety (§3.2). Not to be confused with code-pointer integrity (CPI) or pointer authentication (Arm PAC), which protect stored
 pointers from being overwritten; <a href="integrity.html#code-pointers">Chapter 4</a> shows that code pointers here are plain integers.</dd>
 <dt id="poisoned">poisoned memory</dt><dd>ASan's word for bytes that its shadow memory marks as not accessible, such as
 redzones and freed memory in quarantine.</dd>
@@ -131,7 +135,7 @@ access a capability does not allow, and handing control to the kernel, which log
 <dt id="image">program image</dt><dd>A program as it is loaded into memory, with its code, constants and global data.
 The images here are linked to start at 0x10000 (see link address).</dd>
 <dt id="provenance">provenance</dt><dd>The allocation or capability a pointer was derived from, which determines the
-bounds and permissions it may use. A capability carries its provenance; an integer does not (program <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · A pointer rebuilt from an integer (legal C)">09</a>).</dd>
+bounds and permissions it may use. A capability carries its provenance; an integer does not (<a href="integrity.html">Chapter 4</a>).</dd>
 <dt id="qemu">QEMU</dt><dd>An emulator. In this tutorial it runs a model of the Capstone processor, as a second machine beside
 the FPGA board.</dd>
 <dt id="quarantine">quarantine</dt><dd>A queue of freed memory, bounded in size, that ASan keeps poisoned and does not hand out again until newer frees
@@ -146,8 +150,12 @@ an overflow running into them is reported.</dd>
 <dt id="return-address">return address</dt><dd>Where a function continues once the function it called returns. The
 call puts it in register <code>ra</code>, and a function that calls others saves it in its stack frame; in these
 programs it is a plain integer, not a capability (Chapter 0).</dd>
-<dt id="revoke">revoke, revocation</dt><dd>To end an object's lifetime, so that every access through a capability for
-it is refused from then on. Chapter 3 shows when it happens on Capstone.</dd>
+<dt id="revoke">revoke, revocation</dt><dd>To end an object's lifetime, so that an access through a capability for
+it is refused from then on. Whether a lifetime record is ever reused is not in the records. Chapter 3 shows when
+revocation happens on Capstone.</dd>
+<dt id="revocation-cap">revocation capability</dt><dd>In the Capstone ISA reference, a capability that grants no
+access and is derived from a linear capability; with the REVOKE instruction it invalidates the capabilities derived from
+that one. The programs here end lifetimes another way, through <code>free</code> (<a href="compared.html#capstone-adds">Chapter 5</a>).</dd>
 <dt id="run-record">run, record</dt><dd>A run is one execution of the programs on one machine, one boot on Capstone. A
 record is a run's saved output, kept under <code>runs/</code> in the repository; every program output on these pages
 is copied from a record, and the links to records read "run log".</dd>
@@ -164,7 +172,7 @@ inserts it for stack objects and global addresses.</dd>
 <dt id="stack-frame">stack frame</dt><dd>The part of the stack one function call uses, for its local variables, saved
 registers and, if it calls other functions, the saved return address. Later calls reuse it once the function
 returns.</dd>
-<dt id="stack-protector">stack protector</dt><dd>A compiler option (<code>-fstack-protector-strong</code>) that puts a
+<dt id="stack-protector">stack protector</dt><dd>A compiler option (<code class="nw">-fstack-protector-strong</code>) that puts a
 guard value next to a function's stack buffers and aborts with "stack smashing detected" if the value has changed when
 the function returns. It is off in the clang build recorded here.</dd>
 <dt id="stc">stc</dt><dd>Capstone instruction: store a whole capability, 16 bytes, from a register to memory, as a
@@ -173,8 +181,12 @@ function does when it saves registers on the stack.</dd>
 programs. Programs <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Stack buffer overflow">02</a> and <a class="prog-ref" href="spatial.html#p03" title="03-off-by-one · Off-by-one error">03</a> reach it through <code>strcpy</code>.</dd>
 <dt id="tag">tag</dt><dd>The bit that marks a value as a capability; plain data has none and cannot be used as a pointer. A revoked capability keeps its tag, and the tag is not Arm MTE's 4-bit memory tag (Chapter 0).</dd>
 <dt id="tcache">tcache</dt><dd>glibc's cache of recently freed small blocks, which it hands out again first. Its cheap
-double-free check misses a double free when the block was handed out again in between.</dd>
+double-free check looks only at that cache, so it does not notice a second free of a block that was handed out again in between.</dd>
 <dt id="temporal">temporal safety</dt><dd>No access to an object after its lifetime has ended. Chapter 3 shows what the lifetime check covers on Capstone.</dd>
+<dt id="uninit">uninitialised capability</dt><dd>In the Capstone ISA reference, a capability that allows only writes
+to its memory and can be turned into a linear one, with the INIT instruction, once the whole region has been written,
+so that nothing left in the memory can be read through it. The records do not show any of this tutorial's programs
+using one (<a href="compared.html#capstone-adds">Chapter 5</a>).</dd>
 <dt id="verdicts">VOID, PASS, FAIL</dt><dd>The grader's verdicts: PASS when a program behaves as the table of expected outcomes predicts,
 whatever that outcome is; FAIL when it does not; VOID when the whole run cannot be trusted, because the
 control program did not return 7 or the log has no <code>EDU_DONE</code> line.</dd>
@@ -189,10 +201,11 @@ control program did not return 7 or the log has no <code>EDU_DONE</code> line.</
 On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
 <code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, its <code>EDU_EXIT:&lt;program&gt;:N</code>
 lines are shown as <code>exit status N</code> and its <code>EDU_BEGIN</code> lines are left out, and ASan reports are
-shortened, with process ids and local paths replaced. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
+shortened, with process ids and local paths replaced. Excerpts of a record file, shown with its line numbers, keep
+their lines as recorded. <a href="v1/index.html">The first version of this tutorial</a> is kept as it was.
 Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code: MIT
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/LICENSE">licence</a>).</p>
-<p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/">Compiling neural networks</a> · <a href="https://apaznikov.github.io/#teaching">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p>
+<p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/compiling-neural-networks/">Compiling neural networks</a> · <a href="https://apaznikov.github.io/teaching/">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p>
 </div></footer>
 <div class="tip" hidden role="tooltip"></div>
 <script src="data.js"></script>
