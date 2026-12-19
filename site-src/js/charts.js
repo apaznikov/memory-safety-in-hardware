@@ -237,7 +237,7 @@
     var rows = W.EDU.matrix.filter(function (r) { return !only || r.prog === only; });
     if (only && rows.length !== 1) throw new Error('predict: no program ' + only);
     /* legal C (09) has no bug to stop: its row asks which machine refuses the access */
-    var f = W.shell(root, W.t(only && rows[0].kind !== 'memory-error' ? 'pred_title_legal' : 'pred_title'));
+    var f = W.shell(root, W.t('pred_title'));
     f.head.querySelector('.w-title').setAttribute('role', 'heading'); f.head.querySelector('.w-title').setAttribute('aria-level', '3');
     var howId = W.nextId('pred-how');
     /* the instructions come before the cells, unfolded: they say how the cells work and what Check does */
@@ -248,7 +248,7 @@
       f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_short') }));
       f.body.appendChild(W.el('details', { class: 'pred-how-more' }, [W.el('summary', { text: W.t('pred_how_sum') }), W.el('p', { class: 'pred-how', html: W.t('pred_foot') })]));
     }
-    var title = W.t(only && rows[0].kind !== 'memory-error' ? 'pred_title_legal' : 'pred_title');
+    var title = W.t('pred_title');
     var tb = W.el('table', { class: 'matrix predict', 'aria-describedby': howId }, W.el('caption', { class: 'sr-only', text: title }));
     var colIds = [];
     tb.appendChild(W.el('tr', null, [W.el('th', { scope: 'col', text: W.t('g_program') })].concat(COLS.slice(0, 3).map(function (c, j) {

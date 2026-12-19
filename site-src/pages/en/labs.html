@@ -10,8 +10,8 @@ chapters and the exercises.</p>
 you write</td><td>easy</td><td>about 20 min</td></tr>
 <tr><td><a href="#lab2">2 · The in-browser emulator</a></td><td>The recorded program images, with your own
 arguments</td><td>medium</td><td>about 30 min</td></tr>
-<tr><td><a href="#lab3">3 · QEMU or the FPGA board</a></td><td>The same images on the real toolchain and
-hardware</td><td>advanced</td><td>several hours</td></tr>
+<tr><td><a href="#lab3">3 · QEMU or the FPGA board</a></td><td>The course's programs and your own, built with the real
+toolchain and run in QEMU</td><td>advanced</td><td>several hours</td></tr>
 </tbody></table></div>
 </header>
 <div class="box note"><span class="label">Before the labs</span>
@@ -221,30 +221,163 @@ move the stack.</li>
 </ol></details>
 
 <h2 id="lab3">Lab 3: on QEMU or the FPGA board</h2>
-<p>Everything this tutorial shows was run in QEMU and on a Capstone processor on an FPGA board. To run it yourself
-you need:</p>
+<p>Everything this tutorial shows was run in QEMU and on a Capstone processor on an FPGA board. This lab builds a
+Capstone system in QEMU from its sources and runs the course's programs, and your own, in it. The steps below were
+checked on one Linux machine. The Linux image, QEMU, the SDK, the launcher and module, and the runs were built and run
+as written, and their outputs are quoted. The toolchain's sources came from an archive of the same commit instead of a
+clone, and the compiler was an earlier build of the same sources.</p>
+<p>They do not rebuild the recorded runs. Those used programs compiled by
+<a href="https://github.com/project-starch/llvm-capstone/tree/29027126">llvm-capstone at 29027126</a> and a later kernel and QEMU than the ones
+below, and their fault line is the kernel's, as the chapters show it. Here a program runs through
+llvm-capstone a6dc33b67d84's own route: a tool, <code>capstone-vm</code>, boots a Capstone Linux in QEMU and starts
+each program with a launcher, <code>capstone-exec</code>, which reports a refused access in its own line,
+<code>capstone-exec: domain fault cause=…</code>. The grader reads both lines. Because the SDK and the route differ,
+a course program built here is not its recorded image. All nineteen programs of the recorded run (the ten and
+their nine fixed versions) were run this way in one boot and graded against their rows of the recorded table, and all
+nineteen read PASS: the same causes (28 for 01, 02, 03, 04 and 10, 25 for 05 and 06, 24 for 09), 07 and 08 ran to
+the end, and every fixed program printed its <code>EDU_OK</code> line. For each refused access QEMU's line gave the
+same bounds and the same address relative to them as the record. The instruction's offset in the image differs
+(program 01's refused store is at offset 0xd8d4 here, 0x1a44 in the record). The recorded images, the boot script and each run's pre-registration and board log are in
+<code>runs/2026-12-15/</code> (<code>images/</code>, <code>init</code>, <code>PREREG.md</code>, <code>BOARD-RUN.md</code>).
+Those programs were built with the SDK's driver, <code>capstone-cc -O2</code>, which adds options of its own, among
+them <code>-capstone-gp-free</code> (it makes calls and return addresses plain integers,
+<a href="integrity.html#code-pointers">Chapter 4</a>).</p>
+
+<h3 id="lab3-need">What you need</h3>
 <ul>
-<li>the Capstone LLVM toolchain, <a href="https://github.com/project-starch/llvm-capstone/tree/29027126">project-starch/llvm-capstone</a>, at the commit that compiled these
-programs. The programs were built through the SDK's driver around its clang, <code>capstone-cc -O2</code> (not a file in the
-repository; ask for the SDK with the QEMU build below), which adds code-generation options of its own, among them <code>-capstone-gp-free</code> (off by default in the compiler; it makes calls and return
-addresses plain integers, <a href="integrity.html#code-pointers">Chapter 4</a>);</li>
-<li>the Capstone C library, musl, from <a href="https://github.com/project-starch/llvm-capstone/tree/29027126/capstone/ports/musl-capstone"><code>capstone/ports/musl-capstone</code></a> in the
-toolchain's repository;</li>
-<li>this tutorial's repository: the C sources in <code>programs/</code>, the recorded images in
-<code>runs/2026-12-15/images/</code> with their checksums, and the boot script and expected results of each run
-(<code>runs/2026-12-15/PREREG.md</code>, <code>BOARD-RUN.md</code>);</li>
-<li>the Capstone build of QEMU, or access to a Capstone FPGA board. The QEMU build will be published together with
-the paper that describes it; until then, ask for it, or for board access, by opening an issue in
-<a href="https://github.com/apaznikov/memory-safety-in-hardware/issues">the tutorial's repository</a>;</li>
-<li>the Linux image, kernel and root file system, that the programs booted on; ask for it with the QEMU build.</li>
+<li>A Linux x86-64 machine (Debian or Ubuntu) with git, curl, cmake, ninja, a C and C++ compiler, Python 3.11 or
+newer with venv, Rust's cargo, rsync, bc, cpio, unzip, file, patch and perl, and the packages QEMU builds against
+(libglib2.0-dev, libpixman-1-dev, libfdt-dev, zlib1g-dev, libslirp-dev). The run that checked these steps had them
+installed already; the list was not tried on a clean machine.</li>
+<li>Network access (Buildroot downloads its packages) and about 20 GB of disk. That is a sum, not a measurement:
+the Linux image's tree and build (12 GB), the toolchain's sources (3.5 GB) and its git history (about 2.5 GB), QEMU's
+build (0.9 GB) and the compiler's build (1.4 GB).</li>
+<li>Time, with 12 build jobs. Measured: about 16 minutes to clone and build the Linux image, under a minute for QEMU,
+20 seconds for musl and the SDK, and seconds for the launcher, the module and the runs. Not measured: the toolchain's
+clone and the capstone-c build (minutes), and the compiler, whose recorded compile steps add up to 3.4 CPU-hours, so
+roughly 20 to 40 minutes on 12 cores.</li>
+</ul>
+<div class="table-scroll"><table>
+<tr><th>Piece</th><th>Repository, at the commit</th><th>What it gives</th></tr>
+<tr><td>toolchain</td><td><a href="https://github.com/project-starch/llvm-capstone/tree/a6dc33b67d84">project-starch/llvm-capstone a6dc33b67d84</a></td><td>the compiler, the SDK, the launcher, the kernel module and <code>capstone-vm</code></td></tr>
+<tr><td>QEMU</td><td><a href="https://github.com/project-starch/capstone-qemu/tree/ea57497908">project-starch/capstone-qemu ea57497908</a>, the toolchain's submodule <code>capstone/capstone-qemu</code></td><td>the emulator</td></tr>
+<tr><td>Linux image</td><td><a href="https://github.com/project-starch/caplifive-buildroot/tree/8fd1ea1249a9">project-starch/caplifive-buildroot 8fd1ea1249a9</a>, the toolchain's submodule <code>capstone/caplifive-buildroot</code></td><td>the kernel, the firmware and the root file system</td></tr>
+<tr><td>its submodules</td><td>Buildroot 2023.08 (d8ce1deff96c), <a href="https://github.com/project-starch/transcapstone-linux/tree/830b3c68c1fb">transcapstone-linux 830b3c68c1fb</a> (Linux 6.1), <a href="https://github.com/project-starch/caplifive-opensbi/tree/cf344cf3884f">caplifive-opensbi cf344cf3884f</a> with the monitor inside it at <a href="https://github.com/project-starch/caplifive-sbi/tree/4674ab6a5cbf">caplifive-sbi 4674ab6a5cbf</a>, and the monitor package at <a href="https://github.com/project-starch/caplifive-sbi/tree/2c49c41c1079">caplifive-sbi 2c49c41c1079</a></td><td>fetched by <code>lab3/build-image.sh</code></td></tr>
+<tr><td>monitor compiler</td><td>capstone-c 8cda52c610aa, the toolchain's submodule <code>capstone/capstone-c</code> (its address is in the toolchain's <code>.gitmodules</code>)</td><td>the firmware's monitor, compiled during the image build</td></tr>
+<tr><td>C library</td><td>musl 1.2.5, fetched and checked by the toolchain's scripts</td><td>the programs' C library</td></tr>
+<tr><td>this course</td><td><code>lab3/</code>, <code>grader/grade.py</code>, <code>programs/</code></td><td>the run script, the control program, an example program and its table, the grader</td></tr>
+</table></div>
+<p>The Capstone QEMU repository is being opened; if the link does not open yet, Lab 1's model is the fallback.</p>
+
+<h3 id="lab3-build">Build the pieces</h3>
+<p>Every command runs in a work directory of your own, called <code>$TOP</code> below
+(<code>export TOP=/path/to/work</code>). <code>/path/to/course</code> is your checkout of this tutorial's
+repository.</p>
+<ol>
+<li>Get the toolchain at its commit, its QEMU, and the monitor compiler:
+<pre class="cmd">cd $TOP
+git clone https://github.com/project-starch/llvm-capstone
+git -C llvm-capstone checkout a6dc33b67d84
+git -C llvm-capstone submodule update --init capstone/capstone-qemu
+git clone &lt;capstone-c address from llvm-capstone/.gitmodules&gt; capstone-c
+git -C capstone-c checkout 8cda52c610aa74033dc7ff38c04772a6df7fef56
+(cd capstone-c &amp;&amp; cargo build -j 12)</pre></li>
+<li>Build the Linux image: <code>TOP=$TOP bash /path/to/course/lab3/build-image.sh</code>. At 8fd1ea12 the README's
+<code>make TARGET=qemu setup</code> stops on a fresh clone, so the script initialises the submodules by path first. It
+also adds Dropbear, the SSH server <code>capstone-vm</code> logs in with. <code>make</code> can report success after
+Buildroot failed, so check that <code>caplifive-buildroot/build-qemu/images/</code> holds <code>Image</code>,
+<code>fw_jump.elf</code> and <code>rootfs.ext2</code>.</li>
+<li>Build QEMU (the repository's <code>configure.sh</code> adds <code>--enable-debug</code>, which makes a much
+slower emulator):
+<pre class="cmd">cd $TOP/llvm-capstone/capstone/capstone-qemu
+mkdir -p build &amp;&amp; cd build &amp;&amp; ../configure --target-list=riscv64-softmmu --enable-slirp
+make -j12</pre></li>
+<li>Build the compiler. The run reused a build of the same sources with these settings:
+<pre class="cmd">cmake -S $TOP/llvm-capstone/llvm -B $TOP/llvm-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DLLVM_ENABLE_ASSERTIONS=ON -DLLVM_ENABLE_PROJECTS='clang;lld' -DLLVM_TARGETS_TO_BUILD='X86;RISCV;Capstone'
+ninja -C $TOP/llvm-build clang lld llvm-ar llvm-ranlib llvm-objdump llvm-nm llvm-objcopy llvm-readobj</pre></li>
+<li>Build the SDK, musl and the driver <code>capstone-cc</code>. <code>CAPSTONE_TMP_ROOT</code> is where musl is
+downloaded and patched; its default, <code>/tmp/capstone</code>, may be shared with other users. The environment
+script may warn "toolchain check rc=2" for a compiler built outside the checkout, which does not stop the build.
+<pre class="cmd">export CAPSTONE_TMP_ROOT=$TOP/tmp CAPSTONE_LLVM_BUILD_DIR=$TOP/llvm-build
+cd $TOP/llvm-capstone
+source capstone/tests/capstone-test-env.sh
+MUSL=$(bash capstone/ports/musl-capstone/prepare-musl-capstone.sh | tail -1)
+JOBS=12 bash capstone/runtime/virtual/build-sdk.sh $TOP/vsdk "$MUSL"</pre>
+The driver is <code>$TOP/vsdk/sdk/capstone-cc</code>.</li>
+<li>Install <code>capstone-vm</code>:
+<pre class="cmd">cd $TOP/llvm-capstone
+python3 -m venv $TOP/vm-tools &amp;&amp; $TOP/vm-tools/bin/pip install -q ./capstone/runtime/host</pre></li>
+</ol>
+
+<h3 id="own">Run your own program</h3>
+<p>Exercises 3 and 4 ask for programs of your own. The course's <code>lab3/</code> folder runs them:</p>
+<ul>
+<li><code>smoke.c</code>, the control program, which returns 7. The grader reads a log as VOID unless the control
+returned 7. The recorded <code>smoke.dom</code> has no source, so this is a new one.</li>
+<li><code>my-bug.c</code>, an example: a heap array of 8 <code>int</code>s and a loop that writes 9. It prints
+<code>EDU_READY:my-bug</code> before the faulty loop and <code>EDU_SURVIVED:my-bug</code> after it, as the course's
+programs do.</li>
+<li><code>my-bug.tsv</code>, the prediction for the grader, one row under the header of
+<code>runs/2026-12-15/expected.tsv</code>.</li>
+<li><code>edu-run.sh PROGRAM</code>, which runs in the guest. It runs the control, then
+<code>PROGRAM.dom</code>, and prints the lines the grader reads. It sets <code>CAPSTONE_EXEC_DIAGNOSTICS=1</code>,
+because the launcher prints its fault line only on a terminal or with that variable set.</li>
+<li><code>run.sh PROGRAM…</code>, which does the rest on your machine: it builds the launcher and the kernel module
+against the image's kernel, builds each program, lists the calls its <code>main</code> makes, boots one QEMU, runs
+each program in it, stops QEMU and grades each log.</li>
 </ul>
 <ol>
-<li>Check that your setup reproduces the records. Boot, run the control program and then the ten programs, and grade
-the output with <code>grader/grade.py</code> against <code>runs/2026-12-15/expected.tsv</code>
-(<a href="compared.html#ex5">Exercise 5</a> explains the grader).</li>
-<li>Change a program, for example the byte count in 01 or the field sizes in 08.</li>
-<li>Predict the result, then run the program.</li>
+<li>Write your program as <code>lab3/NAME.c</code>, with the markers above (<code>NAME</code> is the file's name; a
+fixed program prints <code>EDU_OK:NAME</code> instead), and its prediction as <code>lab3/NAME.tsv</code>: the header
+line, then one row of tab-separated fields with the name, the exit status you expect (0, or 139 for a program killed
+by SIGSEGV), the cause you expect (28, 25, 24, or <code>-</code> for none), the outcome, and a few words. The outcome
+is <code>caught</code> for a program with a bug that a check stops after its <code>EDU_READY</code> line (exit status
+139 and one fault line with the cause), <code>survives</code> for one that reaches its <code>EDU_SURVIVED</code> line
+and exits with status 0 and no fault line, and <code>completes</code> for a fixed program that prints
+<code>EDU_OK</code> and exits with status 0 and no fault line:
+<pre>program	expected_rc	expected_cause	expected_outcome	meaning
+my-bug	139	28	caught	out of bounds</pre></li>
+<li>Run it, with the names of the programs, from your checkout of this repository. A course program
+(<code>01-heap-overflow</code>, say) is taken from <code>programs/</code> with its row of the recorded table. To try a
+course program with a change, the field sizes in 08 for example, copy it into <code>lab3/</code> under a new name,
+write its table, and predict before you run it.
+<pre class="cmd">TOP=$TOP bash lab3/run.sh my-bug 01-heap-overflow</pre>
+Each program gets its own log, <code>NAME.log</code>, in <code>$TOP/share</code>, the directory the guest mounts as its
+shared directory. The script prints each grade and keeps it there as <code>NAME.grade</code>. Only one Capstone QEMU runs on a machine at a time; while another runs, the script waits.
+The script stops QEMU when it ends, also on an error.</li>
+<li>Check that the bug is still in the image. The script prints the calls in <code>main</code>
+(<code>my-bug.dom ['default_malloc', 'puts', 'fflush', 'puts', 'free']</code>) and leaves the disassembly in
+<code>NAME.dis</code>. In <code>my-bug.dis</code> the compiler unrolled the loop into nine stores, and the ninth is
+the overflow, <code>sw a0, 0x20(s1)</code> (<a href="intro.html#what-ran">Chapter 0</a> says why both checks are
+needed).</li>
+<li>Read the log, <code>my-bug.log</code>:
+<pre class="log">capstone-exec: exit image=./smoke.dom sha256=51a5e0d2…
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:my-bug
+EDU_READY:my-bug writing scores[0..8] into an array of 8
+capstone-exec: domain fault cause=28 pc=0x3fbb18d878 address=0x3fbb20f060 … code=0x3fbb180000-0x3fbb200000 … image=./my-bug.dom …
+Segmentation fault
+EDU_EXIT:my-bug:139
+EDU_DONE</pre>
+Cause 28 is the bounds check. <code>pc</code> minus the start of <code>code=</code> is 0xd878, image address 0x1d878
+(<a href="non-linear.html#ex2">Exercise 2</a>), the ninth store. QEMU's own line for the same access is in
+<code>qemu.log</code> in the VM's state directory (<code>/tmp/capstone-lab3</code>), with the bounds:
+<pre class="log">[CAPSTONE] Cap mem access OOB: insn = 02a4a023, pc = 3fbb18d878, … imm = 32, addr = 3fbb20f060, size = 4, bounds = (3fbb20f040, 3fbb20f060)</pre>
+The address is the capability's end, the first byte past the 32-byte array. Addresses change from boot to boot; the
+cause and the offsets do not.</li>
+<li>Read the grade:
+<pre class="log">== my-bug.log, my-bug.tsv
+PASS	my-bug	ready=True survived=False rc=139 causes=[28] want=28
+ALL PASS (1 programs)</pre>
+A table that predicts another cause reads <code>FAIL … causes=[28] want=25</code>
+(<a href="compared.html#ex5">Exercise 5</a> explains the grader's rules). When the fault line names an image
+(<code>image=./my-bug.dom</code>), the grader also checks that it is the program's own.</li>
 </ol>
+<p>The capability machine of <a href="#lab1">Lab 1</a> stays the quick check. It answers in the browser, for the
+cases its rules cover, and QEMU runs the compiled program. For the FPGA board you need a Genesys 2 board and the
+system in <a href="https://github.com/project-starch/caplifive-system">project-starch/caplifive-system</a>, whose README builds the bitstream (with
+Vivado) and the board's boot image; this lab's steps cover QEMU only.</p>
 
 <div class="box note"><span class="label">Optional: reading the board's console</span>
 <p>You will meet this when you read a board log yourself. On the FPGA board the kernel writes to the

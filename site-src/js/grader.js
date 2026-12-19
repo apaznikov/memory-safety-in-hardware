@@ -23,15 +23,29 @@
       if (!rc) return;
       var fre = new RegExp('EDU_FAULT:' + esc(name) + ': [^\\n]*', 'g'), f, faults = '';
       while ((f = fre.exec(text))) faults += f[0];
-      out[name] = { body: body, rc: parseInt(rc[1], 10), faults: faults };
+      out[name] = { name: name, body: body, rc: parseInt(rc[1], 10), faults: faults };
     });
     return out;
   }
-  function causesOf(s) {
-    var causes = [], cre = new RegExp('\\b(?:' + 'sub' + 'let|capstone): fault cause=(\\d+)', 'g')   /* the kernel's prefix (spelled in parts: the build keeps it off the site), or capstone: as shown on these pages; the same pattern as grade.py */, c;
+  /* the toolchain runtime's own fault line, as in grade.py; a line whose image= names another file than <name>.dom is
+     another program's fault: no cause of this one, and it FAILs the program it sits under */
+  var LAUNCHER_SRC = 'capstone-exec: domain fault cause=(\\d+)((?:(?!EDU_FAULT:)[^\\n])*)';
+  function faultsOf(s) {
+    var causes = [], foreign = [], cre = new RegExp('\\b(?:' + 'sub' + 'let|capstone): fault cause=(\\d+)', 'g')   /* the kernel's prefix (spelled in parts: the build keeps it off the site), or capstone: as shown on these pages; the same pattern as grade.py */, c;
     while ((c = cre.exec(s.faults))) causes.push(parseInt(c[1], 10));
-    return causes;
+    function launcher(text) {
+      var l = new RegExp(LAUNCHER_SRC, 'g'), m;
+      while ((m = l.exec(text))) {
+        var im = /\simage=(\S+)/.exec(m[2]), base = im ? im[1].split('/').pop() : null;
+        if (base !== null && base !== s.name + '.dom') foreign.push(base);
+        else causes.push(parseInt(m[1], 10));
+      }
+    }
+    launcher(s.faults);
+    s.body.split('\n').forEach(function (line) { if (line.indexOf('EDU_FAULT:') !== 0) launcher(line); });   /* EDU_FAULT lines are counted above */
+    return { causes: causes, foreign: foreign };
   }
+  function causesOf(s) { return faultsOf(s).causes; }
   function pyList(a) { return '[' + a.join(', ') + ']'; }
   function pyBool(b) { return b ? 'True' : 'False'; }
   /* grade(logText, expectedRows) -> {lines, status} exactly as grade.py prints them */
@@ -49,7 +63,7 @@
       var s = segs[p], verdict, why;
       if (!s) { verdict = 'FAIL'; why = 'did not run (no EDU_BEGIN/EDU_EXIT pair)'; }
       else {
-        var causes = causesOf(s), ok, ready, survived;
+        var fo = faultsOf(s), causes = fo.causes, ok, ready, survived;
         if (outcome === 'survives') {
           ready = s.body.indexOf('EDU_READY:' + p) >= 0; survived = s.body.indexOf('EDU_SURVIVED:' + p) >= 0;
           ok = ready && survived && s.rc === 0 && !causes.length;
@@ -63,6 +77,7 @@
           ok = ready && !survived && s.rc === wantRc && causes.length === 1 && causes[0] === want;
           why = 'ready=' + pyBool(ready) + ' survived=' + pyBool(survived) + ' rc=' + s.rc + ' causes=' + pyList(causes) + ' want=' + want;
         }
+        if (fo.foreign.length) { ok = false; why += ' foreign-image=' + fo.foreign.join(','); }
         verdict = ok ? 'PASS' : 'FAIL';
       }
       if (verdict === 'FAIL') fails++;

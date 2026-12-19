@@ -24,20 +24,7 @@ predictions against the recorded runs.</p>
 
 <section class="objectives">
 <h2>By the end you can</h2>
-<ol>
-<li>tell spatial, temporal and pointer-integrity errors apart, and name the Capstone check that covers each: the
-bounds, the lifetime or the tag;</li>
-<li>read a capability: its address, its bounds, and whether the lifetime of its object has ended;</li>
-<li>say where a pointer's bounds come from: the allocator for heap objects, the compiler for stack buffers;</li>
-<li>turn a hardware fault line into the instruction and the function that caused it;</li>
-<li>predict, for a small new program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the
-check that decides each;</li>
-<li>write a program with a memory error that Capstone, as built here, does not catch, and explain why;</li>
-<li>check that a "stopped" or "not stopped" result is real, by showing that the program reached the bug, the compiler
-kept it, and the known-good control program behaved as expected;</li>
-<li>fix each of these errors so that the program keeps its purpose, and say which fixes a clean ASan run can confirm
-and which it cannot.</li>
-</ol>
+<!--@objectives-->
 <p class="plan">The six chapters take about <!--@minutes-total--> minutes to read, and their exercises about
 <!--@exminutes-total--> minutes. The three labs take from 20 minutes to several hours. Each card below gives its own
 time, estimated at 200 words a minute plus a fixed time for each listing, question and interactive figure. Chapters 1 and 2 take spatial errors, Chapter 3 temporal ones, Chapter 4 pointer integrity.</p>
@@ -95,8 +82,9 @@ dangling pointer that ends up pointing at a new object. If not, <a href="intro.h
 <li>You need nothing installed. Every program output in the chapters is copied from a recorded run; the Lab 2
 emulator computes new ones in your browser and tags them <span class="prov emu">emulated</span>. Every widget runs in
 your browser, and the grader checks the recorded logs. To run the programs yourself, see <a href="labs.html#lab3">Lab 3</a>.
-The x86-64 runs need only Linux and clang. Running your own C on Capstone needs the Capstone QEMU build, which is not
-yet public; until then, the capability machine of Lab 1 and the recorded images in Lab 2 are what runs here.</li>
+The x86-64 runs need only Linux and clang. Running your own C on Capstone needs the Capstone toolchain and QEMU,
+built from their repositories as Lab 3 describes; in the browser, the capability machine of Lab 1 runs small
+programs on a model, and the emulator of Lab 2 runs the recorded images.</li>
 </ul>
 
 <h2 id="author">Author</h2>

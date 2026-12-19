@@ -5,7 +5,12 @@
 
 Inputs: every recorded run under runs/ with its table, each also with the kernel prefix shown as on the site, plus
 controls made from them (bug never reached, wrong cause, survived, failed control, missing EDU_DONE, empty log,
-spliced board line, and a program the table does not name). Every doctored control must also read FAIL or VOID
+spliced board line, and a program the table does not name). The run-3 QEMU logs are also rewritten into the
+launcher's form (each kernel fault line replaced by "capstone-exec: domain fault cause=..." on the program's console,
+as Lab 3's route, capstone-vm at llvm-capstone a6dc33b67d84, prints it); that form must grade line for line as the recorded one
+(SAME otherwise), and its own controls (wrong cause, the line counted twice, the line under a fixed program, the line
+under a program expected to survive, an image= naming another program) must FAIL. The form with image= naming the
+program's own .dom must grade as the recorded log too. Every doctored control must also read FAIL or VOID
 (DEAD otherwise). The unnamed program must be listed as NOT GRADED and leave the verdict as it was (MISS otherwise):
 both graders dropping it silently would still agree with each other. Exit 1 on any difference, dead control or miss,
 2 if nothing was compared.
@@ -25,6 +30,49 @@ GRADE = ROOT / 'grader/grade.py'
 KP = 'sub' + 'let: '
 
 
+FAULT_LINE = re.compile(r'^EDU_FAULT:(\S+): \[\s*[\d.]+\] (?:' + KP + r'|capstone: )fault (cause=\d+ pc=\S+ address=\S+)'
+                        r'(?: pid=\S+ comm=\S+)?(.*)$', re.M)
+
+
+def to_launcher(t, image=False):
+    """The same log as the pinned runtime would print it: no kernel fault line copied into EDU_FAULT, the launcher's
+    own line on the program's console just before its exit status (with image=, the image's path, if asked)."""
+    lines = {}
+    for m in FAULT_LINE.finditer(t):
+        lines[m[1]] = f'capstone-exec: domain fault {m[2]}{m[3]}' + (f' image=/tmp/run/{m[1]}.dom' if image else '')
+    t = FAULT_LINE.sub('', t)
+    t = re.sub(r'\n\n+', '\n', t)
+    for p, line in lines.items():
+        t = t.replace(f'EDU_EXIT:{p}:', f'{line}\nEDU_EXIT:{p}:', 1)
+    return t, lines
+
+
+def launcher_cases(run, log, t, exp):
+    out = []
+    lt, lines = to_launcher(t)
+    if not lines:
+        return out
+    out.append((f'{run}/{log} [launcher form]', lt, exp, ('same', t)))
+    lti, ilines = to_launcher(t, image=True)
+    out.append((f'{run}/{log} [launcher form, image=]', lti, exp, ('same', t)))
+    rows = list(csv.DictReader(exp.open(), delimiter='\t'))
+    bug = next((r['program'] for r in rows if r['expected_rc'] != '0' and r['program'] in lines), None)
+    fixed = next((r['program'] for r in rows if r['expected_rc'] == '0' and r.get('expected_outcome') != 'survives'), None)
+    surv = next((r['program'] for r in rows if r.get('expected_outcome') == 'survives'), None)
+    line = lines[bug]
+    iline = ilines[bug]
+    other = next((r['program'] for r in rows if r['program'] != bug), bug + '-x')
+    # image= names another program: that program's fault, under this one (a misattributed or printed line), must FAIL
+    out.append((f'{log} [launcher] image= names {other}', lti.replace(iline, iline.replace(f'/{bug}.dom', f'/{other}.dom'), 1), exp, True))
+    out.append((f'{log} [launcher] wrong cause', lt.replace(line, re.sub(r'cause=(\d+)', lambda m: 'cause=' + ('25' if m[1] != '25' else '28'), line), 1), exp, True))
+    out.append((f'{log} [launcher] counted twice', lt.replace(f'EDU_EXIT:{bug}:139', f'EDU_EXIT:{bug}:139\nEDU_FAULT:{bug}: {line}', 1), exp, True))
+    if fixed:
+        out.append((f'{log} [launcher] under a fixed program', lt.replace(f'EDU_EXIT:{fixed}:', f'{line}\nEDU_EXIT:{fixed}:', 1), exp, True))
+    if surv:
+        out.append((f'{log} [launcher] under a survivor', lt.replace(f'EDU_EXIT:{surv}:', f'{line}\nEDU_EXIT:{surv}:', 1), exp, True))
+    return out
+
+
 def cases():
     out = []
     for run in sorted((ROOT / 'runs').iterdir()):
@@ -37,6 +85,8 @@ def cases():
             t = log.read_text(errors='replace')
             out.append((f'{run.name}/{log.name}', t, exp_used, False))
             out.append((f'{run.name}/{log.name} [site prefix]', t.replace(KP, 'capstone: '), exp_used, False))
+            if run.name.startswith('2026-12-15') and log.name.startswith('qemu'):
+                out += launcher_cases(run.name, log.name, t, exp_used)
             rows = list(csv.DictReader(exp_used.open(), delimiter='\t'))
             bug = next((r['program'] for r in rows if r['expected_rc'] != '0'), None)
             if bug:
@@ -63,6 +113,12 @@ def cases():
                     out.append((f'{log.name} unknown program + wrong cause', wrong.replace('EDU_DONE', extra, 1), exp_used,
                                 'extra-fail'))
             out.append((f'{log.name} spliced', t.replace(f'EDU_READY:{bug}', f'EDU_READY:{bug[:6]}[   12.345678] {KP}fault x\n{bug[6:]}', 1) if bug else t, exp_used, False))
+    # Lab 3's own run (lab3/my-bug.log, a real capstone-vm run): its table passes, the same log with a wrong cause fails
+    lab = (ROOT / 'lab3/my-bug.log').read_text(errors='replace')
+    out.append(('lab3/my-bug.log', lab, ROOT / 'lab3/my-bug.tsv', False))
+    wrong_tsv = Path(tempfile.mkdtemp()) / 'my-bug.wrong.tsv'
+    wrong_tsv.write_text((ROOT / 'lab3/my-bug.tsv').read_text().replace('\t139\t28\t', '\t139\t25\t'))
+    out.append(('lab3/my-bug.log, a table expecting cause 25', lab, wrong_tsv, True))
     out.append(('empty', '', ROOT / 'programs/expected.tsv', True))
     return out
 
@@ -95,7 +151,9 @@ def main():
             js = pg.evaluate('([t, r]) => EduGrader.grade(t, r)', [text, rows])
             py_lines, py_rc = py_grade(text, exp)
             same = js['lines'] == py_lines and js['status'] == py_rc
-            if must_fail == 'extra':
+            if isinstance(must_fail, tuple):   # the launcher's form: graded exactly as the recorded log
+                fired = (py_lines, py_rc) == py_grade(must_fail[1], exp)
+            elif must_fail == 'extra':
                 # listed, and the verdict unchanged: the same text without the extra program grades the same
                 base_lines, base_rc = py_grade(text.replace(extra_block(text), 'EDU_DONE'), exp)
                 fired = ('NOT GRADED\t99-your-program\tno expectation in the table (rc=139 faults=[28])' in py_lines
@@ -106,7 +164,8 @@ def main():
             else:
                 fired = py_rc != 0 if must_fail else True     # a doctored control that still reads ALL PASS tests nothing
             bad += not (same and fired)
-            tag = 'OK  ' if same and fired else ('DIFF' if not same else ('MISS' if str(must_fail).startswith('extra') else 'DEAD'))
+            tag = 'OK  ' if same and fired else ('DIFF' if not same else ('SAME' if isinstance(must_fail, tuple) else
+                                                                           'MISS' if str(must_fail).startswith('extra') else 'DEAD'))
             print(tag + f'  {name}: rc py={py_rc} js={js["status"]}  {py_lines[-1][:60]}')
             if not same:
                 print('   py:', json.dumps(py_lines)[:400]); print('   js:', json.dumps(js['lines'])[:400])

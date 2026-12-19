@@ -285,8 +285,8 @@ using <code>volatile</code>, before each run we list the functions each <code>ma
 program:</p>
 <!--@excerpt runs/2026-12-15/main-calls.txt 1-1 5-5 8-8 10-10 12-12 14-14-->
 <p>Such a list shows that a call such as <code>strcpy</code> or <code>free</code> is still there. It cannot show a load
-or a store. For program 05 built with gcc the list would be the same with the stale store gone, and only the
-disassembly shows the store.</p>
+or a store. If a compiler removed program 05's stale store, the list would be the same; only the
+disassembly shows whether the store is there.</p>
 <details><summary>An example in Capstone assembly (Reading the assembly, above, explains how to read it)</summary>
 <p>In 07's <code>main</code> on Capstone the store through <code>saved</code> is there. 'X' (0x58) is put into
 <code>s1</code>, the pointer is loaded from <code>saved</code>, and the byte is stored through it.</p>
