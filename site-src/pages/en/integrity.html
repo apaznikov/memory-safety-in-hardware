@@ -52,11 +52,11 @@ keeps pointers in integers, such as hash tables keyed by address, pointers with 
 some allocators, must be changed to keep the pointer as a pointer. The fixed version of 09 does that.</p>
 
 <!--@quiz q-hw-cause
-Q: Programs 01, 02, 03, 04 and 10 end with cause 28, programs 05 and 06 with cause 25, and program 09 (above) with cause 24. What decides the cause?
-- Where the memory is: on the heap or on the stack.
-* Which of the processor's checks refused the access.
-- Which kind of instruction was refused: a load or a store.
-A: 02 is on the stack and 01 on the heap, and both are 28. 06's refused instruction is a load and 05's a store, and both are 25. The cause names the check. It does not tell you where the memory is or which instruction was refused, and different bugs can share one. A double free gives 25 only because <code>free</code> touches the object first (Chapter 3).
+Q: <code>char *p = malloc(16); uintptr_t n = (uintptr_t)p; free(p); char *q = (char *)n; q[0] = 'X';</code> This program contains a use after free. In the capability machine (Lab 1), which check refuses the store?
+- The lifetime check, cause 25: the block was freed.
+* The tag check, cause 24: q was rebuilt from an integer, so it is not a capability and has no bounds and no lifetime to check.
+- The bounds check, cause 28: an integer has no bounds, so every address lies outside them.
+A: The cause names the check that refused the access, not the kind of bug. q has no tag, and a value with no tag is not a capability at all, so the only check that applies is the one that refused 09. ASan does not ask where a pointer came from, and reports a heap-use-after-free while the block is in quarantine. The answer comes from the capability machine's <span class="prov model">model</span>, which you can run in <a href="labs.html#lab1">Lab 1</a>.
 <!--@end-->
 
 <h3 id="code-pointers">Code pointers in these programs are plain integers</h3>
@@ -102,7 +102,7 @@ warns.</li>
 
 <h2 id="ex4">Exercise 4: break the detector</h2>
 <p class="ex-meta">Practises Chapters 2 to 4 · about 25 min</p>
-<!--@xgate 07,08--><ol>
+<!--@xgate 01,02,03,04,05,06,07,08,09,10--><ol>
 <li>Compare the first guess you wrote at the end of Chapter 1 with what Chapters 2 and 3 show.</li>
 <li>Write a program, other than 07 and 08, with a real memory error that Capstone does not stop; it may fail for the same
 reason as one of them.</li>

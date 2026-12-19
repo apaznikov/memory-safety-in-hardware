@@ -27,8 +27,8 @@ process.</dd>
 revoked; 24, not a capability, because the value used as a pointer has no tag. The public Capstone ISA reference names
 them "Capability out of bound" (28), "Invalid capability" (25) and "Unexpected operand type" (24).</dd>
 <dt id="cheri">CHERI</dt><dd>Capability Hardware Enhanced RISC Instructions, a family of capability architectures
-that includes CHERI-RISC-V and Arm Morello (Chapter 0). Capstone shares its bounded capabilities and handles lifetimes
-differently (<a href="compared.html#cheri">Chapter 5</a>).</dd>
+that includes CHERI-RISC-V and Arm Morello (Chapter 0). <a href="compared.html#cheri">Chapter 5</a> compares it with
+Capstone.</dd>
 <dt id="cincoffset">cincoffset, cincoffsetimm</dt><dd>Capstone instructions that move a capability's cursor by a
 register or by a constant. The bounds do not move.</dd>
 <dt id="control">control program</dt><dd>A known-good program run first in every boot (<code>smoke.dom</code>). If it
@@ -71,6 +71,9 @@ same struct, as in program 08. Chapter 2 shows one.</dd>
 <dt id="lifetime">lifetime</dt><dd>For a heap object, the period from its allocation to the <code>free</code> that
 releases it; a capability for it is usable only during that period. A stack buffer's lifetime in C ends when its
 function returns; what happens to its capability then is in Chapter 3.</dd>
+<dt id="linear">linear capability</dt><dd>A capability that, by the Capstone ISA reference, never aliases another
+capability that grants memory access and is in an architecturally visible location; instructions move it between
+registers but do not copy it. The records do not show any of this tutorial's programs using one (<a href="compared.html#capstone-adds">Chapter 5</a>).</dd>
 <dt id="link-address">link address</dt><dd>The address a program image is built to start at, 0x10000 here. A fault's
 <code>pc</code>, minus the start of the code in memory, plus the link address, gives the address in the image's symbol
 table.</dd>
@@ -78,20 +81,20 @@ table.</dd>
 writes a register to memory, and Capstone checks both against the capability they go through.</dd>
 <dt id="movc">movc</dt><dd>Capstone instruction: copy a capability from one register to another, bounds and all.</dd>
 <dt id="musl">musl</dt><dd>A small C library for Linux. The Capstone programs here are linked with it, so its
-<code>malloc</code> and <code>free</code> are the allocator that sets heap bounds and revokes (Chapters 1 and 3).</dd>
+<code>malloc</code> and <code>free</code> are the allocator that sets heap bounds and ends lifetimes. Chapters 1 and 3 show how.</dd>
 <dt id="non-linear">non-adjacent overflow (non-linear overflow)</dt><dd>An out-of-bounds access whose index jumps straight into another
 object instead of running off the end of one, as in programs 04 and 10.</dd>
 <dt id="padding">padding</dt><dd>Bytes left unused, by the compiler to align data in a stack frame or a struct, or by
-the allocator when it rounds a request up. An overflow that lands only in padding changes nothing visible, as in
-programs 01 and 02 on x86-64.</dd>
+the allocator when it rounds a request up. An overflow that lands only in padding changes nothing visible, as when an
+overflow on x86-64 stays inside glibc's rounding of a block (Chapter 1).</dd>
 <dt id="pc">pc</dt><dd>Program counter, the address of the instruction being executed. In a fault line it is the
 address of the refused instruction.</dd>
 <dt id="permissions">permissions</dt><dd>The operations a capability allows its holder, such as reading or writing
 memory. Every capability has them; none of this tutorial's programs fails a permission check.</dd>
 <dt id="pointer-integrity">pointer integrity</dt><dd>The rule that a value can be used as a pointer only if it was
-derived from another pointer, never rebuilt from an integer. On Capstone the tag enforces it (program 09, Chapter 4).
+derived from another pointer, never rebuilt from an integer. On Capstone the tag enforces it (<a href="integrity.html">Chapter 4</a>).
 The CHERI C/C++ Programming Guide calls this rule provenance validity and counts it, with the rule that a corrupted
-pointer cannot be used, as referential safety (§3.2). Not to be confused with code-pointer integrity (CPI) or pointer authentication (Arm PAC), which protect stored
+pointer may not be used, as referential safety (§3.2). Not to be confused with code-pointer integrity (CPI) or pointer authentication (Arm PAC), which protect stored
 pointers from being overwritten; <a href="integrity.html#code-pointers">Chapter 4</a> shows that code pointers here are plain integers.</dd>
 <dt id="poisoned">poisoned memory</dt><dd>ASan's word for bytes that its shadow memory marks as not accessible, such as
 redzones and freed memory in quarantine.</dd>
@@ -103,7 +106,7 @@ access a capability does not allow, and handing control to the kernel, which log
 <dt id="image">program image</dt><dd>A program as it is loaded into memory, with its code, constants and global data.
 The images here are linked to start at 0x10000 (see link address).</dd>
 <dt id="provenance">provenance</dt><dd>The allocation or capability a pointer was derived from, which determines the
-bounds and permissions it may use. A capability carries its provenance; an integer does not (program 09).</dd>
+bounds and permissions it may use. A capability carries its provenance; an integer does not (<a href="integrity.html">Chapter 4</a>).</dd>
 <dt id="qemu">QEMU</dt><dd>An emulator. In this tutorial it runs a model of the Capstone processor, as a second machine beside
 the FPGA board.</dd>
 <dt id="quarantine">quarantine</dt><dd>A queue of freed memory, bounded in size, that ASan keeps poisoned and does not hand out again until newer frees
@@ -118,8 +121,12 @@ an overflow running into them is reported.</dd>
 <dt id="return-address">return address</dt><dd>Where a function continues once the function it called returns. The
 call puts it in register <code>ra</code>, and a function that calls others saves it in its stack frame; in these
 programs it is a plain integer, not a capability (Chapter 0).</dd>
-<dt id="revoke">revoke, revocation</dt><dd>To end an object's lifetime, so that every access through a capability for
-it is refused from then on. Chapter 3 shows when it happens on Capstone.</dd>
+<dt id="revoke">revoke, revocation</dt><dd>To end an object's lifetime, so that an access through a capability for
+it is refused from then on. Whether a lifetime record is ever reused is not in the records. Chapter 3 shows when
+revocation happens on Capstone.</dd>
+<dt id="revocation-cap">revocation capability</dt><dd>In the Capstone ISA reference, a capability that grants no
+access and is derived from a linear capability; with the REVOKE instruction it invalidates the capabilities derived from
+that one. The programs here end lifetimes another way, through <code>free</code> (<a href="compared.html#capstone-adds">Chapter 5</a>).</dd>
 <dt id="run-record">run, record</dt><dd>A run is one execution of the programs on one machine, one boot on Capstone. A
 record is a run's saved output, kept under <code>runs/</code> in the repository; every program output on these pages
 is copied from a record, and the links to records read "run log".</dd>
@@ -145,8 +152,12 @@ function does when it saves registers on the stack.</dd>
 programs. Programs 02 and 03 reach it through <code>strcpy</code>.</dd>
 <dt id="tag">tag</dt><dd>The bit that marks a value as a capability; plain data has none and cannot be used as a pointer. A revoked capability keeps its tag, and the tag is not Arm MTE's 4-bit memory tag (Chapter 0).</dd>
 <dt id="tcache">tcache</dt><dd>glibc's cache of recently freed small blocks, which it hands out again first. Its cheap
-double-free check misses a double free when the block was handed out again in between.</dd>
+double-free check looks only at that cache, so it does not notice a second free of a block that was handed out again in between.</dd>
 <dt id="temporal">temporal safety</dt><dd>No access to an object after its lifetime has ended. Chapter 3 shows what the lifetime check covers on Capstone.</dd>
+<dt id="uninit">uninitialised capability</dt><dd>In the Capstone ISA reference, a capability that allows only writes
+to its memory and can be turned into a linear one, with the INIT instruction, once the whole region has been written,
+so that nothing left in the memory can be read through it. The records do not show any of this tutorial's programs
+using one (<a href="compared.html#capstone-adds">Chapter 5</a>).</dd>
 <dt id="verdicts">VOID, PASS, FAIL</dt><dd>The grader's verdicts: PASS when a program behaves as the table of expected outcomes predicts,
 whatever that outcome is; FAIL when it does not; VOID when the whole run cannot be trusted, because the
 control program did not return 7 or the log has no <code>EDU_DONE</code> line.</dd>

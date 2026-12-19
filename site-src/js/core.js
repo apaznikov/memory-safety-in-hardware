@@ -62,6 +62,11 @@
     },
     set: function (k, v) { var s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem(PFX + k, s); } catch (e) { /* kept in memory */ } }
   };
+  /* whether this browser keeps what the page stores for the next visit (a write and a read back that both succeed) */
+  var storageOK = (function () {
+    try { localStorage.setItem(PFX + 'probe', '1'); var ok = localStorage.getItem(PFX + 'probe') === '1'; localStorage.removeItem(PFX + 'probe'); return ok; }
+    catch (e) { return false; }
+  })();
   (function movePrefix() {
     try {
       if (!/github\.io$/.test(location.hostname) || localStorage.getItem(PFX + 'moved') !== null) return;
@@ -137,6 +142,18 @@
       store.set('seen', seen);
     }
     store.set('schema', 4);
+  })();
+  /* 19 December 2026 (review round 5): four questions were replaced or given new options under their old ids. An answer
+     stored for the old question would lock the new one as answered (and mark a letter that now means something else),
+     so those answers are forgotten once; a marker key says it was done. */
+  (function forgetReplacedQuizzes() {
+    if (store.get('quiz-r5', false)) return;
+    var a = store.get('quiz', {}), changed = false;
+    ['q-uth-check', 'q-uth-stale', 'q-hw-cause', 'q-lim-07'].forEach(function (id) {
+      if (Object.prototype.hasOwnProperty.call(a, id)) { delete a[id]; changed = true; }
+    });
+    if (changed) store.set('quiz', a);
+    store.set('quiz-r5', true);
   })();
   /* Exercises were renumbered in reading order (16 December 2026): a reading place saved on an id the page no longer
      has follows the page's alias (EDU.aliases, build.py ALIASES) to its new id. Runs on every load; an id that is on
@@ -274,7 +291,9 @@
      readable); a wider one pans at full size, with a hint, faded edges, its row labels pinned to the left edge (an SVG
      group .pin), and, while it pans, a name and a Tab stop, so a keyboard can scroll it. Idempotent: widgets redraw
      their SVG every step, and the page's MutationObserver calls it again. */
-  var FIT = 1.4;
+  /* On a desktop a strip up to FIT times too wide is scaled to fit, and its text is drawn larger by the same factor
+     (--up), so it still renders at its set size; on a phone (narrower than DESK) a wider strip pans at full size */
+  var FIT = 1.35, DESK = 760;
   function boxLabel(box) {
     if (box.hasAttribute('data-label')) return box.getAttribute('data-label');
     var fig = box.closest('figure'), w = box.closest('.w'), ct = box.previousElementSibling;
@@ -304,7 +323,9 @@
     if (s) {
       var cs = getComputedStyle(box), inner = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       var w = parseFloat(s.getAttribute('width'));
-      s.classList.toggle('fits', inner > 0 && w > inner && w <= inner * FIT);
+      var fits = window.innerWidth >= DESK && inner > 0 && w > inner && w <= inner * FIT;
+      s.classList.toggle('fits', fits);
+      if (fits) s.style.setProperty('--up', (w / inner).toFixed(3)); else s.style.removeProperty('--up');
     }
     var wide = box.scrollWidth > box.clientWidth + 2, hinted = /(^|\s)(mem|fig|chart|table-scroll)(\s|$)/.test(box.className);
     box.classList.toggle('scrolls', wide);
@@ -383,10 +404,10 @@
     });
   }
 
-  window.W = { EDU: EDU, el: el, svg: svg, t: t, hex: hex, store: store, reduced: reduced, inputMode: inputMode, tip: tip, hideTip: hideTip,
+  window.W = { EDU: EDU, el: el, svg: svg, t: t, hex: hex, store: store, storageOK: storageOK, reduced: reduced, inputMode: inputMode, tip: tip, hideTip: hideTip,
     shell: shell, seg: seg, nextId: nextId, mount: mount, focusScroll: focusScroll, fitBox: fitBox, fitAll: fitAll, replayHref: replayHref, prov: prov, logPre: logPre, stamp: stamp, causeName: causeName, register: register };
   /* "program 03" in text a widget draws links to that program, as the build does for the page text */
-  var PROG_RE = /(\b[Pp]rograms?|(?:^|[^\wа-яё])[Пп]рограмм[а-яё]*)((?:\s| )+(?:0[1-9]|10)(?:(?:,\s*|,?\s+and\s+|\s+or\s+|\s+и\s+|\s+или\s+)(?:0[1-9]|10))*)\b/;
+  var PROG_RE = /(\b[Pp]rograms?|(?:^|[^\wа-яё])[Пп]рограмм[а-яё]*)((?:\s| )+(?:0[1-9]|10)(?:(?:,\s*|,?\s+and\s+|\s+or\s+|\s+и\s+|\s+или\s+)(?:0[1-9]|10))*)(?![\w-])/;   /* not the 04 of a name such as 04-overflow-into-neighbour */
   var NO_LINK = /^(A|CODE|PRE|BUTTON|SELECT|OPTION|TEXTAREA|LABEL|SUMMARY|H1|H2|H3|SCRIPT|STYLE)$/;
   var progTitle = {};
   (EDU.catalog || []).forEach(function (r) { progTitle[r.program.slice(0, 2)] = r.program + ' · ' + r.title; });

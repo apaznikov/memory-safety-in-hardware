@@ -95,17 +95,21 @@ the guard is seen, and only at return.</td></tr>
 C library calls, such as <code>strcpy</code>, are replaced by checked versions when the compiler can tell the size of
 the destination. A failed check aborts the program.</td><td data-col="Where it falls short">Only those calls, and only when the size is known.
 Plain loads and stores are not checked.</td></tr>
+<tr><td data-col="Layer">Exploit mitigations</td><td data-col="Example">ASLR, non-executable memory (W^X), control-flow
+integrity, shadow stacks (Intel CET), Arm pointer authentication (PAC)</td><td data-col="What it does">They make a memory
+error harder to turn into control of the program.</td><td data-col="Where it falls short">The memory error still
+happens. CFI, shadow stacks and PAC guard control flow, so an attack that changes only data, such as a flag, gets past
+them; ASLR hinders such an attack only where it needs to know an address.</td></tr>
 <tr><td data-col="Layer">Hardware: capabilities</td><td data-col="Example"><a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI</a>, Arm
 Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="What it does">In code compiled for capabilities, every data
-pointer carries bounds and permissions, and the processor checks them on every access. CHERI's pure-capability code
-makes return addresses and function pointers capabilities too. In the Capstone programs here, return addresses and
-call targets are plain integers (<a href="#asm-primer">below</a>).</td><td data-col="Where it falls short">What is checked depends on what the compiler
+pointer carries bounds and permissions, and the processor checks them on every access. In the Capstone programs here,
+return addresses and call targets are plain integers (<a href="#asm-primer">below</a>); Chapter 5 compares CHERI.</td><td data-col="Where it falls short">What is checked depends on what the compiler
 and allocator put in each pointer, the subject of Chapters 1 to 4.</td></tr>
 <tr><td data-col="Layer">Hardware: memory tagging</td><td data-col="Example">Arm MTE</td><td data-col="What it does">Every 16 bytes of memory get a 4-bit tag, and each pointer
 carries a 4-bit tag too. The processor checks that they match on each load and store. Allocation and deallocation both
 set tags, so MTE also helps detect use after free.</td><td data-col="Where it falls short">A 4-bit tag can match by
-chance, so detection is probabilistic. Android's default mode gives adjacent allocations different tags, so it always
-catches a linear overflow into a neighbour. An overflow within one 16-byte granule is not seen, and Android's default
+chance, so detection is probabilistic. With MTE enabled, Android's allocator by default gives adjacent allocations
+different tags, so it always catches a linear overflow into a neighbour. An overflow within one 16-byte granule is not seen, and Android's default
 mode has a slightly reduced chance of catching a use after free.</td></tr>
 <tr><td data-col="Layer">Hardware: bounds checking</td><td data-col="Example">Intel MPX</td><td data-col="What it does">Processor features that, together with compiler changes,
 check memory references for buffer overflow and underflow.</td><td data-col="Where it falls short">GCC 9 and Linux 5.6 removed
@@ -114,10 +118,7 @@ support.</td></tr>
 <details><summary>Sources for the hardware rows</summary>
 <p>Morello is from the
 <a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI project page</a>, which calls it "an
-experimental superscalar CHERI-ARM processor (based on the Neoverse N1), SoC, and evaluation board". Pure-capability
-code is defined in the <a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-947.pdf">CHERI C/C++ Programming
-Guide</a> (2020): it "utilizes CHERI capabilities for all memory accesses – including loads, stores, and instruction
-fetches", and in CHERI C/C++ "return addresses" are among the pointers "implemented using capabilities" (§1.1, §3).
+experimental superscalar CHERI-ARM processor (based on the Neoverse N1), SoC, and evaluation board".
 Capstone is described in the paper
 <a href="https://www.usenix.org/conference/usenixsecurity23/presentation/yu-jason">"Capstone: A Capability-based Foundation for Trustless Secure Memory
 Access"</a> (32nd USENIX Security Symposium, 2023) and in its public
@@ -139,7 +140,8 @@ you are most likely to use. It asks a different question from Capstone, so it ha
 <ul>
 <li>The compiler inserts a check before every load and store whose safety it cannot prove, and ASan replaces library
 functions such as <code>strcpy</code> with checking versions. The check looks the address up in <em>shadow
-memory</em>, where one shadow byte records how many of the 8 bytes it covers, counted from the first, may be accessed.</li>
+memory</em>, where one shadow byte describes the 8 bytes it covers. A shadow byte of 0 means all 8 may be accessed, a
+value k from 1 to 7 means only the first k, and a negative value means none (a redzone or freed memory).</li>
 <li>The allocator surrounds each heap object with <em>redzones</em>, bytes marked as not accessible, and the compiler
 does the same for stack buffers. An overflow that runs into a redzone is reported.</li>
 <li>Freed memory stays marked inaccessible, and the allocator holds it back for a while before handing it out again.
@@ -164,7 +166,7 @@ that object's lifetime. The processor checks every
 access through a capability against all of this, as part of the load or store instruction, for loads as well as
 stores. Exercise 1 tests the bounds check on loads.</p>
 <!--@svg capability-anatomy-->
-<details><summary>Optional: why 128 bits?</summary>
+<details><summary>Optional: where the 128 bits show</summary>
 <p>128 bits is the size the compiler uses for a data pointer here. The compiled code saves capability registers 16
 bytes at a time (<code>stc</code>) and reads <code>argv</code>'s entries at a 16-byte stride
 (<code>ldc s1, 16(a1)</code> reads <code>argv[1]</code>).</p>
@@ -228,9 +230,13 @@ To find the instruction a fault line names, see <a href="spatial.html#decode">Re
 
 <h2 id="what-ran">What ran</h2>
 <ul>
-<li>Programs: compiled with the Capstone LLVM toolchain at <code>-O2</code> and linked with its C library, musl, a
+<li>Programs: compiled with the Capstone LLVM toolchain through its driver, <code>capstone-cc -O2</code>, which adds
+code-generation options of its own, among them <code>-capstone-gp-free</code>. That option is off by default in the
+compiler, and it makes calls and return addresses plain integers (<a href="integrity.html#code-pointers">Chapter 4</a>).
+They were linked with the toolchain's C library, musl, a
 small C library for Linux under the MIT licence (<a href="emu/COPYRIGHT-musl.txt">notice</a>). In this toolchain
-<code>uintptr_t</code> is a plain 64-bit integer, not a capability; CHERI C differs (Chapter 5).</li>
+<code>uintptr_t</code> is a plain 64-bit integer, not a capability; Chapter 5 says how other C dialects for capability
+hardware differ.</li>
 <li>QEMU: the Capstone QEMU model, booting the same Linux image as the board.</li>
 <li>FPGA: a Capstone processor on an FPGA board, booting the same Linux image with the same program files, byte for
 byte. The checksums of every image are in the repository.</li>
@@ -246,7 +252,10 @@ line for it:</p>
 <!--@svg run-pipeline-->
 <p>In QEMU each refusal also prints a <code>[CAPSTONE]</code> line, the emulator's own diagnostic. It names the
 register the access went through (as <code>rs1</code>) and the capability's bounds, and you will find it in the QEMU
-tab under each replay. The board prints no such line. Its fault line comes from the kernel, as QEMU's does. The bounds
+tab under each replay. On an out-of-bounds line (OOB, short for out of bounds) its other fields are <code>cursor</code>, the capability's cursor; <code>imm</code>, the
+offset written in the instruction (0 in <code>sb a1, 0(a2)</code>); <code>addr</code> = <code>cursor</code> +
+<code>imm</code>, the address the access reached; <code>size</code>, the number of bytes read or written;
+and <code>insn</code>, the instruction's encoding. A line for a revoked capability has fewer fields. The board prints no such line. Its fault line comes from the kernel, as QEMU's does. The bounds
 quoted in this tutorial come from QEMU's diagnostic.</p>
 
 
@@ -287,5 +296,7 @@ disassembly shows the store.</p>
 
 <h2 id="programs">The ten programs, by kind of error</h2>
 <p>Chapters 1 and 2 take spatial errors, Chapter 3 temporal ones and Chapter 4 pointer integrity, and each program's story is in one place: what it does on x86-64, your
-prediction, and what Capstone recorded.</p>
+prediction, and what Capstone recorded. The last column gives each program's entry in MITRE's Common Weakness
+Enumeration (CWE), the list of weakness types that vulnerability databases use; a dash means that no entry is given
+here.</p>
 <!--@programs-->

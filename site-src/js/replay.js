@@ -72,6 +72,11 @@
       var o = sc.outcomes[m];
       outBody.innerHTML = '';
       outBody.appendChild(W.logPre(o.lines));
+      /* an ASan report, read for the reader in the page's language: its kind, and the access if it names one */
+      if (m === 'asan') {
+        var txt = o.lines.join('\n'), k = /AddressSanitizer: ([\w-]+)/.exec(txt), acc = /\b(READ|WRITE) of size (\d+)/.exec(txt);
+        if (k) outBody.appendChild(W.el('p', { class: 'asan-gist' }, acc ? W.t('asan_gist', { k: k[1], a: W.t('sc_acc_' + acc[1].toLowerCase()), n: acc[2] }) : W.t('asan_gist_free', { k: k[1] })));
+      }
       outBody.appendChild(W.el('div', { class: 'cite' }, [W.t('record') + ': ', W.el('a', { href: 'https://github.com/apaznikov/memory-safety-in-hardware/blob/main/' + o.src, text: o.src })]));
     }
     showOutcome(avail.length > 2 ? 'qemu' : avail[0][0]);

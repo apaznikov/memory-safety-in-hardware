@@ -35,10 +35,9 @@ With -fno-tree-dse the store of 1000000 (0xf4240) is there:</p>
 
 <!--@widget predict 05-use-after-free--><h3 id="lifetimes">Lifetimes: what free does</h3>
 <!--@quiz q-uth-stale
-Q: In program 05, the stale write goes to address 0x<!--@val qemu.programs.05-use-after-free.diag.0.cursor--> + 16. Is that address inside the stale pointer's bounds?
-- No: the pointer's bounds were cleared by free.
-* Yes: a bounds check alone would allow it.
-- No: the new object is at a different address.
+Q: QEMU gives the stale pointer's bounds as (0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.0-->, 0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.1-->), the 24-byte account. The stale write goes to 0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.0--> + 16. Where is that address?
+- Past the end of the bounds: offset 16 is the first byte after the account.
+* Inside the bounds: a bounds check alone would let the write through.
 A: The recorded bounds are [0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.0-->, 0x<!--@val qemu.programs.05-use-after-free.diag.0.bounds.1-->), 24 bytes, and the write is at offset 16, the balance field. It is refused with cause 25 because the lifetime ended; the bounds allow it.
 <!--@end-->
 <div class="qgate" data-quiz="q-uth-stale">
@@ -46,12 +45,15 @@ A: The recorded bounds are [0x<!--@val qemu.programs.05-use-after-free.diag.0.bo
 object therefore also has a lifetime, and every capability for it is linked to that lifetime. The C library's
 <code>free</code>, which is ordinary software, <em>revokes</em> the object, ending its lifetime. From then on the
 processor refuses every access through any capability for that object, wherever copies of it are kept, and reports
-the refusal as cause 25 (Chapter 1 shows how to read the cause). Nothing has to find the copies. Each capability
+the refusal as cause 25 (Chapter 1 shows how to read the cause) <span class="prov reason">reasoned</span>. Nothing has to find the copies. Each capability
 carries a link to its object's lifetime metadata, the check on every access consults that metadata, and
-<code>free</code> marks the lifetime ended there. If the allocator hands out the same memory again, the new object
-has a new lifetime and new capabilities.</p>
-<p>This lifetime link, from a heap pointer to its object's lifetime, which lets <code>free</code> invalidate every copy at once,
-is Capstone's own design; bounds are common to capability hardware. The records show only its effect, the refusal. CheriBSD and CHERIoT handle lifetimes differently (<a href="compared.html#cheri">Chapter 5</a>).</p>
+<code>free</code> marks the lifetime ended there. In program 05 the allocator handed out the same memory again, and
+the stale copy stayed refused. Whether a lifetime record is ever reused, which could let an old copy become valid
+again, is not in the records (see the box below).</p>
+<p>Invalidating every copy at once, with no search, is Capstone's design. The public ISA reference does it with
+revocation capabilities and its REVOKE instruction. The implementation that ran these programs does it with this
+lifetime link, which <code>free</code> ends. Bounds are common to all capability hardware. The records show only the
+effect, the refusal. CheriBSD and CHERIoT handle lifetimes differently (<a href="compared.html#cheri">Chapter 5</a>).</p>
 <!--@widget timeline-->
 <div class="box note"><span class="label">What the records do not show</span>
 <p>This lifetime mechanism is specific to the implementation that ran the programs <span class="prov reason">reasoned</span>.
@@ -64,7 +66,8 @@ of a capability from becoming valid again; what authority ending a lifetime need
 these programs; and what the check costs per access, which was not measured.</p>
 <p>Giving each object an identifier and checking a pointer's copy of it on every access is known in software as
 lock-and-key, or identifier-based, temporal checking; CETS (Compiler-Enforced Temporal Safety for C, ISMM 2010) is one
-example. Linear capabilities are out of scope here.</p></div>
+example. <a href="compared.html#capstone-adds">Chapter 5</a> describes the other kinds of capability the ISA
+reference adds, which these programs do not use.</p></div>
 </div>
 
 <h3 id="cap-05">05 · On Capstone</h3>

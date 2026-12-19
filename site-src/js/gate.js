@@ -18,6 +18,16 @@
     live.textContent = '';
     setTimeout(function () { live.textContent = text; }, 30);
   }
+  /* "Show anyway": remembered per program (shared with the program's memory scene and its row, which it locks as it
+     stands) */
+  function showPrograms(progs) {
+    var m = W.store.get('scene-shown', {});
+    progs.forEach(function (x) { m[x] = true; });
+    W.store.set('scene-shown', m);
+    progs.forEach(function (x) { document.dispatchEvent(new CustomEvent('edu-shown', { detail: x })); });
+  }
+  W.showPrograms = showPrograms;
+  function allProgs() { return ((W.EDU && W.EDU.matrix) || []).map(function (r) { return r.prog; }); }
   function predicted(P) { return !!(W.predChecked && W.predChecked(P)); }
   function shown(P) { return !!W.store.get('scene-shown', {})[P]; }
   function wrap(g) {
@@ -45,6 +55,11 @@
       return { file: f, chapter: pg ? pg.chapter : '' };
     }
     function listText(ns) { return ns.join(', '); }
+    /* Chapter 5 holds the grid of every program (a predict widget with no program): there a cover sends the reader to
+       that grid, says so, and its "Show anyway" opens every covered part of the page at once (every program in the
+       grid), so the recorded results stay one click away */
+    var grid5 = !!document.querySelector('[data-widget=predict]:not([data-arg]), [data-widget=predict][data-arg=""]');
+    var firstX5 = true;
     document.querySelectorAll('.pgate[data-prog], .pgate[data-progs]').forEach(function (g) {
       var multi = g.hasAttribute('data-progs');
       var progs = multi ? g.getAttribute('data-progs').split(',') : [g.getAttribute('data-prog')];
@@ -53,11 +68,12 @@
       if (multi) {
         /* an exercise's one cover: it names the programs still to be checked and the chapter each is in */
         sayEl = W.el('p', { class: 'gate-say' });
-        kids = [sayEl, W.el('button', { type: 'button', class: 'btn gate-predict', on: { click: function () {
+        if (grid5) { sayEl.setAttribute('data-first5', firstX5 ? '1' : ''); firstX5 = false; }
+        kids = [sayEl, W.el('button', { type: 'button', class: 'btn gate-predict', 'data-x': '1', on: { click: function () {
           var miss = progs.filter(function (x) { return !predicted(x) && !shown(x); })[0];
           if (!miss) return;
           var c = chapterOf(miss.slice(0, 2));
-          if (!c.file || c.file === here) { if (W.predFocus) W.predFocus(miss); }
+          if (grid5 || !c.file || c.file === here) { if (W.predFocus) W.predFocus(miss); }
           else location.href = c.file + '#p' + miss.slice(0, 2);
         } } }, [W.t('sc_predict'), W.el('span', { 'aria-hidden': 'true', text: ' ↑' })])];
       } else {
@@ -68,17 +84,15 @@
         } } }, [W.t('sc_predict'), W.el('span', { 'aria-hidden': 'true', text: ' ↑' })]));
       }
       /* every cover offers it; each is named by its program(s), so a list of buttons tells them apart */
-      kids.push(W.el('button', { type: 'button', class: 'btn gate-show', 'aria-label': W.t('pg_show_aria', { p: progs.map(function (x) { return x.slice(0, 2); }).join(', ') }), on: { click: function () {
-        var m = W.store.get('scene-shown', {});
-        progs.forEach(function (x) { m[x] = true; });
-        W.store.set('scene-shown', m);
-        progs.forEach(function (x) { document.dispatchEvent(new CustomEvent('edu-shown', { detail: x })); });
+      var showProgs = multi && grid5 ? allProgs() : progs;
+      kids.push(W.el('button', { type: 'button', class: 'btn gate-show', 'aria-label': W.t(multi && grid5 ? 'xg5_show_aria' : 'pg_show_aria', { p: showProgs.map(function (x) { return x.slice(0, 2); }).join(', ') }), on: { click: function () {
+        showPrograms(showProgs);
       } } }, W.t('sc_show')));
       var cover = W.el('div', { class: 'gate-cover', role: 'group', tabindex: '-1',
-        'aria-label': multi ? W.t('xg_label') : W.t('pg_label', { p: n }) }, kids);
+        'aria-label': multi ? W.t(grid5 ? 'xg5_label' : 'xg_label') : W.t('pg_label', { p: n }) }, kids);
       g.appendChild(cover);
       g.appendChild(body);
-      g.edu = { cover: cover, body: body, progs: progs, say: sayEl };
+      g.edu = { cover: cover, body: body, progs: progs, say: sayEl, go: multi ? cover.querySelector('.gate-predict') : null };
       progs.forEach(function (x) { (byProg[x] = byProg[x] || []).push(g); });
       all.push(g);
     });
@@ -89,7 +103,22 @@
         var nn = x.slice(0, 2), c = chapterOf(nn);
         return !c.file || c.file === here ? W.t('xg_here', { p: nn }) : W.t('xg_in', { p: nn, c: c.chapter });
       });
-      g.edu.say.textContent = W.t('xg_cover', { all: listText(g.edu.progs.map(function (x) { return x.slice(0, 2); })), missing: listText(miss) });
+      /* the button names where it goes when the next program to predict is in another chapter */
+      var first = g.edu.progs.filter(function (x) { return !predicted(x) && !shown(x); })[0];
+      if (g.edu.go && first) {
+        var cf = chapterOf(first.slice(0, 2));
+        var away = !grid5 && cf.file && cf.file !== here;
+        g.edu.go.textContent = '';
+        g.edu.go.appendChild(document.createTextNode(away ? W.t('xg_predict_in', { p: first.slice(0, 2), c: cf.chapter }) : W.t('sc_predict')));
+        g.edu.go.appendChild(W.el('span', { 'aria-hidden': 'true', text: away ? ' →' : ' ↑' }));
+      }
+      if (grid5) {
+        var missN = g.edu.progs.filter(function (x) { return !predicted(x) && !shown(x); }).map(function (x) { return x.slice(0, 2); });
+        g.edu.say.textContent = g.edu.say.getAttribute('data-first5') ? W.t('xg5_cover', { all: listText(g.edu.progs.map(function (x) { return x.slice(0, 2); })), missing: listText(missN) })
+          : W.t('xg5_cover_more', { missing: listText(missN) });
+        return;
+      }
+      g.edu.say.textContent = W.t(g.edu.progs.length === 1 ? 'xg_cover_1' : 'xg_cover', { all: listText(g.edu.progs.map(function (x) { return x.slice(0, 2); })), missing: listText(miss) });
     }
     all.forEach(function (g) { sayMissing(g); setOpen(g, g.edu.cover, g.edu.body, open(g)); });
     function update() {
@@ -98,12 +127,14 @@
         sayMissing(g);
         if (setOpen(g, g.edu.cover, g.edu.body, open(g))) opened.push(g);
       });
+      /* Chapter 5: when the last covered part opens with others at once (Show anyway), say that every part is open */
+      if (grid5 && opened.length > 1 && all.every(function (g) { return !g.edu.body.hidden; })) { say(W.t('xg5_opened_all')); return; }
       /* said once per program (its first part), and once for an exercise */
       var said = {};
       opened.forEach(function (g) {
         var k = g.edu.progs.length > 1 ? 'x:' + g.edu.progs.join(',') : g.edu.progs[0];
         if (said[k]) return; said[k] = true;
-        say(g.edu.progs.length > 1 || g.classList.contains('xgate') ? W.t('xg_opened') : W.t('pg_opened', { p: g.edu.progs[0].slice(0, 2) }));
+        say(grid5 && g.classList.contains('xgate') ? W.t('xg5_opened') : g.edu.progs.length > 1 || g.classList.contains('xgate') ? W.t('xg_opened') : W.t('pg_opened', { p: g.edu.progs[0].slice(0, 2) }));
       });
     }
     document.addEventListener('edu-checked', update);
