@@ -1,0 +1,8 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:02-stack-overflow-fixed
+Hello, AAAAAAAAAAAAAAA
+EDU_OK:02-stack-overflow-fixed
+capstone-exec: exit image=./02-stack-overflow-fixed.dom sha256=68e53e8b43bb62c2934252301cc399bed11841bf677ccd58e309ac51f364d9be
+EDU_EXIT:02-stack-overflow-fixed:0
+EDU_DONE

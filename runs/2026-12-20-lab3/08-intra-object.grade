@@ -1,0 +1,2 @@
+PASS	08-intra-object	ready=True survived=True rc=0 faults=[] (expected to survive)
+ALL PASS (1 programs)

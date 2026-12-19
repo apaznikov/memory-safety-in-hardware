@@ -1,0 +1,7 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:09-forged-pointer-fixed
+EDU_OK:09-forged-pointer-fixed secret is now "Secret"
+capstone-exec: exit image=./09-forged-pointer-fixed.dom sha256=9ce031c4dab8edbc689eb9742ae63de01a6f1e5028a30ddb2ca222e93e307d62
+EDU_EXIT:09-forged-pointer-fixed:0
+EDU_DONE

@@ -1,0 +1,8 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:02-stack-overflow
+EDU_READY:02-stack-overflow copying 24 bytes into a 16-byte buffer
+capstone-exec: domain fault cause=28 pc=0x3fb81815e4 address=0x3fb80ffef0 ra=0x3fb81970fc fp=0x3fb80ffee0 entry=0x3fb8180760 code=0x3fb8180000-0x3fb8200000 last=0x42 preparing=0x42 sha256=6dbea3f600e3258692b2db1e89289022afa95b17a6968132ff0dc2418b1fcdd4 image=./02-stack-overflow.dom chain=0x3fb818d930,0x3fb8180994,0x3fb81800a8
+Segmentation fault
+EDU_EXIT:02-stack-overflow:139
+EDU_DONE

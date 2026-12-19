@@ -1,0 +1,8 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:05-use-after-free
+EDU_READY:05-use-after-free new object at a different address; writing through the stale pointer
+capstone-exec: domain fault cause=25 pc=0x3f9bf0d960 address=0x3f9bfa3050 ra=0x3f9bf0d954 fp=0x3f9bdfff50 entry=0x3f9bf00760 code=0x3f9bf00000-0x3f9bf80000 last=0x42 preparing=0x42 sha256=4d7a0c02f3b37a91c137b97a0420eeddc715727ba515d9af729b65c48722530c image=./05-use-after-free.dom chain=0x3f9bf00994,0x3f9bf000a8
+Segmentation fault
+EDU_EXIT:05-use-after-free:139
+EDU_DONE

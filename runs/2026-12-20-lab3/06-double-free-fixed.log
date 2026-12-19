@@ -1,0 +1,8 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:06-double-free-fixed
+using session token
+EDU_OK:06-double-free-fixed
+capstone-exec: exit image=./06-double-free-fixed.dom sha256=0630bfdf9d40a75ef1629494e34187fa84dae39de600e76265aab85186df4f6d
+EDU_EXIT:06-double-free-fixed:0
+EDU_DONE

@@ -1,0 +1,7 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:05-use-after-free-fixed
+EDU_OK:05-use-after-free-fixed bob's balance=0
+capstone-exec: exit image=./05-use-after-free-fixed.dom sha256=5464ef2f74fe648c20235596dbd20d2d310d5f64fb5dcd1d77756df2f6fd28a1
+EDU_EXIT:05-use-after-free-fixed:0
+EDU_DONE

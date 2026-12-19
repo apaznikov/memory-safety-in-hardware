@@ -1,0 +1,2 @@
+PASS	06-double-free	ready=True survived=False rc=139 causes=[25] want=25
+ALL PASS (1 programs)

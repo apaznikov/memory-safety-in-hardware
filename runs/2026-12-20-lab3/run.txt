@@ -1,0 +1,107 @@
+09-forged-pointer.c:15:29: warning: cast to smaller integer type 'uintptr_t' (aka 'unsigned long') from 'char *' [-Wpointer-to-int-cast]
+   15 |   volatile uintptr_t addr = (uintptr_t)secret;
+      |                             ^~~~~~~~~~~~~~~~~
+09-forged-pointer.c:17:18: warning: cast to 'char *' from smaller integer type 'uintptr_t' (aka 'unsigned long') [-Wint-to-pointer-cast]
+   17 |   char *forged = (char *)addr;
+      |                  ^~~~~~~~~~~~
+09-forged-pointer.c:17:18: warning: casting a value of type 'uintptr_t' (aka 'unsigned long') to 'char *' does not restore capability provenance on Capstone: the result is untagged and faults when dereferenced [-Wcapstone-pointer-roundtrip]
+   17 |   char *forged = (char *)addr;
+      |                  ^       ~~~~
+3 warnings generated.
+01-heap-overflow-fixed.dom ['default_malloc', 'puts', 'free']
+02-stack-overflow-fixed.dom ['snprintf', 'printf', 'puts']
+03-off-by-one-fixed.dom ['strlen', 'default_malloc', 'strcpy', 'printf', 'free']
+05-use-after-free-fixed.dom ['default_malloc', 'free', 'default_malloc', 'printf', 'free']
+06-double-free-fixed.dom ['default_malloc', 'printf', 'free', 'free', 'puts']
+07-use-after-return-fixed.dom ['remember', 'printf']
+08-intra-object-fixed.dom ['default_malloc', 'printf', 'free']
+09-forged-pointer-fixed.dom ['default_malloc', 'printf', 'free']
+10-overflow-between-locals-fixed.dom ['printf']
+01-heap-overflow.dom ['atoi', 'default_malloc', 'printf', 'fflush', 'puts', 'free']
+02-stack-overflow.dom ['strlen', 'printf', 'fflush', 'strcpy', 'printf', 'puts']
+03-off-by-one.dom ['strlen', 'default_malloc', 'strlen', 'strlen', 'printf', 'fflush', 'strcpy', 'printf', 'free']
+04-overflow-into-neighbour.dom ['default_malloc', 'default_malloc', 'printf', 'fflush', 'printf', 'free', 'free']
+05-use-after-free.dom ['default_malloc', 'free', 'default_malloc', 'printf', 'fflush', 'printf', 'free']
+06-double-free.dom ['default_malloc', 'printf', 'free', 'puts', 'fflush', 'free', 'puts']
+07-use-after-return.dom ['remember', 'reuse_stack', 'puts', 'fflush', 'puts']
+08-intra-object.dom ['default_malloc', 'strlen', 'printf', 'fflush', 'strcpy', 'printf', 'free']
+09-forged-pointer.dom ['default_malloc', 'puts', 'fflush', 'printf', 'free']
+10-overflow-between-locals.dom ['printf', 'fflush', 'printf']
+VM ready; share mounted at /mnt/host. State: /tmp/cl3ms
+== 01-heap-overflow-fixed.log, 01-heap-overflow-fixed.tsv
+PASS	01-heap-overflow-fixed	rc=0 faults=[]
+ALL PASS (1 programs)
+grade rc=0
+== 02-stack-overflow-fixed.log, 02-stack-overflow-fixed.tsv
+PASS	02-stack-overflow-fixed	rc=0 faults=[]
+ALL PASS (1 programs)
+grade rc=0
+== 03-off-by-one-fixed.log, 03-off-by-one-fixed.tsv
+PASS	03-off-by-one-fixed	rc=0 faults=[]
+ALL PASS (1 programs)
+grade rc=0
+== 05-use-after-free-fixed.log, 05-use-after-free-fixed.tsv
+PASS	05-use-after-free-fixed	rc=0 faults=[]
+ALL PASS (1 programs)
+grade rc=0
+== 06-double-free-fixed.log, 06-double-free-fixed.tsv
+PASS	06-double-free-fixed	rc=0 faults=[]
+ALL PASS (1 programs)
+grade rc=0
+== 07-use-after-return-fixed.log, 07-use-after-return-fixed.tsv
+PASS	07-use-after-return-fixed	rc=0 faults=[]
+ALL PASS (1 programs)
+grade rc=0
+== 08-intra-object-fixed.log, 08-intra-object-fixed.tsv
+PASS	08-intra-object-fixed	rc=0 faults=[]
+ALL PASS (1 programs)
+grade rc=0
+== 09-forged-pointer-fixed.log, 09-forged-pointer-fixed.tsv
+PASS	09-forged-pointer-fixed	rc=0 faults=[]
+ALL PASS (1 programs)
+grade rc=0
+== 10-overflow-between-locals-fixed.log, 10-overflow-between-locals-fixed.tsv
+PASS	10-overflow-between-locals-fixed	rc=0 faults=[]
+ALL PASS (1 programs)
+grade rc=0
+== 01-heap-overflow.log, 01-heap-overflow.tsv
+PASS	01-heap-overflow	ready=True survived=False rc=139 causes=[28] want=28
+ALL PASS (1 programs)
+grade rc=0
+== 02-stack-overflow.log, 02-stack-overflow.tsv
+PASS	02-stack-overflow	ready=True survived=False rc=139 causes=[28] want=28
+ALL PASS (1 programs)
+grade rc=0
+== 03-off-by-one.log, 03-off-by-one.tsv
+PASS	03-off-by-one	ready=True survived=False rc=139 causes=[28] want=28
+ALL PASS (1 programs)
+grade rc=0
+== 04-overflow-into-neighbour.log, 04-overflow-into-neighbour.tsv
+PASS	04-overflow-into-neighbour	ready=True survived=False rc=139 causes=[28] want=28
+ALL PASS (1 programs)
+grade rc=0
+== 05-use-after-free.log, 05-use-after-free.tsv
+PASS	05-use-after-free	ready=True survived=False rc=139 causes=[25] want=25
+ALL PASS (1 programs)
+grade rc=0
+== 06-double-free.log, 06-double-free.tsv
+PASS	06-double-free	ready=True survived=False rc=139 causes=[25] want=25
+ALL PASS (1 programs)
+grade rc=0
+== 07-use-after-return.log, 07-use-after-return.tsv
+PASS	07-use-after-return	ready=True survived=True rc=0 faults=[] (expected to survive)
+ALL PASS (1 programs)
+grade rc=0
+== 08-intra-object.log, 08-intra-object.tsv
+PASS	08-intra-object	ready=True survived=True rc=0 faults=[] (expected to survive)
+ALL PASS (1 programs)
+grade rc=0
+== 09-forged-pointer.log, 09-forged-pointer.tsv
+PASS	09-forged-pointer	ready=True survived=False rc=139 causes=[24] want=24
+ALL PASS (1 programs)
+grade rc=0
+== 10-overflow-between-locals.log, 10-overflow-between-locals.tsv
+PASS	10-overflow-between-locals	ready=True survived=False rc=139 causes=[28] want=28
+ALL PASS (1 programs)
+grade rc=0
+rc=0

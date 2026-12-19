@@ -1,0 +1,8 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:03-off-by-one
+EDU_READY:03-off-by-one copying 11 bytes into a 10-byte buffer
+capstone-exec: domain fault cause=28 pc=0x3fbc5815e4 address=0x3fbc64304a ra=0x3fbc596ea0 fp=0x3fbc4ffec0 entry=0x3fbc580760 code=0x3fbc580000-0x3fbc600000 last=0x42 preparing=0x42 sha256=0c8329108143940cc7f5771cc30cfe7b2e798695b3d43bd92d32f1058bd7d38c image=./03-off-by-one.dom chain=0x3fbc58d990,0x3fbc580994,0x3fbc5800a8
+Segmentation fault
+EDU_EXIT:03-off-by-one:139
+EDU_DONE
