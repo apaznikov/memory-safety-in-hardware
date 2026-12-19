@@ -53,19 +53,19 @@
       /* the title block. Its columns are sized from their text (the translated labels differ in length). When the
          sheet is wider than the screen, it scrolls, and the block would sit cut off at its right edge; it is then
          written as a line above the drawing instead. */
-      var tb = [W.t('hero_sheet'), 'CAPSTONE', 'p = malloc(16)', W.t('hero_tb', { run: E.run.split('/').pop() })];
+      /* left column: the machine; right column: the allocation and the record it is drawn from */
+      var tb = ['CAPSTONE', 'p = malloc(16)', W.t('hero_tb', { run: E.run.split('/').pop() })];
       var narrow = figure.clientWidth > 0 && figure.clientWidth < Wd;
       tbLine.hidden = !narrow;
       tbLine.textContent = tb.join(' \u00b7 ');
       if (!narrow) {
-        var colA = Math.max(tb[0].length * 8.1, tb[1].length * 7.4) + 22, colB = Math.max(tb[2].length * 8.1, tb[3].length * 7.4) + 22;
+        var colA = tb[0].length * 8.1 + 22, colB = Math.max(tb[1].length * 8.1, tb[2].length * 7.4) + 22;
         var tbW = colA + colB, tbX = Wd - 34 - tbW, tbY = 20;
         s.appendChild(W.svg('rect', { class: 'sheet-tb', x: tbX, y: tbY, width: tbW, height: 38 }));
         s.appendChild(W.svg('line', { class: 'sheet-tb-line', x1: tbX + colA, x2: tbX + colA, y1: tbY, y2: tbY + 38 }));
-        s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 10, y: tbY + 16, text: tb[0] }));
-        s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + 10, y: tbY + 31, text: tb[1] }));
-        s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + colA + 10, y: tbY + 16, text: tb[2] }));
-        s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + colA + 10, y: tbY + 31, text: tb[3] }));
+        s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + 10, y: tbY + 24, text: tb[0] }));
+        s.appendChild(W.svg('text', { class: 'sheet-tb-t', x: tbX + colA + 10, y: tbY + 16, text: tb[1] }));
+        s.appendChild(W.svg('text', { class: 'sheet-tb-s', x: tbX + colA + 10, y: tbY + 31, text: tb[2] }));
       }
       // cells
       for (var k = 0; k < total; k++) {
@@ -123,7 +123,11 @@
       if (hidden(a)) {
         var go = W.el('button', { type: 'button', class: 'btn', text: W.t('hero_show') });
         /* the button removes itself: focus returns to the access it answers (the caption is live and says the outcome) */
-        go.addEventListener('click', function () { revealed[a.id] = true; show(a, true); btns[acts.indexOf(a)].focus(); });
+        go.addEventListener('click', function () {
+          revealed[a.id] = true;
+          if (acts.every(function (x) { return !hidden(x); })) hint.textContent = W.t('hero_hint_done');
+          show(a, true); btns[acts.indexOf(a)].focus();
+        });
         caption.appendChild(W.el('span', { class: 'tag plain', 'aria-hidden': 'true', text: W.t('hero_q') }));   /* the "?" is not read */
         caption.appendChild(W.el('span', { class: 'sheet-say' }, [W.t('hero_ask') + ' ', go]));
         return;

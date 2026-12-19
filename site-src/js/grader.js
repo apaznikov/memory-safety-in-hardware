@@ -166,7 +166,7 @@
     f.body.appendChild(res);
     function load() {
       var s = ss.filter(function (x) { return x.id === sel.value; })[0];
-      ta.value = s.text; res.innerHTML = ''; status.innerHTML = ''; change.innerHTML = '';
+      ta.value = s.text; res.innerHTML = ''; status.innerHTML = ''; change.innerHTML = ''; change.hidden = true;
       help.textContent = s.id === 'paste' ? W.t('g_paste_help') : '';
       help.hidden = s.id !== 'paste';
       if (s.change) {
@@ -175,12 +175,17 @@
         change.appendChild(W.el('pre', { class: 'log', lang: 'en', style: 'font-size:12px;margin:0' }, [
           W.el('span', { style: 'display:block;color:var(--refuse)' }, [W.el('span', { 'aria-hidden': 'true', text: '− ' }), W.el('span', { class: 'sr-only', lang: document.documentElement.lang, text: W.t('g_removed') + ' ' }), c.was]),
           W.el('span', { style: 'display:block;color:var(--ok)' }, [W.el('span', { 'aria-hidden': 'true', text: '+ ' }), W.el('span', { class: 'sr-only', lang: document.documentElement.lang, text: W.t('g_added') + ' ' }), c.now])]));
-        /* bring the changed line into the box's view */
-        var lh = parseFloat(getComputedStyle(ta).lineHeight) || 18;
-        ta.scrollTop = Math.max(0, (c.n - 3) * lh);
-      } else ta.scrollTop = 0;
+      }
+      /* the changed line is the exercise's question: it shows, and the box scrolls to it, only once Grade is pressed */
+      ta.scrollTop = 0;
     }
     function go() {
+      var s = ss.filter(function (x) { return x.id === sel.value; })[0];
+      if (s && s.change && ta.value === s.text) {
+        change.hidden = false;
+        var lh = parseFloat(getComputedStyle(ta).lineHeight) || 18;
+        ta.scrollTop = Math.max(0, (s.change.n - 3) * lh);
+      }
       var r = grade(ta.value, W.EDU.expected);
       res.innerHTML = ''; status.innerHTML = '';
       var head = r.status === 0 ? ['done', W.t('g_allpass')] : r.status === 1 ? ['caught', W.t('g_fail')] : ['missed', W.t('g_void')];

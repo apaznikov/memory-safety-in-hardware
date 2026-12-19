@@ -14,6 +14,8 @@ arguments</td><td>medium</td><td>about 30 min</td></tr>
 hardware</td><td>advanced</td><td>several hours</td></tr>
 </tbody></table></div>
 </header>
+<div class="box note"><span class="label">Before the labs</span>
+<p>The labs show every program's outcome on every machine. Make your predictions in Chapters 1–4 first.</p></div>
 
 <h2 id="lab1">Lab 1: the capability machine (a model)</h2>
 <p>Until now every outcome in this tutorial came from a recorded run or, in the memory scenes, from this lab's model. In this lab you pick one of the ten programs
@@ -42,8 +44,8 @@ where the <code>machine.*</code> runs are C versions of the model's own programs
 <li><b>Capstone.</b> Every data pointer is a capability: a cursor (the address), bounds [base, end), permissions, a tag
 and a link to its object's lifetime. <code>malloc</code> returns a capability whose bounds are the requested size (programs
 01 and 03: bounds of 16 and 10 bytes). The compiler narrows a local array's capability to the array, also for the
-function's own loads and stores (Chapter 2; program 10's store in <code>main</code> itself is refused).
-<code>free</code> reads the object first and then ends its lifetime, which revokes every copy of its capability; a later
+function's own loads and stores (Chapter 2; program 10's store in <code>main</code> is refused).
+In the model, <code>free</code> reads the object first and then ends its lifetime, which revokes every copy of its capability; a later
 access, or a second <code>free</code>, is refused with cause 25 (programs 05 and 06). An access outside the bounds is
 refused with cause 28 (01 to 04, and 10); a pointer made from an integer has no tag and is refused with cause 24 (09).
 Two accesses are not refused. A function's return revokes nothing (07), and the bounds cover the whole object, not
@@ -223,13 +225,18 @@ move the stack.</li>
 you need:</p>
 <ul>
 <li>the Capstone LLVM toolchain, <a href="https://github.com/project-starch/llvm-capstone/tree/29027126">project-starch/llvm-capstone</a>, at the commit that compiled these
-programs;</li>
+programs. The programs were built through the SDK's driver around its clang, <code>capstone-cc -O2</code> (not a file in the
+repository; ask for the SDK with the QEMU build below), which adds code-generation options of its own, among them <code>-capstone-gp-free</code> (off by default in the compiler; it makes calls and return
+addresses plain integers, <a href="integrity.html#code-pointers">Chapter 4</a>);</li>
+<li>the Capstone C library, musl, from <a href="https://github.com/project-starch/llvm-capstone/tree/29027126/capstone/ports/musl-capstone"><code>capstone/ports/musl-capstone</code></a> in the
+toolchain's repository;</li>
 <li>this tutorial's repository: the C sources in <code>programs/</code>, the recorded images in
 <code>runs/2026-12-15/images/</code> with their checksums, and the boot script and expected results of each run
 (<code>runs/2026-12-15/PREREG.md</code>, <code>BOARD-RUN.md</code>);</li>
 <li>the Capstone build of QEMU, or access to a Capstone FPGA board. The QEMU build will be published together with
 the paper that describes it; until then, ask for it, or for board access, by opening an issue in
-<a href="https://github.com/apaznikov/memory-safety-in-hardware/issues">the tutorial's repository</a>.</li>
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/issues">the tutorial's repository</a>;</li>
+<li>the Linux image, kernel and root file system, that the programs booted on; ask for it with the QEMU build.</li>
 </ul>
 <ol>
 <li>Check that your setup reproduces the records. Boot, run the control program and then the ten programs, and grade

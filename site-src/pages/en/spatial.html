@@ -29,11 +29,16 @@ A: Nothing checks the 17th byte. The program printed <code>EDU_SURVIVED</code> a
 the first one outside it.</p>
 <!--@widget replay 01-heap-overflow--><p>When QEMU says <code>rs1 = x12</code> about program 01's refused <code>sb a1, 0x0(a2)</code>, <code>x12</code> is
 <code>a2</code>, the register that held the capability (<a href="intro.html#asm-primer">the register table</a> is in Chapter 0).</p>
+<p>To the program this refusal arrives as an ordinary SIGSEGV at the refused instruction. The kernel logs the fault
+line and ends the program, which exits with status 139 (128 plus the number of SIGSEGV), and on the board's console the
+shell printed "Segmentation fault" (<a href="labs.html#lab3">Lab 3</a> shows the console). No run installed a signal
+handler, so what a handler would receive was not recorded.</p>
 
 
 <h3 id="decode">Reading a fault line</h3>
 <p>Every program that Capstone stopped or refused left one fault line in the kernel log. Choose a field to take the line apart.
-Switch on the comparison to put the FPGA board's line under QEMU's; identical fields are underlined in green.</p>
+Switch on the comparison to put the FPGA board's line under QEMU's; identical fields get a green background and a tick. A field
+without them differs between the two lines or, like <code>pid</code>, the process number, is not compared.</p>
 <p>The decoder adds <code>0x10000</code> because each image is linked to start there. The image's first loadable
 segment begins at that address (the first <code>LOAD</code> line of its header,
 <a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/01-heap-overflow.symbols.txt">run log</a>),
@@ -56,11 +61,11 @@ store's address was its end.</p>
 
 <h3 id="loop">The loop of program 01, three ways</h3>
 <!--@quiz q-uth-check
-Q: Program 01 writes buf[16]. Where in the compiled program is the bounds check for that store?
-- A compare-and-branch the compiler inserts before the store.
-* No separate instruction: the store itself is checked.
-- A call to a checking function before the store.
-A: The compiled loop below has three instructions: a byte store, a cursor increment and the loop branch. The check is part of <code>sb</code>, against the bounds that <code>malloc</code> put in the capability.
+Q: Before the loop, <code>cincoffset a0, s1, s2</code> makes a capability whose cursor is buf + 17, past buf's end. In the loop, <code>cincoffsetimm</code> moves a2 to buf + 16 just before the 17th store. Which of these did Capstone refuse?
+- <code>cincoffset a0, s1, s2</code>: it made a capability that points past buf's end.
+- <code>cincoffsetimm a2, a2, 1</code>: it moved a2's cursor out of buf's bounds.
+* Neither: a cursor may point outside the bounds. Only the store through a2 was refused.
+A: The program ran both instructions. The only refused instruction is the <code>sb</code> at 0x11a44 (<code>runs/2026-12-15/disasm/01-heap-overflow.fault.txt</code>), and QEMU's line for it shows the cursor already at 0x<!--@val qemu.programs.01-heap-overflow.diag.0.cursor-->, the first byte outside the bounds. Moving a cursor is not checked on its own; an access through the capability is checked when it happens. <code>bne</code> compares the cursor with the loop's end, buf + 17, not with the bounds.
 <!--@end-->
 <div class="qgate" data-quiz="q-uth-check">
 <p>Below is the loop that writes the bytes, as each compiler emitted it. On x86-64 nothing checks the store. With
@@ -201,7 +206,8 @@ Q: The fault line gives <code>cause=28</code>, the bounds check, and <code>addre
 * The address, 0x3ff7fdb050, is where the bounds end: the first byte they leave out.
 A: QEMU's bounds cover p's 16 bytes, from 0x3ff7fdb040 up to 0x3ff7fdb050, which they exclude (Heap: malloc, above). The load's address is 0x3ff7fdb040 + 16 = 0x3ff7fdb050, the first byte past the end. Program 01's refused store went to the same address, through a capability with the same bounds. The cursor lies inside the bounds, and the program used p before the read, calling <code>memset(p, 'A', 16)</code> and printing <code>EDU_READY</code>. The distance from the cursor is allowed while the address stays inside the bounds. 
 <!--@end-->
-<p class="cite">Program 05's store in Chapter 3 also has <code>imm = 16</code>: compare it there.</p>
+<p class="cite">Compare program 01's refused store above, where <code>imm = 0</code> and the cursor was already at
+the end of <code>buf</code>.</p>
 <p>x86-64. The plain build ran to the end and printed <code>c=0</code>. The ASan build reported a heap-buffer-overflow READ of size 1.</p>
 <!--@excerpt runs/2026-12-15/x86-overread/volatile.plain.txt 1-3-->
 <!--@excerpt runs/2026-12-15/x86-overread/volatile.asan.txt 3-4-->
