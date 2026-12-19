@@ -824,7 +824,7 @@
        draw it, an amber outline and a "?", never the red cross of a refusal */
     if (sn.status && sn.status.kind === 'unknown') Object.keys(acc).forEach(function (a) { if (acc[a] === 'bad') acc[a] = 'stop'; });
     regs.forEach(function (r) {
-      s.appendChild(W.svg('text', { class: 'lbl', x: r.x - 6, y: top + CH / 2 + 4, 'text-anchor': 'end', style: 'font-size:10.5px', text: W.t('mc_' + r.name) }));
+      s.appendChild(W.svg('text', { class: 'lbl', x: r.x - 6, y: top + CH / 2 + 4, 'text-anchor': 'end', style: 'font-size:11px', text: W.t('mc_' + r.name) }));
       var runs = [], cur = null;
       for (var a = r.lo; a < r.hi; a++) {
         var sg = segAt(sn, a), cx = r.x + (a - r.lo) * CW;
@@ -840,10 +840,10 @@
         var v = sn.mem[a];
         if (v !== undefined && acc[a] !== 'bad' && acc[a] !== 'stop') {
           var ch = v === null ? '·' : v === 0 ? '∅' : v >= 32 && v < 127 ? String.fromCharCode(v) : '·';
-          s.appendChild(W.svg('text', { class: 'cell-txt', x: cx + CW / 2, y: top + CH / 2, style: 'font-size:10.5px', text: ch }));
+          s.appendChild(W.svg('text', { class: 'cell-txt', x: cx + CW / 2, y: top + CH / 2, style: 'font-size:11px', text: ch }));
         }
         if (acc[a] === 'bad') s.appendChild(W.svg('path', { d: 'M' + (cx + 3.5) + ' ' + (top + 8) + 'l8 12m0 -12l-8 12', stroke: 'var(--refuse)', 'stroke-width': 2 }));
-        if (acc[a] === 'stop') s.appendChild(W.svg('text', { class: 'cell-txt mc-stop-txt', x: cx + CW / 2, y: top + CH / 2, style: 'font-size:10.5px', text: '?' }));
+        if (acc[a] === 'stop') s.appendChild(W.svg('text', { class: 'cell-txt mc-stop-txt', x: cx + CW / 2, y: top + CH / 2, style: 'font-size:11px', text: '?' }));
         /* a run: consecutive bytes with one label */
         var key, label;
         if (k === 'obj') {
@@ -861,18 +861,18 @@
       runs.forEach(function (u) {
         var x0 = r.x + (u.lo - r.lo) * CW, x1 = r.x + (u.hi - r.lo) * CW, w = x1 - x0;
         if (!u.obj && w < 3 * CW) return;
-        var tw = u.label.length * 6.2;
+        var tw = u.label.length * 6.6;   /* 11px text */
         row = x0 + w / 2 - tw / 2 < lastEnd + 4 ? 1 - row : 0;
         if (row === 0) lastEnd = x0 + w / 2 + tw / 2;
         s.appendChild(W.svg('line', { x1: x0 + 2, x2: x1 - 2, y1: top + CH + 4, y2: top + CH + 4, stroke: u.obj ? 'var(--ink-2)' : 'var(--muted)', 'stroke-width': u.obj ? 1.5 : 1 }));
-        s.appendChild(W.svg('text', { class: u.obj ? 'lbl' : 'addr', x: x0 + w / 2, y: top + CH + 17 + row * 13, 'text-anchor': 'middle', style: 'font-size:10.5px', text: u.label }));
+        s.appendChild(W.svg('text', { class: u.obj ? 'lbl' : 'addr', x: x0 + w / 2, y: top + CH + 17 + row * 13, 'text-anchor': 'middle', style: 'font-size:11px', text: u.label }));
       });
       var lastX = -1e9;
       runs.filter(function (u) { return u.obj; }).forEach(function (u) {
         var x0 = r.x + (u.lo - r.lo) * CW;
         if (x0 - lastX < 52) return;
         lastX = x0;
-        s.appendChild(W.svg('text', { class: 'addr', x: x0, y: H - 4, style: 'font-size:9.5px', text: hx(u.lo) }));
+        s.appendChild(W.svg('text', { class: 'addr', x: x0, y: H - 4, style: 'font-size:11px', text: hx(u.lo) }));
       });
     });
     /* the capability (Capstone) or the address (x86-64) of the pointer this step used */
@@ -885,14 +885,14 @@
         if (x0 !== null && x1 !== null) {
           var rev = pv.cap.life !== null && sn.objs[pv.cap.life].state === 'freed';
           s.appendChild(W.svg('path', { class: 'bracket' + (rev ? ' revoked' : ''), d: 'M' + (x0 + 1) + ' ' + (top - 2) + 'V' + (top - 9) + 'H' + (x1 - 1) + 'V' + (top - 2) }));
-          s.appendChild(W.svg('text', { class: 'cap-lbl' + (rev ? ' revoked' : ''), x: x0 + 3, y: top - 13, style: 'font-size:10.5px',
+          s.appendChild(W.svg('text', { class: 'cap-lbl' + (rev ? ' revoked' : ''), x: x0 + 3, y: top - 13, style: 'font-size:11px',
             text: ptrName + ' [' + hx(pv.cap.base) + ', ' + hx(pv.cap.end) + ')' + (rev ? ' ' + W.t('revoked_word') : '') }));
         }
       } else {
         var px = xOf(pv.a);
         if (px !== null) {
           s.appendChild(W.svg('path', { class: 'probe', d: 'M' + (px + CW / 2 - 5) + ' ' + (top - 12) + 'L' + (px + CW / 2) + ' ' + (top - 4) + 'L' + (px + CW / 2 + 5) + ' ' + (top - 12) + 'Z' }));
-          s.appendChild(W.svg('text', { class: 'addr', x: px + CW / 2 + 8, y: top - 6, style: 'font-size:10.5px', text: ptrName + (kind === 'cap' ? ' ' + W.t('mc_notag') : '') }));
+          s.appendChild(W.svg('text', { class: 'addr', x: px + CW / 2 + 8, y: top - 6, style: 'font-size:11px', text: ptrName + (kind === 'cap' ? ' ' + W.t('mc_notag') : '') }));
         }
       }
     }

@@ -110,8 +110,12 @@ def main():
                     if opt == 'board' and not board:
                         continue
                     sel.select_option(opt)
+                    before = pg.locator('[data-widget=grader] .g-change').is_visible()
                     pg.locator('[data-widget=grader] .btn.primary').click()
                     pg.wait_for_timeout(100)
+                    if opt in ('noready', 'cause', 'control'):   # Exercise 5: the doctored line is the question, shown only after Grade
+                        after = pg.locator('[data-widget=grader] .g-change').is_visible()
+                        check(not before and after, f'grader on "{opt}": the changed line is hidden until Grade ({before} -> {after})')
                     got = pg.locator('[data-widget=grader] .verdict .tag').first.inner_text()
                     check(got == verdict, f'grader on "{opt}" reads {verdict} (got {got})')
                     if verdict == 'FAIL':   # the failing row first, its rule in a sentence of the page's language
@@ -138,8 +142,25 @@ def main():
                 legal = [r['prog'] for r in E['matrix'] if r['kind'] != 'memory-error']
                 check(progs.index('band') == len(progs) - 1 - len(legal) and progs[progs.index('band') + 1:] == legal,
                       f'matrix: memory errors first, then the band, then {legal} (got {progs})')
-                daggers = pg.locator('[data-widget=matrix] table.matrix sup.dep').count()
-                check(daggers == 7, f'matrix: 7 cells marked † (x86-64 02 08, ASan 04 05 07 08 10; got {daggers})')
+                # covered on a fresh load (a new context: nothing checked or shown): every row says how to open it, no
+                # recorded cell is on view, and data-open is empty; every covered part of the page is closed
+                fctx = b.new_context(viewport={'width': 1280, 'height': 900})
+                fp = fctx.new_page()
+                fp.goto(f'{BASE}/{name}')
+                fp.wait_for_timeout(400)
+                cov = fp.locator('[data-widget=matrix] table.matrix tr.row-covered').count()
+                cells = fp.evaluate("() => [...document.querySelectorAll('[data-widget=matrix] table.matrix td .tag')].filter(e => e.checkVisibility()).length")
+                opened = fp.get_attribute('[data-widget=matrix]', 'data-open')
+                check(cov == len(E['matrix']) and cells == 0 and opened == '', f'matrix: on a fresh load every row is covered ({cov} rows, {cells} cells on view, open={opened!r})')
+                xg = fp.locator('.pgate.xgate').count()
+                xh = fp.evaluate("() => [...document.querySelectorAll('.pgate.xgate > .gate-body')].filter(b => !b.hidden).length")
+                check(xg >= 8 and xh == 0, f'Chapter 5: every covered part is closed on a fresh load ({xg} parts, {xh} open)')
+                sc0 = fp.locator('[data-widget=matrix] .score').inner_text()
+                grp = fp.locator('[data-widget=matrix] tr.group td').inner_text()
+                check('20' not in sc0 and not re.search(r'refus|отклон', grp, re.I), f'matrix: with rows covered, no all-cells baseline and a neutral legal-C label ({sc0[-60:]!r}, {grp!r})')
+                say = fp.locator('.pgate.xgate .gate-say').first.inner_text()
+                check(fp.evaluate('window.EDU.i18n.xg5_cover').split('{all}')[0] in say, f'Chapter 5: its covers send the reader to the grid on this page ({say[:80]!r})')
+                fctx.close()
                 hrefs = pg.eval_on_selector_all('[data-widget=matrix] td.prog a', 'as => as.map(a => a.getAttribute("href"))')
                 for h in hrefs:
                     page, _, frag = h.partition('#')
@@ -163,10 +184,17 @@ def main():
                 pg.evaluate('c => localStorage.setItem("msih-checked", JSON.stringify(c))', snaps)
                 pg.reload()
                 pg.wait_for_timeout(300)
+                daggers = pg.locator('[data-widget=matrix] table.matrix sup.dep').count()
+                check(daggers == 2, f'matrix: 2 cells marked † (x86-64 02 08; the grid states the ASan build, so its cells are scored; got {daggers})')
+                xh = pg.evaluate("() => [...document.querySelectorAll('.pgate.xgate > .gate-body')].filter(b => b.hidden).length")
+                check(xh == 0 and pg.get_attribute('[data-widget=matrix]', 'data-open').count(',') == len(E['matrix']) - 1,
+                      f'Chapter 5: with every row checked, every row and covered part is open ({xh} still closed)')
+                base = pg.locator('[data-widget=matrix] .score').inner_text()
+                check('14' in base and '20' in base, f'matrix: the constant guess "stopped" is printed beside the score, 14 of 20 ({base[-90:]!r})')
                 # scored: the ASan and Capstone cells (x86-64 is recall), less those marked †
                 want = sum(1 for k in truth if k.endswith((':1', ':2'))) - pg.locator('[data-widget=matrix] table.matrix tr td:nth-child(3) sup.dep, [data-widget=matrix] table.matrix tr td:nth-child(4) sup.dep').count()
                 score = pg.locator('[data-widget=matrix] .score b').inner_text().replace('\u00a0', ' ')   # RU binds the numbers
-                check(want == 15 and score in ('15 of 15', '15 из 15'), f'matrix: the recorded outcomes as predictions score 15 of 15 (ASan and Capstone, 09 included; x86-64 is recall) (got "{score}", {want} scored)')
+                check(want == 20 and score in ('20 of 20', '20 из 20'), f'matrix: the recorded outcomes as predictions score 20 of 20 (ASan and Capstone, 09 included; x86-64 is recall) (got "{score}", {want} scored)')
                 recall = pg.locator('[data-widget=matrix] table.matrix tr td:nth-child(2) .guess').count()
                 check(recall == len([k for k in truth if k.endswith(':0')]), f'matrix: each x86-64 prediction is shown as recall, not scored ({recall})')
                 pg.evaluate('() => { localStorage.removeItem("msih-predictions"); localStorage.setItem("msih-checked", "{}"); }')
@@ -262,6 +290,7 @@ def main():
         test_round4_misc(b)
         test_addendum(b)
         test_storage_failure(b)
+        test_replaced_quizzes(b)
         test_moved(b)
         test_resume(b)
         test_migrate(b)
@@ -566,7 +595,7 @@ def test_gates(b):
     pg.goto(f'{BASE}/compared.html')
     pg.wait_for_timeout(300)
     score = pg.locator('[data-widget=matrix] .score b').inner_text()
-    check(score.split()[-1] == '5', f'predictions: Chapter 5 scores 5 cells: ASan and Capstone of the two rows checked here, and 08 on Capstone checked above; x86-64 is recall, and 01, chosen but not checked, is not scored (got "{score}")')
+    check(score.split()[-1] == '6', f'predictions: Chapter 5 scores 6 cells: ASan and Capstone of the two rows checked here, and of 08 checked above; x86-64 is recall, and 01, chosen but not checked, is not scored (got "{score}")')
     check(not errs, f'gates: no page errors {errs[:2]}')
     ctx.close()
 
@@ -680,8 +709,8 @@ def test_predict_check(b):
     pg.goto(f'{BASE}/compared.html')
     pg.wait_for_timeout(300)
     score = pg.locator('[data-widget=matrix] .score b').inner_text()
-    # 08: x86-64 † (not scored), ASan † (not scored), Capstone scored; 04: x86-64 scored (ASan † was never chosen)
-    check(score.split()[-1] == '1', f'predict: Chapter 5 scores the checked ASan and Capstone cells only (08 Capstone; 04\'s x86-64 is recall) (got "{score}")')
+    # 08: x86-64 † (recall, not scored), ASan and Capstone scored; 04: x86-64 only, recall
+    check(score.split()[-1] == '2', f'predict: Chapter 5 scores the checked ASan and Capstone cells only (08 ASan and Capstone; 04\'s x86-64 is recall) (got "{score}")')
     # Chapter 5's grid: rows checked in a chapter are locked there too; Check my predictions checks the rest
     P1 = '01-heap-overflow'
     grid = '[data-widget=predict]'
@@ -690,10 +719,14 @@ def test_predict_check(b):
     pg.locator(f'{grid} button.pred-check').click()
     pg.wait_for_timeout(200)
     score = pg.locator('[data-widget=matrix] .score b').inner_text()
-    check(score.split()[-1] == '3', f'predict: Chapter 5\'s Check scores 01 too and the table updates (got "{score}")')
+    check(score.split()[-1] == '4', f'predict: Chapter 5\'s Check scores 01 too and the table updates (got "{score}")')
     locked = pg.locator(f'{grid} [role=radiogroup][data-key="{P}:2"] [role=radio]').first.get_attribute('aria-disabled')
     check(locked == 'true', 'predict: a row checked in its chapter is locked in Chapter 5\'s grid')
     # Clear (Chapter 5) forgets predictions, checks and Show anyway, so a laptop can be covered again
+    pg.locator(f'{grid} button.pred-reset').click()   # the first press only asks
+    pg.wait_for_timeout(150)
+    kept = pg.evaluate("() => Object.keys(JSON.parse(localStorage.getItem('msih-checked') || '{}')).length")
+    check(kept > 0 and pg.locator(f'{grid} button.pred-reset[data-armed]').count() == 1, f'predict: Clear asks before it clears every chapter ({kept} checks kept)')
     pg.locator(f'{grid} button.pred-reset').click()
     pg.wait_for_timeout(150)
     left = pg.evaluate("() => ['predictions', 'checked', 'scene-shown'].map(k => JSON.parse(localStorage.getItem('msih-' + k) || '{}')).map(o => Object.keys(o).length)")
@@ -985,7 +1018,53 @@ def test_storage_failure(b):
         pg.wait_for_timeout(150)
         opened = pg.evaluate("() => [...document.querySelectorAll('.pgate[data-prog=\"02-stack-overflow\"] > .gate-body')].every(b => getComputedStyle(b).display !== 'none')")
         check(opened and not errs, f'storage {mode}: Show anyway opens 02\'s sections, no page errors ({errs[:1]})')
+        note = pg.locator('[data-widget=predict][data-arg="01-heap-overflow"] .pred-nostore').count()
+        check(note == 1, f'storage {mode}: the row says that Chapter 5 cannot score it after leaving the page ({note})')
+        # Chapter 5: covered on load, and its one Show anyway opens every row and every covered part on this page
+        pg.goto(f'{BASE}/compared.html')
+        pg.wait_for_timeout(300)
+        cov = pg.locator('[data-widget=matrix] tr.row-covered').count()
+        pg.locator('[data-widget=matrix] .matrix-cover .gate-show').click()
+        pg.wait_for_timeout(200)
+        left = pg.locator('[data-widget=matrix] tr.row-covered').count()
+        shut = pg.evaluate("() => [...document.querySelectorAll('.pgate.xgate > .gate-body')].filter(b => b.hidden).length")
+        check(cov > 0 and left == 0 and shut == 0 and not errs, f'storage {mode}: Chapter 5\'s Show anyway opens every row ({cov} -> {left}) and covered part ({shut} closed)')
         ctx.close()
+    # with storage working, Chapter 5's Show anyway is remembered, and no storage note shows
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/compared.html')
+    pg.wait_for_timeout(300)
+    note = pg.locator('.pred-nostore').count()
+    pg.locator('.pgate.xgate[data-progs] > .gate-cover .gate-show').first.click()
+    pg.wait_for_timeout(200)
+    pg.reload()
+    pg.wait_for_timeout(300)
+    left = pg.locator('[data-widget=matrix] tr.row-covered').count()
+    shut = pg.evaluate("() => [...document.querySelectorAll('.pgate.xgate > .gate-body')].filter(b => b.hidden).length")
+    check(note == 0 and left == 0 and shut == 0, f'Chapter 5: a cover\'s Show anyway opens the whole page and is remembered (note {note}, rows {left}, parts {shut})')
+    ctx.close()
+
+
+def test_replaced_quizzes(b):
+    """A returning reader's answer to a question replaced under its old id (round 5) is forgotten once; other answers
+    stay, and an answer to the new question is kept after the marker is set."""
+    ctx = b.new_context(viewport={'width': 1280, 'height': 900})
+    ctx.add_init_script("if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.removeItem('msih-quiz-r5'); localStorage.setItem('msih-schema', '4');"
+                        " localStorage.setItem('msih-quiz', JSON.stringify({'q-uth-check': 2, 'q-lim-07': 0, 'q01-x86': 1})); }")
+    pg = ctx.new_page()
+    pg.goto(f'{BASE}/spatial.html')
+    pg.wait_for_timeout(400)
+    stored = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-quiz') || '{}')")
+    answered = pg.locator('.quiz[data-quiz="q-uth-check"] .opt[aria-disabled=true]').count()
+    check('q-uth-check' not in stored and 'q-lim-07' not in stored and stored.get('q01-x86') == 1 and answered == 0,
+          f'quizzes: an old answer to a replaced question is forgotten once, others kept ({stored}, {answered} locked)')
+    pg.evaluate("() => { const a = JSON.parse(localStorage.getItem('msih-quiz') || '{}'); a['q-uth-check'] = 2; localStorage.setItem('msih-quiz', JSON.stringify(a)); }")
+    pg.reload()
+    pg.wait_for_timeout(400)
+    kept = pg.evaluate("() => JSON.parse(localStorage.getItem('msih-quiz') || '{}')")
+    check(kept.get('q-uth-check') == 2, f'quizzes: after the one-time clean-up a new answer is kept ({kept})')
+    ctx.close()
 
 
 def test_moved(b):

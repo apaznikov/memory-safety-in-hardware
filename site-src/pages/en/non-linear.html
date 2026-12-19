@@ -11,7 +11,7 @@ jumps over the gap between them into <code>b</code>, which holds a secret. Every
 allocated memory. An out-of-bounds access whose index jumps straight into another object, instead of running off the
 end of one, is called a non-adjacent (or non-linear) overflow.</p>
 <!--@src 04-overflow-into-neighbour mark=[distance]~=~'X' hide-for-grid=The~index~jumps|bytes~between~them|so~a~checker|A~pointer~that~carries-->
-<p>The program computes the index from the two addresses only so that the store lands on <code>b[0]</code> on every
+<p>The program computes the index from the two addresses only so that the index points at <code>b[0]</code> on every
 machine, whatever gap each allocator leaves. No real program does this. In ISO C, subtracting pointers to two
 different objects is undefined, and nothing guarantees that <code>b</code> comes after <code>a</code>. With
 <code>b</code> allocated first, the printed index was 18446744073709551584, just under 2<sup>64</sup>, and the store
@@ -103,8 +103,8 @@ A: The program printed <code>is_admin=33</code>. The second '!' (33 in ASCII) an
 
 <h3 id="cap-08">08 · On Capstone</h3>
 <p class="was-title"><b>An overflow inside one object <span class="tag missed">not stopped</span></b></p>
-<p>A capability belongs to a pointer, not to bytes of memory, and it covers a whole object. Narrowing does not cover
-an overflow inside one object, such as from one field of a struct into the next.</p>
+<p>A capability belongs to a pointer, not to bytes of memory. The capability <code>strcpy</code> received covered
+the whole struct, so an overflow from one field into the next stayed inside its bounds.</p>
 <p>Program 08 overflows the 8-byte <code>name</code> field into the <code>is_admin</code> flag of the same struct.
 Every byte it writes is inside the struct, and the struct is one object with one capability. Capstone let it through,
 and so did the clang build on x86-64, with and without ASan:</p>
@@ -112,11 +112,11 @@ and so did the clang build on x86-64, with and without ASan:</p>
 <p>Ubuntu's gcc defines <code>_FORTIFY_SOURCE</code> by default, and its x86-64 build does stop this bug. The runs are
 above, and program 08's question explains what such a check covers.</p>
 <!--@quiz q-lim-07
-Q: Could the compiler have given u->name its own, narrower capability before passing it to strcpy?
-- No: a capability cannot be narrower than the allocation it came from.
-* Yes, with shrink, but here it passed the whole struct's.
-- Yes, but only for a field at a non-zero offset, and name is at offset 0.
-A: Whether to narrow is the compiler's decision, and it would use <code>shrink</code>, the instruction it uses for stack buffers. <code>shrink</code> accepts any start and end inside the capability it narrows, so a field could get its own bounds wherever it sits; offset 0 only means that the pointer to <code>name</code> has the struct's address. At this call the compiler did not narrow, and <code>is_admin=33</code> on Capstone too. Narrowing every field would also break code that legitimately goes from a pointer to a field back to the struct that contains it, as the <code>container_of</code> pattern does. Another C dialect for capability hardware offers per-field narrowing as an option (see <a href="compared.html#cheri">Capstone and CHERI</a> in Chapter 5).
+Q: Which statement about giving u->name its own bounds before the call to strcpy is right?
+- A capability cannot be narrower than its allocation, so the field cannot get bounds of its own.
+* The compiler could narrow it with shrink, but here it passed the whole struct's capability.
+- shrink narrows only capabilities derived from the stack pointer, and u came from malloc.
+A: Whether to narrow is the compiler's decision, and it would use <code>shrink</code>, the instruction it uses for stack buffers. <code>shrink</code> accepts any start and end inside the capability it narrows, whatever that capability was derived from, so a field could get its own bounds wherever it sits. At this call the compiler did not narrow, and <code>is_admin=33</code> on Capstone too. Narrowing every field would also break code that legitimately goes from a pointer to a field back to the struct that contains it, as the <code>container_of</code> pattern does. Another C dialect for capability hardware offers per-field narrowing as an option (see <a href="compared.html#cheri">Capstone and CHERI</a> in Chapter 5).
 <!--@end-->
 <div class="qgate" data-quiz="q-lim-07">
 <p>The compiled call shows why. The pointer <code>u</code> is loaded into <code>a0</code>, the first-argument register,
@@ -126,7 +126,7 @@ pointer to the struct, with the struct's bounds:</p>
 </div>
 
 <h2 id="ex2">Exercise 2: from fault line to instruction</h2>
-<p class="ex-meta">Practises Chapters 0 to 2 · about 15 min</p>
+<p class="ex-meta">Practises Chapters 0 to 2 · about 30 min</p>
 <!--@xgate 01,02,03,04,08,10--><p>Take each program so far whose access Capstone refused: 01, 02, 03, 04 and 10 (Exercise 2 continues in later chapters with the programs there). Answer the four questions from its fault line, then check the answers in
 the decoder below. Questions 1 and 4 also need QEMU's diagnostic line, the <code>[CAPSTONE]</code> line in the QEMU
 tab under each replay in Chapters 1 to 4. For program 10 it is in

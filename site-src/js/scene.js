@@ -62,7 +62,8 @@
     var num = /^(count|length|index)$/.test(CK);
     var recV = SP.rec;   /* the recorded value, per machine */
 
-    var f = W.shell(root, W.t('sc_title'), W.t('sc_foot'));
+    /* the note on how to read a scene is in full under program 01's, folded under the others */
+    var f = W.shell(root, W.t('sc_title'), P === '01-heap-overflow' ? W.t('sc_foot') : '<details><summary>' + W.t('sc_foot_sum') + '</summary>' + W.t('sc_foot') + '</details>');
     /* a heading, so heading navigation stops at the scene (it jumped from the program's h2 to its Capstone h3) */
     f.head.querySelector('.w-title').setAttribute('role', 'heading'); f.head.querySelector('.w-title').setAttribute('aria-level', '3');
     root.classList.add('scene-closed');
@@ -275,20 +276,31 @@
       return mv;
     }
     /* what a record shows, in its own terms: the exit status, the report and where, the cause and where */
-    function recWhat(R) {
-      var at = R.off !== null && R.off !== undefined ? fmtOff(R.off, NAME(SP.anchor)) : null;
+    function recWhat(R, k) {
+      var where = R.off !== null && R.off !== undefined ? fmtOff(R.off, NAME(SP.anchor)) : null;
+      /* where the model names the same byte otherwise (b[0] for a+32), both names: "b[0], that is a+32" */
+      if (where && k && state.data && state.data.m[k]) {
+        try {
+          /* only where the model's refused byte is the recorded one (the same offset from the anchor) */
+          var A0 = at(k, last()), mk0 = state.data.m[k];
+          if (A0.bad && A0.bad.addr - mk0.base === R.off) {
+            var nm = place(k, A0.sn, A0.bad.addr);
+            if (nm && nm !== where) where = W.t('sc_at_both', { m: nm, r: where });
+          }
+        } catch (e) { /* no model snapshot for this machine: the record's own name stays */ }
+      }
       if (R.kind === 'survived') return W.t('sc_w_survived', { s: R.status });
       if (R.kind === 'crash') return W.t('sc_w_crash', { sig: R.signal || '?', s: R.status });
       if (R.kind === 'libc') return W.t('sc_w_libc', { m: R.message, s: R.status });
-      if (R.kind === 'asan') return W.t((at ? 'sc_w_asan' : 'sc_w_asan_noat') + (R.access ? '' : '_noacc'), { r: R.report, a: R.access ? W.t('sc_acc_' + R.access) : '', at: at, s: R.status });
-      if (R.kind === 'fault') return W.t(at ? 'sc_w_fault' : 'sc_w_fault_noat', { c: R.cause, at: at });
+      if (R.kind === 'asan') return W.t((where ? 'sc_w_asan' : 'sc_w_asan_noat') + (R.access ? '' : '_noacc'), { r: R.report, a: R.access ? W.t('sc_acc_' + R.access) : '', at: where, s: R.status });
+      if (R.kind === 'fault') return W.t(where ? 'sc_w_fault' : 'sc_w_fault_noat', { c: R.cause, at: where });
       return '';
     }
     function prov(k) {
       var R = rec(k), a = agreement(k), out;
       if (R) {
         var key = 'sc_p_rec_' + (k === 'cap' ? (R.board ? 'cap_board' : 'cap') : k);
-        out = { rec: true, src: R.src, note: W.t(key, { w: recWhat(R) }) };
+        out = { rec: true, src: R.src, note: W.t(key, { w: recWhat(R, k) }) };
         if (R.twin) out.note += ' ' + W.t('sc_p_twin_' + P.slice(0, 2));
         if (a === 'unknown') out.note += ' ' + W.t('sc_p_unknown');
         if (a === 'known') out.note += ' ' + W.t('sc_p_known_' + (SP.known[k] || {})[String(state.v)]);
@@ -385,7 +397,7 @@
       more.addEventListener('click', function () { setV(+state.v + 1, true); });
       ctl.addEventListener('input', function () { setV(+ctl.value, false); });
       ctl.addEventListener('change', function () { ensureEmu(); say(); });
-      ticks = W.el('div', { class: 'sc-ticks' });
+      ticks = W.el('div', { class: 'sc-ticks', role: 'group', 'aria-label': W.t('sc_ticks_aria') });
       var tv = (SP.control.ticks || []).concat([+recV.x86]).sort(function (a, b) { return a - b; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
       tv.forEach(function (v) {
         var r = String(v) === recV.x86;

@@ -32,9 +32,11 @@ bounds, the lifetime or the tag;</li>
 <li>turn a hardware fault line into the instruction and the function that caused it;</li>
 <li>predict, for a small new program, what Capstone, AddressSanitizer and an ordinary machine will do, and name the
 check that decides each;</li>
-<li>write a program with a memory error that capabilities do not catch, and explain why;</li>
+<li>write a program with a memory error that Capstone, as built here, does not catch, and explain why;</li>
 <li>check that a "stopped" or "not stopped" result is real, by showing that the program reached the bug, the compiler
-kept it, and the known-good control program behaved as expected.</li>
+kept it, and the known-good control program behaved as expected;</li>
+<li>fix each of these errors so that the program keeps its purpose, and say which fixes a clean ASan run can confirm
+and which it cannot.</li>
 </ol>
 <p class="plan">The six chapters take about <!--@minutes-total--> minutes to read, and their exercises about
 <!--@exminutes-total--> minutes. The three labs take from 20 minutes to several hours. Each card below gives its own
@@ -54,7 +56,8 @@ time, estimated at 200 words a minute plus a fixed time for each listing, questi
 <p>Values tagged <span class="prov rec">recorded</span>, such as an address, a capability's bounds or a cause, are
 copied from a run. Steps tagged <span class="prov model">model</span> follow from the C source, or from a recorded run
 of a similar access, and are drawn to explain the recorded result. Statements tagged <span class="prov reason">reasoned</span> follow from the
-mechanism, a listing or a cited source, and were not run. When a record does not show something, the page says
+mechanism, a listing or a cited source, and were not run. Results tagged <span class="prov emu">emulated</span> were
+computed in your browser by running a recorded image (Lab 2). When a record does not show something, the page says
 so.</p>
 
 <h2 id="chapter-list">The chapters</h2>
@@ -67,8 +70,11 @@ so.</p>
 <a class="card" href="compared.html" data-page="compared.html"><span class="n">05</span><b>Comparison with ASan and CHERI</b><span>AddressSanitizer on the same programs, your predictions scored, what stopping a program gives you, the cost, and CHERI.</span><span class="mins"><!--@minutes compared.html--> min + exercise <!--@exminutes compared.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="labs.html" data-page="labs.html"><span class="n">·</span><b>Labs</b><span>A model of three machines, the recorded images in an in-browser emulator, and the real processor.</span><span class="mins">3 labs: 20 min (easy), 30 min (medium), several hours (advanced)</span><span class="check" aria-hidden="true">✓</span></a>
 </div>
-<p><a href="instructors.html">For instructors</a> has learning objectives, two lesson plans, an answer key and a
-printable handout. The <a href="glossary.html">glossary</a> explains the terms.</p>
+<p>If you have less than an hour, start with Chapter 5. It compares all ten programs on every machine, its results
+open with one click, and its <a href="compared.html#side-by-side">Side by side</a> table links back to each run.</p>
+<p><a href="instructors.html">For instructors</a> has learning objectives, four lesson plans, an answer key and a
+printable handout. The <a href="glossary.html">glossary</a> explains the terms, and
+<a href="instructors.html#about">About this material</a> says how the records are checked.</p>
 <p>Program sources appear as they are in the repository, except where a comment would give away the answer to a
 question or a prediction on the same page. Such a comment is replaced by a marked placeholder (<i>comment hidden
 until…</i>) and appears when you answer, or at once if you choose the placeholder. The "source" link above each
@@ -82,11 +88,15 @@ frame are.</li>
 argument, the text says what it does. <a href="intro.html#asm-primer">Chapter 0</a> has a short guide to reading the assembly, and the
 <a href="glossary.html">glossary</a> lists the main Capstone instructions.</li>
 <li>Exercise 2 asks for a little hexadecimal arithmetic: subtracting and adding addresses.</li>
+<li>A program killed by a signal exits with status 128 plus the signal's number, so status 139 means it was killed by
+signal 11, SIGSEGV.</li>
 <li>It helps if you have seen how these bugs become an exploit: an overflow that overwrites a neighbouring object, a
 dangling pointer that ends up pointing at a new object. If not, <a href="intro.html">Chapter 0</a> introduces them.</li>
-<li>You need nothing installed. Every program output shown is a recorded one, every widget runs in your browser, and
-the grader checks the recorded logs. To run the programs yourself, see <a href="labs.html#lab3">Lab 3</a>; the x86-64 runs need only
-Linux and clang.</li>
+<li>You need nothing installed. Every program output in the chapters is copied from a recorded run; the Lab 2
+emulator computes new ones in your browser and tags them <span class="prov emu">emulated</span>. Every widget runs in
+your browser, and the grader checks the recorded logs. To run the programs yourself, see <a href="labs.html#lab3">Lab 3</a>.
+The x86-64 runs need only Linux and clang. Running your own C on Capstone needs the Capstone QEMU build, which is not
+yet public; until then, the capability machine of Lab 1 and the recorded images in Lab 2 are what runs here.</li>
 </ul>
 
 <h2 id="author">Author</h2>

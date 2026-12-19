@@ -43,6 +43,7 @@
         var m = /^(\w+)=(\S+)$/.exec(p);
         if (!m || FIELDS.indexOf(m[1]) < 0) { box.appendChild(document.createTextNode(p)); return; }
         var b = W.el('button', { type: 'button', class: 'k-' + m[1], 'aria-pressed': m[1] === current ? 'true' : 'false', text: p });
+        if (okv && m[1] === 'pid') b.appendChild(W.el('span', { class: 'sr-only', lang: document.documentElement.lang, text: ' (' + W.t('dec_nocmp') + ')' }));
         if (okv && okv[m[1]] === m[2] && m[1] !== 'pid') {   /* marked by a line and an "=", and named in words */
           b.classList.add('same');
           b.appendChild(W.el('span', { class: 'sr-only', lang: document.documentElement.lang, text: ' (' + W.t('dec_same') + ')' }));
@@ -53,6 +54,11 @@
       return box;
     }
     function hexn(s) { return parseInt(s, 16); }
+    /* a field's definition; comm is shown with this program's own name, cut as the kernel cuts it */
+    function fieldNote(it, k) {
+      if (k === 'comm') { var full = it.prog + '.dom'; return W.t('fd_comm', { f: full, s: full.slice(0, 15) }); }
+      return W.t('fd_' + k);
+    }
     function render() {
       var it = items[+sel.value];
       lineBox.innerHTML = '';
@@ -70,10 +76,10 @@
         : current === 'pc' || current === 'code' ? W.t('dec_said_pc', { off: q.offset, a: q.objdump, f: site0 ? site0.symbol : W.t('dec_nosite'), i: insn })
         : current === 'address' && it.diag && it.diag.bounds ? W.t('dec_bounds', { lo: '0x' + it.diag.bounds[0], hi: '0x' + it.diag.bounds[1], a: q.address,
           v: hexn(q.address.replace(/^0x/, '')) >= hexn(it.diag.bounds[0]) && hexn(q.address.replace(/^0x/, '')) < hexn(it.diag.bounds[1]) ? W.t('inside') : W.t('outside') })
-        : W.t('fd_' + current);
+        : fieldNote(it, current);
       said.textContent = (lead ? lead + ' ' : '') + current + ' = ' + (kv[current] || '') + ': ' + computed;
       lead = '';
-      explain.appendChild(W.el('p', { style: 'margin:.4em 0', text: W.t('fd_' + current) }));
+      explain.appendChild(W.el('p', { style: 'margin:.4em 0', text: fieldNote(it, current) }));
       var math = W.el('div', { class: 'math' });
       if (current === 'cause') math.textContent = W.causeName(q.cause);
       if (current === 'pc' || current === 'code') {
@@ -117,7 +123,7 @@
       if (comparing && it.board) {
         var a = parse(it.qemu.line), b = parse(it.board.line), n = 0, same = 0, diff = [];
         FIELDS.forEach(function (k) { if (a[k] === undefined) return; n++; if (a[k] === b[k]) same++; else diff.push(k); });
-        lead = W.t('dec_said_cmp', { s: same, n: n, d: diff.join(', ') || '–' });
+        lead = W.t('dec_said_cmp', { s: same, n: n, d: diff.join(', ') || W.t('dec_none') });
       } else lead = comparing ? W.t('dec_no_board') : W.t('dec_said_nocmp');
       render();
     });

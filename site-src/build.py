@@ -145,7 +145,7 @@ class BuildError(Exception):
 
 LANG = 'en'
 BT = {}      # the page's build strings: i18n/<lang>.json's "_build" object (English needs none: the defaults are inline)
-SITE = 'https://apaznikov.github.io/memory-safety-in-hardware/'
+SITE = 'https://edu.kisp-lab.org/memory-safety-in-hardware/'   # the course's home (canonical, hreflang); also mirrored on GitHub Pages
 LANGS = [('en', 'EN', 'English'), ('ru', 'RU', 'Русский')]
 
 
@@ -164,7 +164,7 @@ def more_courses():
     sub = '' if LANG == 'en' else LANG + '/'
     links = ' · '.join(f'<a href="{HOME}{slug}/{sub}">{bt("course:" + slug, en)}</a>' for slug, en in COURSES if slug != ME)
     line = bt('moreCourses', 'More courses: {links} · <a href="{all}">all courses</a>. <a href="{home}">The author\'s homepage</a>.')
-    return '<p class="more">' + line.format(links=links, all=HOME + '#teaching', home=HOME) + '</p>'
+    return '<p class="more">' + line.format(links=links, all=HOME + 'teaching/', home=HOME) + '</p>'
 
 
 def bt(key, en):
@@ -286,6 +286,7 @@ def log_block(machine, name, data):
 
 
 # ---------- quizzes ----------
+QUESTION_ONLY = {'q-intro-kind', 'q-ex3-bounds', 'q-ex3-kept', 'q-uth-shrink', 'q-hw-cause', 'q-uth-check', 'q-uth-stale', 'q-lim-07', 'q-asan-store'}
 def quiz(qid, text):
     """Q: question / - option / * correct option / A: explanation (HTML allowed)."""
     q, opts, ans = None, [], []
@@ -307,13 +308,34 @@ def quiz(qid, text):
     items = ''.join(f'<button type="button" class="opt" data-right="{int(c)}" aria-pressed="false">'
                     f'<span class="key">{letters[i]}</span><span>{o}</span></button>' for i, (o, c) in enumerate(opts))
     right = next(letters[i] for i, (_, c) in enumerate(opts) if c)
-    return (f'<div class="box check quiz" data-quiz="{esc(qid)}" id="quiz-{esc(qid)}"><span class="label">{bt("predict", "Predict")}</span>'
-            f'<div class="q">{q}</div><div class="opts" role="group" aria-label="{bt("your_prediction", "Your prediction")}">{items}</div>'
+    # a question about a record or a listing already shown predicts nothing: it is labelled QUESTION, not PREDICT
+    asks = qid in QUESTION_ONLY
+    label = bt("question", "Question") if asks else bt("predict", "Predict")
+    group = bt("your_answer", "Your answer") if asks else bt("your_prediction", "Your prediction")
+    return (f'<div class="box check quiz" data-quiz="{esc(qid)}" id="quiz-{esc(qid)}"><span class="label">{label}</span>'
+            f'<div class="q">{q}</div><div class="opts" role="group" aria-label="{group}">{items}</div>'
             f'<details class="fallback"><summary>{bt("answer", "Answer")}</summary><p><b>{right}.</b> {" ".join(ans)}</p></details>'
             f'<div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> {" ".join(ans)}</p></div></div>')
 
 
 QUIZ_SEEN = []   # (page, id, question html, number of options, right letter), filled as the pages of one language render
+QUIZ_OPEN = {}   # quiz id -> the programs whose checked prediction opens the part it sits in ('' if it is never covered)
+
+
+def quiz_opens(body):
+    """For every quiz in a page as gated (gate_zones, exercise_gates), the programs of the covered parts around it."""
+    stack = []
+    for m in re.finditer(r'<div\b([^>]*)>|</div>', body):
+        if m[0] == '</div>':
+            if stack:
+                stack.pop()
+            continue
+        a = m[1]
+        progs = re.search(r'data-progs?="([^"]+)"', a) if 'pgate' in a else None
+        stack.append([x[:2] for x in progs[1].split(',')] if progs else [])
+        q = re.search(r'data-quiz="([^"]+)"', a)
+        if q and 'class="box check quiz"' in m[0]:
+            QUIZ_OPEN[q[1]] = ', '.join(sorted({n for lv in stack for n in lv}))
 
 
 def collect_quizzes(fname, body):
@@ -329,10 +351,11 @@ def quizzes_table():
         raise BuildError('@quizzes: no chapter has been rendered before this page, so the table would be empty')
     if max(q[3] for q in rows) > 4:
         raise BuildError('@quizzes: a question has more than four answers, but the page says four or fewer')
-    head = f'<tr><th>{bt("q_where", "Where")}</th><th>{bt("q_q", "Question")}</th><th>{bt("q_a", "Answer")}</th></tr>'
+    head = (f'<tr><th>{bt("q_where", "Where")}</th><th>{bt("q_q", "Question")}</th><th>{bt("q_a", "Answer")}</th>'
+            f'<th>{bt("q_opens", "Opens after")}</th></tr>')
     unlink = re.compile(r'<a\b[^>]*>|</a>')   # a link inside the question would sit beside the row's own link
     body = ''.join(f'<tr><td><a href="{f}#quiz-{esc(i)}">{bt("q_ch", "Chapter")} {esc(chapters[f][2])}</a></td>'
-                   f'<td>{unlink.sub("", q)}</td><td>{a}</td></tr>' for f, i, q, _, a in rows)
+                   f'<td>{unlink.sub("", q)}</td><td>{a}</td><td>{QUIZ_OPEN.get(i) or "—"}</td></tr>' for f, i, q, _, a in rows)
     return f'<div class="table-scroll"><table class="quizzes">{head}{body}</table></div>'
 
 
@@ -375,6 +398,14 @@ def matrix(data):
     return rows
 
 
+# Each program's entry in MITRE's Common Weakness Enumeration, checked against cwe.mitre.org (CWE 5.1, December 2026):
+# 122 Heap-based Buffer Overflow, 121 Stack-based Buffer Overflow, 193 Off-by-one Error, 787 Out-of-bounds Write,
+# 416 Use After Free, 415 Double Free, 825 Expired Pointer Dereference (07 keeps a pointer into a frame that has
+# returned; 562, "a function returns the address of a stack variable", is not its shape). 08 has none confirmed, and 09
+# is legal C.
+CWE = {'01': '122', '02': '121', '03': '193', '04': '787', '05': '416', '06': '415', '07': '825', '10': '787'}
+
+
 def programs_table(data):
     """Chapter 0's table of the ten programs: number and name, kind of error, chapter. No outcome, so every prediction
     stays open."""
@@ -387,9 +418,11 @@ def programs_table(data):
         page = PROG_PAGE[n]
         en_kind, key = PROG_KIND[n]
         rows += (f'<tr><td class="prog"><a href="{page}#p{n}">{n} · {esc(titles[n])}</a></td><td>{esc(bt(key, en_kind))}</td>'
-                 f'<td><a href="{page}">{bt("chapter_n", "Chapter {n}").format(n=chap[page])}</a></td></tr>')
+                 f'<td><a href="{page}">{bt("chapter_n", "Chapter {n}").format(n=chap[page])}</a></td>'
+                 + (f'<td><a href="https://cwe.mitre.org/data/definitions/{CWE[n]}.html">CWE-{CWE[n]}</a></td>' if n in CWE else '<td>—</td>')
+                 + '</tr>')
     head = (f'<tr><th>{bt("th_program", "Program")}</th><th>{bt("th_kind", "Kind of error")}</th>'
-            f'<th>{bt("th_chapter", "Chapter")}</th></tr>')
+            f'<th>{bt("th_chapter", "Chapter")}</th><th>CWE</th></tr>')
     return f'<div class="table-scroll"><table class="programs">{head}{rows}</table></div>'
 
 
@@ -858,14 +891,14 @@ def render_body(text, data, sc):
             return f'<pre class="log">{esc(D.display(p.read_text(encoding="utf-8")))}</pre>'
         if kind == 'val':
             return val(data, args[0])
-        if kind == 'minutes-total':   # the chapters' reading time (Chapters 0 to 5), in this language
-            return str(sum(page_minutes(LANG, f) for f in CHAPTER_PAGE.values()))
+        if kind == 'minutes-total':   # the chapters' reading time (Chapters 0 to 5)
+            return str(sum(page_minutes('en', f) for f in CHAPTER_PAGE.values()))   # the English estimate in every language
         if kind == 'exminutes-total':   # the exercises' stated time, all chapters
             return str(sum(ex_minutes(f) for f in CHAPTER_PAGE.values()))
-        if kind in ('minutes', 'exminutes'):   # @minutes PAGE: its reading time in this language; @exminutes: its exercises
+        if kind in ('minutes', 'exminutes'):   # @minutes PAGE: its reading time (English estimate); @exminutes: its exercises
             if not (HERE / 'pages' / LANG / args[0]).exists():
                 raise BuildError(f'@{kind}: no page {args[0]}')
-            return str(page_minutes(LANG, args[0]) if kind == 'minutes' else ex_minutes(args[0]))
+            return str(page_minutes('en', args[0]) if kind == 'minutes' else ex_minutes(args[0]))   # one estimate for one chapter, whatever the language
         if kind == 'quizzes':    # the chapters' PREDICT questions, for polls: chapter, question (linked), answer letter
             return quizzes_table()
         if kind == 'programs':   # the ten programs by kind of error: number and name, kind, chapter (no outcome)
@@ -889,8 +922,8 @@ def render_body(text, data, sc):
 
 
 PROG_REF = {
-    'en': re.compile(r'\b([Pp]rograms?)((?:\s|&nbsp;)+(?:0[1-9]|10)(?:(?:,\s*|,?\s+and\s+|\s+or\s+)(?:0[1-9]|10))*)\b'),
-    'ru': re.compile(r'(?<!\w)([Пп]рограмм[а-яё]*)((?:\s|&nbsp;)+(?:0[1-9]|10)(?:(?:,\s*|\s+и\s+|\s+или\s+)(?:0[1-9]|10))*)\b'),
+    'en': re.compile(r'\b([Pp]rograms?)((?:\s|&nbsp;)+(?:0[1-9]|10)(?:(?:,\s*|,?\s+and\s+|\s+or\s+)(?:0[1-9]|10))*)(?![\w-])'),
+    'ru': re.compile(r'(?<!\w)([Пп]рограмм[а-яё]*)((?:\s|&nbsp;)+(?:0[1-9]|10)(?:(?:,\s*|\s+и\s+|\s+или\s+)(?:0[1-9]|10))*)(?![\w-])'),
 }
 NO_LINK = {'a', 'code', 'pre', 'button', 'h1', 'h2', 'h3', 'summary', 'script', 'svg', 'title', 'select', 'option',
            'textarea', 'label'}
@@ -1071,7 +1104,8 @@ FOOTER = """<p>Every program, record and tool behind these pages is in
 On these pages the kernel's log prefix is shown as <code>capstone:</code>, the boot script's
 <code>EDU_FAULT:&lt;program&gt;:</code> prefix is removed from fault lines, its <code>EDU_EXIT:&lt;program&gt;:N</code>
 lines are shown as <code>exit status N</code> and its <code>EDU_BEGIN</code> lines are left out, and ASan reports are
-shortened, with process ids and local paths replaced. <a href="{v1}">The first version of this tutorial</a> is kept as it was.
+shortened, with process ids and local paths replaced. Excerpts of a record file, shown with its line numbers, keep
+their lines as recorded. <a href="{v1}">The first version of this tutorial</a> is kept as it was.
 Text and diagrams: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code: MIT
 (<a href="{repo}/blob/main/LICENSE">licence</a>).</p>"""
 
@@ -1086,11 +1120,21 @@ def lang_links(fname):
         nav.append(f'<a href="{href}" lang="{code}" hreflang="{code}" title="{name}" aria-label="{name}"{cur}>{short}</a>')
         alt.append(f'<link rel="alternate" hreflang="{code}" href="{SITE}{"" if code == "en" else code + "/"}{fname}">')
     alt.append(f'<link rel="alternate" hreflang="x-default" href="{SITE}{fname}">')
+    # the page's own address at the course's home (it is mirrored on GitHub Pages)
+    alt.append(f'<link rel="canonical" href="{SITE}{"" if LANG == "en" else LANG + "/"}{fname}">')
     return ('<nav class="lang-slot" aria-label="Language · Язык">' + ''.join(nav) + '</nav>'), '\n'.join(alt)
+
+
+# a short inline code with a hyphen in it (a flag, a file name) is never broken at the hyphen: "-" at a line's end and
+# "D_FORTIFY_SOURCE=2" on the next read as two things
+SHORT_CODE = re.compile(r'<code>([^<\n]{1,24})</code>')
 
 
 def page_html(i, page, body, lang, strings):
     fname, nav, chap, title, desc = page
+    body = SHORT_CODE.sub(lambda m: f'<code class="nw">{m[1]}</code>' if '-' in m[1] else m[0], body)
+    # a box's label (Predict, Checkpoint, Think it through, Task 1) names a question: heading navigation stops at it
+    body = body.replace('<span class="label">', '<span class="label" role="heading" aria-level="4">')
     PG = pages()
     links = []
     for p in PG:
@@ -1446,6 +1490,7 @@ def build(lang, run, dev, pending=False):
         body = add_toc(link_programs(rb, page[0], data['catalog']),
                        page[0], ids[page[0]] if ids else None, sections=secs)
         body = exercise_gates(gate_zones(body, page[0]), page[0], data['catalog'])
+        quiz_opens(body)
         html = page_html(i, page, link_glossary(body, lang, page[0]), lang, strings)
         rendered.append((page[0], ru_typography(html) if lang == 'ru' else html))
         # the start page's "Continue" button names another page's section: every page's headings, in this language

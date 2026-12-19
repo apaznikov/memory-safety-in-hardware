@@ -28,7 +28,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-READING = ['index.html', 'intro.html', 'spatial.html', 'non-linear.html', 'temporal.html', 'integrity.html', 'compared.html']
+# The glossary is one click away from every page, so it is read right after the start page, before any prediction.
+# labs.html stays out: the labs come after the chapters and show every program's outcome by design (their page says so).
+READING = ['index.html', 'glossary.html', 'intro.html', 'spatial.html', 'non-linear.html', 'temporal.html', 'integrity.html', 'compared.html']
 PROG_PAGE = {'01': 'spatial.html', '02': 'spatial.html', '03': 'spatial.html', '04': 'non-linear.html', '10': 'non-linear.html',
              '08': 'non-linear.html', '05': 'temporal.html', '06': 'temporal.html', '07': 'temporal.html', '09': 'integrity.html'}
 CHAPTER_PAGE = {'0': 'intro.html', '1': 'spatial.html', '2': 'non-linear.html', '3': 'temporal.html', '4': 'integrity.html',
@@ -36,6 +38,7 @@ CHAPTER_PAGE = {'0': 'intro.html', '1': 'spatial.html', '2': 'non-linear.html', 
 # a program's heading (p01) or an exercise's (ex1, ex2-more, ex-09); not any id that starts with ex ("exact" is 03's)
 EX_OR_PROG = r'p\d\d|ex(?:\d|-)[\w-]*'
 EX_PAGES = {'spatial.html', 'non-linear.html', 'temporal.html', 'integrity.html'}
+CH5 = 'compared.html'
 FAULTING = ['01', '02', '03', '04', '05', '06', '09', '10']
 PROG = re.compile(r'(?<![\w.:/#=+−-])(?<!that is )(?<!bytes: )(?<!байт: )(?<!signal )(?<!сигналом )(?<!сигнал )(?<!сигнала )(0[1-9]|1[01])(?![\w./-]|:\S)(?!\s*(?:-?bytes?|bits?|'
                   r'letters?|characters?|min\b|minutes|байт|бит|букв|символ|мин|\+\s*NUL))')
@@ -62,12 +65,12 @@ KINDS = {
     'en': {'01': r'heap (?:buffer )?overflow', '02': r'stack (?:buffer )?overflow', '03': r'off-by-one|off by one|terminating NUL',
            '04': r'another heap object|neighbouring object|index that jumps', '05': r'use[ -]after[ -]free|stale (?:pointer|write|store)',
            '06': r'double[ -]free', '07': r'use[ -]after[ -]return|finished function|function (?:that )?has returned',
-           '08': r'intra-object|inside one (?:object|struct)|field of a struct', '09': r'(?:made|rebuilt) from an integer|forged pointer',
+           '08': r'intra-object|inside one (?:object|struct)|field of a struct', '09': r'(?:made|rebuilt) from an integer|forged pointer|legal C,? (?:that|which)',
            '10': r'local arrays?|between (?:two )?local'},
     'ru': {'01': r'переполнени\w* (?:буфера )?в куче', '02': r'переполнени\w* (?:буфера )?на стеке', '03': r'на единицу|завершающ\w* NUL',
            '04': r'друг\w* объект\w* в куче|соседн\w* объект|индекс,? который (?:прыгает|перепрыгивает)',
            '05': r'после освобождени|устаревш\w* указател', '06': r'двойн\w* освобождени', '07': r'после возврат|завершивш\w* функци|(?:уже )?вернул\w* управление',
-           '08': r'внутри (?:одного )?объект|внутриобъектн|пол\w* структуры', '09': r'из цел\w* числ', '10': r'локальн\w* массив'},
+           '08': r'внутри (?:одного )?объект|внутриобъектн|пол\w* структуры', '09': r'из цел\w* числ|корректн\w* C,? котор', '10': r'локальн\w* массив'},
 }
 CH_REF = {'en': re.compile(r'\bChapters?\s+(\d)((?:\s*(?:,|and|to|or|–)\s*\d)*)'),
           'ru': re.compile(r'(?<![а-яё])[Гг]лав[а-яё]*\s+(\d)((?:\s*(?:,|и|или|–)\s*\d)*)')}
@@ -95,7 +98,8 @@ EXTRACT = r'''() => {
     const w = el.getAttribute('data-widget');
     if (w) {
       const opts = [...el.querySelectorAll('select option')].map(o => o.textContent.trim());
-      out.push(Object.assign({k: 'widget', t: w, arg: el.getAttribute('data-arg') || '', opts}, ex(el)));
+      // a matrix that covers its rows (Chapter 5) lists the rows on view in data-open
+      out.push(Object.assign({k: 'widget', t: w, arg: el.getAttribute('data-arg') || '', opts, open: el.hasAttribute('data-open') ? el.getAttribute('data-open') : null}, ex(el)));
     }
     if (el.matches('h2[id],h3[id]')) out.push({k: 'anchor', t: el.id});
     if (el.matches('.quiz[data-quiz]')) out.push({k: 'quiz', t: el.getAttribute('data-quiz')});
@@ -167,7 +171,7 @@ ALLOW = {
     'ru': ['Ошибка, которую компилятор удалил, «выживает» под любой проверкой.',
            'Обнаруживает выход за границы в куче, на стеке и в глобальных переменных, использование после освобождения, после возврата и двойное освобождение.',
            'Теги назначаются и при выделении, и при освобождении памяти, поэтому MTE помогает обнаружить и использование после освобождения.',
-           'Переполнение внутри одной 16-байтовой гранулы не видно, а в режиме Android по умолчанию вероятность поймать использование после освобождения несколько ниже.',
+           'Переполнение внутри одного 16-байтового участка (гранулы) не видно, а в режиме Android по умолчанию вероятность поймать использование после освобождения несколько ниже.',
            'Там же сказано, что MTE «helps detect use-after-free and buffer-overflow bugs» (помогает обнаруживать использование после освобождения и переполнения буфера) и что режим по умолчанию «has a slightly reduced chance to detect use-after-free bugs» (обнаруживает использование после освобождения с несколько меньшей вероятностью).',
            'Использование после освобождения попадает в отчёт, пока память ещё в карантине.',
            'Обращение к буферу функции, которая уже вернула управление, ASan ловит только с параметром времени выполнения detect_stack_use_after_return, который в используемой здесь версии ASan (Linux, clang 18) включён по умолчанию.'],
@@ -190,7 +194,11 @@ def statements(items, lang, gloss):
                 res.append((i, {arg[:2]}, 'cap', f'widget {w} {arg}'))
             elif w == 'decoder':
                 res.append((i, {o[:2] for o in it.get('opts', [])} or set(FAULTING), 'cap', f'widget decoder {arg}'))
-            elif w in ('matrix', 'splice'):
+            elif w == 'matrix' and it.get('open') is not None:   # rows covered until checked: only the rows on view state
+                ps = {x[:2] for x in it['open'].split(',') if x}
+                if ps:
+                    res.append((i, ps, 'cap', f'widget {w} (rows on view: {",".join(sorted(ps))})'))
+            elif w in ('matrix', 'splice', 'grader'):   # the grader loads a recorded log, every program's fault on view
                 res.append((i, set(PROG_PAGE), 'cap', f'widget {w}'))
             elif w == 'timeline':
                 res.append((i, {'05'}, 'cap', 'widget timeline'))
@@ -258,6 +266,13 @@ def check(stream, lang, gloss):
             in_ex[i] = cur
     leaks = []
     for i, ps, cls, what in statements(items, lang, gloss):
+        # Chapter 5 is one click away in the nav and holds the grid of every program, so a reader may arrive there having
+        # predicted nothing: every ASan or Capstone outcome of program N on it must be in a gate that lists N, hidden on
+        # a fresh load (the matrix covers its own rows)
+        if stream[i][0] == CH5 and cls == 'cap':
+            for n in sorted(ps - {'11'}):
+                if n not in items[i].get('gates', []) or items[i].get('vis'):
+                    leaks.append((stream[i][0], n, f'Chapter 5, reachable from the nav: not covered by a gate that lists {n}: ' + what))
         if i in in_ex and cls == 'cap':
             for n in sorted(ps - {'11'}):
                 if n not in items[i].get('gates', []) or items[i].get('vis'):
@@ -325,11 +340,14 @@ def selftest(browser):
     ok = True
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)
-        (d / 'glossary.html').write_text('<dl><dt id="lifetime">lifetime</dt><dd>On Capstone program 07 is not stopped.</dd></dl>')
+        # the glossary is a page in the reading order (right after the start page): neutral, except where a case puts
+        # an outcome in it
+        GL_OUT, GL_OK = 'On Capstone program 07 is not stopped.', 'The period during which an object may be used.'
         row = '<h2 id="p07">07</h2><p>x86-64 printed EDU_SURVIVED.</p><div data-widget="predict" data-arg="07-use-after-return"></div>'
         rows_all = ''.join(f'<div data-widget="predict" data-arg="{n}-x"></div>' for n in PROG_PAGE if n != '07')
         cases = [(name, leak, placed, want) for name, leak in SELFTEST.items() for placed, want in (('before', True), ('after', False))]
-        cases += [('outcome right under the row, not covered', '<p>07 is not stopped on Capstone.</p>', 'zone', True),
+        cases += [('the glossary page itself states an outcome', '', 'glossary', True),
+                  ('outcome right under the row, not covered', '<p>07 is not stopped on Capstone.</p>', 'zone', True),
                   ('outcome under the row, in .pgate but visible', '<div class="pgate"><p>07 is not stopped on Capstone.</p></div>', 'zone', True),
                   ('outcome under the row, covered and hidden', '<div class="pgate"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'zone', False),
                   ('exercise, not covered', '<p>07 is not stopped on Capstone.</p>', 'exercise', True),
@@ -337,6 +355,16 @@ def selftest(browser):
                   ('exercise, covered by its own program', '<div class="pgate" data-prog="05-x"><div class="pgate" data-prog="07-x"><div hidden><p>07 is not stopped on Capstone.</p></div></div></div>', 'exercise', False),
                   ('exercise, one gate listing other programs', '<div class="pgate xgate" data-progs="05-x,06-x"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'exercise', True),
                   ('exercise, one gate listing its program', '<div class="pgate xgate" data-progs="05-x,07-x"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'exercise', False),
+                  ('Chapter 5, not covered', '<p>07 is not stopped on Capstone.</p>', 'ch5', True),
+                  ('Chapter 5, covered by a gate listing other programs', '<div class="pgate xgate" data-progs="05-x,06-x"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'ch5', True),
+                  ('Chapter 5, in a gate listing it but visible', '<div class="pgate xgate" data-progs="05-x,07-x"><p>07 is not stopped on Capstone.</p></div>', 'ch5', True),
+                  ('Chapter 5, covered by a gate listing it', '<div class="pgate xgate" data-progs="05-x,07-x"><div hidden><p>07 is not stopped on Capstone.</p></div></div>', 'ch5', False),
+                  ('Chapter 5, the grader with its recorded log, not covered', '<div data-widget="grader"></div>', 'ch5', True),
+                  ('Chapter 5, the grader covered by a gate listing 07 and 09', '<div class="pgate xgate" data-progs="07-x,09-x"><div hidden><div data-widget="grader"></div></div></div>', 'ch5', False),
+                  ('Chapter 5, text inside a widget: the matrix\'s old label for its legal-C row', '<div data-widget="matrix" data-arg="cover" data-open=""><table><tr><td>Legal C that Capstone refuses (not a memory error)</td></tr></table></div>', 'ch5', True),
+                  ('Chapter 5, text inside a widget: the neutral label', '<div data-widget="matrix" data-arg="cover" data-open=""><table><tr><td>Legal C (not a memory error; not counted in the tallies)</td></tr></table></div>', 'ch5', False),
+                  ('Chapter 5, a matrix with every row on view', '<div data-widget="matrix" data-arg="cover" data-open="05-x,07-x"></div>', 'ch5', True),
+                  ('Chapter 5, a matrix with 07\'s row covered', '<div data-widget="matrix" data-arg="cover" data-open="05-x"></div>', 'ch5', False),
                   ('x86 answer after its quiz, not covered', '<p>07 on x86-64 printed EDU_SURVIVED.</p>', 'quiz', True),
                   ('x86 answer after its quiz, covered by it', '<div class="qgate"><div hidden><p>07 on x86-64 printed EDU_SURVIVED.</p></div></div>', 'quiz', False)]
         for name, leak, placed, want in cases:
@@ -349,15 +377,20 @@ def selftest(browser):
                 pages['temporal.html'] += row + leak
             elif placed == 'exercise':
                 pages['temporal.html'] += row + '<h2 id="ex2">Exercise 2</h2>' + leak
+            elif placed == 'ch5':
+                pages['temporal.html'] += row
+                pages['compared.html'] += leak
             elif placed == 'quiz':
                 pages['temporal.html'] += ('<h2 id="p07">07</h2><div class="quiz" data-quiz="q07-x86"><div class="reveal" hidden><p>07 on '
                                            'x86-64 printed EDU_SURVIVED.</p></div></div>' + leak + row[len('<h2 id="p07">07</h2>'):])
             else:   # after the program's zone (the next program's heading ends it)
                 pages['temporal.html'] += row + '<h2 id="p08">08</h2>' + leak
+            gl_out = placed == 'glossary' or (name == 'glossary entry linked' and placed == 'before')
+            pages['glossary.html'] = '<!doctype html><body><main><dl><dt id="lifetime">lifetime</dt><dd>' + (GL_OUT if gl_out else GL_OK) + '</dd></dl>'
             for f, h in pages.items():
                 (d / f).write_text(h + '</main></body>')
             stream, gloss = render(d, 'en', browser)
-            got = [x for x in check(stream, 'en', gloss) if x[1] == '07']
+            got = [x for x in check(stream, 'en', gloss) if x[1] in ('07', '09')]   # the cases name 07; the legal-C label names 09 by its kind
             good = bool(got) == want
             ok &= good
             print(f'selftest {"ok  " if good else "FAIL"} {name}, {placed}: {"caught" if got else "quiet"}')
@@ -397,7 +430,7 @@ def main():
         print('LEAK', ' | '.join(x))
     print(f'predict_gate ({",".join(langs)}): {n.get("en")} EN and {n.get("ru")} RU outcome statements on what the reader sees, {len(bad)} before '
           f'their prediction or uncovered after it; selftest: {len(SELFTEST)} shapes caught before the row and quiet after the '
-          f'program\'s sections, uncovered outcomes under a row, in an exercise and after an x86-64 quiz caught and covered ones quiet')
+          f'program\'s sections, uncovered outcomes under a row, in an exercise, after an x86-64 quiz and anywhere in Chapter 5 caught and covered ones quiet')
     return 1 if bad else 0
 
 

@@ -69,12 +69,21 @@
         }
         tocLinks.forEach(function (a, k) { a.classList.toggle('on', k === cur); if (k === cur) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
         var on = tocLinks[cur];
+        /* while a chip has the keyboard focus, the strip stays where the focus put it */
+        var strip0 = on && on.closest('.toc');
+        if (strip0 && strip0.contains(document.activeElement)) return;
         if (on && on.parentNode && on.parentNode.parentNode) {
           var ol = on.parentNode.parentNode, r = on.getBoundingClientRect(), o = ol.getBoundingClientRect();
           if (r.left < o.left || r.right > o.right) ol.scrollLeft += r.left - o.left - 20;
         }
       };
       window.addEventListener('scroll', spy, { passive: true }); spy();
+      /* a chip that takes the keyboard focus scrolls into view inside the strip (the strip's fade hid it at 200 % zoom) */
+      document.querySelectorAll('.toc').forEach(function (strip) {
+        strip.addEventListener('focusin', function (e) {
+          if (e.target && e.target.matches && e.target.matches('a')) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        });
+      });
     }
     /* switching language keeps your place: the other language's page has the same section ids */
     document.querySelectorAll('.lang-slot a:not([aria-current])').forEach(function (a) {
@@ -106,6 +115,7 @@
         if (!seen[a.getAttribute('data-page')] || a.classList.contains('is-done')) return;
         a.classList.add('is-done');
         a.appendChild(W.el('span', { class: 'sr-only', text: W.t('read_mark') }));   /* the dot and the tick are visual only */
+        if (!a.title) a.title = W.t('read_title');   /* the green dot, named on hover */
       });
     };
     paint();
