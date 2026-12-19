@@ -1,0 +1,2 @@
+PASS	02-stack-overflow-fixed	rc=0 faults=[]
+ALL PASS (1 programs)

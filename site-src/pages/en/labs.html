@@ -233,8 +233,7 @@ llvm-capstone a6dc33b67d84's own route: a tool, <code>capstone-vm</code>, boots 
 each program with a launcher, <code>capstone-exec</code>, which reports a refused access in its own line,
 <code>capstone-exec: domain fault cause=…</code>. The grader reads both lines. Because the SDK and the route differ,
 a course program built here is not its recorded image. All nineteen programs of the recorded run (the ten and
-their nine fixed versions) were run this way in one boot and graded against their rows of the recorded table, and all
-nineteen read PASS: the same causes (28 for 01, 02, 03, 04 and 10, 25 for 05 and 06, 24 for 09), 07 and 08 ran to
+their nine fixed versions) were run this way in one boot and graded against their rows of the recorded table, and all nineteen read PASS (logs and grades in <a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs/2026-12-20-lab3"><code>runs/2026-12-20-lab3</code></a>): the same causes (28 for 01, 02, 03, 04 and 10, 25 for 05 and 06, 24 for 09), 07 and 08 ran to
 the end, and every fixed program printed its <code>EDU_OK</code> line. For each refused access QEMU's line gave the
 same bounds and the same address relative to them as the record. The instruction's offset in the image differs
 (program 01's refused store is at offset 0xd8d4 here, 0x1a44 in the record). The recorded images, the boot script and each run's pre-registration and board log are in

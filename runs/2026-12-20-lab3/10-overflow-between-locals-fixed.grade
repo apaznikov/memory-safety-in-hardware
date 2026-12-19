@@ -1,0 +1,2 @@
+PASS	10-overflow-between-locals-fixed	rc=0 faults=[]
+ALL PASS (1 programs)

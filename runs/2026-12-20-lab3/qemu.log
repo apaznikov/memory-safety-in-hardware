@@ -1,0 +1,9 @@
+qemu-system-riscv64: -chardev socket,id=console,path=/tmp/cl3ms/console.sock,server=on,wait=on,logfile=/tmp/cl3ms/console.log: info: QEMU waiting for connection on: disconnected:unix:/tmp/cl3ms/console.sock,server=on
+[CAPSTONE] Cap mem access OOB: insn = 00b60023, pc = 3f8490d8d4, pcc_base = 3f84900000, va = d8d4, rs1 = x12, cursor = 3f849c3050, imm = 0, addr = 3f849c3050, size = 1, bounds = (3f849c3040, 3f849c3050)
+[CAPSTONE] Cap mem access OOB: insn = 00d500a3, pc = 3fb81815e4, pcc_base = 3fb8180000, va = 15e4, rs1 = x10, cursor = 3fb80ffeef, imm = 1, addr = 3fb80ffef0, size = 1, bounds = (3fb80ffee0, 3fb80ffef0)
+[CAPSTONE] Cap mem access OOB: insn = 00d500a3, pc = 3fbc5815e4, pcc_base = 3fbc580000, va = 15e4, rs1 = x10, cursor = 3fbc643049, imm = 1, addr = 3fbc64304a, size = 1, bounds = (3fbc643040, 3fbc64304a)
+[CAPSTONE] Cap mem access OOB: insn = 00b50023, pc = 3f8040d8dc, pcc_base = 3f80400000, va = d8dc, rs1 = x10, cursor = 3f804b3060, imm = 0, addr = 3f804b3060, size = 1, bounds = (3f804b3040, 3f804b3050)
+[CAPSTONE] Cap mem access on revoked capability: pc = 3f9bf0d960, rs1 = x10, imm = 16, cursor = 3f9bfa3040, bounds = (3f9bfa3040, 3f9bfa3058)
+[CAPSTONE] Cap mem access on revoked capability: pc = 3f9690e83c, rs1 = x18, imm = 0, cursor = 3f969a3040, bounds = (3f969a3040, 3f969a3060)
+[CAPSTONE] Cap mem access requires capability: pc = 3f8da0d8f8, rs1 = x18, imm = 0, value = 3f8d9f3040, value_hi = 0
+[CAPSTONE] Cap mem access OOB: insn = 00b50023, pc = 3f83f8d8fc, pcc_base = 3f83f80000, va = d8fc, rs1 = x10, cursor = 3f83effed0, imm = 0, addr = 3f83effed0, size = 1, bounds = (3f83effee0, 3f83effef0)

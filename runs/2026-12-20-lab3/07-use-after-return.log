@@ -1,0 +1,8 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:07-use-after-return
+EDU_READY:07-use-after-return writing through a pointer to a finished function's buffer
+EDU_SURVIVED:07-use-after-return
+capstone-exec: exit image=./07-use-after-return.dom sha256=26182ca57853e2bb847d8021bd634f3406c2052a152b9723fcdb3f5c1a133eaf
+EDU_EXIT:07-use-after-return:0
+EDU_DONE

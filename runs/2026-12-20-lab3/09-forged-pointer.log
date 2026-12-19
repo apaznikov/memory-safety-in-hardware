@@ -1,0 +1,8 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:09-forged-pointer
+EDU_READY:09-forged-pointer writing through a pointer rebuilt from an integer
+capstone-exec: domain fault cause=24 pc=0x3f8da0d8f8 address=0x3f8d9f3040 ra=0x3f8da0d8f0 fp=0x3f8d8fff50 entry=0x3f8da00760 code=0x3f8da00000-0x3f8da80000 last=0x42 preparing=0x42 sha256=ab9e6142555c34f488509478a5fbe8b94bbb623a6b19e65665874b9c0ce1cffe image=./09-forged-pointer.dom chain=0x3f8da00994,0x3f8da000a8
+Segmentation fault
+EDU_EXIT:09-forged-pointer:139
+EDU_DONE

@@ -1,0 +1,8 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:01-heap-overflow
+EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer
+capstone-exec: domain fault cause=28 pc=0x3f8490d8d4 address=0x3f849c3050 ra=0x3f8490d8c4 fp=0x3f847fff50 entry=0x3f84900760 code=0x3f84900000-0x3f84980000 last=0x42 preparing=0x42 sha256=f05d8222f4863cd381f895d7e63dd2a381e3dd4caae4111ab8e13e3c6571492b image=./01-heap-overflow.dom chain=0x3f84900994,0x3f849000a8
+Segmentation fault
+EDU_EXIT:01-heap-overflow:139
+EDU_DONE

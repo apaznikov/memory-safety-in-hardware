@@ -1,0 +1,7 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:08-intra-object-fixed
+EDU_OK:08-intra-object-fixed name=mallory is_admin=0
+capstone-exec: exit image=./08-intra-object-fixed.dom sha256=292bfa95aad94c8c6435a255bfea266fa2ad07221a735ff5073c1c2df4f77e58
+EDU_EXIT:08-intra-object-fixed:0
+EDU_DONE

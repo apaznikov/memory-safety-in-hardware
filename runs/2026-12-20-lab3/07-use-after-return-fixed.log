@@ -1,0 +1,7 @@
+capstone-exec: exit image=./smoke.dom sha256=51a5e0d22b92426b7f6f42e1509de4070a94f533f8b6188ececc0620c09c63ae
+EDU_EXIT:control-smoke:7
+EDU_BEGIN:07-use-after-return-fixed
+EDU_OK:07-use-after-return-fixed buf=Xemporary
+capstone-exec: exit image=./07-use-after-return-fixed.dom sha256=435170ea9d2a771f8888aeea6e8e65269130789b551a5dc94f320d7105657d92
+EDU_EXIT:07-use-after-return-fixed:0
+EDU_DONE
