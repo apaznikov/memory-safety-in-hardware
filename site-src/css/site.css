@@ -193,6 +193,22 @@ main { display: block; }
 .objectives h2 { margin: 0 0 .5em; font-size: 1rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
 .objectives ul { margin: 0; padding-left: 1.2em; }
 .objectives ol { margin: 0; padding-left: 1.6em; }
+/* a chapter's goals (objectives.json): one compact list under the chapter's header, the same block as the sister
+   courses' (div.cg, h2.cg-h) */
+.cg { margin: -.4rem 0 1.6rem; padding-left: 14px; border-left: 2px solid var(--line); max-width: 46em; }
+.cg .cg-h { font: 500 13px/1.4 "JetBrains Mono", monospace; letter-spacing: 0; text-transform: none; color: var(--muted); margin: 0 0 6px; }
+.cg ul { margin: 0; padding-left: 1.1em; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.cg li { margin: 0 0 2px; }
+@media (max-width: 760px) { .cg { margin-bottom: 1.2rem; } .cg ul { font-size: 14px; line-height: 1.45; } .cg li { margin: 0 0 1px; } }
+.goals-table td:last-child, .goals-table td[rowspan] { white-space: nowrap; }
+@media (max-width: 640px) {   /* on a phone each goal is one block, its chapter above the first, its objectives labelled */
+  .goals-table, .goals-table tbody, .goals-table tr, .goals-table td { display: block; }
+  .goals-table tr:first-child { display: none; }
+  .goals-table td { border: 0; padding: 2px 14px; }
+  .goals-table tr { padding: 8px 0; border-bottom: 1px solid var(--line-2); }
+  .goals-table td[rowspan] { padding-top: 6px; font-weight: 600; }
+  .goals-table td[data-col] { color: var(--muted); font-size: .9rem; }
+  .goals-table td[data-col]::before { content: attr(data-col) ": "; } }
 
 /* ---------- callouts ---------- */
 .box { position: relative; margin: 1.6em 0; padding: 18px 20px 14px 22px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
@@ -765,7 +781,7 @@ h3 .tag { vertical-align: .2em; margin-left: .4em; }
 @media print {
   details { display: block; } details > * { display: block !important; } details > summary::before { content: ""; }
   h2, h3 { break-after: avoid; }
-  .lede, .kicker, h1, h2, h3, .objectives h2 { color: #000 !important; text-shadow: none !important; }
+  .lede, .kicker, h1, h2, h3, .objectives h2, .cg .cg-h { color: #000 !important; text-shadow: none !important; }
   .w { break-inside: avoid; }
   body.print-handout main .page > * { display: none !important; }
   body.print-handout main .page > #handout-box { display: block !important; margin: 0; box-shadow: none; }
@@ -789,6 +805,7 @@ h3 .tag { vertical-align: .2em; margin-left: .4em; }
 .toc li a.on { background: var(--ui); border-color: var(--ui); color: var(--bg); }
 @media (max-width: 760px) { .page > .toc { margin: -6px -16px 14px; padding: 8px 16px; } }
 html { scroll-padding-top: 118px; }
+@media (max-width: 760px) { html { scroll-padding-top: 140px; } }   /* header 60 + one row of 44 px chips + padding, measured at 390 */
 
 .big-ratios { display: flex; gap: 28px; flex-wrap: wrap; margin: 0 0 12px; }
 .big-ratios .ratio { display: flex; flex-direction: column; }
@@ -1181,5 +1198,12 @@ code.nw { white-space: nowrap; }
 .mem-svg.fits .lbl, .mem-svg.fits .cap-lbl { font-size: calc(11.5px * var(--up, 1)) !important; }
 .mem-svg.fits .cell-txt { font-size: calc(12px * var(--up, 1)) !important; }
 
-/* on a phone a long section name wraps inside its chip, so a focused chip fits the strip whole */
-@media (max-width: 760px) { .toc li a { white-space: normal; max-width: calc(100vw - 96px); } }
+/* on a phone each chip keeps one line, a long section name ending in an ellipsis (its full name stays its accessible
+   name), so the strip keeps one height and an anchor lands below it (scroll-padding-top above) */
+@media (max-width: 760px) {
+  .toc li a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100vw - 96px);
+    line-height: 32px; padding-top: 5px; padding-bottom: 5px; }
+}
+/* Lab 3's commands: wrapped, so the end of a long command shows without scrolling sideways */
+pre.cmd { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) { pre.cmd { font-size: 12px; } }

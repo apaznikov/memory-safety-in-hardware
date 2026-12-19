@@ -21,6 +21,7 @@ records by hand.
 | Path | Contents |
 |---|---|
 | `programs/` | The bug programs and their fixed versions; `catalog.tsv` names and classifies them (09 is legal C, not a memory error). `expected.tsv` is run 1's table (kept for its records). Formatted by clang-format in LLVM style (`.clang-format`); the reformatting and the proof that it left the compiled code unchanged are in `runs/2026-12-14/README.md`. |
+| `lab3/` | Lab 3's files: `build-image.sh` (the Linux image for QEMU), `run.sh` (builds, runs and grades programs in QEMU through `capstone-vm`), `edu-run.sh` (runs in the guest), the control program `smoke.c`, and the example `my-bug.c` with its table `my-bug.tsv`. |
 | `grader/grade.py` | The grader (Python 3, no dependencies). Without a second argument it grades against `runs/2026-12-15/expected.tsv`. `test_parity.py` checks that the browser grader prints exactly the same. |
 | `runs/2026-12-15/` | Run 3, which the site shows: the QEMU and FPGA result lines, the boot script, the pre-registration, image checksums, the functions each `main` calls, the x86-64 and ASan records (`x86-variants/` holds the other builds and run-time options), and the disassembly the pages quote. Its own `expected.tsv`. |
 | `runs/2026-12-14/` | x86-64 variant builds under the old numbers, and the proof that reformatting the programs left the compiled code unchanged. |
@@ -75,9 +76,14 @@ adding the `_build`, `_svg` and `_catalog` sections that `ru.json` has (the buil
 run `build.py --lang en,<code>`. The pages go to `docs/<code>/`, and the language switcher in `build.py` (`LANGS`) gets
 the new code. Program sources, outputs and logs are records and stay as recorded.
 
-Running the programs themselves needs the Capstone toolchain
-([llvm-capstone](https://github.com/project-starch/llvm-capstone), public) and the Capstone QEMU model, which is not
-yet public; see the "For instructors" page.
+Running programs on Capstone yourself needs the Capstone toolchain
+([llvm-capstone a6dc33b67d84](https://github.com/project-starch/llvm-capstone/tree/a6dc33b67d84)), its QEMU
+([capstone-qemu ea57497908](https://github.com/project-starch/capstone-qemu/tree/ea57497908); this repository is being
+opened, and until its link opens Lab 1's model is the fallback) and a Linux image
+([caplifive-buildroot 8fd1ea1249a9](https://github.com/project-starch/caplifive-buildroot/tree/8fd1ea1249a9)). Lab 3 on
+the site gives the build steps; `lab3/` holds the scripts, the control program, an example program and its table
+(`TOP=/path/to/work bash lab3/run.sh my-bug` builds, runs and grades it). The recorded programs were compiled at
+llvm-capstone 29027126 and ran on a later kernel and QEMU, so programs built this way are not the recorded images.
 
 ## Program numbers
 

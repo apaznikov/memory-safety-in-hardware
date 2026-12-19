@@ -318,6 +318,75 @@ def quiz(qid, text):
             f'<div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> {" ".join(ans)}</p></div></div>')
 
 
+# ---------- learning objectives and chapter goals: one source for the start page, the instructors' page and the chapters ----------
+OBJ = json.loads((HERE / 'objectives.json').read_text(encoding='utf-8'))
+
+
+def objectives_check():
+    """objectives.json: eight objectives, 2 to 4 goals for each chapter, every text in English and Russian, every goal
+    tied to objectives that exist, and every objective served by some chapter."""
+    objs, chapters = OBJ.get('objectives', []), OBJ.get('chapters', {})
+    probs = []
+    if len(objs) != 8:
+        probs.append(f'{len(objs)} objectives, the pages say eight')
+    probs += [f'objective {i}: no {lang} text' for i, o in enumerate(objs, 1) for lang in ('en', 'ru') if not o.get(lang)]
+    if set(chapters) != set(CHAPTER_PAGE.values()):
+        probs.append(f'chapters {sorted(chapters)} are not the chapter pages {sorted(CHAPTER_PAGE.values())}')
+    used = set()
+    for f, goals in chapters.items():
+        if not 2 <= len(goals) <= 4:
+            probs.append(f'{f}: {len(goals)} goals, not 2 to 4')
+        for k, g in enumerate(goals, 1):
+            probs += [f'{f} goal {k}: no {lang} text' for lang in ('en', 'ru') if not g.get(lang)]
+            ns = g.get('objectives') or []
+            if not ns or any(not isinstance(n, int) or not 1 <= n <= len(objs) for n in ns):
+                probs.append(f'{f} goal {k}: objectives {ns} do not name objectives 1 to {len(objs)}')
+            used |= set(ns)
+    unused = sorted(set(range(1, len(objs) + 1)) - used)
+    if unused:
+        probs.append(f'objectives {unused} are served by no chapter goal')
+    if probs:
+        raise BuildError('objectives.json:\n  ' + '\n  '.join(probs))
+
+
+def objectives_html():
+    return '<ol>\n' + ''.join(f'<li>{o[LANG]}</li>\n' for o in OBJ['objectives']) + '</ol>'
+
+
+def goals_html(fname):
+    """A chapter's goals: a short list under its header, above every question of the chapter. The markup is the one the
+    sister courses use (div.cg, h2.cg-h); the heading has no id and stays out of the "On this page" list (add_toc)."""
+    head = bt('goals', 'After this chapter you can')
+    lis = ''.join(f'<li>{g[LANG]}</li>' for g in OBJ['chapters'][fname])
+    return f'<div class="cg"><h2 class="cg-h">{head}</h2><ul>{lis}</ul></div>'
+
+
+def with_goals(fname, src):
+    """The page source with its goals put right after its header (chapters only); every reader of a chapter's source
+    (the build, the English ids, the predict-first gate) goes through this, so all of them see the same page."""
+    if fname not in OBJ['chapters']:
+        return src
+    if src.count('</header>') != 1:
+        raise BuildError(f'{fname}: the chapter goals go after the page\'s header, and it has {src.count("</header>")}')
+    i = src.index('</header>') + len('</header>')
+    return src[:i] + '\n' + goals_html(fname) + src[i:]
+
+
+def goals_table():
+    """The instructors' page: every chapter's goals and the objectives each one serves."""
+    rows = []
+    for c, f in sorted(CHAPTER_PAGE.items()):
+        goals = OBJ['chapters'][f]
+        for k, g in enumerate(goals):
+            head = (f'<td rowspan="{len(goals)}"><a href="{f}">{bt("chapter_n", "Chapter {n}").format(n=c)}</a></td>'
+                    if k == 0 else '')
+            objs = ", ".join(str(n) for n in g["objectives"])
+            rows.append(f'<tr>{head}<td>{g[LANG]}</td><td data-col="{bt("goals_objectives", "Objectives")}">{objs}</td></tr>')
+    th = (f'<tr><th>{bt("goals_chapter", "Chapter")}</th><th>{bt("goals", "After this chapter you can")}</th>'
+          f'<th>{bt("goals_objectives", "Objectives")}</th></tr>')
+    return '<div class="table-scroll"><table class="goals-table">' + th + ''.join(rows) + '</table></div>'
+
+
 QUIZ_SEEN = []   # (page, id, question html, number of options, right letter), filled as the pages of one language render
 QUIZ_OPEN = {}   # quiz id -> the programs whose checked prediction opens the part it sits in ('' if it is never covered)
 
@@ -624,7 +693,7 @@ def predict_first_selftest():
 
 
 def predict_first_gate(lang):
-    src = [(f, (HERE / 'pages' / lang / f).read_text(encoding='utf-8')) for f in READING]
+    src = [(f, with_goals(f, (HERE / 'pages' / lang / f).read_text(encoding='utf-8'))) for f in READING]
     leaks = predict_first(src, lang)
     if leaks:
         raise BuildError(f'predict first ({lang}): {len(leaks)} outcome(s) stated before the program\'s prediction:\n  '
@@ -827,7 +896,8 @@ def page_minutes(lang, fname):
         args = m[2].split()
         k = (args[0] if args else '') if m[1] == 'widget' else m[1]
         if k not in MIN_PER and m[1] not in ('val', 'end', 'set', 'minutes', 'exminutes', 'minutes-total', 'exminutes-total',
-                                             'programs', 'ifboard', 'else', 'endif', 'xgate', 'xgate-end', 'svg-text'):
+                                             'programs', 'ifboard', 'else', 'endif', 'xgate', 'xgate-end', 'svg-text',
+                                             'objectives', 'goals-table'):
             raise BuildError(f'{fname}: the time estimate has no figure for @{m[1]} {k}')
         if k == 'predict' and len(args) > 1:
             k = 'predict-row'   # one program's row of the grid, in its chapter: 3 cells of the grid's 27
@@ -903,6 +973,10 @@ def render_body(text, data, sc):
             return quizzes_table()
         if kind == 'programs':   # the ten programs by kind of error: number and name, kind, chapter (no outcome)
             return programs_table(data)
+        if kind == 'objectives':   # the course's eight objectives (objectives.json)
+            return objectives_html()
+        if kind == 'goals-table':   # every chapter's goals with the objectives they serve (objectives.json)
+            return goals_table()
         if kind == 'excerpt':
             return excerpt(args)
         if kind == 'set':
@@ -969,6 +1043,8 @@ def add_toc(body, fname, ids=None, collect=None, sections=None):
 
     def fix(m):
         level, attrs, inner = m[1], m[2] or '', m[3]
+        if 'class="cg-h"' in attrs:   # a chapter's goals (goals_html): not a section, so no id and no entry in the list
+            return m[0]
         idm = re.search(r'id="([^"]+)"', attrs)
         if ids is not None:
             if k[0] >= len(ids):
@@ -1410,7 +1486,7 @@ def english_ids(data):
         QUIZ_SEEN.clear()
         for page in PAGES:
             got = []
-            rb = render_body((HERE / 'pages' / 'en' / page[0]).read_text(encoding='utf-8'), data, sc)
+            rb = render_body(with_goals(page[0], (HERE / 'pages' / 'en' / page[0]).read_text(encoding='utf-8')), data, sc)
             collect_quizzes(page[0], rb)
             add_toc(rb, page[0], collect=got)
             ids[page[0]] = got
@@ -1428,6 +1504,7 @@ def build(lang, run, dev, pending=False):
     if not data['board'] and not (dev or pending):
         raise BuildError(f'{run}: no board record (use --pending to publish with the FPGA run marked pending)')
     compared = machine_gate(data)
+    objectives_check()
     strings, BT, SVG_T, catalog = load_strings(lang)
     ids = english_ids(data) if lang != 'en' else None
     LANG = lang
@@ -1485,7 +1562,7 @@ def build(lang, run, dev, pending=False):
         if not src.exists():
             raise BuildError(f'missing pages/{lang}/{page[0]}')
         secs = []
-        rb = render_body(src.read_text(encoding='utf-8'), data, sc)
+        rb = render_body(with_goals(page[0], src.read_text(encoding='utf-8')), data, sc)
         collect_quizzes(page[0], rb)
         body = add_toc(link_programs(rb, page[0], data['catalog']),
                        page[0], ids[page[0]] if ids else None, sections=secs)
