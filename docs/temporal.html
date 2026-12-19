@@ -28,12 +28,13 @@
 <button class="icon-btn theme-btn" type="button" aria-label="Dark theme" title="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 </div></div><div class="progress-line" aria-hidden="true"></div></header>
 <main id="main"><div class="page">
-<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol><li class="l2"><a href="#p05">05 · Use after free</a></li><li class="l3"><a href="#lifetimes">Lifetimes: what free does</a></li><li class="l3"><a href="#cap-05">05 · On Capstone</a></li><li class="l2"><a href="#p06">06 · Double free</a></li><li class="l3"><a href="#cap-06">06 · On Capstone</a></li><li class="l3"><a href="#double-free">06 · Inside free</a></li><li class="l2"><a href="#p07">07 · Use after return</a></li><li class="l3"><a href="#cap-07">07 · On Capstone</a></li><li class="l2"><a href="#fixed">The fixed programs</a></li><li class="l2"><a href="#ex2-more">Exercise 2, continued: 05 and 06</a></li><li class="l2"><a href="#ex3">Exercise 3: fix the bugs</a></li></ol></details></nav><header class="chapter-head">
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol><li class="l2"><a href="#p05">05 · Use after free</a></li><li class="l3"><a href="#lifetimes">Lifetimes: what free does</a></li><li class="l3"><a href="#cap-05">05 · On Capstone</a></li><li class="l2"><a href="#p06">06 · Double free</a></li><li class="l3"><a href="#cap-06">06 · On Capstone</a></li><li class="l3"><a href="#double-free">06 · Inside free</a></li><li class="l2"><a href="#p07">07 · Use after return</a></li><li class="l3"><a href="#cap-07">07 · On Capstone</a></li><li class="l2"><a href="#fixed">The fixed programs</a></li><li class="l2"><a href="#ex2-more">Exercise 2, continued</a></li><li class="l2"><a href="#ex3">Exercise 3: fix the bugs</a></li></ol></details></nav><header class="chapter-head">
 <span class="kicker">Chapter 3</span>
 <h1 id="page-title" tabindex="-1">Temporal safety: use after free, double free, use after return</h1>
 <p class="lede">Using memory after its <a class="gl" href="glossary.html#lifetime">lifetime</a> has ended: use after free and what <code>free</code> does to every copy of a
 pointer, then double free and use after return.</p>
 </header>
+<div class="cg"><h2 class="cg-h">After this chapter you can</h2><ul><li>tell this chapter's three kinds of error apart by what the stale pointer points to;</li><li>read from a <a class="gl" href="glossary.html#capability">capability</a> whether the lifetime of its object has ended;</li><li>fix each bug of Chapters 1 to 3 so that the program keeps its purpose, and say whether a clean ASan run confirms the fix, as Exercise 3 asks.</li></ul></div>
 
 <h2 id="p05"><span class="pnum">05</span>Use after free</h2>
 <p>The program frees alice's account, allocates bob's, then writes through a pointer to alice's account that it kept.</p>
@@ -69,7 +70,7 @@ With -fno-tree-dse the store of 1000000 (0xf4240) is there:</p>
 <div class="pgate" data-prog="05-use-after-free" data-first><div class="box check quiz" data-quiz="q-uth-stale" id="quiz-q-uth-stale"><span class="label" role="heading" aria-level="4">Question</span><div class="q"><a class="gl" href="glossary.html#qemu">QEMU</a> gives the stale pointer's <a class="gl" href="glossary.html#bounds">bounds</a> as (0x3ff7fdb040, 0x3ff7fdb058), the 24-byte account. The stale write goes to 0x3ff7fdb040 + 16. Where is that address?</div><div class="opts" role="group" aria-label="Your answer"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span>Past the end of the bounds: offset 16 is the first byte after the account.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">B</span><span>Inside the bounds: a bounds check alone would let the write through.</span></button></div><details class="fallback"><summary>Answer</summary><p><b>B.</b> The recorded bounds are [0x3ff7fdb040, 0x3ff7fdb058), 24 bytes, and the write is at offset 16, the balance field. It is refused with cause 25 because the lifetime ended; the bounds allow it.</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> The recorded bounds are [0x3ff7fdb040, 0x3ff7fdb058), 24 bytes, and the write is at offset 16, the balance field. It is refused with cause 25 because the lifetime ended; the bounds allow it.</p></div></div>
 <div class="qgate" data-quiz="q-uth-stale">
 <p>A stale pointer still has the right bounds for the old object, so bounds cannot stop a use after free. Each <a class="gl" href="glossary.html#heap">heap</a>
-object therefore also has a lifetime, and every <a class="gl" href="glossary.html#capability">capability</a> for it is linked to that lifetime. The C library's
+object therefore also has a lifetime, and every capability for it is linked to that lifetime. The C library's
 <code>free</code>, which is ordinary software, <em><a class="gl" href="glossary.html#revoke">revokes</a></em> the object, ending its lifetime. From then on the
 processor refuses every access through any capability for that object, wherever copies of it are kept, and reports
 the refusal as cause 25 (Chapter 1 shows how to read the cause) <span class="prov reason">reasoned</span>. Nothing has to find the copies. Each capability
@@ -201,7 +202,7 @@ the option off (<code>ASAN_OPTIONS=detect_stack_use_after_return=0</code>) the s
 versions that ran to completion with no fault: 9 of 9 in
 QEMU, 9 of 9 on the board; the grader
 checks both.</p></div>
-<h2 id="ex2-more">Exercise 2, continued: 05 and 06</h2>
+<h2 id="ex2-more">Exercise 2, continued</h2>
 <p class="ex-meta">Practises Chapters 0 to 3 · about 10 min</p>
 <div class="pgate xgate" data-progs="05-use-after-free,06-double-free"><p>Answer the four questions of <a href="non-linear.html#ex2">Exercise 2</a> for programs <a class="prog-ref" href="#p05" title="05-use-after-free · Use after free">05</a> and <a class="prog-ref" href="#p06" title="06-double-free · Double free">06</a>.</p>
 <div class="w wide" data-widget="decoder" data-arg="05,06"><div class="fallback"><p class="noscript-note">The fault-line decoder needs JavaScript. The recorded <a class="gl" href="glossary.html#fault-line">fault lines</a> are on this page.</p></div></div>
@@ -214,7 +215,7 @@ checks both.</p></div>
 
 <h2 id="ex3">Exercise 3: fix the bugs</h2>
 <p class="ex-meta">Practises Chapters 1 to 3 · about 20 min</p>
-<p>Write your own fixed version of each program of Chapters 1 to 3 except 04, which has no fixed version; 09's comes in Chapter 4. Do not
+<p>Write your own fixed version of each program of Chapters 1 to 3 except 04, which has no fixed version because the write into <code>b</code> is its only purpose, and a fix would delete it; 09's comes in Chapter 4. Do not
 look at the provided fixes first. A fixed program keeps its purpose: 01 still fills its buffer and 02 still greets. It
 also prints <code>EDU_OK:&lt;name&gt;-fixed</code> and exits with status 0. Then compare your fixes with the provided
 ones.</p>
@@ -235,9 +236,9 @@ ones.</p>
 since freeing <code>NULL</code> is allowed, or give the object a single owner. For 08, bound the copy as the provided
 fix does, reject names that do not fit, or keep the flag where a name cannot reach. Only the last one also protects
 against the next bug of the same kind.</p></details></div>
-<p>Running your fixes needs the Capstone toolchain and QEMU; see <a href="labs.html#lab3">Lab 3</a>.
-Without them, check the fixes on x86-64:</p>
-<div class="pgate xgate" data-progs="10-overflow-between-locals,08-intra-object"><ol>
+<p><a href="labs.html#own">Run your own program</a> in Lab 3 runs your fixes on Capstone, in QEMU.</p>
+<div class="pgate xgate" data-progs="10-overflow-between-locals,08-intra-object"><p>Without QEMU, check the fixes on x86-64:</p>
+<ol>
 <li>Build each fix with <code class="nw">clang -fsanitize=address</code> and run it. ASan catches most of what a fix misses, but
 it never reported the original 08 or 10, so a clean ASan run says nothing about those two fixes. 08 overflows inside
 one object, and the index in 10 jumps over the <a class="gl" href="glossary.html#redzone">redzone</a> into the next

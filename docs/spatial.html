@@ -34,6 +34,7 @@
 <p class="lede">Three buffer overflows, on the <a class="gl" href="glossary.html#heap">heap</a> and on the stack: what each does on x86-64, your prediction, what
 Capstone recorded, how to read its <a class="gl" href="glossary.html#fault-line">fault line</a>, and how malloc and the compiler set the <a class="gl" href="glossary.html#bounds">bounds</a>.</p>
 </header>
+<div class="cg"><h2 class="cg-h">After this chapter you can</h2><ul><li>read a <a class="gl" href="glossary.html#capability">capability</a>'s address and bounds from <a class="gl" href="glossary.html#qemu">QEMU</a>'s diagnostic line;</li><li>say where the bounds of a heap buffer and of a stack buffer come from;</li><li>take a fault line apart: which check it names, which instruction, which address;</li><li>predict, in Exercise 1, what each machine does with a program that is not among the ten, and name the rule behind each prediction.</li></ul></div>
 
 <h2 id="p01"><span class="pnum">01</span>Heap buffer overflow</h2>
 <p>A 16-byte heap buffer receives 17 bytes. Heap <a class="gl" href="glossary.html#exploit">exploits</a> often start with an overflow like this.</p>
@@ -58,9 +59,9 @@ EXIT_STATUS:0
 
 <h3 id="cap-01">01 · On Capstone</h3>
 <div class="pgate" data-prog="01-heap-overflow" data-first><p class="was-title"><b>01 · Heap overflow: the 17th byte</b></p>
-<p>Step through the program. The <a class="gl" href="glossary.html#capability">capability</a> <code>malloc</code> returned covers 16 bytes, and the loop's 17th store is
+<p>Step through the program. The capability <code>malloc</code> returned covers 16 bytes, and the loop's 17th store is
 the first one outside it.</p>
-<div class="w wide" id="replay-01-heap-overflow" data-widget="replay" data-arg="01-heap-overflow"><div class="fallback"><div class="code-title"><span>Capstone, <a class="gl" href="glossary.html#qemu">QEMU</a></span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/qemu.result-lines.txt" aria-label="run log: runs/2026-12-15/qemu.result-lines.txt">run log</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer</span>
+<div class="w wide" id="replay-01-heap-overflow" data-widget="replay" data-arg="01-heap-overflow"><div class="fallback"><div class="code-title"><span>Capstone, QEMU</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/qemu.result-lines.txt" aria-label="run log: runs/2026-12-15/qemu.result-lines.txt">run log</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:01-heap-overflow writing 17 bytes into a 16-byte buffer</span>
 <span class="k-diag">[CAPSTONE] Cap mem access OOB: insn = 00b60023, pc = 3ff7fe1a44, rs1 = x12, cursor = 3ff7fdb050, imm = 0, addr = 3ff7fdb050, size = 1, bounds = (3ff7fdb040, 3ff7fdb050)</span>
 exit status 139
 <span class="k-fault">[    2.292735] capstone: fault cause=28 pc=0x3ff7fe1a44 address=0x3ff7fdb050 pid=64 comm=01-heap-overflo ra=0x3ff7fe1a34 fp=0x3ff7effd40 entry=0x3ff7fe0000 code=0x3ff7fe0000-0x3ff7fec000</span></pre></div></div><p>When QEMU says <code>rs1 = x12</code> about program <a class="prog-ref" href="#p01" title="01-heap-overflow · Heap buffer overflow">01</a>'s refused <code>sb a1, 0x0(a2)</code>, <code>x12</code> is

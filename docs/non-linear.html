@@ -34,6 +34,7 @@
 <p class="lede">This chapter takes an index that jumps to another <a class="gl" href="glossary.html#heap">heap</a> object, a write into the next local array, and an overflow inside one
 struct.</p>
 </header>
+<div class="cg"><h2 class="cg-h">After this chapter you can</h2><ul><li>tell an overflow past the end of a buffer from an index that jumps into another object and from an overflow inside one object;</li><li>find in a listing which <a class="gl" href="glossary.html#capability">capability</a> an access to a local array uses;</li><li>compute from a <a class="gl" href="glossary.html#fault-line">fault line</a> where its instruction sits in the program image, and check the result with the decoder, as Exercise 2 asks.</li></ul></div>
 
 <h2 id="p04"><span class="pnum">04</span>Non-adjacent overflow into another heap object</h2>
 <p>Two 16-byte buffers, <code>a</code> and <code>b</code>. The program writes to <code>a</code> with an index that
@@ -65,7 +66,7 @@ EXIT_STATUS:0
 <h3 id="cap-04">04 · On Capstone</h3>
 <div class="pgate" data-prog="04-overflow-into-neighbour" data-first><p class="was-title"><b>04 · Non-adjacent overflow: valid memory, wrong pointer</b></p>
 <p>The write lands on allocated memory, inside <code>b</code>. It is refused anyway, because it goes through
-<code>a</code>, and <code>a</code>'s <a class="gl" href="glossary.html#capability">capability</a> does not reach <code>b</code>. The check uses the <a class="gl" href="glossary.html#bounds">bounds</a> of the pointer
+<code>a</code>, and <code>a</code>'s capability does not reach <code>b</code>. The check uses the <a class="gl" href="glossary.html#bounds">bounds</a> of the pointer
 the store goes through, and the location of <code>b</code> plays no part. An index outside <code>a</code>'s 16 bytes
 is outside them wherever <code>b</code> lies, so with <code>b</code> allocated first the store would also be refused
 <span class="prov reason">reasoned</span>.</p>
@@ -186,7 +187,7 @@ pointer to the struct, with the struct's bounds:</p>
 </div></div>
 <h2 id="ex2">Exercise 2: from fault line to instruction</h2>
 <p class="ex-meta">Practises Chapters 0 to 2 · about 30 min</p>
-<div class="pgate xgate" data-progs="01-heap-overflow,02-stack-overflow,03-off-by-one,04-overflow-into-neighbour,10-overflow-between-locals,08-intra-object"><p>Take each program so far whose access Capstone refused: 01, 02, 03, 04 and 10 (Exercise 2 continues in later chapters with the programs there). Answer the four questions from its <a class="gl" href="glossary.html#fault-line">fault line</a>, then check the answers in
+<div class="pgate xgate" data-progs="01-heap-overflow,02-stack-overflow,03-off-by-one,04-overflow-into-neighbour,10-overflow-between-locals,08-intra-object"><p>Take each program so far whose access Capstone refused: 01, 02, 03, 04 and 10 (Exercise 2 continues in later chapters with the programs there). Answer the four questions from its fault line, then check the answers in
 the decoder below. Questions 1 and 4 also need QEMU's diagnostic line, the <code>[CAPSTONE]</code> line in the QEMU
 tab under each replay in Chapters 1 to 4. For program <a class="prog-ref" href="#p10" title="10-overflow-between-locals · Non-adjacent overflow into another local array">10</a> it is in
 <a href="#cap-10">its Capstone section</a>, above.</p>

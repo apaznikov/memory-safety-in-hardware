@@ -34,6 +34,7 @@
 <p class="lede">What a memory-safety error is, how often such errors are behind real attacks, and where <a class="gl" href="glossary.html#capability">capability</a>
 hardware fits among today's defences; then what a hardware capability is, how to read the assembly quoted here, what ran, and the ten programs by kind of error.</p>
 </header>
+<div class="cg"><h2 class="cg-h">After this chapter you can</h2><ul><li>sort a memory error in one line of C as spatial, temporal or pointer integrity;</li><li>name what a capability holds besides its address;</li><li>find in a RISC-V listing the load or store that a line of C became;</li><li>say how a run shows that it reached its bug and the compiler kept it.</li></ul></div>
 <style>/* Chapter 0's tables: on a phone each row becomes a card, each cell labelled with its column. */
 @media (max-width: 640px) { table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; }
   table.stack tr:first-child { display: none; } table.stack tr { padding: 10px 0; border-bottom: 1px solid var(--line-2); }
@@ -404,8 +405,8 @@ using <code>volatile</code>, before each run we list the functions each <code>ma
 program:</p>
 <div class="code-title"><span>runs/2026-12-15/main-calls.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/main-calls.txt#L1" aria-label="run log: runs/2026-12-15/main-calls.txt">run log</a></div><pre class="src excerpt" lang="en"><code><span class="ln num" data-n="1">01-heap-overflow.dom ['atoi', 'default_malloc', 'printf', 'fflush', 'puts', 'free']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="5">03-off-by-one.dom ['strlen', 'default_malloc', 'strlen', 'strlen', 'printf', 'fflush', 'strcpy', 'printf', 'free']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="8">05-use-after-free.dom ['default_malloc', 'free', 'default_malloc', 'printf', 'fflush', 'printf', 'free']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="10">06-double-free.dom ['default_malloc', 'printf', 'free', 'puts', 'fflush', 'free', 'puts']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="12">07-use-after-return.dom ['remember', 'reuse_stack', 'puts', 'fflush', 'puts']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="14">08-intra-object.dom ['default_malloc', 'strlen', 'printf', 'fflush', 'strcpy', 'printf', 'free']</span></code></pre>
 <p>Such a list shows that a call such as <code>strcpy</code> or <code>free</code> is still there. It cannot show a load
-or a store. For program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a> built with gcc the list would be the same with the stale store gone, and only the
-disassembly shows the store.</p>
+or a store. If a compiler removed program <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Use after free">05</a>'s stale store, the list would be the same; only the
+disassembly shows whether the store is there.</p>
 <details><summary>An example in Capstone assembly (Reading the assembly, above, explains how to read it)</summary>
 <p>In 07's <code>main</code> on Capstone the store through <code>saved</code> is there. 'X' (0x58) is put into
 <code>s1</code>, the pointer is loaded from <code>saved</code>, and the byte is stored through it.</p>

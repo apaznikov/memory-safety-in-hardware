@@ -113,8 +113,8 @@ writes a register to memory, and Capstone checks both against the capability the
 <code>malloc</code> and <code>free</code> are the allocator that sets heap bounds and ends lifetimes. Chapters 1 and 3 show how.</dd>
 <dt id="non-linear">non-adjacent overflow (non-linear overflow)</dt><dd>An out-of-bounds access whose index jumps straight into another
 object instead of running off the end of one, as in programs <a class="prog-ref" href="non-linear.html#p04" title="04-overflow-into-neighbour · Non-adjacent overflow into another heap object">04</a> and <a class="prog-ref" href="non-linear.html#p10" title="10-overflow-between-locals · Non-adjacent overflow into another local array">10</a>.</dd>
-<dt id="padding">padding</dt><dd>Bytes left unused, by the compiler to align data in a stack frame or a struct, or by
-the allocator when it rounds a request up. An overflow that lands only in padding changes nothing visible, as when an
+<dt id="padding">padding, spare bytes</dt><dd>Bytes left unused, by the compiler to align data in a stack frame or a struct, or by
+the allocator when it rounds a request up; the tutorial calls the allocator's extra bytes spare bytes. An overflow that lands only in padding changes nothing visible, as when an
 overflow on x86-64 stays inside glibc's rounding of a block (Chapter 1).</dd>
 <dt id="pc">pc</dt><dd>Program counter, the address of the instruction being executed. In a fault line it is the
 address of the refused instruction.</dd>
@@ -179,7 +179,7 @@ the function returns. It is off in the clang build recorded here.</dd>
 function does when it saves registers on the stack.</dd>
 <dt id="stpcpy">stpcpy</dt><dd>The C library routine that does the copying for <code>strcpy</code> in these
 programs. Programs <a class="prog-ref" href="spatial.html#p02" title="02-stack-overflow · Stack buffer overflow">02</a> and <a class="prog-ref" href="spatial.html#p03" title="03-off-by-one · Off-by-one error">03</a> reach it through <code>strcpy</code>.</dd>
-<dt id="tag">tag</dt><dd>The bit that marks a value as a capability; plain data has none and cannot be used as a pointer. A revoked capability keeps its tag, and the tag is not Arm MTE's 4-bit memory tag (Chapter 0).</dd>
+<dt id="tag">tag</dt><dd>The bit that marks a value as a capability, checked on every access through one. A revoked capability keeps its tag, and the tag is not Arm MTE's 4-bit memory tag (Chapter 0).</dd>
 <dt id="tcache">tcache</dt><dd>glibc's cache of recently freed small blocks, which it hands out again first. Its cheap
 double-free check looks only at that cache, so it does not notice a second free of a block that was handed out again in between.</dd>
 <dt id="temporal">temporal safety</dt><dd>No access to an object after its lifetime has ended. Chapter 3 shows what the lifetime check covers on Capstone.</dd>
