@@ -111,7 +111,7 @@ capability. One more cost follows from that reference <span class="prov reason">
 and which hold plain data. ASan's cost, which we did
 measure on our x86-64 host, is <a href="#cost">above</a>.</p>
 <p>A published estimate is for a different, simulated design, and it covers only part of the cost. The Capstone
-paper (<a href="https://www.usenix.org/conference/usenixsecurity23/presentation/yu-jason">USENIX Security 2023</a>) models in the gem5 simulator only the operations on its
+paper (USENIX Security 2023, <a href="intro.html#defences">cited in Chapter 0</a>) models in the gem5 simulator only the operations on its
 design's revocation tree. It runs ordinary RISC-V builds of SPEC CPU 2017 intspeed, with reference inputs, maps their
 <code>malloc</code>, <code>free</code> and the creating and overwriting of addresses to the corresponding Capstone
 events, and measures after fast-forwarding ten billion instructions. Bounds checks, tagged memory and 16-byte pointers
