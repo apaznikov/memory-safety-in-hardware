@@ -12,7 +12,7 @@
 <link rel="alternate" hreflang="ru" href="https://edu.kisp-lab.org/memory-safety-in-hardware/ru/intro.html">
 <link rel="alternate" hreflang="x-default" href="https://edu.kisp-lab.org/memory-safety-in-hardware/intro.html">
 <link rel="canonical" href="https://edu.kisp-lab.org/memory-safety-in-hardware/ru/intro.html">
-<script>(function(){var m={"needs":"index.html#before"};function go(){var h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}if(Object.prototype.hasOwnProperty.call(m,h))location.replace(m[h]);}go();window.addEventListener("hashchange",go);})();</script>
+<script>(function(){var m={"needs":"index.html#before","rp-t":"compared.html#rp-t","arr2":"compared.html#arr2"};function go(){var h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}if(Object.prototype.hasOwnProperty.call(m,h))location.replace(m[h]);}go();window.addEventListener("hashchange",go);})();</script>
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('msih-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preload" href="fonts/plex-sans-var-cyr.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
@@ -56,7 +56,8 @@
 данные, например в поле длины, флаг или сохранённый <a class="gl" href="glossary.html#return-address">адрес возврата</a>. Чтение за концом буфера раскрывает то, что лежит
 дальше.</td></tr>
 <tr><td data-col="Вид"><b>Временна́я</b>: использование после освобождения<br><small>программа <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Использование после освобождения">05</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">free(p);</code><br><code lang="en" style="white-space:nowrap">p-&gt;balance = 0;</code></td><td data-col="Что получает атакующий">Память
-выдают заново, и устаревший указатель пишет в новый объект, который атакующий часто может выбрать сам.</td></tr>
+выдают заново, и <dfn>устаревший указатель</dfn>, то есть указатель, в котором всё ещё лежит адрес объекта с закончившимся временем жизни (его называют и <a class="gl" href="glossary.html#dangling">висячим указателем</a>), пишет в новый объект, который атакующий часто может выбрать
+сам.</td></tr>
 <tr><td data-col="Вид"><b>Временна́я</b>: двойное освобождение<br><small>программа <a class="prog-ref" href="temporal.html#p06" title="06-double-free · Двойное освобождение">06</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">free(p);</code><br><code lang="en" style="white-space:nowrap">free(p);</code></td><td data-col="Что получает атакующий">Портятся списки свободной
 памяти <a class="gl" href="glossary.html#allocator">аллокатора</a>, и это можно превратить в запись по адресу, который выбирает атакующий.</td></tr>
 <tr><td data-col="Вид"><b>Временна́я</b>: использование после возврата<br><small>программа <a class="prog-ref" href="temporal.html#p07" title="07-use-after-return · Использование после возврата">07</a></small></td><td data-col="Одна строка на C"><code lang="en" style="white-space:nowrap">char b[16];</code><br><code lang="en" style="white-space:nowrap">return b;</code></td><td data-col="Что получает атакующий">У вызывающей
@@ -68,8 +69,8 @@
 </table></div>
 <p>При <em>пространственной</em> ошибке адрес лежит вне объекта или вне той его части, которую имел в виду код,
 например когда одно поле структуры переполняется в следующее (программа <a class="prog-ref" href="non-linear.html#p08" title="08-intra-object · Переполнение внутри объекта">08</a>). При <em>временно́й</em> ошибке адрес
-верный, но время жизни объекта уже закончилось. <em>Целостность указателей</em> касается того, откуда указатель
-взялся, его <em>происхождения</em> (provenance). На обычной машине целое число, в котором лежит адрес, работает
+верный, но время жизни объекта уже закончилось. <em>Целостность указателей</em> касается <em>происхождения</em>
+указателя (provenance): получено ли значение, которое используют как указатель, вообще из настоящего указателя, а не из целого числа. На обычной машине целое число, в котором лежит адрес, работает
 как указатель. Превращать одно в другое разрешено в C, и программа <a class="prog-ref" href="integrity.html#p09" title="09-forged-pointer · Указатель, восстановленный из целого числа (корректный C)">09</a> так и делает. Опасно число, которое
 контролирует атакующий.</p>
 <p>Примените эти три вида к четырём строкам, которых нет среди десяти программ:</p>
@@ -81,15 +82,17 @@ old[0] = 'x';</code></pre>
 
 <h2 id="why">Почему это важно</h2>
 <p>Несколько команд безопасности подсчитали, какая доля их ошибок безопасности приходится на ошибки безопасности
-памяти. Каждая цифра ниже получена на своей выборке и своим способом: на кодовой базе одного производителя или на уязвимостях нулевого дня, которые за год обнаружили в реальных атаках. Ни одна из них не описывает всё программное
-обеспечение.</p>
+памяти. Каждая цифра ниже получена на своей выборке и своим способом: на кодовой базе одного производителя или на уязвимостях нулевого дня, которые за год обнаружили в реальных атаках (уязвимость нулевого дня — та, которой атакующие
+пользуются раньше, чем о ней узнаёт производитель, так что исправления ещё нет). Ни одна из них не описывает всё
+программное обеспечение.</p>
 <div class="table-scroll"><table class="stack">
 <tr><th>Источник</th><th>Что считали</th><th>Доля ошибок безопасности памяти</th></tr>
 <tr><td data-col="Источник"><a href="https://www.chromium.org/Home/chromium-security/memory-safety/">Команда безопасности
 Chromium</a></td><td data-col="Что считали">912 ошибок безопасности высокой и критической степени опасности в стабильном канале (Stable) с 2015 года</td><td data-col="Доля ошибок безопасности памяти">около 70%;
 половина из них — использование после освобождения</td></tr>
 <tr><td data-col="Источник"><a href="https://www.microsoft.com/en-us/msrc/blog/2019/07/a-proactive-approach-to-more-secure-code">Microsoft
-Security Response Center, 2019</a></td><td data-col="Что считали">уязвимости, которым Microsoft присваивает CVE, по годам</td><td data-col="Доля ошибок безопасности памяти">около 70%
+Security Response Center, 2019</a></td><td data-col="Что считали">уязвимости, которым Microsoft присваивает CVE (общедоступный идентификатор
+одной известной уязвимости), по годам</td><td data-col="Доля ошибок безопасности памяти">около 70%
 ежегодно</td></tr>
 <tr><td data-col="Источник"><a href="https://security.googleblog.com/2024/09/eliminating-memory-safety-vulnerabilities-Android.html">Блог
 безопасности Google об Android, сентябрь 2024 года</a></td><td data-col="Что считали">уязвимости Android</td><td data-col="Доля ошибок безопасности памяти">76% в 2019 году, 24% в 2024-м</td></tr>
@@ -102,34 +105,41 @@ Security Response Center, 2019</a></td><td data-col="Что считали">уя
 году.</p>
 
 <h2 id="defences">Уровни защиты</h2>
-<p>Ни одна защита не охватывает всего, поэтому в реальных системах их сочетают. В таблице они идут от языка к аппаратуре.</p>
+<p>Ни одна защита не охватывает всего, поэтому в реальных системах их сочетают. В таблице собраны те, к которым
+возвращаются главы, от средств тестирования к аппаратуре; остальные перечислены в раскрывающемся блоке после неё.</p>
 <div class="table-scroll"><table class="stack">
 <tr><th>Уровень</th><th>Пример</th><th>Что делает</th><th>Ограничения</th></tr>
-<tr><td data-col="Уровень">Язык</td><td data-col="Пример">Rust</td><td data-col="Что делает">Язык, безопасный по памяти, по своему устройству исключает такие ошибки в обычном коде.</td><td data-col="Ограничения">Уже написанный код на C и C++ остаётся незащищённым, пока его не перепишут.</td></tr>
 <tr><td data-col="Уровень">Санитайзер (при тестировании)</td><td data-col="Пример"><a href="https://clang.llvm.org/docs/AddressSanitizer.html">AddressSanitizer</a>
-(ASan)</td><td data-col="Что делает">Инструментирование кода компилятором и библиотека времени выполнения. Обнаруживает выход за границы в <a class="gl" href="glossary.html#heap">куче</a>, на стеке и в глобальных переменных, использование после освобождения, после возврата и двойное
-освобождение.</td><td data-col="Ограничения">По документации, типичное замедление примерно вдвое, поэтому ASan применяют при тестировании. В главе 5
+(ASan)</td><td data-col="Что делает">Инструментирование кода компилятором и библиотека времени выполнения. Обнаруживает выход за границы
+объектов в <a class="gl" href="glossary.html#heap">куче</a>, на стеке и в глобальных переменных, если обращение задевает защитные байты, которые ASan размещает
+вокруг каждого объекта, а также использование после освобождения, после возврата и двойное освобождение
+(<a href="#how">«Как работает ASan»</a>, ниже).</td><td data-col="Ограничения">По документации, типичное замедление примерно вдвое, поэтому ASan применяют при тестировании. В главе 5
 он запускается на программах учебника.</td></tr>
 <tr><td data-col="Уровень">Проверки аллокатора</td><td data-col="Пример"><code lang="en">malloc</code> и <code lang="en">free</code> в <a class="gl" href="glossary.html#glibc">glibc</a></td><td data-col="Что делает">Проверки собственных служебных
 данных аллокатора, достаточно дешёвые для любой программы.</td><td data-col="Ограничения">Эвристики, которые распознают одни виды неправильного
 использования и пропускают другие (глава 3).</td></tr>
 <tr><td data-col="Уровень">Усиление в компиляторе</td><td data-col="Пример"><a href="https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html">защита
-стека</a> (<code lang="en" style="white-space:nowrap">-fstack-protector</code>)</td><td data-col="Что делает">При входе в функцию в кадр стека кладётся контрольное значение, при
+стека</a> (<code lang="en" style="white-space:nowrap">-fstack-protector-strong</code>)</td><td data-col="Что делает">При входе в функцию в кадр стека кладётся контрольное значение, при
 выходе оно проверяется. Если оно изменилось, программа останавливается.</td><td data-col="Ограничения">Видна только запись, которая дошла до контрольного значения, и только при возврате.</td></tr>
 <tr><td data-col="Уровень">Усиление в библиотеке</td><td data-col="Пример"><a href="https://sourceware.org/glibc/manual/latest/html_node/Source-Fortification.html"><code lang="en">_FORTIFY_SOURCE</code></a></td><td data-col="Что делает">Некоторые
 вызовы библиотеки C, например <code lang="en">strcpy</code>, заменяются проверяющими версиями, если компилятор знает размер
 приёмника. При неудачной проверке программа аварийно завершается.</td><td data-col="Ограничения">Только эти вызовы и только при известном
 размере. Обычные загрузки и записи не проверяются.</td></tr>
+<tr><td data-col="Уровень">Аппаратура: мандаты (capabilities)</td><td data-col="Пример"><a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI</a>, Arm
+Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="Что делает">В коде, скомпилированном
+с мандатами, каждый указатель на данные хранит границы и права, и процессор проверяет их при каждом обращении к памяти.
+В программах учебника для Capstone адреса возврата и адреса вызываемых функций остаются обычными целыми
+числами (<a href="integrity.html#code-pointers">глава 4</a>); с <a class="gl" href="glossary.html#cheri">CHERI</a> Capstone сравнивается в главе 5.</td><td data-col="Ограничения">Что проверяется, зависит от того, что компилятор и аллокатор кладут в каждый указатель. Этому посвящены главы 1–4.</td></tr>
+</table></div>
+<details id="other-defences"><summary>Другие защиты, на которые не опирается ни одна следующая глава: безопасные языки, защита от эксплуатации, тегирование памяти, аппаратная проверка границ</summary>
+<div class="table-scroll"><table class="stack">
+<tr><th>Уровень</th><th>Пример</th><th>Что делает</th><th>Ограничения</th></tr>
+<tr><td data-col="Уровень">Язык</td><td data-col="Пример">Rust</td><td data-col="Что делает">Язык, безопасный по памяти, по своему устройству исключает такие ошибки в обычном коде.</td><td data-col="Ограничения">Уже написанный код на C и C++ остаётся незащищённым, пока его не перепишут.</td></tr>
 <tr><td data-col="Уровень">Защита от эксплуатации</td><td data-col="Пример">ASLR, неисполняемая память (W^X),
 целостность потока управления (CFI), теневой стек (Intel CET), аутентификация указателей Arm (PAC)</td><td data-col="Что делает">Мешают
 превратить ошибку работы с памятью в захват управления программой.</td><td data-col="Ограничения">Сама ошибка всё
 равно происходит. CFI, теневой стек и PAC охраняют поток управления, поэтому атака, которая меняет только данные,
 например флаг, их обходит; ASLR мешает такой атаке, только если ей нужно знать адрес.</td></tr>
-<tr><td data-col="Уровень">Аппаратура: мандаты (capabilities)</td><td data-col="Пример"><a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI</a>, Arm
-Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="Что делает">В коде, скомпилированном
-с мандатами, каждый указатель на данные хранит границы и права, и процессор проверяет их при каждом обращении к памяти.
-В программах учебника для Capstone адреса возврата и адреса вызываемых функций остаются обычными целыми
-числами (<a href="#asm-primer">см. ниже</a>); с <a class="gl" href="glossary.html#cheri">CHERI</a> Capstone сравнивается в главе 5.</td><td data-col="Ограничения">Что проверяется, зависит от того, что компилятор и аллокатор кладут в каждый указатель. Этому посвящены главы 1–4.</td></tr>
 <tr><td data-col="Уровень">Аппаратура: тегирование памяти</td><td data-col="Пример">Arm MTE</td><td data-col="Что делает">Каждым 16 байтам памяти назначается 4-битный тег, свой 4-битный тег
 есть и у указателя. При каждой загрузке и записи процессор проверяет, что они совпадают. Теги назначаются и при
 выделении, и при освобождении памяти, поэтому MTE помогает обнаружить и использование после освобождения.</td><td data-col="Ограничения">4-битный тег
@@ -141,13 +151,13 @@ Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a><
 проверяет обращения к памяти на выход за верхнюю и нижнюю границы буфера.</td><td data-col="Ограничения">Поддержку
 убрали из GCC 9 и Linux 5.6.</td></tr>
 </table></div>
-<details><summary>Источники для строк об аппаратуре</summary>
-<p>Morello описана на <a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">странице проекта CHERI</a>,
+<p class="cite">Источники для строк об аппаратуре, здесь и выше. Morello описана на <a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">странице проекта CHERI</a>,
 где она названа «an experimental superscalar CHERI-ARM processor (based on the Neoverse N1), SoC, and evaluation
 board» — экспериментальный суперскалярный процессор CHERI-ARM (на основе Neoverse N1), система на кристалле и отладочная плата. Capstone описан в статье
 <a href="https://www.usenix.org/conference/usenixsecurity23/presentation/yu-jason">«Capstone: A Capability-based Foundation for Trustless Secure Memory
 Access»</a> (32nd USENIX Security Symposium, 2023) и в открытом <a
-href="https://github.com/project-starch/capstone-spec">описании его набора команд</a>.
+href="https://github.com/project-starch/capstone-spec">описании его набора команд</a> (архитектуры набора команд,
+ISA: договора между процессором и программами, которые он выполняет).
 Размеры тега и гранулы MTE взяты из <a href="https://llvm.org/docs/MemTagSanitizer.html">документации LLVM
 MemTagSanitizer</a>. Проверка при каждой загрузке и записи, то, что переполнение внутри одной 16-байтовой
 гранулы не обнаруживается, и вероятность обнаружения около 93% в одном из режимов взяты из <a
@@ -166,7 +176,8 @@ href="https://kernelnewbies.org/Linux_5.6">списке изменений Linux
 <li>Компилятор вставляет проверку перед каждой загрузкой и каждой записью, безопасность которых он не может доказать,
 а ASan заменяет библиотечные функции вроде <code lang="en">strcpy</code> проверяющими версиями. Проверка ищет адрес в <em><a class="gl" href="glossary.html#shadow">теневой памяти</a></em>, где один теневой байт описывает 8 байт, за которые отвечает. Теневой байт 0 значит, что можно обращаться ко всем 8,
 значение k от 1 до 7 — только к первым k, а отрицательное значение — ни к одному (<a class="gl" href="glossary.html#redzone">красная зона</a> или освобождённая
-память).</li>
+память). Например, блок, который вернул <code lang="en">malloc(13)</code>, описывают два теневых байта: 0 для байтов с 0 по 7, к каждому из которых можно обращаться, и 5 для следующих 8, из которых доступны только первые пять, байты с 8 по 12. Теневые
+байты после них отрицательные: это красная зона.</li>
 <li>Аллокатор окружает каждый объект в куче <em>красными зонами</em> (redzones), то есть байтами, помеченными как
 недоступные, и компилятор делает то же для буферов на стеке. Переполнение, задевшее красную зону, попадает в отчёт.</li>
 <li>Освобождённая память остаётся помеченной как недоступная, и аллокатор какое-то время придерживает её, прежде чем
@@ -174,6 +185,10 @@ href="https://kernelnewbies.org/Linux_5.6">списке изменений Linux
 пока память ещё в карантине. Обращение к буферу функции, которая уже вернула управление, ASan ловит только с параметром времени выполнения <code lang="en">detect_stack_use_after_return</code>, который в используемой
 здесь версии ASan (Linux, clang 18) включён по умолчанию. С ним ASan держит такие буферы в отдельной области и помечает их недоступными при возврате из функции.</li>
 </ul>
+<p>Итак, ASan выполняет <dfn>проверку адресов</dfn>: он спрашивает «можно ли обращаться к этому байту памяти?», и ответ
+зависит только от байта, через какой бы указатель ни шло обращение. Мандат, о котором речь дальше, выполняет
+<dfn>проверку указателей</dfn>: он спрашивает «охватывает ли этот указатель этот байт?». У двух вопросов для одного
+и того же обращения могут быть разные ответы, и главы показывают, где.</p>
 
 <h2 id="fits">Место этого учебника</h2>
 <p>Учебник подробно разбирает один уровень, мандаты на процессоре Capstone, и сравнивает его с обычной машиной x86-64
@@ -184,7 +199,9 @@ href="https://kernelnewbies.org/Linux_5.6">списке изменений Linux
 проверяет их при каждой загрузке (чтении из памяти, load) и каждой записи.</p>
 
 <p>На Capstone указатель на данные — аппаратный <dfn>мандат</dfn> (capability). Мандат хранит
-<em>курсор</em>, то есть адрес, на который он указывает, а также диапазон памяти, который он охватывает, права на действия в этом диапазоне, а для объекта в куче ещё и ссылку на время жизни этого объекта. Процессор сверяет с этими полями каждое обращение к памяти через
+<em>курсор</em>, то есть адрес, на который он указывает, а также диапазон памяти, который он охватывает, — его
+<dfn>границы</dfn>, записываемые как [base, end): от адреса base включительно до адреса end, не включая его. Ещё
+мандат хранит права на действия в этом диапазоне, а для объекта в куче — ссылку на время жизни этого объекта. Процессор сверяет с этими полями каждое обращение к памяти через
 мандат, причём проверка входит в инструкцию загрузки или записи и действует для чтения так же, как для записи. Упражнение 1 проверяет правило границ для загрузок.</p>
 <figure class="half-wide"><div class="fig"><svg class="fig-wide-only" viewBox="0 0 860 250" role="img" aria-labelledby="cap-anat-t"><title id="cap-anat-t">Мандат: 128-битное значение с адресом, границами, правами и ссылкой на время жизни, плюс тег, который аппаратура хранит рядом. Внизу — память, которую он охватывает.</title>
 <text class="t-h" x="20" y="28">Один мандат = 128 бит + тег</text>
@@ -242,6 +259,9 @@ href="https://kernelnewbies.org/Linux_5.6">списке изменений Linux
 <h3 id="asm-primer">Как читать ассемблер</h3>
 <p>Дальше в учебнике встречается скомпилированный код. Набор инструкций Capstone состоит из инструкций RISC-V и нескольких инструкций для работы с мандатами; в приведённых фрагментах используются только перечисленные ниже.
 Регистр хранит либо обычное целое число, либо полный мандат.</p>
+<p class="box note"><span class="label" role="heading" aria-level="4">Справочник: пока просмотрите</span> Две таблицы ниже нужны, чтобы
+заглядывать в них потом. Глава 1 объясняет инструкции, на которых держится её рассуждение, там, где вы впервые их читаете;
+остальные, например <code lang="en">li</code>, <code lang="en">addi</code> или <code lang="en">auipc</code>, ищите здесь.</p>
 <div class="table-scroll"><table class="asm-primer">
 <tr><th>Регистр (номер)</th><th>Роль здесь</th></tr>
 <tr><td><code lang="en">a0</code>–<code lang="en">a7</code><small><code lang="en">x10</code>–<code lang="en">x17</code></small></td><td>Аргументы и возвращаемое
@@ -256,7 +276,8 @@ href="https://kernelnewbies.org/Linux_5.6">списке изменений Linux
 <tr><td><code lang="en">zero</code><small><code lang="en">x0</code></small></td><td>Всегда ноль; всё, что в него записано, отбрасывается.</td></tr>
 </table></div>
 <p>В дизассемблированном коде регистры названы по именам, а в диагностической строке <a class="gl" href="glossary.html#qemu">QEMU</a>, которую он печатает при
-отказе (<a href="#what-ran">см. ниже</a>), — по номерам. </p>
+отказе, — по номерам (такую строку показывает раздел <a href="spatial.html#decode">«Как читать строку
+исключения»</a>).</p>
 <div class="table-scroll"><table class="asm-primer">
 <tr><th>Инструкция</th><th>Что делает</th></tr>
 <tr><td><code lang="en">li a0, 16</code></td><td>Помещает константу в регистр.</td></tr>
@@ -281,56 +302,34 @@ href="https://kernelnewbies.org/Linux_5.6">списке изменений Linux
 <code lang="en">a2</code>), где начало и конец заданы обычными целыми числами. Расширить диапазон нельзя, только сузить.
 Результат заменяет <code lang="en">a0</code>.</td></tr>
 </table></div>
-<p>В этих программах адреса вызываемых функций тоже обычные целые числа. Функция <code lang="en">main</code> программы <a class="prog-ref" href="temporal.html#p07" title="07-use-after-return · Использование после возврата">07</a> вызывает функции
-инструкцией <code lang="en">jalr</code> по адресу, вычисленному <code lang="en">auipc</code> и <code lang="en">addi</code>, и сохраняет
-<code lang="en">ra</code> инструкцией <code lang="en">sd</code>, 8 байт, рядом с 16-байтовыми <code lang="en">stc</code> для остальных регистров
-(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/07-main.capstone.txt">протокол</a>).
-Какой параметр сборки делает указатели на код обычными целыми числами и что это оставляет открытым, показано в <a href="integrity.html#code-pointers">главе 4</a>.</p>
+<p>В этих программах адреса вызываемых функций, как и адреса возврата, тоже обычные целые числа; как программы
+вызывают функции и возвращаются из них, какой параметр сборки за этим стоит и что это оставляет открытым, показано в <a href="integrity.html#code-pointers">главе 4</a>.</p>
 <p>Дизассемблер нумерует инструкции от <code lang="en">0x10000</code>, адреса, с которого скомпонован каждый образ. Как найти в нём инструкцию, которую называет <a class="gl" href="glossary.html#fault-line">строка исключения</a>, объясняет раздел <a href="spatial.html#decode">«Как читать строку исключения»</a> в главе 1.</p>
 
 <h2 id="what-ran">Что выполнялось</h2>
 <ul>
 <li>Программы: скомпилированы набором инструментов LLVM для Capstone через его драйвер, <code lang="en" class="nw">capstone-cc -O2</code>,
-который добавляет свои параметры генерации кода, среди них <code lang="en" class="nw">-capstone-gp-free</code>. В компиляторе этот параметр по умолчанию выключен, и с ним вызовы и адреса возврата становятся обычными целыми числами
-(<a href="integrity.html#code-pointers">глава 4</a>). Программы скомпонованы с библиотекой C этого набора, musl, небольшой библиотекой C для Linux под лицензией MIT
+который добавляет свои параметры генерации кода (тот из них, что здесь важен, называет
+<a href="integrity.html#code-pointers">глава 4</a>). Программы скомпонованы с библиотекой C этого набора, musl, небольшой библиотекой C для Linux под лицензией MIT
 (<a href="../emu/COPYRIGHT-musl.txt">текст лицензии</a>). В этом наборе инструментов <code lang="en">uintptr_t</code> — обычное
 64-битное целое число, а не мандат; как это устроено в других диалектах C для аппаратуры с мандатами, сказано в главе 5.</li>
 <li>QEMU: модель Capstone в QEMU, на которой запускается тот же образ Linux, что и на плате.</li>
 <li>FPGA: процессор Capstone на <a class="gl" href="glossary.html#fpga">FPGA-плате</a>, на котором запускается тот же образ Linux с теми же файлами программ, байт
 в байт. Контрольные суммы всех образов лежат в репозитории.</li>
-<li>Протоколы: в <a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs">runs/</a> лежат
-строки результатов каждого прогона, скрипт запуска, <a class="gl" href="glossary.html#prereg">предварительная регистрация</a> (ожидаемый исход каждой
-программы, зафиксированный в репозитории до прогона на плате) и вывод проверяющей программы.</li>
+<li>Протоколы: в <a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs">runs/</a> лежит
+журнал каждого прогона: код завершения каждой программы и, если произошло исключение, строка ядра о нём, её
+<em>строка исключения</em>. В QEMU отказ сопровождается ещё и строкой <code lang="en">[CAPSTONE]</code>, собственной
+диагностикой эмулятора. Как читать обе, показывает раздел <a href="spatial.html#decode">«Как читать строку
+исключения»</a>.</li>
 </ul>
-
-
-<p>Все программы выполнялись за один запуск Linux. Небольшой скрипт сначала запускал заведомо исправную
-<a class="gl" href="glossary.html#control">контрольную программу</a>, затем исправленные программы, затем программы с ошибками. После каждой он печатал её код
-завершения и, если произошло исключение, строку ядра о нём:</p>
-<figure class="wide"><div class="fig"><svg viewBox="0 0 1080 110" role="img" aria-labelledby="rp-t"><title id="rp-t">За один запуск Linux выполняется всё: контрольная программа, исправленные программы, затем программы с ошибками; после каждой программы, вызвавшей исключение, печатается строка ядра об исключении; проверяющая программа читает протокол.</title>
-<defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="f-muted"/></marker></defs>
-<g class="s-muted" stroke-width="1.5" fill="none" marker-end="url(#arr2)"><path d="M140 60H170"/><path d="M320 60H350"/><path d="M500 60H530"/><path d="M700 60H730"/><path d="M900 60H930"/></g>
-<rect class="f-panel2 s-line" x="20" y="30" width="120" height="60" rx="10"/><text class="t-h" x="80" y="58" text-anchor="middle">запуск Linux</text><text class="t-m" x="80" y="78" text-anchor="middle">один запуск</text>
-<rect class="f-panel s-ok" x="170" y="30" width="150" height="60" rx="10" stroke-width="2"/><text class="t-h" x="245" y="58" text-anchor="middle">контрольная</text><text class="t-m t-ok" x="245" y="78" text-anchor="middle">должна вернуть 7</text>
-<rect class="f-panel s-ok" x="350" y="30" width="150" height="60" rx="10" stroke-width="2"/><text class="t-h" x="425" y="58" text-anchor="middle">исправленные</text><text class="t-m t-ok" x="425" y="78" text-anchor="middle">должны вернуть 0</text>
-<rect class="f-panel s-ref" x="530" y="30" width="170" height="60" rx="10" stroke-width="2"/><text class="t-h" x="615" y="58" text-anchor="middle">с ошибками</text><text class="t-m t-ref" x="615" y="78" text-anchor="middle">EDU_READY → ошибка</text>
-<rect class="f-panel2 s-line" x="730" y="30" width="170" height="60" rx="10"/><text class="t-h" x="815" y="58" text-anchor="middle">строка ядра</text><text class="t-m" x="815" y="78" text-anchor="middle">cause, pc, address</text>
-<rect class="f-cap-soft s-cap" x="930" y="30" width="130" height="60" rx="10" stroke-width="2"/><text class="t-h" x="995" y="58" text-anchor="middle">проверка</text><text class="t-m t-cap" x="995" y="78" text-anchor="middle">PASS · FAIL · VOID</text>
-</svg></div>
-<figcaption>Для каждой программы скрипт печатает <code lang="en">EDU_BEGIN</code>, программа печатает свой вывод, затем скрипт печатает <code lang="en">EDU_EXIT</code> с кодом завершения (139 = 128 + сигнал 11, SIGSEGV) и строкой ядра об исключении. Если контрольная программа не прошла, весь прогон недействителен: в нём ничего не оценивается.</figcaption></figure>
-
-<p>В QEMU каждый отказ сопровождается ещё и строкой <code lang="en">[CAPSTONE]</code>, собственной диагностикой эмулятора. В ней названы регистр, через который шло обращение к памяти (поле <code lang="en">rs1</code>), и границы мандата; её можно найти
-на вкладке QEMU под каждым разбором. В строке о выходе за границы (OOB, out of bounds) есть ещё курсор мандата <code lang="en">cursor</code>, смещение
-<code lang="en">imm</code>, записанное в инструкции (0 в <code lang="en">sb a1, 0(a2)</code>), адрес обращения <code lang="en">addr</code>, равный
-<code lang="en">cursor</code> + <code lang="en">imm</code>, число байт <code lang="en">size</code>, которое читается или пишется, и код инструкции
-<code lang="en">insn</code>. В строке об <a class="gl" href="glossary.html#revoke">отозванном</a> мандате полей меньше. Плата такой строки не печатает. Строку исключения и там, и там печатает
-ядро. Границы, которые приводятся в учебнике, взяты из диагностики QEMU.</p>
-
+<p>Все программы выполнялись за один запуск Linux, и каждая сверялась с исходом, записанным до прогона на плате. Как
+это устроено, рассказывает раздел <a href="compared.html#grading">«Как оценивались прогоны»</a> в главе 5, перед
+упражнением 5.</p>
 
 <p>Каждая программа с ошибкой печатает строку, начинающуюся с <code lang="en">EDU_READY</code>, прямо перед ошибочным
 оператором и строку, начинающуюся с <code lang="en">EDU_SURVIVED</code>, если выполнение продолжилось после него. По этим двум
 меткам мы отличаем «остановлена на ошибке» от «упала где-то ещё» и от «ошибка никак себя не проявила». Их же читает
-проверяющая программа из упражнения 5 (глава 5). Префикс <code lang="en">EDU_</code> отделяет метки от строк, которые ядро и скрипты запуска
+проверяющая программа из главы 5. Префикс <code lang="en">EDU_</code> отделяет метки от строк, которые ядро и скрипты запуска
 печатают в ту же консоль.</p>
 <p>Обычная машина здесь — x86-64 с clang 18.1.3 из Ubuntu и glibc 2.39. Программы собраны с <code lang="en" class="nw">-O2</code> и без
 санитайзера. Этот clang не включает ни <a class="gl" href="glossary.html#stack-protector">защиту стека</a>, ни <code lang="en">_FORTIFY_SOURCE</code>, две проверки усиления из таблицы
@@ -381,7 +380,9 @@ ASan defaults: detect_stack_use_after_return=true quarantine_size_mb=-1 redzone=
 <p>Ошибка, которую компилятор удалил, «выживает» под любой проверкой. В ранних сборках этих программ так и случилось.
 В 05 и 06 пропал <code lang="en">malloc</code> или <code lang="en">free</code>, а в 03 и 08 — вызов <code lang="en">strcpy</code>. Кроме
 <code lang="en">volatile</code>, перед каждым прогоном мы выписываем из скомпилированного кода функции, которые вызывает функция
-<code lang="en">main</code> каждой программы:</p>
+<code lang="en">main</code> каждой программы. Каждая строка называет образ программы, файл <code lang="en">.dom</code> (в таком виде
+его запускает скрипт), и функции, которые вызывает его <code lang="en">main</code>, под теми именами, что стоят в образе;
+<code lang="en">default_malloc</code> — функция, до которой в этих образах доходит вызов <code lang="en">malloc</code>.</p>
 <div class="code-title"><span>runs/2026-12-15/main-calls.txt</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/main-calls.txt#L1" aria-label="протокол: runs/2026-12-15/main-calls.txt">протокол</a></div><pre class="src excerpt" lang="en"><code lang="en"><span class="ln num" data-n="1">01-heap-overflow.dom ['atoi', 'default_malloc', 'printf', 'fflush', 'puts', 'free']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="5">03-off-by-one.dom ['strlen', 'default_malloc', 'strlen', 'strlen', 'printf', 'fflush', 'strcpy', 'printf', 'free']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="8">05-use-after-free.dom ['default_malloc', 'free', 'default_malloc', 'printf', 'fflush', 'printf', 'free']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="10">06-double-free.dom ['default_malloc', 'printf', 'free', 'puts', 'fflush', 'free', 'puts']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="12">07-use-after-return.dom ['remember', 'reuse_stack', 'puts', 'fflush', 'puts']</span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="14">08-intra-object.dom ['default_malloc', 'strlen', 'printf', 'fflush', 'strcpy', 'printf', 'free']</span></code></pre>
 <p>Такой список показывает, что вызов вроде <code lang="en">strcpy</code> или <code lang="en">free</code> на месте. Загрузку или запись он
 показать не может. Даже если бы компилятор выбросил из программы <a class="prog-ref" href="temporal.html#p05" title="05-use-after-free · Использование после освобождения">05</a> запись через устаревший указатель, список вызовов остался бы тем же; запись видна только в дизассемблированном коде.</p>

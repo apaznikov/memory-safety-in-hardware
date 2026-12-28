@@ -34,7 +34,7 @@
 <p class="lede">This chapter takes an index that jumps to another <a class="gl" href="glossary.html#heap">heap</a> object, a write into the next local array, and an overflow inside one
 struct.</p>
 </header>
-<div class="cg"><h2 class="cg-h">After this chapter you can</h2><ul><li>tell an overflow past the end of a buffer from an index that jumps into another object and from an overflow inside one object;</li><li>find in a listing which <a class="gl" href="glossary.html#capability">capability</a> an access to a local array uses;</li><li>compute from a <a class="gl" href="glossary.html#fault-line">fault line</a> where its instruction sits in the program image, and check the result with the decoder, as Exercise 2 asks.</li></ul></div>
+<div class="cg"><h2 class="cg-h">After this chapter you can</h2><ul><li>tell an overflow past the end of a buffer from an index that jumps into another object and from an overflow inside one object;</li><li>find in a listing which <a class="gl" href="glossary.html#capability">capability</a> an access to a local array uses;</li><li>compute from a <a class="gl" href="glossary.html#fault-line">fault line</a> where its instruction sits in the program image, and check the result with the fault-line decoder of Chapter 1, as Exercise 2 asks.</li></ul></div>
 
 <h2 id="p04"><span class="pnum">04</span>Non-adjacent overflow into another heap object</h2>
 <p>Two 16-byte buffers, <code>a</code> and <code>b</code>. The program writes to <code>a</code> with an index that
@@ -46,8 +46,8 @@ end of one, is called a non-adjacent (or non-linear) overflow.</p>
 machine, whatever gap each <a class="gl" href="glossary.html#allocator">allocator</a> leaves. No real program does this. In ISO C, subtracting pointers to two
 different objects is undefined, and nothing guarantees that <code>b</code> comes after <code>a</code>. With
 <code>b</code> allocated first, the printed index was 18446744073709551584, just under 2<sup>64</sup>, and the store
-still landed on <code>b[0]</code>. On these machines an address is a plain 64-bit number, and the arithmetic wraps
-around.</p>
+still landed on <code>b[0]</code>. On every machine here, Capstone included, an address is a plain 64-bit number (on
+Capstone, the cursor of a capability), and the arithmetic wraps around.</p>
 <p>In a real attack the index or the length comes from the attacker, read from a packet or a file, and nothing checks
 it. Such an index can jump over any gap and land in another live object, as this one does.</p>
 <details><summary>The recorded x86-64 run, and the run with b allocated first</summary><div class="code-title"><span>x86-64, no sanitizer</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-plain/04-overflow-into-neighbour.txt" aria-label="run log: runs/2026-12-15/x86-plain/04-overflow-into-neighbour.txt">run log</a></div><pre class="log" lang="en"><span class="k-edu">EDU_READY:04-overflow-into-neighbour writing a[32], which is b[0]</span>
@@ -86,6 +86,10 @@ as a constant and the store stays in the compiled program (shown below).</p>
 <span class="k-edu">EDU_SURVIVED:10-overflow-between-locals b[0] is now &#x27;X&#x27;</span>
 <span class="k-ok">exit status 0</span></pre></details>
 <div class="w wide" data-widget="scene" data-arg="10-overflow-between-locals"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
+<p class="box note"><span class="label" role="heading" aria-level="4">An open question</span> The Capstone cell of this row is one no rule taught so
+far decides. Chapter 1 showed the compiler narrowing a stack buffer's capability before the buffer's address left the
+function; here neither array's address leaves <code>main</code>, and whether the compiler narrows anyway is its own
+decision. Choose what you expect. The cell is marked as an open question and is not scored.</p>
 
 <div class="w wide" data-widget="predict" data-arg="10-overflow-between-locals"><div class="fallback"><p class="noscript-note">The prediction grid needs JavaScript. The recorded results are in Chapter 5.</p></div></div>
 
@@ -163,6 +167,10 @@ EDU_SURVIVED:08-intra-object is_admin=33
 EXIT_STATUS:0
 </pre></details></div>
 <div class="w wide" data-widget="scene" data-arg="08-intra-object q08-x86"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
+<p class="box note"><span class="label" role="heading" aria-level="4">An open question</span> The Capstone cell of this row is another one no rule
+taught so far decides. <code>malloc</code> gave the struct a capability for the whole struct; whether the compiler
+narrows the pointer to the <code>name</code> field before passing it to <code>strcpy</code> is its own decision.
+Choose what you expect. The cell is marked as an open question and is not scored.</p>
 
 <div class="w wide" data-widget="predict" data-arg="08-intra-object"><div class="fallback"><p class="noscript-note">The prediction grid needs JavaScript. The recorded results are in Chapter 5.</p></div></div>
 

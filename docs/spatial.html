@@ -54,6 +54,10 @@ two malloc(16) blocks are 32 bytes apart
 EXIT_STATUS:0
 </pre></details></div>
 <div class="w wide" data-widget="scene" data-arg="01-heap-overflow q01-x86"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
+<p class="box note"><span class="label" role="heading" aria-level="4">Before you predict</span> ASan (<a href="intro.html#how">Chapter 0</a>) looks
+each load and store up in <a class="gl" href="glossary.html#shadow">shadow memory</a>, which marks the <a class="gl" href="glossary.html#redzone">redzones</a> around heap and stack objects, and freed memory, as
+not accessible. Capstone checks each load and store against the capability it goes through: its bounds, its <a class="gl" href="glossary.html#tag">tag</a> and,
+for a heap object, that object's <a class="gl" href="glossary.html#lifetime">lifetime</a> (<a href="intro.html#capability">Chapter 0</a>).</p>
 
 <div class="w wide" data-widget="predict" data-arg="01-heap-overflow"><div class="fallback"><p class="noscript-note">The prediction grid needs JavaScript. The recorded results are in Chapter 5.</p></div></div>
 
@@ -71,7 +75,8 @@ line and ends the program, which exits with status 139 (128 plus the number of S
 shell printed "Segmentation fault" (<a href="labs.html#lab3">Lab 3</a> shows the console). No run installed a signal
 handler, so what a handler would receive was not recorded.</p></div>
 <h3 id="decode">Reading a fault line</h3>
-<div class="pgate" data-prog="01-heap-overflow"><p>Every program that Capstone stopped or refused left one fault line in the kernel log. Choose a field to take the line apart.
+<div class="pgate" data-prog="01-heap-overflow"><p>Every program that Capstone stopped or refused left one fault line in the kernel log. The <dfn>decoder</dfn> below
+takes such a line apart: choose a field to see what it means.
 Switch on the comparison to put the <a class="gl" href="glossary.html#fpga">FPGA board</a>'s line under QEMU's; identical fields get a green background and a tick. A field
 without them differs between the two lines or, like <code>pid</code>, the process number, is not compared.</p>
 <p>The decoder adds <code>0x10000</code> because each image is linked to start there. The image's first loadable
@@ -81,14 +86,31 @@ and the disassembly numbers its instructions from there. The kernel loads the co
 fault line's <code>code=</code>. <code>pc</code> minus the start of the code is therefore the position inside the
 image, and adding <code>0x10000</code> gives the address to look up in the disassembly.</p>
 <div class="w wide" data-widget="decoder" data-arg="01"><div class="fallback"><p class="noscript-note">The fault-line decoder needs JavaScript. The recorded fault lines are on this page.</p></div></div>
+<p>In QEMU each refusal also prints a <code>[CAPSTONE]</code> line, the emulator's own diagnostic; program <a class="prog-ref" href="#p01" title="01-heap-overflow · Heap buffer overflow">01</a>'s is in
+the QEMU tab of the replay above. It names the register the access went through (as <code>rs1</code>) and the
+capability's bounds. On an out-of-bounds line (OOB, short for out of bounds) its other fields are <code>cursor</code>,
+the capability's cursor; <code>imm</code>, the offset written in the instruction (0 in <code>sb a1, 0(a2)</code>);
+<code>addr</code> = <code>cursor</code> + <code>imm</code>, the address the access reached; <code>size</code>, the
+number of bytes read or written; and <code>insn</code>, the instruction's encoding. A line for a <a class="gl" href="glossary.html#revoke">revoked</a> capability has
+fewer fields. The board prints no such line. Its fault line comes from the kernel, as QEMU's does. The bounds quoted in
+this tutorial come from QEMU's diagnostic.</p>
 <p>On the FPGA board, 19 of 19 programs (the ten programs and their 9 fixed versions) ended as in QEMU, with the same exit status and,
 for every fault, the same cause, instruction offset and address. Process ids and timestamps are not compared.</p></div>
 <h3 id="heap-bounds">Heap: malloc</h3>
 <div class="pgate" data-prog="01-heap-overflow"><p>Program <a class="prog-ref" href="#p01" title="01-heap-overflow · Heap buffer overflow">01</a>'s capability came out of <code>malloc(16)</code>. QEMU's diagnostic line in the recorded run gives its
 bounds as <code>0x3ff7fdb040</code> up to, but not including,
 <code>0x3ff7fdb050</code>. The range is 16 bytes, and the refused
-store's address was its end.</p>
-<div class="code-title"><span>runs/2026-12-15/compiler-view/01-heap-overflow.s</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/compiler-view/01-heap-overflow.s#L31" aria-label="run log: runs/2026-12-15/compiler-view/01-heap-overflow.s">run log</a></div><pre class="src excerpt" lang="en"><code><span class="ln num" data-n="31">        <span class="tok-k">auipc</span>   <span class="tok-r">a0</span>, <span class="tok-p">%pcrel_hi</span>(malloc)</span><span class="ln num" data-n="32">        <span class="tok-k">addi</span>    <span class="tok-r">a1</span>, <span class="tok-r">a0</span>, <span class="tok-p">%pcrel_lo</span>(.Lpcrel_hi1)</span><span class="ln num" data-n="33">        <span class="tok-k">li</span>      <span class="tok-r">a0</span>, <span class="tok-n">16</span></span><span class="ln num" data-n="34">        <span class="tok-k">li</span>      <span class="tok-r">s3</span>, <span class="tok-n">16</span></span><span class="ln num" data-n="35">        <span class="tok-k">jalr</span>    <span class="tok-r">a1</span></span><span class="ln num" data-n="36">        <span class="tok-k">movc</span>    <span class="tok-r">s1</span>, <span class="tok-r">a0</span></span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="68"><span class="tok-f">.LBB0_6:</span>                                <span class="tok-c"># %for.body</span></span><span class="ln num" data-n="69">                                        <span class="tok-c"># =&gt;This Inner Loop Header: Depth=1</span></span><span class="ln num hl" data-n="70">        <span class="tok-k">sb</span>      <span class="tok-r">a1</span>, <span class="tok-n">0</span>(<span class="tok-r">a2</span>)</span><span class="ln num" data-n="71">        <span class="tok-k">cincoffsetimm</span>   <span class="tok-r">a2</span>, <span class="tok-r">a2</span>, <span class="tok-n">1</span></span><span class="ln num" data-n="72">        <span class="tok-k">bne</span>     <span class="tok-r">a2</span>, <span class="tok-r">a0</span>, .LBB0_6</span></code></pre></div>
+store's address was its end. Capstone's <a class="gl" href="glossary.html#allocator">allocator</a> sets these bounds itself: 01's bounds are exactly the 16 bytes it
+asked for.</p>
+<div class="code-title"><span>runs/2026-12-15/compiler-view/01-heap-overflow.s</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/compiler-view/01-heap-overflow.s#L31" aria-label="run log: runs/2026-12-15/compiler-view/01-heap-overflow.s">run log</a></div><pre class="src excerpt" lang="en"><code><span class="ln num" data-n="31">        <span class="tok-k">auipc</span>   <span class="tok-r">a0</span>, <span class="tok-p">%pcrel_hi</span>(malloc)</span><span class="ln num" data-n="32">        <span class="tok-k">addi</span>    <span class="tok-r">a1</span>, <span class="tok-r">a0</span>, <span class="tok-p">%pcrel_lo</span>(.Lpcrel_hi1)</span><span class="ln num" data-n="33">        <span class="tok-k">li</span>      <span class="tok-r">a0</span>, <span class="tok-n">16</span></span><span class="ln num" data-n="34">        <span class="tok-k">li</span>      <span class="tok-r">s3</span>, <span class="tok-n">16</span></span><span class="ln num" data-n="35">        <span class="tok-k">jalr</span>    <span class="tok-r">a1</span></span><span class="ln num" data-n="36">        <span class="tok-k">movc</span>    <span class="tok-r">s1</span>, <span class="tok-r">a0</span></span><span class="ln gap" aria-hidden="true">…</span><span class="ln num" data-n="65">        <span class="tok-k">cincoffset</span>      <span class="tok-r">a0</span>, <span class="tok-r">s1</span>, <span class="tok-r">s2</span></span><span class="ln num" data-n="66">        <span class="tok-k">li</span>      <span class="tok-r">a1</span>, <span class="tok-n">65</span></span><span class="ln num" data-n="67">        <span class="tok-k">movc</span>    <span class="tok-r">a2</span>, <span class="tok-r">s1</span></span><span class="ln num" data-n="68"><span class="tok-f">.LBB0_6:</span>                                <span class="tok-c"># %for.body</span></span><span class="ln num" data-n="69">                                        <span class="tok-c"># =&gt;This Inner Loop Header: Depth=1</span></span><span class="ln num hl" data-n="70">        <span class="tok-k">sb</span>      <span class="tok-r">a1</span>, <span class="tok-n">0</span>(<span class="tok-r">a2</span>)</span><span class="ln num" data-n="71">        <span class="tok-k">cincoffsetimm</span>   <span class="tok-r">a2</span>, <span class="tok-r">a2</span>, <span class="tok-n">1</span></span><span class="ln num" data-n="72">        <span class="tok-k">bne</span>     <span class="tok-r">a2</span>, <span class="tok-r">a0</span>, .LBB0_6</span></code></pre>
+<p>Read it from the top. <code>jalr</code> calls <code>malloc</code>, and <code>movc s1, a0</code> copies the
+capability it returned, complete with its bounds, into <code>s1</code>. Before the loop, <code>cincoffset a0, s1,
+s2</code> makes a copy whose cursor is moved on by <code>s2</code>, the number of bytes to write, to mark where the loop
+ends, and <code>movc a2, s1</code> makes another copy for the loop to walk with. In the loop, <code>sb a1, 0(a2)</code>
+stores the low byte of <code>a1</code>, the letter 'A', at the cursor of the capability in <code>a2</code>, checked
+against <code>a2</code>'s bounds. <code>cincoffsetimm a2, a2, 1</code> moves <code>a2</code>'s cursor on by one byte
+and leaves its bounds where they were, and <code>bne</code> repeats the loop until <code>a2</code>'s cursor reaches
+<code>a0</code>'s.</p></div>
 <h3 id="loop">The loop of program 01, three ways</h3>
 <div class="pgate" data-prog="01-heap-overflow"><div class="box check quiz" data-quiz="q-uth-check" id="quiz-q-uth-check"><span class="label" role="heading" aria-level="4">Question</span><div class="q">Before the loop, <code>cincoffset a0, s1, s2</code> makes a capability whose cursor is buf + 17, past buf's end. In the loop, <code>cincoffsetimm</code> moves a2 to buf + 16 just before the 17th store. Which of these did Capstone refuse?</div><div class="opts" role="group" aria-label="Your answer"><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">A</span><span><code>cincoffset a0, s1, s2</code>: it made a capability that points past buf's end.</span></button><button type="button" class="opt" data-right="0" aria-pressed="false"><span class="key">B</span><span><code>cincoffsetimm a2, a2, 1</code>: it moved a2's cursor out of buf's bounds.</span></button><button type="button" class="opt" data-right="1" aria-pressed="false"><span class="key">C</span><span>Neither: a cursor may point outside the bounds. Only the store through a2 was refused.</span></button></div><details class="fallback"><summary>Answer</summary><p><b>C.</b> The program ran both instructions. The only refused instruction is the <code>sb</code> at 0x11a44 (<code>runs/2026-12-15/disasm/01-heap-overflow.fault.txt</code>), and QEMU's line for it shows the cursor already at 0x3ff7fdb050, the first byte outside the bounds. Moving a cursor is not checked on its own; an access through the capability is checked when it happens. <code>bne</code> compares the cursor with the loop's end, buf + 17, not with the bounds.</p></details><div class="reveal" hidden aria-live="polite"><p><b class="verdict-word"></b> The program ran both instructions. The only refused instruction is the <code>sb</code> at 0x11a44 (<code>runs/2026-12-15/disasm/01-heap-overflow.fault.txt</code>), and QEMU's line for it shows the cursor already at 0x3ff7fdb050, the first byte outside the bounds. Moving a cursor is not checked on its own; an access through the capability is checked when it happens. <code>bne</code> compares the cursor with the loop's end, buf + 17, not with the bounds.</p></div></div>
 <div class="qgate" data-quiz="q-uth-check">
@@ -170,7 +192,7 @@ exit status 139
 way. In program <a class="prog-ref" href="#p01" title="01-heap-overflow · Heap buffer overflow">01</a> it takes the address of a string constant with an <code>scc</code> from the global pointer, then a
 <code>shrink</code>:</p>
 <div class="code-title"><span>runs/2026-12-15/compiler-view/01-heap-overflow.s</span><a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/compiler-view/01-heap-overflow.s#L44" aria-label="run log: runs/2026-12-15/compiler-view/01-heap-overflow.s">run log</a></div><pre class="src excerpt" lang="en"><code><span class="ln num" data-n="44">        <span class="tok-k">scc</span>     <span class="tok-r">a0</span>, <span class="tok-r">gp</span>, <span class="tok-r">a1</span></span><span class="ln num hl" data-n="45">        <span class="tok-k">shrink</span>  <span class="tok-r">a0</span>, <span class="tok-r">a1</span>, <span class="tok-r">a2</span></span></code></pre>
-<p>Now read one yourself. Program <a class="prog-ref" href="temporal.html#p07" title="07-use-after-return · Use after return">07</a> (Chapter 3) has a function that keeps the address of its local buffer in a
+<p>Optional, and harder: read one yourself. Program <a class="prog-ref" href="temporal.html#p07" title="07-use-after-return · Use after return">07</a> (Chapter 3) has a function that keeps the address of its local buffer in a
 global pointer variable, <code>saved</code>:</p>
 <pre lang="en"><code>char local[16];
 strcpy(local, "temporary");
@@ -198,11 +220,15 @@ SURVIVED copy=abcdefghijklmnopqrstuvwx
 EXIT_STATUS:0
 </pre></details>
 <div class="w wide" data-widget="scene" data-arg="03-off-by-one"><div class="fallback"><p class="noscript-note">The memory scene needs JavaScript. The recorded x86-64 run is in the fold above.</p></div></div>
+<p class="box note"><span class="label" role="heading" aria-level="4">An open question</span> The Capstone cell of this row is one no rule taught so
+far decides. Program <a class="prog-ref" href="#p01" title="01-heap-overflow · Heap buffer overflow">01</a> asked for 16 bytes and got bounds of exactly 16, but 16 is a size an allocator might round a
+request up to anyway. Whether this allocator rounds a 10-byte request's bounds up is its own decision. Choose what you
+expect. The cell is marked as an open question and is not scored.</p>
 
 <div class="w wide" data-widget="predict" data-arg="03-off-by-one"><div class="fallback"><p class="noscript-note">The prediction grid needs JavaScript. The recorded results are in Chapter 5.</p></div></div><h3 id="exact">03 · On Capstone</h3>
 <div class="pgate" data-prog="03-off-by-one" data-first><p class="was-title"><b>How exact are the bounds?</b></p>
 <p>Program <a class="prog-ref" href="#p03" title="03-off-by-one · Off-by-one error">03</a> allocates <code>strlen("capability")</code> bytes, that is 10, which is not a multiple of 8 or 16. Had
-the <a class="gl" href="glossary.html#allocator">allocator</a> rounded this up to 16, the terminating NUL would have landed inside the bounds and nobody would notice.
+the allocator rounded this up to 16, the terminating NUL would have landed inside the bounds and nobody would notice.
 QEMU's diagnostic shows a capability from <code>0x3ff7fdb040</code>
 to <code>0x3ff7fdb04a</code>, 10 bytes. The store of the 11th byte was
 refused with cause 28, inside the C library's copy routine.</p>
