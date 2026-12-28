@@ -114,8 +114,8 @@
         "objectives": [
           4
         ],
-        "en": "compute from a fault line where its instruction sits in the program image, and check the result with the decoder, as Exercise 2 asks.",
-        "ru": "вычислять по строке исключения, где в образе программы лежит её инструкция, и проверять результат декодером, как в упражнении 2."
+        "en": "compute from a fault line where its instruction sits in the program image, and check the result with the fault-line decoder of Chapter 1, as Exercise 2 asks.",
+        "ru": "вычислять по строке исключения, где в образе программы лежит её инструкция, и проверять результат декодером строк исключения из главы 1, как в упражнении 2."
       }
     ],
     "temporal.html": [

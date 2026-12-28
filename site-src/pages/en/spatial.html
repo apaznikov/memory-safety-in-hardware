@@ -20,6 +20,10 @@ A: Nothing checks the 17th byte. The program printed <code>EDU_SURVIVED</code> a
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/usable-size.c">source</a>):</p>
 <!--@file runs/2026-12-15/x86-variants/out/usable-size.clang.txt--></details></div>
 <!--@widget scene 01-heap-overflow q01-x86-->
+<p class="box note"><span class="label">Before you predict</span> ASan (<a href="intro.html#how">Chapter 0</a>) looks
+each load and store up in shadow memory, which marks the redzones around heap and stack objects, and freed memory, as
+not accessible. Capstone checks each load and store against the capability it goes through: its bounds, its tag and,
+for a heap object, that object's lifetime (<a href="intro.html#capability">Chapter 0</a>).</p>
 
 <!--@widget predict 01-heap-overflow-->
 
@@ -36,7 +40,8 @@ handler, so what a handler would receive was not recorded.</p>
 
 
 <h3 id="decode">Reading a fault line</h3>
-<p>Every program that Capstone stopped or refused left one fault line in the kernel log. Choose a field to take the line apart.
+<p>Every program that Capstone stopped or refused left one fault line in the kernel log. The <dfn>decoder</dfn> below
+takes such a line apart: choose a field to see what it means.
 Switch on the comparison to put the FPGA board's line under QEMU's; identical fields get a green background and a tick. A field
 without them differs between the two lines or, like <code>pid</code>, the process number, is not compared.</p>
 <p>The decoder adds <code>0x10000</code> because each image is linked to start there. The image's first loadable
@@ -46,6 +51,14 @@ and the disassembly numbers its instructions from there. The kernel loads the co
 fault line's <code>code=</code>. <code>pc</code> minus the start of the code is therefore the position inside the
 image, and adding <code>0x10000</code> gives the address to look up in the disassembly.</p>
 <!--@widget decoder 01-->
+<p>In QEMU each refusal also prints a <code>[CAPSTONE]</code> line, the emulator's own diagnostic; program 01's is in
+the QEMU tab of the replay above. It names the register the access went through (as <code>rs1</code>) and the
+capability's bounds. On an out-of-bounds line (OOB, short for out of bounds) its other fields are <code>cursor</code>,
+the capability's cursor; <code>imm</code>, the offset written in the instruction (0 in <code>sb a1, 0(a2)</code>);
+<code>addr</code> = <code>cursor</code> + <code>imm</code>, the address the access reached; <code>size</code>, the
+number of bytes read or written; and <code>insn</code>, the instruction's encoding. A line for a revoked capability has
+fewer fields. The board prints no such line. Its fault line comes from the kernel, as QEMU's does. The bounds quoted in
+this tutorial come from QEMU's diagnostic.</p>
 <!--@ifboard--><p>On the FPGA board, <!--@val board_summary.same--> of <!--@val board_summary.total--> programs (the ten programs and their <!--@val fixed_summary.total--> fixed versions) ended as in QEMU, with the same exit status and,
 for every fault, the same cause, instruction offset and address. Process ids and timestamps are not compared.</p><!--@else-->
 <p class="box note"><span class="label">FPGA run pending</span> This version's programs are pre-registered for a run
@@ -56,8 +69,17 @@ ran on both machines ended as in QEMU (<a href="v1/hardware.html">version 1</a>)
 <p>Program 01's capability came out of <code>malloc(16)</code>. QEMU's diagnostic line in the recorded run gives its
 bounds as <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.0--></code> up to, but not including,
 <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.1--></code>. The range is 16 bytes, and the refused
-store's address was its end.</p>
-<!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 31-36 68-72 hl=70-->
+store's address was its end. Capstone's allocator sets these bounds itself: 01's bounds are exactly the 16 bytes it
+asked for.</p>
+<!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 31-36 65-72 hl=70-->
+<p>Read it from the top. <code>jalr</code> calls <code>malloc</code>, and <code>movc s1, a0</code> copies the
+capability it returned, complete with its bounds, into <code>s1</code>. Before the loop, <code>cincoffset a0, s1,
+s2</code> makes a copy whose cursor is moved on by <code>s2</code>, the number of bytes to write, to mark where the loop
+ends, and <code>movc a2, s1</code> makes another copy for the loop to walk with. In the loop, <code>sb a1, 0(a2)</code>
+stores the low byte of <code>a1</code>, the letter 'A', at the cursor of the capability in <code>a2</code>, checked
+against <code>a2</code>'s bounds. <code>cincoffsetimm a2, a2, 1</code> moves <code>a2</code>'s cursor on by one byte
+and leaves its bounds where they were, and <code>bne</code> repeats the loop until <code>a2</code>'s cursor reaches
+<code>a0</code>'s.</p>
 
 <h3 id="loop">The loop of program 01, three ways</h3>
 <!--@quiz q-uth-check
@@ -132,7 +154,7 @@ ordinary library code, compiled for Capstone, was handed a capability ending whe
 way. In program 01 it takes the address of a string constant with an <code>scc</code> from the global pointer, then a
 <code>shrink</code>:</p>
 <!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 44-45 hl=45-->
-<p>Now read one yourself. Program 07 (Chapter 3) has a function that keeps the address of its local buffer in a
+<p>Optional, and harder: read one yourself. Program 07 (Chapter 3) has a function that keeps the address of its local buffer in a
 global pointer variable, <code>saved</code>:</p>
 <pre lang="en"><code>char local[16];
 strcpy(local, "temporary");
@@ -165,6 +187,10 @@ ever notices depends on what lies there.</p>
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/03-word24.c">source</a>):</p>
 <!--@file runs/2026-12-15/x86-variants/out/03-word24.clang.txt--></details>
 <!--@widget scene 03-off-by-one-->
+<p class="box note"><span class="label">An open question</span> The Capstone cell of this row is one no rule taught so
+far decides. Program 01 asked for 16 bytes and got bounds of exactly 16, but 16 is a size an allocator might round a
+request up to anyway. Whether this allocator rounds a 10-byte request's bounds up is its own decision. Choose what you
+expect. The cell is marked as an open question and is not scored.</p>
 
 <!--@widget predict 03-off-by-one--><h3 id="exact">03 · On Capstone</h3>
 <p class="was-title"><b>How exact are the bounds?</b></p>

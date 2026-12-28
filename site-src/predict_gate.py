@@ -15,7 +15,7 @@ as its scripts draw it: headings and the "On this page" list, every text block (
 answers, which a reader opens), SVG text, title and aria-label attributes, the text widgets draw from i18n strings,
 listings and run logs, and, where a page links a glossary term, that glossary entry. What a reader sees only after
 asking for it is not read: a hidden comment's text (shown by its own button), a memory scene's covered machines, the
-start page's recorded outcomes (each behind "Show the recorded outcome"), and the covered sections after a row, which
+start page's answers to its three questions (each behind "Show the rule"; since round 7 they show the rule, not a recorded outcome), and the covered sections after a row, which
 are wrapped in .pgate and open only when that program is predicted.
 
 A statement about program N is a block that names N (its number, a name only N uses, or, with no number in the block,
@@ -162,14 +162,14 @@ def chapter_programs(s, lang):
 # which the course teaches before the first prediction on purpose, so a reader can predict ASan at all.
 ALLOW = {
     'en': ['A bug that the compiler has deleted "survives" every checker.',
-           'It detects out-of-bounds accesses to heap, stack and globals, use after free, use after return and double free.',
+           'It detects out-of-bounds accesses to heap, stack and global objects that reach the guard bytes it puts around each object, use after free, use after return and double free (How ASan works, below).',
            'Allocation and deallocation both set tags, so MTE also helps detect use after free.',
            "An overflow within one 16-byte granule is not seen, and Android's default mode has a slightly reduced chance of catching a use after free.",
            'The guide also says that MTE "helps detect use-after-free and buffer-overflow bugs" and that its default mode "has a slightly reduced chance to detect use-after-free bugs".',
            'A use after free is reported while the memory is still in quarantine.',
            'An access to a buffer whose function has returned is caught only with the run-time option detect_stack_use_after_return, which is on by default (Linux, clang 18) in the ASan used here.'],
     'ru': ['Ошибка, которую компилятор удалил, «выживает» под любой проверкой.',
-           'Обнаруживает выход за границы в куче, на стеке и в глобальных переменных, использование после освобождения, после возврата и двойное освобождение.',
+           'Обнаруживает выход за границы объектов в куче, на стеке и в глобальных переменных, если обращение задевает защитные байты, которые ASan размещает вокруг каждого объекта, а также использование после освобождения, после возврата и двойное освобождение («Как работает ASan», ниже).',
            'Теги назначаются и при выделении, и при освобождении памяти, поэтому MTE помогает обнаружить и использование после освобождения.',
            'Переполнение внутри одного 16-байтового участка (гранулы) не видно, а в режиме Android по умолчанию вероятность поймать использование после освобождения несколько ниже.',
            'Там же сказано, что MTE «helps detect use-after-free and buffer-overflow bugs» (помогает обнаруживать использование после освобождения и переполнения буфера) и что режим по умолчанию «has a slightly reduced chance to detect use-after-free bugs» (обнаруживает использование после освобождения с несколько меньшей вероятностью).',

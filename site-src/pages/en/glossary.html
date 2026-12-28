@@ -8,8 +8,8 @@ listings shown here.</p>
 <dl class="glossary">
 <dt id="addr-check">address check, pointer check</dt><dd>Two ways to check an access, called location-based and
 identity-based checks in research papers. An address check asks "may this byte be accessed?", as ASan's shadow memory
-does; a pointer check asks "may this pointer reach this byte?", as a capability's bounds do (Chapter 5 compares
-them).</dd>
+does; a pointer check asks "may this pointer reach this byte?", as a capability's bounds do (Chapter 0 introduces
+them, in How ASan works, and Chapter 5 compares them).</dd>
 <dt id="addrspace">address space 200</dt><dd>The address space of capability pointers in the compiler's intermediate
 representation. Every data pointer in a Capstone program lives there.</dd>
 <dt id="asan">AddressSanitizer (ASan)</dt><dd>Checks that the compiler inserts into a program, together with a
@@ -34,8 +34,12 @@ register or by a constant. The bounds do not move.</dd>
 <dt id="control">control program</dt><dd>A known-good program run first in every boot (<code>smoke.dom</code>). If it
 does not return its expected value, 7, the run is VOID.</dd>
 <dt id="cursor">cursor</dt><dd>The address a capability currently points at. Arithmetic moves it; the bounds stay.</dd>
-<dt id="dangling">dangling pointer</dt><dd>A pointer that still holds the address of an object whose lifetime
+<dt id="cve">CVE</dt><dd>Common Vulnerabilities and Exposures: a public identifier given to one known vulnerability,
+so that vendors and databases can refer to it. Chapter 0 cites a count of them.</dd>
+<dt id="dangling">dangling pointer, stale pointer</dt><dd>A pointer that still holds the address of an object whose lifetime
 has ended, after <code>free</code> (program 05) or after its function returned (program 07).</dd>
+<dt id="decoder">decoder (fault-line decoder)</dt><dd>The widget in Chapter 1's Reading a fault line, and again in
+the exercises, that takes a kernel fault line apart field by field and finds its instruction in the disassembly.</dd>
 <dt id="dom">.dom</dt><dd>The file-name extension of a Capstone program image as the boot script runs it, for example
 <code>smoke.dom</code>, the control program.</dd>
 <dt id="edu">EDU_READY, EDU_SURVIVED, EDU_OK</dt><dd>Markers the programs print right before the bug, after getting
@@ -66,6 +70,8 @@ compiler derives capabilities for globals and string constants from it (<code>sc
 <code>free</code>. An object there lives until it is freed.</dd>
 <dt id="intra-object">intra-object overflow</dt><dd>An overflow from one field of a struct into another field of the
 same struct, as in program 08. Chapter 2 shows one.</dd>
+<dt id="isa">ISA (instruction set architecture)</dt><dd>The contract between a processor and the programs it runs:
+its instructions, registers and what each instruction does. Capstone's public ISA reference is its specification.</dd>
 <dt id="ldc">ldc</dt><dd>Capstone instruction: load a whole capability, 16 bytes, from memory into a register. Program
 07's <code>main</code> uses it to load the pointer kept in <code>saved</code>.</dd>
 <dt id="lifetime">lifetime</dt><dd>For a heap object, the period from its allocation to the <code>free</code> that
@@ -84,6 +90,9 @@ writes a register to memory, and Capstone checks both against the capability the
 <code>malloc</code> and <code>free</code> are the allocator that sets heap bounds and ends lifetimes. Chapters 1 and 3 show how.</dd>
 <dt id="non-linear">non-adjacent overflow (non-linear overflow)</dt><dd>An out-of-bounds access whose index jumps straight into another
 object instead of running off the end of one, as in programs 04 and 10.</dd>
+<dt id="open-question">open question (in the prediction grid)</dt><dd>A cell of the prediction grid that no rule
+taught before its row decides, because the answer is a choice the compiler or the allocator makes. You still choose, so the row can be
+checked; the cell is labelled, and it is not scored.</dd>
 <dt id="padding">padding, spare bytes</dt><dd>Bytes left unused, by the compiler to align data in a stack frame or a struct, or by
 the allocator when it rounds a request up; the tutorial calls the allocator's extra bytes spare bytes. An overflow that lands only in padding changes nothing visible, as when an
 overflow on x86-64 stays inside glibc's rounding of a block (Chapter 1).</dd>
@@ -127,6 +136,8 @@ revocation happens on Capstone.</dd>
 <dt id="revocation-cap">revocation capability</dt><dd>In the Capstone ISA reference, a capability that grants no
 access and is derived from a linear capability; with the REVOKE instruction it invalidates the capabilities derived from
 that one. The programs here end lifetimes another way, through <code>free</code> (<a href="compared.html#capstone-adds">Chapter 5</a>).</dd>
+<dt id="riscv">RISC-V</dt><dd>An open instruction set: the list of instructions a processor understands, which anyone
+may implement. Capstone extends it with instructions for capabilities.</dd>
 <dt id="run-record">run, record</dt><dd>A run is one execution of the programs on one machine, one boot on Capstone. A
 record is a run's saved output, kept under <code>runs/</code> in the repository; every program output on these pages
 is copied from a record, and the links to records read "run log".</dd>
@@ -150,7 +161,7 @@ the function returns. It is off in the clang build recorded here.</dd>
 function does when it saves registers on the stack.</dd>
 <dt id="stpcpy">stpcpy</dt><dd>The C library routine that does the copying for <code>strcpy</code> in these
 programs. Programs 02 and 03 reach it through <code>strcpy</code>.</dd>
-<dt id="tag">tag</dt><dd>The bit that marks a value as a capability, checked on every access through one. A revoked capability keeps its tag, and the tag is not Arm MTE's 4-bit memory tag (Chapter 0).</dd>
+<dt id="tag">tag</dt><dd>The bit that marks a value as a capability, checked on every access through one. A revoked capability keeps its tag, and the tag is not Arm MTE's 4-bit memory tag (Chapter 0, Other defences).</dd>
 <dt id="tcache">tcache</dt><dd>glibc's cache of recently freed small blocks, which it hands out again first. Its cheap
 double-free check looks only at that cache, so it does not notice a second free of a block that was handed out again in between.</dd>
 <dt id="temporal">temporal safety</dt><dd>No access to an object after its lifetime has ended. Chapter 3 shows what the lifetime check covers on Capstone.</dd>
@@ -160,5 +171,8 @@ so that nothing left in the memory can be read through it. The records do not sh
 using one (<a href="compared.html#capstone-adds">Chapter 5</a>).</dd>
 <dt id="verdicts">VOID, PASS, FAIL</dt><dd>The grader's verdicts: PASS when a program behaves as the table of expected outcomes predicts,
 whatever that outcome is; FAIL when it does not; VOID when the whole run cannot be trusted, because the
-control program did not return 7 or the log has no <code>EDU_DONE</code> line.</dd>
+control program did not return 7 or the log has no <code>EDU_DONE</code> line (Chapter 5, How the runs were
+graded).</dd>
+<dt id="zero-day">zero-day</dt><dd>A vulnerability that attackers use before the vendor knows of it, so that no fix
+exists yet. Chapter 0 cites a count of those found being exploited in one year.</dd>
 </dl>

@@ -24,7 +24,8 @@ happens next. On an ordinary machine the access usually goes through, and some o
 neighbouring data, such as a length, a flag or a saved return address. A read past the end leaks what lies
 there.</td></tr>
 <tr><td data-col="Kind"><b>Temporal</b>: use after free<br><small>program 05</small></td><td data-col="One line of C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">p-&gt;balance = 0;</code></td><td data-col="What an attacker gets">The memory is handed
-out again, and the stale pointer now writes into a new object the attacker can often choose.</td></tr>
+out again, and the <dfn>stale pointer</dfn>, one that still holds the address of an object whose lifetime has ended
+(also called a dangling pointer), now writes into a new object the attacker can often choose.</td></tr>
 <tr><td data-col="Kind"><b>Temporal</b>: double free<br><small>program 06</small></td><td data-col="One line of C"><code style="white-space:nowrap">free(p);</code><br><code style="white-space:nowrap">free(p);</code></td><td data-col="What an attacker gets">The allocator's lists of free memory
 are corrupted, which can be turned into a write to an address the attacker picks.</td></tr>
 <tr><td data-col="Kind"><b>Temporal</b>: use after return<br><small>program 07</small></td><td data-col="One line of C"><code style="white-space:nowrap">char b[16];</code><br><code style="white-space:nowrap">return b;</code></td><td data-col="What an attacker gets">The caller keeps a pointer
@@ -35,7 +36,8 @@ reaches.</td></tr>
 </table></div>
 <p>A <em>spatial</em> error uses an address outside the object, or outside the part of it the code meant, as when one
 field of a struct overflows into the next (program 08). A <em>temporal</em> error uses the right address after the
-object's lifetime has ended. <em>Pointer integrity</em> concerns where a pointer came from, its <em>provenance</em>. On
+object's lifetime has ended. <em>Pointer integrity</em> concerns a pointer's <em>provenance</em>: whether a value used as a pointer came
+from a real pointer at all, rather than from an integer. On
 an ordinary machine an integer that holds an address works as a pointer. Converting one into the other is legal C, and
 program 09 does it. The danger is an integer the attacker controls.</p>
 <p>Try the three kinds on four lines that are not among the ten programs:</p>
@@ -53,7 +55,8 @@ A: <code>realloc</code> released the old block, as <code>free</code> would. The 
 
 <h2 id="why">Why it matters</h2>
 <p>Several security teams have counted how many of their security bugs are memory-safety errors. Each figure below
-counts its own set in its own way, either one vendor's codebase or the zero-days found being exploited in one year.
+counts its own set in its own way, either one vendor's codebase or the zero-days found being exploited in one year (a
+zero-day is a vulnerability attackers use before the vendor knows of it, so no fix exists yet).
 None is a share of all software.</p>
 <div class="table-scroll"><table class="stack">
 <tr><th>Source</th><th>What was counted</th><th>Memory safety</th></tr>
@@ -61,7 +64,8 @@ None is a share of all software.</p>
 high- or critical-severity security bugs affecting the Stable channel, since 2015</td><td data-col="Memory safety">around 70%; half of those are
 use after free</td></tr>
 <tr><td data-col="Source"><a href="https://www.microsoft.com/en-us/msrc/blog/2019/07/a-proactive-approach-to-more-secure-code">Microsoft
-Security Response Center, 2019</a></td><td data-col="What was counted">vulnerabilities Microsoft assigns a CVE, per year</td><td data-col="Memory safety">about 70% each
+Security Response Center, 2019</a></td><td data-col="What was counted">vulnerabilities Microsoft assigns a CVE (a public identifier for one known
+vulnerability), per year</td><td data-col="Memory safety">about 70% each
 year</td></tr>
 <tr><td data-col="Source"><a href="https://security.googleblog.com/2024/09/eliminating-memory-safety-vulnerabilities-Android.html">Google
 security blog on Android, September 2024</a></td><td data-col="What was counted">Android vulnerabilities</td><td data-col="Memory safety">76% in 2019, 24% in 2024</td></tr>
@@ -74,37 +78,42 @@ first, and the same post shows the share of memory-safety vulnerabilities fallin
 caught using in 2021.</p>
 
 <h2 id="defences">The layers of defence</h2>
-<p>No single defence covers everything, so real systems combine several. The table runs from the language down to the
-hardware.</p>
+<p>No single defence covers everything, so real systems combine several. The table lists the ones the chapters come
+back to, from testing tools down to the hardware; the fold after it lists the others.</p>
 <div class="table-scroll"><table class="stack">
 <tr><th>Layer</th><th>Example</th><th>What it does</th><th>Where it falls short</th></tr>
-<tr><td data-col="Layer">Language</td><td data-col="Example">Rust</td><td data-col="What it does">A memory-safe language rules these errors out in ordinary code, by
-design.</td><td data-col="Where it falls short">Existing C and C++ code gains nothing until it is rewritten.</td></tr>
 <tr><td data-col="Layer">Sanitizer, in testing</td><td data-col="Example"><a href="https://clang.llvm.org/docs/AddressSanitizer.html">AddressSanitizer</a>
 (ASan)</td><td data-col="What it does">Compiler instrumentation and a run-time library. It detects out-of-bounds accesses to heap, stack and
-globals, use after free, use after return and double free.</td><td data-col="Where it falls short">Its documentation gives a typical slowdown of 2×,
+global objects that reach the guard bytes it puts around each object, use after free, use after return and double free
+(<a href="#how">How ASan works</a>, below).</td><td data-col="Where it falls short">Its documentation gives a typical slowdown of 2×,
 so it is used for testing. Chapter 5 runs it on this tutorial's programs.</td></tr>
 <tr><td data-col="Layer">Allocator checks</td><td data-col="Example">glibc's <code>malloc</code> and <code>free</code></td><td data-col="What it does">Checks of the allocator's own
 bookkeeping, cheap enough for every program.</td><td data-col="Where it falls short">Heuristics that recognise some patterns of misuse
 and not others (Chapter 3).</td></tr>
 <tr><td data-col="Layer">Compiler hardening</td><td data-col="Example"><a href="https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html">stack
-protector</a> (<code style="white-space:nowrap">-fstack-protector</code>)</td><td data-col="What it does">A guard value is placed in the stack frame when a function is
+protector</a> (<code style="white-space:nowrap">-fstack-protector-strong</code>)</td><td data-col="What it does">A guard value is placed in the stack frame when a function is
 entered and checked when it exits. If it has changed, the program is stopped.</td><td data-col="Where it falls short">Only an overwrite that reaches
 the guard is seen, and only at return.</td></tr>
 <tr><td data-col="Layer">Library hardening</td><td data-col="Example"><a href="https://sourceware.org/glibc/manual/latest/html_node/Source-Fortification.html"><code>_FORTIFY_SOURCE</code></a></td><td data-col="What it does">Some
 C library calls, such as <code>strcpy</code>, are replaced by checked versions when the compiler can tell the size of
 the destination. A failed check aborts the program.</td><td data-col="Where it falls short">Only those calls, and only when the size is known.
 Plain loads and stores are not checked.</td></tr>
+<tr><td data-col="Layer">Hardware: capabilities</td><td data-col="Example"><a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI</a>, Arm
+Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="What it does">In code compiled for capabilities, every data
+pointer carries bounds and permissions, and the processor checks them on every access. In the Capstone programs here,
+return addresses and call targets are plain integers (<a href="integrity.html#code-pointers">Chapter 4</a>); Chapter 5 compares CHERI.</td><td data-col="Where it falls short">What is checked depends on what the compiler
+and allocator put in each pointer, the subject of Chapters 1 to 4.</td></tr>
+</table></div>
+<details id="other-defences"><summary>Other defences, which no later chapter relies on: memory-safe languages, exploit mitigations, memory tagging, hardware bounds checking</summary>
+<div class="table-scroll"><table class="stack">
+<tr><th>Layer</th><th>Example</th><th>What it does</th><th>Where it falls short</th></tr>
+<tr><td data-col="Layer">Language</td><td data-col="Example">Rust</td><td data-col="What it does">A memory-safe language rules these errors out in ordinary code, by
+design.</td><td data-col="Where it falls short">Existing C and C++ code gains nothing until it is rewritten.</td></tr>
 <tr><td data-col="Layer">Exploit mitigations</td><td data-col="Example">ASLR, non-executable memory (W^X), control-flow
 integrity, shadow stacks (Intel CET), Arm pointer authentication (PAC)</td><td data-col="What it does">They make a memory
 error harder to turn into control of the program.</td><td data-col="Where it falls short">The memory error still
 happens. CFI, shadow stacks and PAC guard control flow, so an attack that changes only data, such as a flag, gets past
 them; ASLR hinders such an attack only where it needs to know an address.</td></tr>
-<tr><td data-col="Layer">Hardware: capabilities</td><td data-col="Example"><a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI</a>, Arm
-Morello, <a href="https://github.com/project-starch/capstone-spec">Capstone</a></td><td data-col="What it does">In code compiled for capabilities, every data
-pointer carries bounds and permissions, and the processor checks them on every access. In the Capstone programs here,
-return addresses and call targets are plain integers (<a href="#asm-primer">below</a>); Chapter 5 compares CHERI.</td><td data-col="Where it falls short">What is checked depends on what the compiler
-and allocator put in each pointer, the subject of Chapters 1 to 4.</td></tr>
 <tr><td data-col="Layer">Hardware: memory tagging</td><td data-col="Example">Arm MTE</td><td data-col="What it does">Every 16 bytes of memory get a 4-bit tag, and each pointer
 carries a 4-bit tag too. The processor checks that they match on each load and store. Allocation and deallocation both
 set tags, so MTE also helps detect use after free.</td><td data-col="Where it falls short">A 4-bit tag can match by
@@ -115,14 +124,14 @@ mode has a slightly reduced chance of catching a use after free.</td></tr>
 check memory references for buffer overflow and underflow.</td><td data-col="Where it falls short">GCC 9 and Linux 5.6 removed
 support.</td></tr>
 </table></div>
-<details><summary>Sources for the hardware rows</summary>
-<p>Morello is from the
+<p class="cite">Sources for the hardware rows, here and above. Morello is from the
 <a href="https://www.cl.cam.ac.uk/research/security/ctsrd/cheri/">CHERI project page</a>, which calls it "an
 experimental superscalar CHERI-ARM processor (based on the Neoverse N1), SoC, and evaluation board".
 Capstone is described in the paper
 <a href="https://www.usenix.org/conference/usenixsecurity23/presentation/yu-jason">"Capstone: A Capability-based Foundation for Trustless Secure Memory
 Access"</a> (32nd USENIX Security Symposium, 2023) and in its public
-<a href="https://github.com/project-starch/capstone-spec">ISA reference</a>. MTE's tag and
+<a href="https://github.com/project-starch/capstone-spec">ISA reference</a> (ISA: instruction set architecture, the
+contract between a processor and the programs it runs). MTE's tag and
 granule sizes are from the <a href="https://llvm.org/docs/MemTagSanitizer.html">LLVM MemTagSanitizer documentation</a>.
 The matching on each load and store, the 16-byte granule limit and a "~93% probability" of detection in one of its
 modes are from <a href="https://source.android.com/docs/security/test/memory-safety/arm-mte">Android's MTE guide</a>. The
@@ -141,7 +150,10 @@ you are most likely to use. It asks a different question from Capstone, so it ha
 <li>The compiler inserts a check before every load and store whose safety it cannot prove, and ASan replaces library
 functions such as <code>strcpy</code> with checking versions. The check looks the address up in <em>shadow
 memory</em>, where one shadow byte describes the 8 bytes it covers. A shadow byte of 0 means all 8 may be accessed, a
-value k from 1 to 7 means only the first k, and a negative value means none (a redzone or freed memory).</li>
+value k from 1 to 7 means only the first k, and a negative value means none (a redzone or freed memory). For example,
+<code>malloc(13)</code> returns a block whose 13 bytes are covered by two shadow bytes: 0 for bytes 0 to 7, all of
+which may be accessed, and 5 for the next 8, of which only the first five, bytes 8 to 12, may be. The shadow bytes after
+them are negative, for the redzone.</li>
 <li>The allocator surrounds each heap object with <em>redzones</em>, bytes marked as not accessible, and the compiler
 does the same for stack buffers. An overflow that runs into a redzone is reported.</li>
 <li>Freed memory stays marked inaccessible, and the allocator holds it back for a while before handing it out again.
@@ -150,6 +162,10 @@ An access to a buffer whose function has returned is caught only with the run-ti
 the ASan used here. The option keeps such
 buffers in a separate area and marks them inaccessible when the function returns.</li>
 </ul>
+<p>So ASan makes an <dfn>address check</dfn>: it asks "may this byte of memory be accessed?", and the answer depends
+only on the byte, whichever pointer the access goes through. A capability, next, makes a <dfn>pointer check</dfn>: it
+asks "may this pointer reach this byte?". The two questions can have different answers for the same access, and the
+chapters show where.</p>
 
 <h2 id="fits">Where this tutorial fits</h2>
 <p>This tutorial examines one layer, capabilities, on the Capstone processor, and sets it beside an ordinary x86-64
@@ -161,8 +177,9 @@ the other kinds of hardening appear only where they change an outcome.</p>
 processor enforces them on every load and store.</p>
 
 <p>On Capstone a pointer to data is a hardware <dfn>capability</dfn>. Besides the address it points at, called the
-<em>cursor</em>, it carries the range of memory it may reach, what it may do there and, for a heap object, a link to
-that object's lifetime. The processor checks every
+<em>cursor</em>, it carries the range of memory it may reach, its <dfn>bounds</dfn>, written [base, end): from
+the address base up to, but not including, the address end. It also carries what it may do there, its permissions, and,
+for a heap object, a link to that object's lifetime. The processor checks every
 access through a capability against all of this, as part of the load or store instruction, for loads as well as
 stores. Exercise 1 tests the bounds check on loads.</p>
 <!--@svg capability-anatomy-->
@@ -176,6 +193,9 @@ bytes at a time (<code>stc</code>) and reads <code>argv</code>'s entries at a 16
 <p>From here on the tutorial quotes compiled code. Capstone's instructions are RISC-V's plus a few that work on
 capabilities, and the excerpts use only those below. A register holds either a plain integer or a complete
 capability.</p>
+<p class="box note"><span class="label">Reference: skim now</span> The two tables below are for looking things up
+later. Chapter 1 explains the instructions its argument rests on where you first read them; for the others, such as
+<code>li</code>, <code>addi</code> or <code>auipc</code>, look here.</p>
 <div class="table-scroll"><table class="asm-primer">
 <tr><th>Register (number)</th><th>Role here</th></tr>
 <tr><td><code>a0</code>–<code>a7</code><small><code>x10</code>–<code>x17</code></small></td><td>Arguments and return value. A
@@ -191,8 +211,8 @@ global data. Pointers to string constants and global variables are made from it 
 saved with <code>sd</code> (8 bytes).</td></tr>
 <tr><td><code>zero</code><small><code>x0</code></small></td><td>Always zero; anything written to it is discarded.</td></tr>
 </table></div>
-<p>The disassembly names the registers, and QEMU's diagnostic line, which QEMU prints when it refuses an access
-(<a href="#what-ran">below</a>), numbers them. </p>
+<p>The disassembly names the registers, and QEMU's diagnostic line, which QEMU prints when it refuses an access,
+numbers them (<a href="spatial.html#decode">Reading a fault line</a> shows one).</p>
 <div class="table-scroll"><table class="asm-primer">
 <tr><th>Instruction</th><th>What it does</th></tr>
 <tr><td><code>li a0, 16</code></td><td>Put a constant in a register.</td></tr>
@@ -220,19 +240,15 @@ a register's value or by a constant. The bounds stay where they were.</td></tr>
 <code>a2</code>), with start and end given as plain integers. It can only narrow. The result replaces
 <code>a0</code>.</td></tr>
 </table></div>
-<p>In these programs call targets are plain integers too. Program 07's <code>main</code> calls functions with <code>jalr</code> on an
-address built by <code>auipc</code> and <code>addi</code>, and saves <code>ra</code> with <code>sd</code>, 8 bytes,
-next to the 16-byte <code>stc</code> of its other registers
-(<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/disasm/07-main.capstone.txt">run log</a>).
-<a href="integrity.html#code-pointers">Chapter 4</a> shows the build option that makes code pointers plain integers here, and what that leaves open.</p>
+<p>In these programs call targets are plain integers too, like return addresses; <a href="integrity.html#code-pointers">Chapter 4</a>
+shows how the programs call and return, the build option behind it, and what that leaves open.</p>
 <p>The disassembly numbers its instructions from <code>0x10000</code>, the address each image is linked at.
 To find the instruction a fault line names, see <a href="spatial.html#decode">Reading a fault line</a> in Chapter 1.</p>
 
 <h2 id="what-ran">What ran</h2>
 <ul>
 <li>Programs: compiled with the Capstone LLVM toolchain through its driver, <code>capstone-cc -O2</code>, which adds
-code-generation options of its own, among them <code>-capstone-gp-free</code>. That option is off by default in the
-compiler, and it makes calls and return addresses plain integers (<a href="integrity.html#code-pointers">Chapter 4</a>).
+code-generation options of its own (<a href="integrity.html#code-pointers">Chapter 4</a> names the one that matters here).
 They were linked with the toolchain's C library, musl, a
 small C library for Linux under the MIT licence (<a href="emu/COPYRIGHT-musl.txt">notice</a>). In this toolchain
 <code>uintptr_t</code> is a plain 64-bit integer, not a capability; Chapter 5 says how other C dialects for capability
@@ -241,27 +257,16 @@ hardware differ.</li>
 <li>FPGA: a Capstone processor on an FPGA board, booting the same Linux image with the same program files, byte for
 byte. The checksums of every image are in the repository.</li>
 <li>The records: <a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs">runs/</a> holds each
-run's result lines, its boot script, its pre-registration (the outcome expected of every program, committed before the
-board run) and the grader's output.</li>
+run's log: every program's exit status and, when it faulted, the kernel's line for the fault, its <em>fault
+line</em>. In QEMU a refusal also prints a <code>[CAPSTONE]</code> line, the emulator's own diagnostic.
+<a href="spatial.html#decode">Reading a fault line</a> shows how to read both.</li>
 </ul>
-
-
-<p>All programs ran in one boot of Linux. A small script ran a known-good control program first, then the fixed
-programs, then the bug programs. After each one it printed the exit status and, if there was a fault, the kernel's
-line for it:</p>
-<!--@svg run-pipeline-->
-<p>In QEMU each refusal also prints a <code>[CAPSTONE]</code> line, the emulator's own diagnostic. It names the
-register the access went through (as <code>rs1</code>) and the capability's bounds, and you will find it in the QEMU
-tab under each replay. On an out-of-bounds line (OOB, short for out of bounds) its other fields are <code>cursor</code>, the capability's cursor; <code>imm</code>, the
-offset written in the instruction (0 in <code>sb a1, 0(a2)</code>); <code>addr</code> = <code>cursor</code> +
-<code>imm</code>, the address the access reached; <code>size</code>, the number of bytes read or written;
-and <code>insn</code>, the instruction's encoding. A line for a revoked capability has fewer fields. The board prints no such line. Its fault line comes from the kernel, as QEMU's does. The bounds
-quoted in this tutorial come from QEMU's diagnostic.</p>
-
+<p>All programs ran in one boot of Linux, each graded against an outcome written down before the board run.
+<a href="compared.html#grading">How the runs were graded</a>, in Chapter 5 before Exercise 5, shows how.</p>
 
 <p>Every bug program prints a line starting <code>EDU_READY</code> just before its faulty statement, and a line
 starting <code>EDU_SURVIVED</code> if it gets past it. The two markers tell "stopped at the bug" apart from "crashed
-somewhere else" and from "the bug did nothing visible", and the grader of Exercise 5 (Chapter 5) reads them. The prefix
+somewhere else" and from "the bug did nothing visible", and the grader of Chapter 5 reads them. The prefix
 <code>EDU_</code> keeps them apart from the lines the kernel and the boot scripts print on the same console.</p>
 <p>The ordinary machine here is x86-64 with Ubuntu's clang 18.1.3 and glibc 2.39, the programs built with
 <code>-O2</code> and no sanitizer. This clang turns on neither a stack protector nor <code>_FORTIFY_SOURCE</code>,
@@ -282,7 +287,9 @@ turned into something else.</p>
 <p>A bug that the compiler has deleted "survives" every checker. Early builds of these programs lost bugs this way.
 05 and 06 had lost a <code>malloc</code> or a <code>free</code>, and 03 and 08 their <code>strcpy</code> call. Besides
 using <code>volatile</code>, before each run we list the functions each <code>main</code> calls in the compiled
-program:</p>
+program. Each line names one program image, a <code>.dom</code> file (the form the boot script runs), and the
+functions its <code>main</code> calls as the image names them; <code>default_malloc</code> is the function a call to
+<code>malloc</code> reaches in these images.</p>
 <!--@excerpt runs/2026-12-15/main-calls.txt 1-1 5-5 8-8 10-10 12-12 14-14-->
 <p>Such a list shows that a call such as <code>strcpy</code> or <code>free</code> is still there. It cannot show a load
 or a store. If a compiler removed program 05's stale store, the list would be the same; only the

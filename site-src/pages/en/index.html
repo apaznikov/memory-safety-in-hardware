@@ -2,25 +2,59 @@
 <span class="kicker">An interactive tutorial</span>
 <h1>Memory safety <span class="glow">with hardware capabilities</span></h1>
 <p class="lede">Ten short C programs, nine with a classic memory error and one legal one, run on an ordinary machine and on a processor where
-every data pointer carries its own bounds and a pointer to a heap object also carries a link to that object's lifetime. The
-hardware refuses any access outside them. Some of the bugs break neither rule, and the chapters show which.
-Below are one pointer and four accesses through it, each tied to a recorded program.</p>
+every data pointer carries its own bounds and a tag that marks it as a pointer, so a number cannot act as one, and a
+pointer to a heap object also carries a link to that object's lifetime. The hardware refuses an access outside the bounds,
+after the lifetime has ended, or through a value without the tag. Some of the bugs break none of these rules, and the
+chapters show which. Below are one pointer and four accesses through it, each tied to a recorded program.</p>
 <!--@widget hero-->
 <p class="actions"><a class="btn primary" href="intro.html">Start with why it matters →</a>
 <a class="btn" href="spatial.html">Go straight to the bugs</a>
 <a class="btn" href="glossary.html">Glossary</a></p>
+<p>Going straight to the bugs? Read three sections of Chapter 0 first, <a href="intro.html#how">How ASan works</a>,
+<a href="intro.html#capability">A pointer is a capability</a> and <a href="intro.html#what-ran">What ran</a>: every
+prediction builds on them.</p>
 </section>
 
 <h2 id="question">The question this tutorial answers</h2>
-<p><b>Capstone</b> is an extension of the RISC-V instruction set, and a processor that implements it. On Capstone a
-pointer to data is a <em>hardware capability</em> (not a Linux capability such as <code>CAP_NET_ADMIN</code>). It holds
-an address, the range of memory it may reach, a tag that marks it as a pointer and, for a heap object, a link to that
-object's lifetime. The processor checks it on every access. The programs ran in three places: in QEMU, an emulator of the processor; on a Capstone processor implemented on an FPGA
-board; and on an ordinary x86-64 machine, with and without AddressSanitizer (ASan).</p>
+<p><b>Capstone</b> extends RISC-V, an open instruction set (the list of instructions a processor understands), and is
+also a processor that implements the extension. On Capstone a pointer to data is a <em>hardware capability</em>: the
+processor itself checks every load and store through it against the bytes it may reach, its tag and, for a heap object,
+that object's lifetime. (It is not a Linux capability such as <code>CAP_NET_ADMIN</code>.) The programs ran on three
+machines:</p>
+<ul>
+<li><b>QEMU</b>, an emulator: a program that imitates the Capstone processor on an ordinary computer;</li>
+<li>an <b>FPGA board</b>: a board carrying an FPGA, a chip whose circuits can be configured into a processor, here
+into a Capstone processor that boots Linux;</li>
+<li>an ordinary <b>x86-64</b> machine, once built normally and once with AddressSanitizer (ASan), a compiler option
+that adds checks in software before memory accesses.</li>
+</ul>
+<p>The prediction grids ask about three columns, x86-64, x86-64 with ASan and Capstone, because QEMU and the board run
+the same Capstone images. Chapter 5's table of records shows four, with QEMU and the board apart.</p>
 <p>For each program the tutorial asks whether any check stops it, which check and on which machine, and why the
 others miss it. The answer differs from program to program, and not every bug is stopped. You predict the answer for
 each program in its own chapter, after its run on x86-64 and before its run on Capstone. Chapter 5 scores your
 predictions against the recorded runs.</p>
+
+<h2 id="before">Before you start</h2>
+<ul>
+<li>You should read C comfortably and know what <code>malloc</code>, <code>free</code>, a pointer cast and a stack
+frame are.</li>
+<li>Some listings are RISC-V or x86-64 assembly. You only need to read them. Where an instruction matters to the
+argument, the text says what it does. <a href="intro.html#asm-primer">Chapter 0</a> has a short guide to reading the assembly, and the
+<a href="glossary.html">glossary</a> lists the main Capstone instructions.</li>
+<li>Exercise 2 asks for a little hexadecimal arithmetic: subtracting and adding addresses.</li>
+<li>A program killed by a signal exits with status 128 plus the signal's number, so status 139 means it was killed by
+signal 11, SIGSEGV.</li>
+<li>It helps if you have seen how these bugs become an exploit: an overflow that overwrites a neighbouring object, or a
+stale pointer (also called a dangling pointer: one that still holds the address of an object whose lifetime has ended)
+that ends up pointing at a new object. If not, <a href="intro.html#what">Chapter 0</a> introduces both.</li>
+<li>You need nothing installed. Every program output in the chapters is copied from a recorded run; the Lab 2
+emulator computes new ones in your browser and tags them <span class="prov emu">emulated</span>. Every widget runs in
+your browser, and the grader checks the recorded logs. To run the programs yourself, see <a href="labs.html#lab3">Lab 3</a>.
+The x86-64 runs need only Linux and clang. Running your own C on Capstone needs the Capstone toolchain and QEMU,
+built from their repositories as Lab 3 describes; in the browser, the capability machine of Lab 1 runs small
+programs on a model, and the emulator of Lab 2 runs the recorded images.</li>
+</ul>
 
 <section class="objectives">
 <h2>By the end you can</h2>
@@ -40,25 +74,30 @@ time, estimated at 200 words a minute plus a fixed time for each listing, questi
 <span><i class="sw ref"></i> refused by the hardware</span>
 <span><i class="sw chk"></i> a check done in software (AddressSanitizer)</span>
 </div>
-<p>Values tagged <span class="prov rec">recorded</span>, such as an address, a capability's bounds or a cause, are
-copied from a run. Steps tagged <span class="prov model">model</span> follow from the C source, or from a recorded run
-of a similar access, and are drawn to explain the recorded result. Statements tagged <span class="prov reason">reasoned</span> follow from the
-mechanism, a listing or a cited source, and were not run. Results tagged <span class="prov emu">emulated</span> were
-computed in your browser by running a recorded image (Lab 2). When a record does not show something, the page says
-so.</p>
+<p>A tag says where a value or a step comes from: <span class="prov rec">recorded</span>, copied from a run;
+<span class="prov model">model</span>, drawn from the C source or a similar recorded access to explain a record;
+<span class="prov reason">reasoned</span>, following from the mechanism, a listing or a cited source, not run;
+<span class="prov emu">emulated</span>, computed in your browser from a recorded image (Lab 2). When a record does not
+show something, the page says so.</p>
 
 <h2 id="chapter-list">The chapters</h2>
 <div class="cards">
 <a class="card" href="intro.html" data-page="intro.html"><span class="n">00</span><b>Motivation: memory safety and hardware capabilities</b><span>What a memory-safety error is, why it matters, the defences in use today; then what a capability is, how to read the assembly, what ran, and the ten programs by kind of error.</span><span class="mins"><!--@minutes intro.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="spatial.html" data-page="spatial.html"><span class="n">01</span><span class="strand s-spatial">spatial</span><b>Spatial safety I: buffer overflows</b><span>Programs 01, 02 and 03: a heap buffer, a stack buffer and an off-by-one, each on x86-64, your prediction, its Capstone record, how to read a fault line, and how malloc and the compiler set the bounds.</span><span class="mins"><!--@minutes spatial.html--> min + exercise <!--@exminutes spatial.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="spatial.html" data-page="spatial.html"><span class="n">01</span><span class="strand s-spatial">spatial</span><b>Spatial safety I: buffer overflows</b><span>Programs 01, 02 and 03: a heap buffer, a stack buffer and an off-by-one, each on x86-64, your prediction, its Capstone record, how to read a fault line, and how malloc and the compiler set the bounds.</span><span class="needs">Needs three sections of
+the Motivation chapter: <i>How ASan works</i>, <i>A pointer is a capability</i> and <i>What ran</i>.</span><span class="mins"><!--@minutes spatial.html--> min + exercise <!--@exminutes spatial.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="non-linear.html" data-page="non-linear.html"><span class="n">02</span><span class="strand s-spatial">spatial</span><b>Spatial safety II: non-adjacent and intra-object overflows</b><span>Programs 04, 10 and 08: an index that jumps into another heap object, a write into the next local array, and an overflow inside one struct.</span><span class="mins"><!--@minutes non-linear.html--> min + exercise <!--@exminutes non-linear.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="temporal.html" data-page="temporal.html"><span class="n">03</span><span class="strand s-temporal">temporal</span><b>Temporal safety: use after free, double free, use after return</b><span>Programs 05, 06 and 07: use after free and what <code>free</code> does to every copy of a pointer, double free and use after return.</span><span class="mins"><!--@minutes temporal.html--> min + exercise <!--@exminutes temporal.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="integrity.html" data-page="integrity.html"><span class="n">04</span><span class="strand s-integrity">pointer integrity</span><b>Pointer integrity: pointers made from integers</b><span>Program 09, a pointer rebuilt from an integer, what the tag does and does not tell apart, and the code pointers in these programs. A short chapter.</span><span class="mins"><!--@minutes integrity.html--> min + exercise <!--@exminutes integrity.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="compared.html" data-page="compared.html"><span class="n">05</span><b>Comparison with ASan and CHERI</b><span>AddressSanitizer on the same programs, your predictions scored, what stopping a program gives you, the cost, and CHERI.</span><span class="mins"><!--@minutes compared.html--> min + exercise <!--@exminutes compared.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="compared.html" data-page="compared.html"><span class="n">05</span><b>Comparison with ASan and CHERI</b><span>AddressSanitizer on the same programs, your predictions scored, what stopping a program gives you, the cost, and CHERI.</span><span class="needs">Needs
+three sections of the Motivation chapter, <i>How ASan works</i>, <i>A pointer is a capability</i> and <i>What
+ran</i>; the other chapters help.</span><span class="mins"><!--@minutes compared.html--> min + exercise <!--@exminutes compared.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="labs.html" data-page="labs.html"><span class="n">·</span><b>Labs</b><span>A model of three machines, the recorded images in an in-browser emulator, and the real processor.</span><span class="mins">3 labs: 20 min (easy), 30 min (medium), several hours (advanced)</span><span class="check" aria-hidden="true">✓</span></a>
 </div>
-<p>If you have less than an hour, start with Chapter 5. It compares all ten programs on every machine, its results
-open with one click, and its <a href="compared.html#side-by-side">Side by side</a> table links back to each run.</p>
+<p>If you have less than an hour, read Chapter 0's <a href="intro.html#how">How ASan works</a>,
+<a href="intro.html#capability">A pointer is a capability</a> and <a href="intro.html#what-ran">What ran</a>, then
+Chapter 5. It compares all ten programs on every
+machine, its results open with one click, and its <a href="compared.html#side-by-side">Side by side</a> table links
+back to each run.</p>
 <p><a href="instructors.html">For instructors</a> has learning objectives, four lesson plans, an answer key and a
 printable handout. The <a href="glossary.html">glossary</a> explains the terms, and
 <a href="instructors.html#about">About this material</a> says how the records are checked.</p>
@@ -66,26 +105,6 @@ printable handout. The <a href="glossary.html">glossary</a> explains the terms, 
 question or a prediction on the same page. Such a comment is replaced by a marked placeholder (<i>comment hidden
 until…</i>) and appears when you answer, or at once if you choose the placeholder. The "source" link above each
 listing opens the full file.</p>
-
-<h2 id="before">Before you start</h2>
-<ul>
-<li>You should read C comfortably and know what <code>malloc</code>, <code>free</code>, a pointer cast and a stack
-frame are.</li>
-<li>Some listings are RISC-V or x86-64 assembly. You only need to read them. Where an instruction matters to the
-argument, the text says what it does. <a href="intro.html#asm-primer">Chapter 0</a> has a short guide to reading the assembly, and the
-<a href="glossary.html">glossary</a> lists the main Capstone instructions.</li>
-<li>Exercise 2 asks for a little hexadecimal arithmetic: subtracting and adding addresses.</li>
-<li>A program killed by a signal exits with status 128 plus the signal's number, so status 139 means it was killed by
-signal 11, SIGSEGV.</li>
-<li>It helps if you have seen how these bugs become an exploit: an overflow that overwrites a neighbouring object, a
-dangling pointer that ends up pointing at a new object. If not, <a href="intro.html">Chapter 0</a> introduces them.</li>
-<li>You need nothing installed. Every program output in the chapters is copied from a recorded run; the Lab 2
-emulator computes new ones in your browser and tags them <span class="prov emu">emulated</span>. Every widget runs in
-your browser, and the grader checks the recorded logs. To run the programs yourself, see <a href="labs.html#lab3">Lab 3</a>.
-The x86-64 runs need only Linux and clang. Running your own C on Capstone needs the Capstone toolchain and QEMU,
-built from their repositories as Lab 3 describes; in the browser, the capability machine of Lab 1 runs small
-programs on a model, and the emulator of Lab 2 runs the recorded images.</li>
-</ul>
 
 <h2 id="author">Author</h2>
 <div class="author-card">
