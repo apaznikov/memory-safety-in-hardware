@@ -103,7 +103,7 @@ MOVED = {
                             'bounds': 'non-linear.html#bounds', 'bs-t': 'non-linear.html#bs-t', 'heap-bounds': 'spatial.html#heap-bounds',
                             'stack-bounds': 'spatial.html#stack-bounds', 'lifetimes': 'temporal.html#lifetimes',
                             'double-free': 'temporal.html#double-free'},
-    'hardware.html': {'': 'intro.html#what-ran', 'page-title': 'intro.html#what-ran', 'rp-t': 'intro.html#rp-t', 'arr2': 'intro.html#arr2',
+    'hardware.html': {'': 'intro.html#what-ran', 'page-title': 'intro.html#what-ran', 'rp-t': 'compared.html#rp-t', 'arr2': 'compared.html#arr2',
                       'heap': 'spatial.html#cap-01', 'replay-01-heap-overflow': 'spatial.html#replay-01-heap-overflow',
                       'stack': 'spatial.html#cap-02', 'replay-02-stack-overflow': 'spatial.html#replay-02-stack-overflow',
                       'neighbour': 'non-linear.html#cap-04', 'replay-04-overflow-into-neighbour': 'non-linear.html#replay-04-overflow-into-neighbour',
@@ -286,7 +286,7 @@ def log_block(machine, name, data):
 
 
 # ---------- quizzes ----------
-QUESTION_ONLY = {'q-intro-kind', 'q-ex3-bounds', 'q-ex3-kept', 'q-uth-shrink', 'q-hw-cause', 'q-uth-check', 'q-uth-stale', 'q-lim-07', 'q-asan-store'}
+QUESTION_ONLY = {'q-intro-kind', 'q-ex3-bounds', 'q-ex3-kept', 'q-uth-shrink', 'q-int-cause', 'q-uth-check', 'q-uth-stale', 'q-lim-07', 'q-asan-store'}
 def quiz(qid, text):
     """Q: question / - option / * correct option / A: explanation (HTML allowed)."""
     q, opts, ans = None, [], []
@@ -1598,7 +1598,9 @@ def build(lang, run, dev, pending=False):
 # Every id the published old pages had (read from the history of main's docs/, every version since the first): a
 # redirect must cover each, or the build fails. ALIASES covers ids a page that still exists has lost.
 PUBLISHED_IDS = json.loads((HERE / 'published_ids.json').read_text(encoding='utf-8'))
-ALIASES = {'intro.html': {'needs': 'index.html#before'},   # the old Chapter 0's "What you need" is the start page's "Before you start"
+ALIASES = {'intro.html': {'needs': 'index.html#before',   # the old Chapter 0's "What you need" is the start page's "Before you start"
+                          # the run diagram moved with the grading to Chapter 5's "How the runs were graded" (round 7)
+                          'rp-t': 'compared.html#rp-t', 'arr2': 'compared.html#arr2'},
            # the exercises, renumbered in reading order on 16 December 2026 (old 3 -> 1, 1 -> 2, 2 -> 3)
            'spatial.html': {'ex3': 'spatial.html#ex1'}, 'non-linear.html': {'ex1': 'non-linear.html#ex2'},
            'temporal.html': {'ex1-more': 'temporal.html#ex2-more', 'ex2': 'temporal.html#ex3'}}

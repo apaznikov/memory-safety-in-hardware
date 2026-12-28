@@ -16,6 +16,10 @@ a number act as a pointer.</p>
 <!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged hide-for-grid=integer~is~not~a~capability-->
 <details><summary>The recorded x86-64 run</summary><!--@log x86 09-forged-pointer--></details>
 <!--@widget scene 09-forged-pointer-->
+<p class="box note"><span class="label">Before you predict</span> In this toolchain <code>uintptr_t</code> is a plain
+64-bit integer, not a capability (<a href="intro.html#what-ran">What ran</a>, Chapter 0). Whether a machine that checks
+pointers can still run every legal C program is the question this chapter's Capstone section takes up, after your
+prediction.</p>
 <!--@widget predict 09-forged-pointer-->
 <p>The other nine programs rest on the rule program 09 tests, that on Capstone a pointer has to come from a pointer. The source's comment, "an integer is not a capability", describes this toolchain, where <code>uintptr_t</code> is a plain integer. Chapter 5 shows a C dialect where it is not.</p>
 
@@ -51,8 +55,8 @@ rule that stops forged pointers has a price. A value that has become a number ca
 keeps pointers in integers, such as hash tables keyed by address, pointers with flags packed into their low bits and
 some allocators, must be changed to keep the pointer as a pointer. The fixed version of 09 does that.</p>
 
-<!--@quiz q-hw-cause
-Q: <code>char *p = malloc(16); uintptr_t n = (uintptr_t)p; free(p); char *q = (char *)n; q[0] = 'X';</code> This program contains a use after free. In the capability machine (Lab 1), which check refuses the store?
+<!--@quiz q-int-cause
+Q: <code>char *p = malloc(16); uintptr_t n = (uintptr_t)p; free(p); char *q = (char *)n; q[0] = 'X';</code> This program contains a use after free. On Capstone (the capability machine of Lab 1, a model, agrees), which check refuses the store?
 - The lifetime check, cause 25: the block was freed.
 * The tag check, cause 24: q was rebuilt from an integer, so it is not a capability and has no bounds and no lifetime to check.
 - The bounds check, cause 28: an integer has no bounds, so every address lies outside them.

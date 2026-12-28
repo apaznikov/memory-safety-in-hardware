@@ -30,8 +30,9 @@ inside one object, so a pointer check sees it only if the pointer's bounds are t
 
 <h2 id="matrix">The ten programs, four machines</h2>
 <p>These are the recorded results. Each program's row opens once you have checked its prediction in the grid above or
-in its chapter, and your predictions are scored below each cell. Only the ASan and Capstone cells are scored. Each
-chapter shows the x86-64 run before you predict, so that column is recall.</p>
+in its chapter, and your predictions are scored below each cell. Only the ASan and Capstone cells are scored, less the
+two Capstone cells marked as open questions in their chapter. Each chapter shows the x86-64 run before you predict, so
+that column is recall.</p>
 <!--@widget matrix cover-->
 <!--@xgate 01,02,03,04,05,06,07,08,09,10--><p>These counts are not detection rates: the programs were chosen to show where each check ends.</p>
 <p>ASan reports more of these bugs than glibc's own checks, and its report names the kind of bug, the faulting line
@@ -226,6 +227,20 @@ this does not cover). Only a pointer
 check refuses 04 and 10, whose stores land in valid memory, and only ASan, with its default options, reported 07, the
 buffer of a function that has returned. ASan tells you where the bug is in the source; Capstone tells you which check
 failed and at which instruction.</p></details><!--@xgate-end--></div>
+
+<h2 id="grading">How the runs were graded</h2>
+<p>All programs ran in one boot of Linux. A small script ran a known-good <dfn>control program</dfn> first, then the
+fixed programs, then the bug programs. After each one it printed the exit status and, if there was a fault, the kernel's
+line for it:</p>
+<!--@svg run-pipeline-->
+<p>Before the board run, the outcome expected of every program was written down and committed, the run's
+<dfn>pre-registration</dfn>. It is kept with each run's result lines, boot script and graded output in
+<a href="https://github.com/apaznikov/memory-safety-in-hardware/tree/main/runs">runs/</a>. The grader,
+<code>grader/grade.py</code>, compares a log with that table of expected outcomes and gives one of three verdicts: PASS
+when a program behaves as the table predicts, whatever that outcome is; FAIL when it does not; VOID when the whole run
+cannot be trusted, because the control program did not return 7 or the log lacks its last line,
+<code>EDU_DONE</code>. The <code>EDU_READY</code> and <code>EDU_SURVIVED</code> lines (<a href="intro.html#what-ran">Chapter 0</a>)
+tell it whether a program reached its bug and got past it.</p>
 
 <h2 id="ex5">Exercise 5: is the result real?</h2>
 <p class="ex-meta">Practises Chapters 0 and 5 · about 15 min</p>

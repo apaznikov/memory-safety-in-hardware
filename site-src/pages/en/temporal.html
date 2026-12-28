@@ -50,15 +50,18 @@ carries a link to its object's lifetime metadata, the check on every access cons
 <code>free</code> marks the lifetime ended there. In program 05 the allocator handed out the same memory again, and
 the stale copy stayed refused. Whether a lifetime record is ever reused, which could let an old copy become valid
 again, is not in the records (see the box below).</p>
-<p>Invalidating every copy at once, with no search, is Capstone's design. The public ISA reference does it with
-revocation capabilities and its REVOKE instruction. The implementation that ran these programs does it with this
-lifetime link, which <code>free</code> ends. Bounds are common to all capability hardware. The records show only the
-effect, the refusal. CheriBSD and CHERIoT handle lifetimes differently (<a href="compared.html#cheri">Chapter 5</a>).</p>
+<p>Invalidating every copy at once, with no search, is Capstone's design. The implementation that ran these programs
+does it with this lifetime link, which <code>free</code> ends. Bounds are common to all capability hardware. The records
+show only the effect, the refusal. CheriBSD and CHERIoT handle lifetimes differently (<a href="compared.html#cheri">Chapter 5</a>).</p>
+<details><summary>Optional: how the public ISA reference ends lifetimes</summary>
+<p>The public ISA reference does it with <em>revocation capabilities</em>. A revocation capability grants no access of
+its own; it is made from another capability, and its REVOKE instruction later invalidates the capabilities derived from
+that one. <a href="compared.html#capstone-adds">Chapter 5</a> quotes the reference. These programs do not use it.</p>
+</details>
 <!--@widget timeline-->
 <div class="box note"><span class="label">What the records do not show</span>
 <p>This lifetime mechanism is specific to the implementation that ran the programs <span class="prov reason">reasoned</span>.
-The public ISA reference ends lifetimes differently: it revokes through revocation capabilities, with its own REVOKE
-instruction. The instructions this allocator uses to give an object a lifetime and to end it, and the format of
+The public ISA reference ends lifetimes differently, with revocation capabilities (the fold above). The instructions this allocator uses to give an object a lifetime and to end it, and the format of
 lifetimes, are not in that reference; the emulator follows the QEMU model that ran the programs
 (<a href="instructors.html#about">About this material</a>).</p>
 <p>Three questions the records do not answer: whether a lifetime record is ever reused, and if so what keeps an old copy
@@ -81,6 +84,8 @@ store was refused by the lifetime check (cause 25), not by the bounds check.</p>
 <h2 id="p06"><span class="pnum">06</span>Double free</h2>
 <p>Two parts of the program each believe they own an object, and both free it.</p>
 <!--@src 06-double-free mark=free(owner2);-->
+<p>On x86-64 the allocator is glibc's. Its <code>free</code> keeps recently freed small blocks in a per-thread cache,
+the tcache, and when it is given a block, it checks whether that block is already in the cache.</p>
 <!--@quiz q06-x86
 Q: On x86-64, built as described in Chapter 0, what happens at the second free?
 - Nothing you can see: the program finishes.
@@ -96,6 +101,10 @@ A: glibc's allocator (2.39 here) has a cheap check for this pattern and aborts w
 <!--@file runs/2026-12-15/x86-variants/out/double-free.2.txt-->
 <!--@file runs/2026-12-15/x86-variants/out/double-free.3.txt--></details></div>
 <!--@widget scene 06-double-free q06-x86-->
+<p class="box note"><span class="label">Before you predict</span> On Capstone the allocator is the C library's own.
+The first access its <code>free</code> makes through the pointer it is given is a one-byte load, before it changes
+anything
+(<a href="#double-free">Inside free</a>, after your prediction, shows the instruction).</p>
 
 <!--@widget predict 06-double-free-->
 
@@ -134,6 +143,9 @@ and the global still points at it. The <code>strcpy</code> into <code>local</cod
 <!--@src 07-use-after-return mark=saved~=~local;|saved[0]~=~'X'-->
 <details><summary>The recorded x86-64 run</summary><!--@log x86 07-use-after-return--></details>
 <!--@widget scene 07-use-after-return-->
+<p class="box note"><span class="label">Before you predict</span> The ASan used here runs with
+<code>detect_stack_use_after_return</code> on by default (<a href="intro.html#how">Chapter 0</a>): it keeps each
+function's local buffers in a separate area and marks them inaccessible when the function returns.</p>
 
 <!--@widget predict 07-use-after-return-->
 
@@ -198,7 +210,10 @@ ones.</p>
 since freeing <code>NULL</code> is allowed, or give the object a single owner. For 08, bound the copy as the provided
 fix does, reject names that do not fit, or keep the flag where a name cannot reach. Only the last one also protects
 against the next bug of the same kind.</p></details></div>
-<p><a href="labs.html#own">Run your own program</a> in Lab 3 runs your fixes on Capstone, in QEMU.</p>
+<p>For a quick check against Capstone's rules, write a few lines that make a fix's key access and step them through
+the capability machine of <a href="labs.html#lab1">Lab 1</a>, a model in your browser; the emulator of
+<a href="labs.html#emulator">Lab 2</a> runs the provided fixed versions' recorded images. To run your own fixes on
+Capstone in QEMU, <a href="labs.html#own">Run your own program</a> in Lab 3 needs the toolchain built first.</p>
 <!--@xgate 08,10--><p>Without QEMU, check the fixes on x86-64:</p>
 <ol>
 <li>Build each fix with <code>clang -fsanitize=address</code> and run it. ASan catches most of what a fix misses, but

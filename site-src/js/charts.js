@@ -19,6 +19,14 @@
      note. Only the x86-64 cells of 02 and 08 keep the mark: that column is recall and not scored in any case. */
   var DEPENDS = { '02-stack-overflow:0': 1, '08-intra-object:0': 1 };
   function depends(prog, j) { return !!DEPENDS[prog + ':' + j]; }
+  /* open questions (review round 7): cells that no rule taught before their row decides, so no answer is expected.
+     Whether the compiler narrows a pointer is its own decision: Capstone 10 (a local array whose address never leaves
+     main) and Capstone 08 (a pointer to a struct field). The reader still chooses, so the row can be checked; the cell
+     is labelled as an open question in its row and in Chapter 5, and it is scored nowhere: not in the row's "k of n",
+     not in Chapter 5's score or its constant-guess baseline. Key: program:column. */
+  var OPEN = { '08-intra-object:2': 1, '10-overflow-between-locals:2': 1 };
+  function isOpen(prog, j) { return !!OPEN[prog + ':' + j]; }
+  W.predOpen = isOpen;
   /* the columns Chapter 5 scores: ASan and Capstone. x86-64 is recall (each chapter shows that run first) */
   function SCORED(j) { return j === 1 || j === 2; }
   function depMark() {   /* the dagger is visual; its meaning is read out */
@@ -96,6 +104,8 @@
           var guess = opts.predictions[r.prog + ':' + j];
           if (guess && depends(r.prog, j)) {
             td.appendChild(W.el('span', { class: 'guess', title: W.t('dep_title') }, [W.el('span', { class: 'sr-only', text: W.t('your_guess') + ': ' }), W.t('you_' + guess) + ' \u00b7 ' + W.t('dep_word')]));
+          } else if (guess && isOpen(r.prog, j)) {
+            td.appendChild(W.el('span', { class: 'guess open-q', title: W.t('open_title') }, [W.el('span', { class: 'sr-only', text: W.t('your_guess') + ': ' }), W.t('you_' + guess) + ' \u00b7 ' + W.t('open_word')]));
           } else if (guess) {
             /* the prediction in words: a cross on this site means "stopped", so a wrong prediction is not marked with one */
             var hit = guess === sk;
@@ -135,7 +145,7 @@
       r.cells.forEach(function (c, j) {
         var g = preds[r.prog + ':' + j], sk = SCORED(j) ? scoreKind(r, c) : null;
         if (g && j < 3) mine = preds;
-        if (g && sk && !depends(r.prog, j)) { tot++; if (g === sk) hits++; }
+        if (g && sk && !depends(r.prog, j) && !isOpen(r.prog, j)) { tot++; if (g === sk) hits++; }
       });
     });
     /* the score of a constant guess, from the records: "stopped" in every scored cell, over the same cells as the
@@ -145,14 +155,14 @@
       rows.forEach(function (r) {
         r.cells.forEach(function (c, j) {
           var sk = SCORED(j) ? scoreKind(r, c) : null;
-          if (!sk || depends(r.prog, j)) return;
+          if (!sk || depends(r.prog, j) || isOpen(r.prog, j)) return;
           if (onlyMine && !(mine && preds[r.prog + ':' + j])) return;
           n++; if (sk === 'caught') k++;
         });
       });
       return { k: k, n: n };
     }
-    /* the all-cells baseline would let a reader work out the rows still covered (14 of 20 minus the open ones), so it
+    /* the all-cells baseline would let a reader work out the rows still covered (the stopped cells minus those on view), so it
        shows only when no row is covered; otherwise the baseline is over the reader's own checked cells */
     if (mine && tot) {
       var b = constant(true);
@@ -243,9 +253,10 @@
     /* the instructions come before the cells, unfolded: they say how the cells work and what Check does */
     /* program 01's row (the first one a reader meets) and Chapter 5's grid explain the grid in full; every other row says
        it in one line and folds the full text */
-    if (!only || only === FIRST_ROW) f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t(only ? 'pred_foot' : 'pred_foot_all') }));
+    /* (review round 7) program 01's row, the first one, also says it in one line, and folds the full text */
+    if (!only) f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_foot_all') }));
     else {
-      f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_short') }));
+      f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t(only === FIRST_ROW ? 'pred_first' : 'pred_short') }));
       f.body.appendChild(W.el('details', { class: 'pred-how-more' }, [W.el('summary', { text: W.t('pred_how_sum') }), W.el('p', { class: 'pred-how', html: W.t('pred_foot') })]));
     }
     var title = W.t('pred_title');
@@ -287,7 +298,7 @@
         var truth = scoreKind(r, r.cells[j]);
         said[j] = truth;
         var v = c && c[String(j)];
-        if (!c || !truth || !v) return;
+        if (!c || !truth || !v || isOpen(r.prog, j)) return;
         n++; var hit = v === truth; if (hit) k++;
         g.classList.add(hit ? 'pmatch' : 'pmiss');
         g.parentNode.appendChild(W.el('span', { class: 'pmark ' + (hit ? 'hit' : 'miss') }, [
@@ -316,8 +327,8 @@
         var key = r.prog + ':' + j, dep = depends(r.prog, j);
         /* named by its row and column headers; its radios say only "stopped" / "not stopped", so no name on the page
            pairs a program with an outcome */
-        var depId = dep ? W.nextId('pred-dep') : null;
-        var g = W.el('div', { role: 'radiogroup', class: 'pgroup', 'data-key': key, 'aria-labelledby': thId + ' ' + colIds[j] + (depId ? ' ' + depId : '') });
+        var depId = dep ? W.nextId('pred-dep') : null, openId = isOpen(r.prog, j) ? W.nextId('pred-open') : null;
+        var g = W.el('div', { role: 'radiogroup', class: 'pgroup' + (openId ? ' open-cell' : ''), 'data-key': key, 'aria-labelledby': thId + ' ' + colIds[j] + (depId ? ' ' + depId : '') + (openId ? ' ' + openId : '') });
         CHOICES.forEach(function (v) {
           var b = W.el('button', { type: 'button', role: 'radio', class: 'pchoice', 'data-v': v, 'data-key': key, 'aria-checked': 'false', tabindex: '-1' },
             [W.el('span', { class: 'pdot', 'aria-hidden': 'true' }), W.t('you_' + v)]);
@@ -334,6 +345,7 @@
         });
         var td = W.el('td', { class: j >= 2 ? 'cap-col' : '', 'data-col': colName(j) + (j === 0 ? ' · ' + W.t('pred_recall') : '') }, g);
         if (dep) td.appendChild(W.el('span', { class: 'dep', id: depId, title: W.t('dep_title') }, [W.el('span', { 'aria-hidden': 'true', text: '†' }), W.el('span', { class: 'sr-only', text: '(' + W.t('dep_sr') + ')' })]));
+        if (openId) td.appendChild(W.el('span', { class: 'open-q', id: openId, title: W.t('open_title'), text: W.t('open_word') }));
         tr.appendChild(td);
         return g;
       });
@@ -372,7 +384,7 @@
       [1, 2].forEach(function (j) {
         var truth = scoreKind(r, r.cells[j]); said[j] = truth;
         var v = c && c[String(j)];
-        if (truth && v) { n++; if (v === truth) k++; }
+        if (truth && v && !isOpen(r.prog, j)) { n++; if (v === truth) k++; }
       });
       return { k: k, n: n, a: said[1] ? W.t('you_' + said[1]) : '\u2013', c: said[2] ? W.t('you_' + said[2]) : '\u2013' };
     }

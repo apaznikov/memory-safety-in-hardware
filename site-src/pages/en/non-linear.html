@@ -15,8 +15,8 @@ end of one, is called a non-adjacent (or non-linear) overflow.</p>
 machine, whatever gap each allocator leaves. No real program does this. In ISO C, subtracting pointers to two
 different objects is undefined, and nothing guarantees that <code>b</code> comes after <code>a</code>. With
 <code>b</code> allocated first, the printed index was 18446744073709551584, just under 2<sup>64</sup>, and the store
-still landed on <code>b[0]</code>. On these machines an address is a plain 64-bit number, and the arithmetic wraps
-around.</p>
+still landed on <code>b[0]</code>. On every machine here, Capstone included, an address is a plain 64-bit number (on
+Capstone, the cursor of a capability), and the arithmetic wraps around.</p>
 <p>In a real attack the index or the length comes from the attacker, read from a packet or a file, and nothing checks
 it. Such an index can jump over any gap and land in another live object, as this one does.</p>
 <details><summary>The recorded x86-64 run, and the run with b allocated first</summary><!--@log x86 04-overflow-into-neighbour-->
@@ -46,6 +46,10 @@ Whether that matters on Capstone is shown below, in this chapter.</p>
 as a constant and the store stays in the compiled program (shown below).</p>
 <details><summary>The recorded x86-64 run</summary><!--@log x86 10-overflow-between-locals--></details>
 <!--@widget scene 10-overflow-between-locals-->
+<p class="box note"><span class="label">An open question</span> The Capstone cell of this row is one no rule taught so
+far decides. Chapter 1 showed the compiler narrowing a stack buffer's capability before the buffer's address left the
+function; here neither array's address leaves <code>main</code>, and whether the compiler narrows anyway is its own
+decision. Choose what you expect. The cell is marked as an open question and is not scored.</p>
 
 <!--@widget predict 10-overflow-between-locals-->
 
@@ -98,6 +102,10 @@ A: The program printed <code>is_admin=33</code>. The second '!' (33 in ASCII) an
 <p class="cite">clang -O2 -D_FORTIFY_SOURCE=2:</p>
 <!--@file runs/2026-12-15/x86-variants/out/08-intra-object.clang-fortify2.txt--></details></div>
 <!--@widget scene 08-intra-object q08-x86-->
+<p class="box note"><span class="label">An open question</span> The Capstone cell of this row is another one no rule
+taught so far decides. <code>malloc</code> gave the struct a capability for the whole struct; whether the compiler
+narrows the pointer to the <code>name</code> field before passing it to <code>strcpy</code> is its own decision.
+Choose what you expect. The cell is marked as an open question and is not scored.</p>
 
 <!--@widget predict 08-intra-object-->
 

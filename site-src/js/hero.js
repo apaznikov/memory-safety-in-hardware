@@ -1,9 +1,10 @@
 /* hero.js: the start page's drawing. One capability for a 16-byte buffer, drawn as an engineering sheet, and four
-   accesses through it. Each outcome is one a recorded run produced; where the access drawn here differs in detail from
-   the recorded one, the caption says so (tagged model). Only the in-bounds access is shown with its outcome on load.
-   The other three (past the end, after free, through a forged pointer) are questions the reader predicts for programs
-   01, 05 and 09 in Chapters 1, 3 and 4: each is drawn as the plain access with a "?", without the revocation or the
-   missing bounds that would answer it, until the reader asks for the recorded outcome. */
+   accesses through it. Only the in-bounds access is shown with its outcome on load. The other three (past the end,
+   after free, through a forged pointer) are questions the reader predicts for programs 01, 05 and 09 in Chapters 1, 3
+   and 4, so this page never gives their recorded outcomes away (review round 7): each is drawn as the plain access
+   with a "?" until the reader asks for the rule that decides it, and then the drawing shows that rule (the bounds, the
+   ended lifetime, the missing tag) and the caption names it and sends the reader to the chapter that asks for the
+   prediction and shows the run. No refusal stamp or cause is drawn for them here. */
 (function () {
   'use strict';
   var W = window.W;
@@ -15,10 +16,10 @@
     var cause = function (p) { return P[p] && P[p].faults.length ? P[p].faults[0].cause : null; };
     var acts = [
       { id: 'in', code: "p[15] = 'A'", idx: n - 1, ok: true, prov: 'model', say: W.t('hero_in'), from: '01-heap-overflow' },
-      { id: 'out', code: "p[16] = 'A'", idx: n, ok: false, cause: cause('01-heap-overflow'), ask: true, prov: 'rec', say: W.t('hero_out'), from: '01-heap-overflow' }
+      { id: 'out', code: "p[16] = 'A'", idx: n, ok: false, ask: true, rule: 'hero_rule_bounds', say: W.t('hero_out'), from: '01-heap-overflow' }
     ];
-    if (cause('05-use-after-free')) acts.push({ id: 'free', code: "free(p); p[0] = 'A'", idx: 0, ok: false, cause: cause('05-use-after-free'), revoked: true, ask: true, prov: 'model', say: W.t('hero_free'), from: '05-use-after-free' });
-    if (cause('09-forged-pointer')) acts.push({ id: 'forge', code: "p = (char *)addr; p[0] = 'A'", idx: 0, ok: false, cause: cause('09-forged-pointer'), forged: true, ask: true, prov: 'rec', say: W.t('hero_forge'), from: '09-forged-pointer' });
+    if (cause('05-use-after-free')) acts.push({ id: 'free', code: "free(p); p[0] = 'A'", idx: 0, ok: false, revoked: true, ask: true, rule: 'hero_rule_life', say: W.t('hero_free'), from: '05-use-after-free' });
+    if (cause('09-forged-pointer')) acts.push({ id: 'forge', code: "p = (char *)addr; p[0] = 'A'", idx: 0, ok: false, forged: true, ask: true, rule: 'hero_rule_tag', say: W.t('hero_forge'), from: '09-forged-pointer' });
     var revealed = {};
     function hidden(a) { return a.ask && !revealed[a.id]; }
 
@@ -42,7 +43,7 @@
       var total = n + N_OUT, Wd = PAD * 2 + total * CW, H = 262, cy = 116, x = function (k) { return PAD + k * CW; };
       var ask = hidden(a), revoked = a.revoked && !ask, forged = a.forged && !ask;
       var s = W.svg('svg', { class: 'mem-svg sheet-svg', viewBox: '0 0 ' + Wd + ' ' + H, width: Wd, height: H, role: 'img',
-        'aria-label': W.t('hero_aria', { code: a.code, res: (ask ? W.t('hero_ask') : a.ok ? W.t('allowed') : W.t('refused_cause', { cause: a.cause })).replace(/[.]$/, '') }) });
+        'aria-label': W.t('hero_aria', { code: a.code, res: (ask ? W.t('hero_ask') : a.ok ? W.t('allowed') : W.t('hero_rule_aria', { rule: W.t(a.rule) })).replace(/[.]$/, '') }) });
       s.appendChild(W.svg('defs', null, [W.svg('pattern', { id: 'hatch-hero', width: 8, height: 8, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, [W.svg('rect', { width: 3, height: 8, fill: 'var(--hatch)' })])]));
       // sheet frame, registration marks, title block
       s.appendChild(W.svg('rect', { class: 'sheet-frame', x: 8, y: 8, width: Wd - 16, height: H - 16, rx: 6 }));
@@ -91,7 +92,7 @@
         s.appendChild(W.svg('text', { class: 'callout dim-none', x: x(0), y: cy - 26, text: W.t('hero_nobounds') }));
       }
       // the access
-      var px = x(a.idx) + CW / 2, bad = !a.ok, red = bad && !ask;
+      var px = x(a.idx) + CW / 2, bad = !a.ok, red = false;   /* a revealed question shows its rule, never a recorded refusal */
       s.setAttribute('data-focus', (px / Wd).toFixed(4));
       s.appendChild(W.svg('path', { class: 'probe-line' + (red ? ' refused' : ''), d: 'M' + px + ' ' + (cy + 108) + 'V' + (cy + 62) }));   /* stops above its label */
       s.appendChild(W.svg('path', { class: 'probe' + (red ? ' refused' : ''), d: 'M' + (px - 9) + ' ' + (cy + 70) + 'L' + px + ' ' + (cy + 56) + 'L' + (px + 9) + ' ' + (cy + 70) + 'Z' }));
@@ -103,14 +104,6 @@
         q.appendChild(W.svg('rect', { width: qw, height: qh, rx: 8, class: 'st-box', 'stroke-dasharray': '5 4' }));
         q.appendChild(W.svg('text', { x: qw / 2, y: 41, class: 'st-num', style: 'font-size:30px', text: W.t('hero_q') }));
         s.appendChild(q);
-      } else if (bad) {
-        s.appendChild(W.svg('rect', { x: x(a.idx) + 1, y: cy - 1, width: CW - 2, height: 54, rx: 7, fill: 'var(--refuse-soft)', stroke: 'var(--refuse)', 'stroke-width': 3 }));
-        var word = W.t('refused').toUpperCase(), sw = Math.max(96, word.length * 9 + 24), sh = 58, sx = Math.min(Wd - sw - 30, px + 18), sy = cy - 10;
-        var g = W.svg('g', { class: 'svg-stamp' + (W.reduced ? '' : ' anim'), transform: 'translate(' + sx + ' ' + sy + ') rotate(-6 ' + (sw / 2) + ' ' + (sh / 2) + ')' });
-        g.appendChild(W.svg('rect', { width: sw, height: sh, rx: 8, class: 'st-box' }));
-        g.appendChild(W.svg('text', { x: sw / 2, y: 20, class: 'st-word', text: word }));
-        g.appendChild(W.svg('text', { x: sw / 2, y: 47, class: 'st-num', style: 'font-size:26px', text: String(a.cause) }));
-        s.appendChild(g);
       }
       return s;
     }
@@ -132,8 +125,15 @@
         caption.appendChild(W.el('span', { class: 'sheet-say' }, [W.t('hero_ask') + ' ', go]));
         return;
       }
-      caption.appendChild(W.el('span', { class: 'tag ' + (a.ok ? 'done' : 'caught solid'), text: a.ok ? W.t('allowed') : W.t('refused_cause', { cause: a.cause }) }));
-      caption.appendChild(W.el('span', { class: 'sheet-say' }, [a.say + ' ', W.prov(a.prov), ' ', W.el('a', { href: W.replayHref(a.from), text: W.t('see_run', { p: a.from }) })]));
+      if (a.ok) {
+        caption.appendChild(W.el('span', { class: 'tag done', text: W.t('allowed') }));
+        caption.appendChild(W.el('span', { class: 'sheet-say' }, [a.say + ' ', W.prov(a.prov), ' ', W.el('a', { href: W.replayHref(a.from), text: W.t('see_run', { p: a.from }) })]));
+        return;
+      }
+      /* a question, opened: the rule that decides it, and the chapter that asks for the prediction and shows the run */
+      var n2 = a.from.slice(0, 2), page = (W.EDU.prog_page || {})[n2] || '';
+      caption.appendChild(W.el('span', { class: 'tag plain hero-rule', text: W.t(a.rule) }));
+      caption.appendChild(W.el('span', { class: 'sheet-say' }, [a.say + ' ', W.el('a', { href: page + '#p' + n2, text: W.t('hero_goto', { p: n2 }) })]));
     }
     show(acts[0]);
   });

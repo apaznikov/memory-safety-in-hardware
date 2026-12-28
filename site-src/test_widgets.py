@@ -24,6 +24,9 @@ PAGES = ['index.html', 'intro.html', 'spatial.html', 'non-linear.html', 'tempora
 # the pages the strand chapters replaced (16 December 2026): each is a stub that sends its old #anchors on (EDU.moved)
 OLD_PAGES = ['bugs.html', 'under-the-hood.html', 'hardware.html', 'limits.html', 'asan.html', 'exercises.html', 'machine.html']
 fails = []
+# the grid's open questions (charts.js OPEN, review round 7): Capstone 10 and 08, which no rule taught before their row
+# decides; they are labelled and scored nowhere. Read from the built script, so this list cannot drift from it.
+OPEN = set(re.findall(r"'([0-9]{2}-[a-z-]+:[0-9])': 1", re.search(r'var OPEN = \{([^}]*)\}', (Path(__file__).resolve().parent / 'js' / 'charts.js').read_text(encoding='utf-8'))[1]))
 
 
 def check(cond, what):
@@ -84,7 +87,7 @@ def main():
             # quizzes: answering reveals the explanation
             qs = pg.locator('.quiz[data-quiz]')
             NEW = {'intro.html': ['q-intro-kind'], 'spatial.html': ['q-uth-check', 'q-uth-shrink', 'q-ex3-bounds', 'q-ex3-kept'],
-                   'integrity.html': ['q-hw-cause']}
+                   'integrity.html': ['q-int-cause']}
             ids = [qs.nth(i).get_attribute('data-quiz') for i in range(qs.count())]
             for qid in NEW.get(name, []):
                 check(qid in ids, f'{name}: quiz {qid} is on the page')
@@ -190,11 +193,16 @@ def main():
                 check(xh == 0 and pg.get_attribute('[data-widget=matrix]', 'data-open').count(',') == len(E['matrix']) - 1,
                       f'Chapter 5: with every row checked, every row and covered part is open ({xh} still closed)')
                 base = pg.locator('[data-widget=matrix] .score').inner_text()
-                check('14' in base and '20' in base, f'matrix: the constant guess "stopped" is printed beside the score, 14 of 20 ({base[-90:]!r})')
-                # scored: the ASan and Capstone cells (x86-64 is recall), less those marked †
-                want = sum(1 for k in truth if k.endswith((':1', ':2'))) - pg.locator('[data-widget=matrix] table.matrix tr td:nth-child(3) sup.dep, [data-widget=matrix] table.matrix tr td:nth-child(4) sup.dep').count()
+                # scored: the ASan and Capstone cells (x86-64 is recall), less those marked † and the open questions
+                scored = [k for k in truth if k.endswith((':1', ':2')) and k not in OPEN]
+                k_st, n_sc = sum(1 for k in scored if truth[k] == 'caught'), len(scored)
+                check(len(OPEN) == 2 and OPEN <= set(truth) and str(k_st) in base and str(n_sc) in base,
+                      f'matrix: the constant guess "stopped" is printed beside the score, {k_st} of {n_sc}, open questions left out ({sorted(OPEN)}, {base[-90:]!r})')
+                opened = pg.locator('[data-widget=matrix] table.matrix .guess.open-q').count()
+                check(opened == len(OPEN), f'matrix: each open question shows the reader\'s choice labelled as open and not scored ({opened})')
+                want = len(scored) - pg.locator('[data-widget=matrix] table.matrix tr td:nth-child(3) sup.dep, [data-widget=matrix] table.matrix tr td:nth-child(4) sup.dep').count()
                 score = pg.locator('[data-widget=matrix] .score b').inner_text().replace('\u00a0', ' ')   # RU binds the numbers
-                check(want == 20 and score in ('20 of 20', '20 из 20'), f'matrix: the recorded outcomes as predictions score 20 of 20 (ASan and Capstone, 09 included; x86-64 is recall) (got "{score}", {want} scored)')
+                check(want == 18 and score in (f'{want} of {want}', f'{want} из {want}'), f'matrix: the recorded outcomes as predictions score {want} of {want} (ASan and Capstone, 09 included, less the 2 open questions; x86-64 is recall) (got "{score}", {want} scored)')
                 recall = pg.locator('[data-widget=matrix] table.matrix tr td:nth-child(2) .guess').count()
                 check(recall == len([k for k in truth if k.endswith(':0')]), f'matrix: each x86-64 prediction is shown as recall, not scored ({recall})')
                 pg.evaluate('() => { localStorage.removeItem("msih-predictions"); localStorage.setItem("msih-checked", "{}"); }')
@@ -226,6 +234,8 @@ def main():
                                && !!(w.compareDocumentPosition(cap) & 4); }''', prog)
                     check(ok, f'{name}: {prog}: its row has 3 cells, after its scene, before its Capstone section')
             if name == 'non-linear.html':
+                oq = pg.eval_on_selector_all('[data-widget=predict] .open-q', 'es => es.map(e => e.closest("[data-widget=predict]").getAttribute("data-arg") + ":" + (e.closest("td").cellIndex - 1))')
+                check(sorted(oq) == sorted(OPEN), f'non-linear.html: the rows of 10 and 08 label their Capstone cell an open question ({oq})')
                 check(pg.locator('button.hid-cmt[data-kind=quiz]').count() == 0, 'answering a quiz shows the comments hidden for it')
                 hid = pg.locator('button.hid-cmt')
                 n_hid = hid.count()
@@ -240,16 +250,50 @@ def main():
                 pg.locator(f'[data-widget=predict][data-arg="{g}"] button.pred-check').click()
                 check(pg.locator(f'button.hid-cmt[data-kind=grid][data-prog="{g}"]').count() == 0, f'non-linear.html: checking {g} in its row shows its hidden comments')
                 pg.evaluate("() => { localStorage.removeItem('msih-predictions'); localStorage.setItem('msih-checked', '{}'); }")
+                # an open question is scored nowhere in its row: 10 checked with ASan as recorded and Capstone the opposite
+                # of the record shows a mark on ASan only, and the row's status counts 1 of 1 (positive control: the ASan
+                # cell is marked, so the marks do fire)
+                pg.reload()
+                pg.wait_for_timeout(300)
+                P10 = '10-overflow-between-locals'
+                r10 = next(r for r in E['matrix'] if r['prog'] == P10)
+                rec = {j: r10['cells'][j]['kind'] for j in (1, 2)}
+                choose(pg, P10, 0, 'missed')
+                choose(pg, P10, 1, rec[1])
+                choose(pg, P10, 2, 'missed' if rec[2] == 'caught' else 'caught')
+                row = pg.locator(f'[data-widget=predict][data-arg="{P10}"]')
+                row.locator('button.pred-check').click()
+                pg.wait_for_timeout(150)
+                cap_g = row.locator(f'[role=radiogroup][data-key="{P10}:2"]')
+                marks = row.locator('.pmark').count()
+                cap_marked = cap_g.evaluate("g => g.classList.contains('pmatch') || g.classList.contains('pmiss') || !!g.parentNode.querySelector('.pmark')")
+                st = row.locator('[role=status]').inner_text().replace('\u00a0', ' ')
+                want = I['pred_done_row_k'].split('{a}')[0].replace('{k}', '1').replace('{n}', '1').replace('\u00a0', ' ')
+                check(marks == 1 and not cap_marked and want.strip() in st,
+                      f'non-linear.html: 10\'s open Capstone cell, chosen against the record, is not marked or counted ({marks} marks, Capstone marked {cap_marked}, status {st[:80]!r})')
+                pg.evaluate("() => { localStorage.removeItem('msih-predictions'); localStorage.setItem('msih-checked', '{}'); }")
             if name == 'index.html':
+                # three accesses are questions the chapters ask (01, 05, 09): each asks first, and its answer is the rule
+                # that decides it with a link to the program's chapter, never a recorded refusal or cause (round 7)
                 btns = pg.locator('.access-btn')
+                causes = {str(E['qemu']['programs'][p]['faults'][0]['cause']) for p in ('01-heap-overflow', '05-use-after-free', '09-forged-pointer')}
+                asked = 0
                 for k in range(btns.count()):
                     btns.nth(k).click()
                     show = pg.locator('.sheet-caption .btn')
                     if show.count():
+                        asked += 1
                         check(pg.locator('.sheet .svg-stamp .st-num').text_content() == '?', f'hero access {k} asks before it shows')
                         show.click()
-                last = E['qemu']['programs']['09-forged-pointer']['faults'][0]['cause']
-                check(pg.locator('.sheet .svg-stamp .st-num').count() == 1 and pg.locator('.sheet .svg-stamp .st-num').text_content() == str(last), f'hero ends on a refusal stamp, cause {last}')
+                        cap = pg.locator('.sheet-caption')
+                        href = cap.locator('a').first.get_attribute('href') or ''
+                        check(cap.locator('.hero-rule').count() == 1 and re.search(r'\.html#p(01|05|09)$', href) is not None,
+                              f'hero access {k}: shown as its rule, with a link to its program\'s chapter ({href})')
+                        stamps = pg.locator('.sheet .svg-stamp').count()
+                        said = pg.locator('.sheet').inner_text()
+                        check(stamps == 0 and not any(re.search(r'\b' + c + r'\b', said) for c in causes) and 'refused' not in said.lower(),
+                              f'hero access {k}: no refusal stamp and no recorded cause once shown')
+                check(asked == 3, f'hero: 3 accesses are questions (got {asked})')
             if name == 'temporal.html':
                 tl = pg.locator('[data-widget=timeline]')
                 first = I['step_n'].replace('{n}', '1').replace('{of}', '5').upper()
@@ -595,7 +639,7 @@ def test_gates(b):
     pg.goto(f'{BASE}/compared.html')
     pg.wait_for_timeout(300)
     score = pg.locator('[data-widget=matrix] .score b').inner_text()
-    check(score.split()[-1] == '6', f'predictions: Chapter 5 scores 6 cells: ASan and Capstone of the two rows checked here, and of 08 checked above; x86-64 is recall, and 01, chosen but not checked, is not scored (got "{score}")')
+    check(score.split()[-1] == '5', f'predictions: Chapter 5 scores 5 cells: ASan and Capstone of the two rows checked here, and 08\'s ASan checked above (its Capstone cell is an open question); x86-64 is recall, and 01, chosen but not checked, is not scored (got "{score}")')
     check(not errs, f'gates: no page errors {errs[:2]}')
     ctx.close()
 
@@ -709,8 +753,8 @@ def test_predict_check(b):
     pg.goto(f'{BASE}/compared.html')
     pg.wait_for_timeout(300)
     score = pg.locator('[data-widget=matrix] .score b').inner_text()
-    # 08: x86-64 † (recall, not scored), ASan and Capstone scored; 04: x86-64 only, recall
-    check(score.split()[-1] == '2', f'predict: Chapter 5 scores the checked ASan and Capstone cells only (08 ASan and Capstone; 04\'s x86-64 is recall) (got "{score}")')
+    # 08: x86-64 † (recall, not scored), ASan scored, Capstone an open question (not scored); 04: x86-64 only, recall
+    check(score.split()[-1] == '1', f'predict: Chapter 5 scores the checked ASan and Capstone cells only (08 ASan; its Capstone cell is an open question; 04\'s x86-64 is recall) (got "{score}")')
     # Chapter 5's grid: rows checked in a chapter are locked there too; Check my predictions checks the rest
     P1 = '01-heap-overflow'
     grid = '[data-widget=predict]'
@@ -719,7 +763,7 @@ def test_predict_check(b):
     pg.locator(f'{grid} button.pred-check').click()
     pg.wait_for_timeout(200)
     score = pg.locator('[data-widget=matrix] .score b').inner_text()
-    check(score.split()[-1] == '4', f'predict: Chapter 5\'s Check scores 01 too and the table updates (got "{score}")')
+    check(score.split()[-1] == '3', f'predict: Chapter 5\'s Check scores 01 too and the table updates (got "{score}")')
     locked = pg.locator(f'{grid} [role=radiogroup][data-key="{P}:2"] [role=radio]').first.get_attribute('aria-disabled')
     check(locked == 'true', 'predict: a row checked in its chapter is locked in Chapter 5\'s grid')
     # Clear (Chapter 5) forgets predictions, checks and Show anyway, so a laptop can be covered again
