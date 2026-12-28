@@ -70,7 +70,7 @@ ran on both machines ended as in QEMU (<a href="v1/hardware.html">version 1</a>)
 bounds as <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.0--></code> up to, but not including,
 <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.1--></code>. The range is 16 bytes, and the refused
 store's address was its end. Capstone's allocator sets these bounds itself: 01's bounds are exactly the 16 bytes it
-asked for, and none of the allocator's spare bytes are inside them.</p>
+asked for.</p>
 <!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 31-36 65-72 hl=70-->
 <p>Read it from the top. <code>jalr</code> calls <code>malloc</code>, and <code>movc s1, a0</code> copies the
 capability it returned, complete with its bounds, into <code>s1</code>. Before the loop, <code>cincoffset a0, s1,

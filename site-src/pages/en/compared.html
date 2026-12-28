@@ -107,7 +107,7 @@ three costs. Every data pointer is 16 bytes instead of 8, and the compiled code 
 time. The compiler adds <code>shrink</code> instructions for stack objects and global addresses. And <code>free</code> has to revoke. Every access through a heap capability also consults its object's
 lifetime metadata (<a href="temporal.html#lifetimes">Chapter 3</a>), a lookup whose cost was not measured <span class="prov reason">reasoned</span>.
 In the public ISA reference (<a href="https://github.com/project-starch/capstone-spec">Capstone-RISC-V specification</a>) the counterpart of that
-lookup is the capability's <code>valid</code> field, which says whether the capability may still be used; the reference notes an implementation may keep apart from the
+lookup is the capability's <code>valid</code> field, which says whether the capability may still be used; the reference notes an implementation may keep it apart from the
 capability. One more cost follows from that reference <span class="prov reason">reasoned</span>. Memory has to record which locations hold a capability
 and which hold plain data. ASan's cost, which we did
 measure on our x86-64 host, is <a href="#cost">above</a>.</p>

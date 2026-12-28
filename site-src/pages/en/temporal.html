@@ -102,7 +102,7 @@ A: glibc's allocator (2.39 here) has a cheap check for this pattern and aborts w
 <!--@file runs/2026-12-15/x86-variants/out/double-free.3.txt--></details></div>
 <!--@widget scene 06-double-free q06-x86-->
 <p class="box note"><span class="label">Before you predict</span> On Capstone the allocator is musl's
-<code>malloc</code> and <code>free</code>, from the C library these programs are linked with. In these programs' image,
+<code>malloc</code> and <code>free</code>, from the C library these programs are linked with. In each of these programs' images,
 the first access its <code>free</code> makes through the pointer it is given is a one-byte load
 (<a href="#double-free">Inside free</a>, after your prediction, shows the instruction).</p>
 
@@ -146,7 +146,7 @@ and the global still points at it. The <code>strcpy</code> into <code>local</cod
 <p class="box note"><span class="label">Before you predict</span> The ASan used here runs with
 <code>detect_stack_use_after_return</code> on by default (<a href="intro.html#how">Chapter 0</a>): it keeps each
 function's local buffers in a separate area and marks them inaccessible when the function returns. On Capstone, recall
-that the lifetime link belongs to heap objects: <code>malloc</code> gives one, and <code>free</code> ends it
+that objects on the heap have a lifetime link: <code>malloc</code> gives one, and <code>free</code> ends it
 (<a href="#lifetimes">Lifetimes</a>, above).</p>
 
 <!--@widget predict 07-use-after-return-->
