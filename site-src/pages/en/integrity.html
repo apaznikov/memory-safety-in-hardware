@@ -13,9 +13,12 @@ program tests this rule.</p>
 from. This is legal C, and code that keeps pointers in integers is common. An attacker who can write a number into
 memory does the same, making up an address and using it. The question for this program is whether the machine lets
 a number act as a pointer.</p>
-<!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged hide-for-grid=integer~is~not~a~capability-->
+<!--@src 09-forged-pointer mark=char~*forged~=|*(volatile~char~*)forged-->
 <details><summary>The recorded x86-64 run</summary><!--@log x86 09-forged-pointer--></details>
 <!--@widget scene 09-forged-pointer-->
+<p class="box note"><span class="label">Before you predict</span> In this toolchain <code>uintptr_t</code> is a plain
+64-bit integer, not a capability (<a href="intro.html#what-ran">What ran</a>, Chapter 0). What the C standard says
+about this round trip comes after your prediction.</p>
 <!--@widget predict 09-forged-pointer-->
 <p>The other nine programs rest on the rule program 09 tests, that on Capstone a pointer has to come from a pointer. The source's comment, "an integer is not a capability", describes this toolchain, where <code>uintptr_t</code> is a plain integer. Chapter 5 shows a C dialect where it is not.</p>
 
@@ -51,12 +54,12 @@ rule that stops forged pointers has a price. A value that has become a number ca
 keeps pointers in integers, such as hash tables keyed by address, pointers with flags packed into their low bits and
 some allocators, must be changed to keep the pointer as a pointer. The fixed version of 09 does that.</p>
 
-<!--@quiz q-hw-cause
-Q: <code>char *p = malloc(16); uintptr_t n = (uintptr_t)p; free(p); char *q = (char *)n; q[0] = 'X';</code> This program contains a use after free. In the capability machine (Lab 1), which check refuses the store?
+<!--@quiz q-int-cause
+Q: <code>char *p = malloc(16); uintptr_t n = (uintptr_t)p; free(p); char *q = (char *)n; q[0] = 'X';</code> This program contains a use after free, and it was not run on Capstone. Reasoning from the rule program 09 shows (the capability machine of Lab 1, a model, gives the same answer), which check would refuse the store on Capstone?
 - The lifetime check, cause 25: the block was freed.
 * The tag check, cause 24: q was rebuilt from an integer, so it is not a capability and has no bounds and no lifetime to check.
 - The bounds check, cause 28: an integer has no bounds, so every address lies outside them.
-A: The cause names the check that refused the access, not the kind of bug. q has no tag, and a value with no tag is not a capability at all, so the only check that applies is the one that refused 09. ASan does not ask where a pointer came from, and reports a heap-use-after-free while the block is in quarantine. The answer comes from the capability machine's <span class="prov model">model</span>, which you can run in <a href="labs.html#lab1">Lab 1</a>.
+A: The cause names the check that refused the access, not the kind of bug. q has no tag, and a value with no tag is not a capability at all, so the only check that applies is the one that refused 09. ASan does not ask where a pointer came from, and reports a heap-use-after-free while the block is in quarantine. The answer comes from the capability machine's <span class="prov model">model</span>, which you can run in <a href="labs.html#lab1">Lab 1</a>, and from 09's rule <span class="prov reason">reasoned</span>.
 <!--@end-->
 
 <h3 id="code-pointers">Code pointers in these programs are plain integers</h3>
