@@ -53,7 +53,7 @@ again, is not in the records (see the box below).</p>
 <p>Invalidating every copy at once, with no search, is Capstone's design. The implementation that ran these programs
 does it with this lifetime link, which <code>free</code> ends. Bounds are common to all capability hardware. The records
 show only the effect, the refusal. CheriBSD and CHERIoT handle lifetimes differently (<a href="compared.html#cheri">Chapter 5</a>).</p>
-<details><summary>Optional: how the public ISA reference ends lifetimes</summary>
+<details><summary>Optional: how the public ISA (instruction set architecture) reference ends lifetimes</summary>
 <p>The public ISA reference does it with <em>revocation capabilities</em>. A revocation capability grants no access of
 its own; it is made from another capability, and its REVOKE instruction later invalidates the capabilities derived from
 that one. <a href="compared.html#capstone-adds">Chapter 5</a> quotes the reference. These programs do not use it.</p>
@@ -85,7 +85,7 @@ store was refused by the lifetime check (cause 25), not by the bounds check.</p>
 <p>Two parts of the program each believe they own an object, and both free it.</p>
 <!--@src 06-double-free mark=free(owner2);-->
 <p>On x86-64 the allocator is glibc's. Its <code>free</code> keeps recently freed small blocks in a per-thread cache,
-the tcache, and when it is given a block, it checks whether that block is already in the cache.</p>
+the tcache, to hand them out again quickly.</p>
 <!--@quiz q06-x86
 Q: On x86-64, built as described in Chapter 0, what happens at the second free?
 - Nothing you can see: the program finishes.
@@ -101,9 +101,9 @@ A: glibc's allocator (2.39 here) has a cheap check for this pattern and aborts w
 <!--@file runs/2026-12-15/x86-variants/out/double-free.2.txt-->
 <!--@file runs/2026-12-15/x86-variants/out/double-free.3.txt--></details></div>
 <!--@widget scene 06-double-free q06-x86-->
-<p class="box note"><span class="label">Before you predict</span> On Capstone the allocator is the C library's own.
-The first access its <code>free</code> makes through the pointer it is given is a one-byte load, before it changes
-anything
+<p class="box note"><span class="label">Before you predict</span> On Capstone the allocator is musl's
+<code>malloc</code> and <code>free</code>, from the C library these programs are linked with. In these programs' image,
+the first access its <code>free</code> makes through the pointer it is given is a one-byte load
 (<a href="#double-free">Inside free</a>, after your prediction, shows the instruction).</p>
 
 <!--@widget predict 06-double-free-->
@@ -145,7 +145,9 @@ and the global still points at it. The <code>strcpy</code> into <code>local</cod
 <!--@widget scene 07-use-after-return-->
 <p class="box note"><span class="label">Before you predict</span> The ASan used here runs with
 <code>detect_stack_use_after_return</code> on by default (<a href="intro.html#how">Chapter 0</a>): it keeps each
-function's local buffers in a separate area and marks them inaccessible when the function returns.</p>
+function's local buffers in a separate area and marks them inaccessible when the function returns. On Capstone, recall
+that the lifetime link belongs to heap objects: <code>malloc</code> gives one, and <code>free</code> ends it
+(<a href="#lifetimes">Lifetimes</a>, above).</p>
 
 <!--@widget predict 07-use-after-return-->
 
@@ -210,10 +212,6 @@ ones.</p>
 since freeing <code>NULL</code> is allowed, or give the object a single owner. For 08, bound the copy as the provided
 fix does, reject names that do not fit, or keep the flag where a name cannot reach. Only the last one also protects
 against the next bug of the same kind.</p></details></div>
-<p>For a quick check against Capstone's rules, write a few lines that make a fix's key access and step them through
-the capability machine of <a href="labs.html#lab1">Lab 1</a>, a model in your browser; the emulator of
-<a href="labs.html#emulator">Lab 2</a> runs the provided fixed versions' recorded images. To run your own fixes on
-Capstone in QEMU, <a href="labs.html#own">Run your own program</a> in Lab 3 needs the toolchain built first.</p>
 <!--@xgate 08,10--><p>Without QEMU, check the fixes on x86-64:</p>
 <ol>
 <li>Build each fix with <code>clang -fsanitize=address</code> and run it. ASan catches most of what a fix misses, but
@@ -225,4 +223,9 @@ Ubuntu's gcc with its default <code>_FORTIFY_SOURCE</code> aborted the original 
 call in your fix too, but not stores in general.</li>
 <li>For 10, read your fix too. Every store into <code>b</code> must go through <code>b</code>, and every index into
 <code>a</code> must stay below 16.</li>
-</ol><!--@xgate-end-->
+</ol>
+<p>After Chapter 5, for a quick check against Capstone's rules, write a few lines that make a fix's key access and step
+them through the capability machine of <a href="labs.html#lab1">Lab 1</a>, a model in your browser (the lab comes after
+Chapter 5 because it shows the outcome of every program); the emulator of <a href="labs.html#emulator">Lab 2</a> runs
+the provided fixed versions' recorded images. To run your own fixes on Capstone in QEMU,
+<a href="labs.html#own">Run your own program</a> in Lab 3 needs the toolchain built first.</p><!--@xgate-end-->

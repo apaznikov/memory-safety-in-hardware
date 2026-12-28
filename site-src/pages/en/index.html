@@ -10,8 +10,9 @@ chapters show which. Below are one pointer and four accesses through it, each ti
 <p class="actions"><a class="btn primary" href="intro.html">Start with why it matters →</a>
 <a class="btn" href="spatial.html">Go straight to the bugs</a>
 <a class="btn" href="glossary.html">Glossary</a></p>
-<p>Going straight to the bugs? Read two sections of Chapter 0 first, <a href="intro.html#how">How ASan works</a> and
-<a href="intro.html#capability">A pointer is a capability</a>: every prediction builds on them.</p>
+<p>Going straight to the bugs? Read three sections of Chapter 0 first, <a href="intro.html#how">How ASan works</a>,
+<a href="intro.html#capability">A pointer is a capability</a> and <a href="intro.html#what-ran">What ran</a>: every
+prediction builds on them.</p>
 </section>
 
 <h2 id="question">The question this tutorial answers</h2>
@@ -22,11 +23,13 @@ that object's lifetime. (It is not a Linux capability such as <code>CAP_NET_ADMI
 machines:</p>
 <ul>
 <li><b>QEMU</b>, an emulator: a program that imitates the Capstone processor on an ordinary computer;</li>
-<li>an <b>FPGA board</b>: a chip whose circuits can be configured into a processor, here into a Capstone processor
-that boots Linux;</li>
+<li>an <b>FPGA board</b>: a board carrying an FPGA, a chip whose circuits can be configured into a processor, here
+into a Capstone processor that boots Linux;</li>
 <li>an ordinary <b>x86-64</b> machine, once built normally and once with AddressSanitizer (ASan), a compiler option
 that adds checks in software before memory accesses.</li>
 </ul>
+<p>The prediction grids ask about three columns, x86-64, x86-64 with ASan and Capstone, because QEMU and the board run
+the same Capstone images. Chapter 5's table of records shows four, with QEMU and the board apart.</p>
 <p>For each program the tutorial asks whether any check stops it, which check and on which machine, and why the
 others miss it. The answer differs from program to program, and not every bug is stopped. You predict the answer for
 each program in its own chapter, after its run on x86-64 and before its run on Capstone. Chapter 5 scores your
@@ -80,18 +83,19 @@ show something, the page says so.</p>
 <h2 id="chapter-list">The chapters</h2>
 <div class="cards">
 <a class="card" href="intro.html" data-page="intro.html"><span class="n">00</span><b>Motivation: memory safety and hardware capabilities</b><span>What a memory-safety error is, why it matters, the defences in use today; then what a capability is, how to read the assembly, what ran, and the ten programs by kind of error.</span><span class="mins"><!--@minutes intro.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
-<a class="card" href="spatial.html" data-page="spatial.html"><span class="n">01</span><span class="strand s-spatial">spatial</span><b>Spatial safety I: buffer overflows</b><span>Programs 01, 02 and 03: a heap buffer, a stack buffer and an off-by-one, each on x86-64, your prediction, its Capstone record, how to read a fault line, and how malloc and the compiler set the bounds.</span><span class="needs">Needs two sections of
-the Motivation chapter: <i>How ASan works</i> and <i>A pointer is a capability</i>.</span><span class="mins"><!--@minutes spatial.html--> min + exercise <!--@exminutes spatial.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
+<a class="card" href="spatial.html" data-page="spatial.html"><span class="n">01</span><span class="strand s-spatial">spatial</span><b>Spatial safety I: buffer overflows</b><span>Programs 01, 02 and 03: a heap buffer, a stack buffer and an off-by-one, each on x86-64, your prediction, its Capstone record, how to read a fault line, and how malloc and the compiler set the bounds.</span><span class="needs">Needs three sections of
+the Motivation chapter: <i>How ASan works</i>, <i>A pointer is a capability</i> and <i>What ran</i>.</span><span class="mins"><!--@minutes spatial.html--> min + exercise <!--@exminutes spatial.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="non-linear.html" data-page="non-linear.html"><span class="n">02</span><span class="strand s-spatial">spatial</span><b>Spatial safety II: non-adjacent and intra-object overflows</b><span>Programs 04, 10 and 08: an index that jumps into another heap object, a write into the next local array, and an overflow inside one struct.</span><span class="mins"><!--@minutes non-linear.html--> min + exercise <!--@exminutes non-linear.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="temporal.html" data-page="temporal.html"><span class="n">03</span><span class="strand s-temporal">temporal</span><b>Temporal safety: use after free, double free, use after return</b><span>Programs 05, 06 and 07: use after free and what <code>free</code> does to every copy of a pointer, double free and use after return.</span><span class="mins"><!--@minutes temporal.html--> min + exercise <!--@exminutes temporal.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="integrity.html" data-page="integrity.html"><span class="n">04</span><span class="strand s-integrity">pointer integrity</span><b>Pointer integrity: pointers made from integers</b><span>Program 09, a pointer rebuilt from an integer, what the tag does and does not tell apart, and the code pointers in these programs. A short chapter.</span><span class="mins"><!--@minutes integrity.html--> min + exercise <!--@exminutes integrity.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="compared.html" data-page="compared.html"><span class="n">05</span><b>Comparison with ASan and CHERI</b><span>AddressSanitizer on the same programs, your predictions scored, what stopping a program gives you, the cost, and CHERI.</span><span class="needs">Needs
-two sections of the Motivation chapter, <i>How ASan works</i> and <i>A pointer is a capability</i>; the other chapters
-help.</span><span class="mins"><!--@minutes compared.html--> min + exercise <!--@exminutes compared.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
+three sections of the Motivation chapter, <i>How ASan works</i>, <i>A pointer is a capability</i> and <i>What
+ran</i>; the other chapters help.</span><span class="mins"><!--@minutes compared.html--> min + exercise <!--@exminutes compared.html--> min</span><span class="check" aria-hidden="true">✓</span></a>
 <a class="card" href="labs.html" data-page="labs.html"><span class="n">·</span><b>Labs</b><span>A model of three machines, the recorded images in an in-browser emulator, and the real processor.</span><span class="mins">3 labs: 20 min (easy), 30 min (medium), several hours (advanced)</span><span class="check" aria-hidden="true">✓</span></a>
 </div>
-<p>If you have less than an hour, read Chapter 0's <a href="intro.html#how">How ASan works</a> and
-<a href="intro.html#capability">A pointer is a capability</a>, then Chapter 5. It compares all ten programs on every
+<p>If you have less than an hour, read Chapter 0's <a href="intro.html#how">How ASan works</a>,
+<a href="intro.html#capability">A pointer is a capability</a> and <a href="intro.html#what-ran">What ran</a>, then
+Chapter 5. It compares all ten programs on every
 machine, its results open with one click, and its <a href="compared.html#side-by-side">Side by side</a> table links
 back to each run.</p>
 <p><a href="instructors.html">For instructors</a> has learning objectives, four lesson plans, an answer key and a

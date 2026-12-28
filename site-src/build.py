@@ -1603,6 +1603,8 @@ ALIASES = {'intro.html': {'needs': 'index.html#before',   # the old Chapter 0's 
                           'rp-t': 'compared.html#rp-t', 'arr2': 'compared.html#arr2'},
            # the exercises, renumbered in reading order on 16 December 2026 (old 3 -> 1, 1 -> 2, 2 -> 3)
            'spatial.html': {'ex3': 'spatial.html#ex1'}, 'non-linear.html': {'ex1': 'non-linear.html#ex2'},
+           # round 7: the question renamed when its text changed; the published instructors' page linked the old id
+           'integrity.html': {'quiz-q-hw-cause': 'integrity.html#quiz-q-int-cause'},
            'temporal.html': {'ex1-more': 'temporal.html#ex2-more', 'ex2': 'temporal.html#ex3'}}
 
 

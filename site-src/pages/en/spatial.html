@@ -69,9 +69,8 @@ ran on both machines ended as in QEMU (<a href="v1/hardware.html">version 1</a>)
 <p>Program 01's capability came out of <code>malloc(16)</code>. QEMU's diagnostic line in the recorded run gives its
 bounds as <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.0--></code> up to, but not including,
 <code>0x<!--@val qemu.programs.01-heap-overflow.diag.0.bounds.1--></code>. The range is 16 bytes, and the refused
-store's address was its end. Capstone's allocator sets these bounds itself, and it adds none of the spare bytes glibc
-adds: every heap object whose bounds the recorded runs show, here and in the chapters ahead, has bounds of exactly the
-size its program asked for.</p>
+store's address was its end. Capstone's allocator sets these bounds itself: 01's bounds are exactly the 16 bytes it
+asked for, and none of the allocator's spare bytes are inside them.</p>
 <!--@excerpt runs/2026-12-15/compiler-view/01-heap-overflow.s 31-36 65-72 hl=70-->
 <p>Read it from the top. <code>jalr</code> calls <code>malloc</code>, and <code>movc s1, a0</code> copies the
 capability it returned, complete with its bounds, into <code>s1</code>. Before the loop, <code>cincoffset a0, s1,
@@ -188,6 +187,10 @@ ever notices depends on what lies there.</p>
 (<a href="https://github.com/apaznikov/memory-safety-in-hardware/blob/main/runs/2026-12-15/x86-variants/src/03-word24.c">source</a>):</p>
 <!--@file runs/2026-12-15/x86-variants/out/03-word24.clang.txt--></details>
 <!--@widget scene 03-off-by-one-->
+<p class="box note"><span class="label">An open question</span> The Capstone cell of this row is one no rule taught so
+far decides. Program 01 asked for 16 bytes and got bounds of exactly 16, but 16 is a size an allocator might round a
+request up to anyway. Whether this allocator rounds a 10-byte request's bounds up is its own decision. Choose what you
+expect. The cell is marked as an open question and is not scored.</p>
 
 <!--@widget predict 03-off-by-one--><h3 id="exact">03 · On Capstone</h3>
 <p class="was-title"><b>How exact are the bounds?</b></p>

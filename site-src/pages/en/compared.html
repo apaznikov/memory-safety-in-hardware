@@ -31,7 +31,7 @@ inside one object, so a pointer check sees it only if the pointer's bounds are t
 <h2 id="matrix">The ten programs, four machines</h2>
 <p>These are the recorded results. Each program's row opens once you have checked its prediction in the grid above or
 in its chapter, and your predictions are scored below each cell. Only the ASan and Capstone cells are scored, less the
-two Capstone cells marked as open questions in their chapter. Each chapter shows the x86-64 run before you predict, so
+three Capstone cells marked as open questions in their chapter. Each chapter shows the x86-64 run before you predict, so
 that column is recall.</p>
 <!--@widget matrix cover-->
 <!--@xgate 01,02,03,04,05,06,07,08,09,10--><p>These counts are not detection rates: the programs were chosen to show where each check ends.</p>
@@ -107,17 +107,21 @@ three costs. Every data pointer is 16 bytes instead of 8, and the compiled code 
 time. The compiler adds <code>shrink</code> instructions for stack objects and global addresses. And <code>free</code> has to revoke. Every access through a heap capability also consults its object's
 lifetime metadata (<a href="temporal.html#lifetimes">Chapter 3</a>), a lookup whose cost was not measured <span class="prov reason">reasoned</span>.
 In the public ISA reference (<a href="https://github.com/project-starch/capstone-spec">Capstone-RISC-V specification</a>) the counterpart of that
-lookup is the capability's <code>valid</code> field, which the reference notes an implementation may keep apart from the
+lookup is the capability's <code>valid</code> field, which says whether the capability may still be used; the reference notes an implementation may keep apart from the
 capability. One more cost follows from that reference <span class="prov reason">reasoned</span>. Memory has to record which locations hold a capability
 and which hold plain data. ASan's cost, which we did
 measure on our x86-64 host, is <a href="#cost">above</a>.</p>
+<details><summary>Optional: a published estimate, for a different design</summary>
 <p>A published estimate is for a different, simulated design, and it covers only part of the cost. The Capstone
-paper (USENIX Security 2023, <a href="intro.html#defences">cited in Chapter 0</a>) models in the gem5 simulator only the operations on its
-design's revocation tree. It runs ordinary RISC-V builds of SPEC CPU 2017 intspeed, with reference inputs, maps their
+paper (USENIX Security 2023, <a href="intro.html#other-defences">cited in Chapter 0, Other defences</a>) models in
+gem5, a processor simulator, only the operations on its design's revocation tree, the structure that records which
+capabilities were derived from which so that they can be revoked together. It runs ordinary RISC-V builds of SPEC CPU
+2017 intspeed, a standard suite of integer benchmark programs, on the suite's full-size reference inputs. It maps their
 <code>malloc</code>, <code>free</code> and the creating and overwriting of addresses to the corresponding Capstone
-events, and measures after fast-forwarding ten billion instructions. Bounds checks, tagged memory and 16-byte pointers
+events, and it measures only after fast-forwarding ten billion instructions, that is, after running them unmeasured. Bounds checks, tagged memory and 16-byte pointers
 are not in the estimate. It reports an overhead that varies from 0 to 50 %. That design is not the processor that ran
 these programs, and nothing in this tutorial measured either one.</p>
+</details>
 
 <h2 id="trust">What you are trusting</h2>
 <p>Software sets the bounds and lifetimes; the hardware enforces whatever it is given, provided the hardware itself is

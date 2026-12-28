@@ -21,10 +21,11 @@
   function depends(prog, j) { return !!DEPENDS[prog + ':' + j]; }
   /* open questions (review round 7): cells that no rule taught before their row decides, so no answer is expected.
      Whether the compiler narrows a pointer is its own decision: Capstone 10 (a local array whose address never leaves
-     main) and Capstone 08 (a pointer to a struct field). The reader still chooses, so the row can be checked; the cell
+     main) and Capstone 08 (a pointer to a struct field); whether the allocator rounds a 10-byte request's bounds up is
+     its own: Capstone 03 (01's 16 bytes cannot tell exact bounds from rounding to 16). The reader still chooses, so the row can be checked; the cell
      is labelled as an open question in its row and in Chapter 5, and it is scored nowhere: not in the row's "k of n",
      not in Chapter 5's score or its constant-guess baseline. Key: program:column. */
-  var OPEN = { '08-intra-object:2': 1, '10-overflow-between-locals:2': 1 };
+  var OPEN = { '03-off-by-one:2': 1, '08-intra-object:2': 1, '10-overflow-between-locals:2': 1 };
   function isOpen(prog, j) { return !!OPEN[prog + ':' + j]; }
   W.predOpen = isOpen;
   /* the columns Chapter 5 scores: ASan and Capstone. x86-64 is recall (each chapter shows that run first) */
@@ -254,7 +255,11 @@
     /* program 01's row (the first one a reader meets) and Chapter 5's grid explain the grid in full; every other row says
        it in one line and folds the full text */
     /* (review round 7) program 01's row, the first one, also says it in one line, and folds the full text */
-    if (!only) f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t('pred_foot_all') }));
+    /* Chapter 5's grid: the rules as short bullets, and where the answers are kept (and Clear) in a fold */
+    if (!only) {
+      f.body.appendChild(W.el('div', { id: howId, class: 'pred-how', html: W.t('pred_foot_all') }));
+      f.body.appendChild(W.el('details', { class: 'pred-how-more' }, [W.el('summary', { text: W.t('pred_store_sum') }), W.el('p', { class: 'pred-how', html: W.t('pred_store_all') })]));
+    }
     else {
       f.body.appendChild(W.el('p', { id: howId, class: 'pred-how', html: W.t(only === FIRST_ROW ? 'pred_first' : 'pred_short') }));
       f.body.appendChild(W.el('details', { class: 'pred-how-more' }, [W.el('summary', { text: W.t('pred_how_sum') }), W.el('p', { class: 'pred-how', html: W.t('pred_foot') })]));

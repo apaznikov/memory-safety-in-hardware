@@ -36,7 +36,8 @@ reaches.</td></tr>
 </table></div>
 <p>A <em>spatial</em> error uses an address outside the object, or outside the part of it the code meant, as when one
 field of a struct overflows into the next (program 08). A <em>temporal</em> error uses the right address after the
-object's lifetime has ended. <em>Pointer integrity</em> concerns where a pointer came from, its <em>provenance</em>. On
+object's lifetime has ended. <em>Pointer integrity</em> concerns a pointer's <em>provenance</em>: whether a value used as a pointer came
+from a real pointer at all, rather than from an integer. On
 an ordinary machine an integer that holds an address works as a pointer. Converting one into the other is legal C, and
 program 09 does it. The danger is an integer the attacker controls.</p>
 <p>Try the three kinds on four lines that are not among the ten programs:</p>
@@ -90,7 +91,7 @@ so it is used for testing. Chapter 5 runs it on this tutorial's programs.</td></
 bookkeeping, cheap enough for every program.</td><td data-col="Where it falls short">Heuristics that recognise some patterns of misuse
 and not others (Chapter 3).</td></tr>
 <tr><td data-col="Layer">Compiler hardening</td><td data-col="Example"><a href="https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html">stack
-protector</a> (<code style="white-space:nowrap">-fstack-protector</code>)</td><td data-col="What it does">A guard value is placed in the stack frame when a function is
+protector</a> (<code style="white-space:nowrap">-fstack-protector-strong</code>)</td><td data-col="What it does">A guard value is placed in the stack frame when a function is
 entered and checked when it exits. If it has changed, the program is stopped.</td><td data-col="Where it falls short">Only an overwrite that reaches
 the guard is seen, and only at return.</td></tr>
 <tr><td data-col="Layer">Library hardening</td><td data-col="Example"><a href="https://sourceware.org/glibc/manual/latest/html_node/Source-Fortification.html"><code>_FORTIFY_SOURCE</code></a></td><td data-col="What it does">Some
@@ -129,7 +130,8 @@ experimental superscalar CHERI-ARM processor (based on the Neoverse N1), SoC, an
 Capstone is described in the paper
 <a href="https://www.usenix.org/conference/usenixsecurity23/presentation/yu-jason">"Capstone: A Capability-based Foundation for Trustless Secure Memory
 Access"</a> (32nd USENIX Security Symposium, 2023) and in its public
-<a href="https://github.com/project-starch/capstone-spec">ISA reference</a>. MTE's tag and
+<a href="https://github.com/project-starch/capstone-spec">ISA reference</a> (ISA: instruction set architecture, the
+contract between a processor and the programs it runs). MTE's tag and
 granule sizes are from the <a href="https://llvm.org/docs/MemTagSanitizer.html">LLVM MemTagSanitizer documentation</a>.
 The matching on each load and store, the 16-byte granule limit and a "~93% probability" of detection in one of its
 modes are from <a href="https://source.android.com/docs/security/test/memory-safety/arm-mte">Android's MTE guide</a>. The
@@ -149,8 +151,8 @@ you are most likely to use. It asks a different question from Capstone, so it ha
 functions such as <code>strcpy</code> with checking versions. The check looks the address up in <em>shadow
 memory</em>, where one shadow byte describes the 8 bytes it covers. A shadow byte of 0 means all 8 may be accessed, a
 value k from 1 to 7 means only the first k, and a negative value means none (a redzone or freed memory). For example,
-<code>malloc(10)</code> returns a block whose 10 bytes are covered by two shadow bytes: 0 for bytes 0 to 7, all of
-which may be accessed, and 2 for the next 8, of which only the first two, bytes 8 and 9, may be. The shadow bytes after
+<code>malloc(13)</code> returns a block whose 13 bytes are covered by two shadow bytes: 0 for bytes 0 to 7, all of
+which may be accessed, and 5 for the next 8, of which only the first five, bytes 8 to 12, may be. The shadow bytes after
 them are negative, for the redzone.</li>
 <li>The allocator surrounds each heap object with <em>redzones</em>, bytes marked as not accessible, and the compiler
 does the same for stack buffers. An overflow that runs into a redzone is reported.</li>
@@ -192,7 +194,8 @@ bytes at a time (<code>stc</code>) and reads <code>argv</code>'s entries at a 16
 capabilities, and the excerpts use only those below. A register holds either a plain integer or a complete
 capability.</p>
 <p class="box note"><span class="label">Reference: skim now</span> The two tables below are for looking things up
-later. Chapter 1 explains each instruction where you first read it, so you do not need to learn them here.</p>
+later. Chapter 1 explains the instructions its argument rests on where you first read them; for the others, such as
+<code>li</code>, <code>addi</code> or <code>auipc</code>, look here.</p>
 <div class="table-scroll"><table class="asm-primer">
 <tr><th>Register (number)</th><th>Role here</th></tr>
 <tr><td><code>a0</code>–<code>a7</code><small><code>x10</code>–<code>x17</code></small></td><td>Arguments and return value. A
@@ -284,7 +287,9 @@ turned into something else.</p>
 <p>A bug that the compiler has deleted "survives" every checker. Early builds of these programs lost bugs this way.
 05 and 06 had lost a <code>malloc</code> or a <code>free</code>, and 03 and 08 their <code>strcpy</code> call. Besides
 using <code>volatile</code>, before each run we list the functions each <code>main</code> calls in the compiled
-program:</p>
+program. Each line names one program image, a <code>.dom</code> file (the form the boot script runs), and the
+functions its <code>main</code> calls as the image names them; <code>default_malloc</code> is the function a call to
+<code>malloc</code> reaches in these images.</p>
 <!--@excerpt runs/2026-12-15/main-calls.txt 1-1 5-5 8-8 10-10 12-12 14-14-->
 <p>Such a list shows that a call such as <code>strcpy</code> or <code>free</code> is still there. It cannot show a load
 or a store. If a compiler removed program 05's stale store, the list would be the same; only the

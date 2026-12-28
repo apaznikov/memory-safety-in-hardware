@@ -24,8 +24,8 @@ PAGES = ['index.html', 'intro.html', 'spatial.html', 'non-linear.html', 'tempora
 # the pages the strand chapters replaced (16 December 2026): each is a stub that sends its old #anchors on (EDU.moved)
 OLD_PAGES = ['bugs.html', 'under-the-hood.html', 'hardware.html', 'limits.html', 'asan.html', 'exercises.html', 'machine.html']
 fails = []
-# the grid's open questions (charts.js OPEN, review round 7): Capstone 10 and 08, which no rule taught before their row
-# decides; they are labelled and scored nowhere. Read from the built script, so this list cannot drift from it.
+# the grid's open questions (charts.js OPEN, review round 7): Capstone 03, 10 and 08, which no rule taught before their
+# row decides; they are labelled and scored nowhere. Read from the built script, so this list cannot drift from it.
 OPEN = set(re.findall(r"'([0-9]{2}-[a-z-]+:[0-9])': 1", re.search(r'var OPEN = \{([^}]*)\}', (Path(__file__).resolve().parent / 'js' / 'charts.js').read_text(encoding='utf-8'))[1]))
 
 
@@ -196,13 +196,13 @@ def main():
                 # scored: the ASan and Capstone cells (x86-64 is recall), less those marked † and the open questions
                 scored = [k for k in truth if k.endswith((':1', ':2')) and k not in OPEN]
                 k_st, n_sc = sum(1 for k in scored if truth[k] == 'caught'), len(scored)
-                check(len(OPEN) == 2 and OPEN <= set(truth) and str(k_st) in base and str(n_sc) in base,
+                check(len(OPEN) == 3 and OPEN <= set(truth) and str(k_st) in base and str(n_sc) in base,
                       f'matrix: the constant guess "stopped" is printed beside the score, {k_st} of {n_sc}, open questions left out ({sorted(OPEN)}, {base[-90:]!r})')
                 opened = pg.locator('[data-widget=matrix] table.matrix .guess.open-q').count()
                 check(opened == len(OPEN), f'matrix: each open question shows the reader\'s choice labelled as open and not scored ({opened})')
                 want = len(scored) - pg.locator('[data-widget=matrix] table.matrix tr td:nth-child(3) sup.dep, [data-widget=matrix] table.matrix tr td:nth-child(4) sup.dep').count()
                 score = pg.locator('[data-widget=matrix] .score b').inner_text().replace('\u00a0', ' ')   # RU binds the numbers
-                check(want == 18 and score in (f'{want} of {want}', f'{want} из {want}'), f'matrix: the recorded outcomes as predictions score {want} of {want} (ASan and Capstone, 09 included, less the 2 open questions; x86-64 is recall) (got "{score}", {want} scored)')
+                check(want == 17 and score in (f'{want} of {want}', f'{want} из {want}'), f'matrix: the recorded outcomes as predictions score {want} of {want} (ASan and Capstone, 09 included, less the 3 open questions; x86-64 is recall) (got "{score}", {want} scored)')
                 recall = pg.locator('[data-widget=matrix] table.matrix tr td:nth-child(2) .guess').count()
                 check(recall == len([k for k in truth if k.endswith(':0')]), f'matrix: each x86-64 prediction is shown as recall, not scored ({recall})')
                 pg.evaluate('() => { localStorage.removeItem("msih-predictions"); localStorage.setItem("msih-checked", "{}"); }')
@@ -233,9 +233,12 @@ def main():
                         return w.querySelectorAll('[role=radiogroup]').length === 3 && !!(s.compareDocumentPosition(w) & 4) && !!(h.compareDocumentPosition(w) & 4)
                                && !!(w.compareDocumentPosition(cap) & 4); }''', prog)
                     check(ok, f'{name}: {prog}: its row has 3 cells, after its scene, before its Capstone section')
+            if name == 'spatial.html':
+                oq = pg.eval_on_selector_all('[data-widget=predict] .open-q', 'es => es.map(e => e.closest("[data-widget=predict]").getAttribute("data-arg") + ":" + (e.closest("td").cellIndex - 1))')
+                check(oq == ['03-off-by-one:2'], f'spatial.html: only 03\'s row labels its Capstone cell an open question ({oq})')
             if name == 'non-linear.html':
                 oq = pg.eval_on_selector_all('[data-widget=predict] .open-q', 'es => es.map(e => e.closest("[data-widget=predict]").getAttribute("data-arg") + ":" + (e.closest("td").cellIndex - 1))')
-                check(sorted(oq) == sorted(OPEN), f'non-linear.html: the rows of 10 and 08 label their Capstone cell an open question ({oq})')
+                check(sorted(oq) == sorted(k for k in OPEN if k[:2] in ('04', '08', '10')), f'non-linear.html: the rows of 10 and 08 label their Capstone cell an open question ({oq})')
                 check(pg.locator('button.hid-cmt[data-kind=quiz]').count() == 0, 'answering a quiz shows the comments hidden for it')
                 hid = pg.locator('button.hid-cmt')
                 n_hid = hid.count()
@@ -639,7 +642,7 @@ def test_gates(b):
     pg.goto(f'{BASE}/compared.html')
     pg.wait_for_timeout(300)
     score = pg.locator('[data-widget=matrix] .score b').inner_text()
-    check(score.split()[-1] == '5', f'predictions: Chapter 5 scores 5 cells: ASan and Capstone of the two rows checked here, and 08\'s ASan checked above (its Capstone cell is an open question); x86-64 is recall, and 01, chosen but not checked, is not scored (got "{score}")')
+    check(score.split()[-1] == '4', f'predictions: Chapter 5 scores 4 cells: 02\'s ASan and Capstone and 03\'s ASan, checked here, and 08\'s ASan checked above (the Capstone cells of 03 and 08 are open questions); x86-64 is recall, and 01, chosen but not checked, is not scored (got "{score}")')
     check(not errs, f'gates: no page errors {errs[:2]}')
     ctx.close()
 
